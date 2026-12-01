@@ -2,7 +2,7 @@
 
 The schema of Karakeep (formerly Hoarder), a self-hosted bookmark manager: users, bookmarks and their links, texts and assets, tags, lists, highlights, feeds, rules, webhooks, backups and more.
 
-- Source: [karakeep-app/karakeep `packages/db/schema.ts`](https://github.com/karakeep-app/karakeep/blob/bcc4b90a2ae89f4b96ec23ce395ee9d3d1df6a72/packages/db/schema.ts) (AGPL-3.0)
+- Source: [karakeep-app/karakeep `packages/db/schema.ts`](https://github.com/karakeep-app/karakeep/blob/c95ec8a7264289e7fd021a286f4ffb109bf689fd/packages/db/schema.ts) (AGPL-3.0)
 - Dialect: SQLite
 - Covers: 34 tables in one file, columns built by helper functions (`createdAtField()`), `$defaultFn(() => createId())` with cuid2, `text({ enum })`, `integer` with `mode: "timestamp"`, `"timestamp_ms"` and `"boolean"`, `const enum`s, a type imported without `type` (`AnySQLiteColumn`), self-references, composite keys, JSDoc column notes, and v1 `relations`
 

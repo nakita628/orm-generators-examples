@@ -188,6 +188,7 @@ Table application {
   memoryLimit text
   cpuReservation text
   cpuLimit text
+  shmSize text
   title text
   enabled boolean
   subtitle text
@@ -583,6 +584,7 @@ Table mariadb {
   memoryLimit text
   cpuReservation text
   cpuLimit text
+  shmSize text
   externalPort integer
   applicationStatus applicationStatus [not null]
   healthCheckSwarm json
@@ -619,6 +621,7 @@ Table mongo {
   memoryLimit text
   cpuReservation text
   cpuLimit text
+  shmSize text
   externalPort integer
   applicationStatus applicationStatus [not null]
   healthCheckSwarm json
@@ -677,6 +680,7 @@ Table mysql {
   memoryLimit text
   cpuReservation text
   cpuLimit text
+  shmSize text
   externalPort integer
   applicationStatus applicationStatus [not null]
   healthCheckSwarm json
@@ -868,6 +872,7 @@ Table postgres {
   memoryLimit text
   cpuReservation text
   cpuLimit text
+  shmSize text
   applicationStatus applicationStatus [not null]
   healthCheckSwarm json
   restartPolicySwarm json
@@ -937,6 +942,7 @@ Table redis {
   memoryLimit text
   cpuReservation text
   cpuLimit text
+  shmSize text
   externalPort integer
   createdAt text [not null]
   applicationStatus applicationStatus [not null]

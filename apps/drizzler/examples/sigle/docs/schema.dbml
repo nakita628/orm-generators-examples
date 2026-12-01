@@ -81,8 +81,8 @@ Table draft {
   canonical_uri text
   arweave_tx_id text
   tx_status text [note: 'Publish state, null until the draft is first published.']
-  publish_signature text [note: 'Signature of the signed post metadata the draft is publishing (or last attempted). `arweaveTxId` is a valid checkpoint only while it matches.']
-  upload_claimed_at integer [note: 'Lease held by the worker uploading to Arweave, so concurrent workers for the same signature do not upload the same metadata twice.']
+  publish_signature text [note: 'Signature of the signed post metadata of the current publish generation (or the last attempted one). `arweaveTxId` is its upload checkpoint.']
+  publish_generation integer [not null, note: 'Bumped by every accepted new publish. Each generation runs as exactly one queue job, and the job fences every draft write on it.']
   tags text
   content_warning text
   created_at integer [not null]

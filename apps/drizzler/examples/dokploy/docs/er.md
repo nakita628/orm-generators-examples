@@ -311,6 +311,7 @@ erDiagram
         text memoryLimit
         text cpuReservation
         text cpuLimit
+        text shmSize
         text title
         boolean enabled
         text subtitle
@@ -681,6 +682,7 @@ erDiagram
         text memoryLimit
         text cpuReservation
         text cpuLimit
+        text shmSize
         integer externalPort
         applicationStatus applicationStatus
         json healthCheckSwarm
@@ -716,6 +718,7 @@ erDiagram
         text memoryLimit
         text cpuReservation
         text cpuLimit
+        text shmSize
         integer externalPort
         applicationStatus applicationStatus
         json healthCheckSwarm
@@ -772,6 +775,7 @@ erDiagram
         text memoryLimit
         text cpuReservation
         text cpuLimit
+        text shmSize
         integer externalPort
         applicationStatus applicationStatus
         json healthCheckSwarm
@@ -942,6 +946,7 @@ erDiagram
         text memoryLimit
         text cpuReservation
         text cpuLimit
+        text shmSize
         applicationStatus applicationStatus
         json healthCheckSwarm
         json restartPolicySwarm
@@ -1007,6 +1012,7 @@ erDiagram
         text memoryLimit
         text cpuReservation
         text cpuLimit
+        text shmSize
         integer externalPort
         text createdAt
         applicationStatus applicationStatus

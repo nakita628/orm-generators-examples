@@ -70,8 +70,8 @@ erDiagram
         text canonical_uri
         text arweave_tx_id
         text tx_status "Publish state, null until the draft is first published."
-        text publish_signature "Signature of the signed post metadata the draft is publishing (or last attempted). `arweaveTxId` is a valid checkpoint only while it matches."
-        integer upload_claimed_at "Lease held by the worker uploading to Arweave, so concurrent workers for the same signature do not upload the same metadata twice."
+        text publish_signature "Signature of the signed post metadata of the current publish generation (or the last attempted one). `arweaveTxId` is its upload checkpoint."
+        integer publish_generation "Bumped by every accepted new publish. Each generation runs as exactly one queue job, and the job fences every draft write on it."
         text tags
         text content_warning
         integer created_at

@@ -512,7 +512,7 @@ Table importStagingBookmarks {
   createdAt integer [not null]
   completedAt integer
   indexes {
-    (importSessionId, status) [name: 'importStaging_session_status_idx']
+    (importSessionId, status, createdAt) [name: 'importStaging_session_status_createdAt_idx']
     (completedAt) [name: 'importStaging_completedAt_idx']
     (resultBookmarkId) [name: 'importStaging_resultBookmarkId_idx']
     (status) [name: 'importStaging_status_idx']

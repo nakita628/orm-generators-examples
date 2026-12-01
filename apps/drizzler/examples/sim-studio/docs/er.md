@@ -69,6 +69,9 @@ erDiagram
     skill ||--o{ skill_member : "(id) - (skill_id)"
     user ||--o{ skill_member : "(id) - (user_id)"
     user |o--o{ skill_member : "(id) - (invited_by)"
+    subscription ||--o{ enterprise_seat_true_up : "(id) - (subscription_id)"
+    organization ||--o{ enterprise_seat_true_up : "(id) - (organization_id)"
+    user |o--o{ trial_card : "(id) - (user_id)"
     workflow ||--o{ chat : "(id) - (workflow_id)"
     user ||--o{ chat : "(id) - (user_id)"
     organization |o--o{ aws_marketplace_license : "(id) - (organization_id)"
@@ -935,14 +938,28 @@ erDiagram
         text stripe_schedule_id
         json metadata
         timestamp last_closed_period_start "Durable cycle-close marker: the `periodStart` of the most recent period whose close (final overage collection, `billedOverageThisPeriod` reset, last-period bookkeeping) has been committed. The daily cycle-close sweep closes the previous period whenever this lags the row's `periodStart`, then advances it. Null = never initialized; the first sweep initializes it to the current `periodStart` without billing so historical periods are never retroactively closed. A deleted subscription's terminal settlement advances it to `periodEnd`: every period ending at or before the marker is settled, and a later charge into one is refused."
+        timestamp allowance_period_start "Seat-months of usage an annual Team plan's current period includes. A seat added partway through the year includes only the months left, matching Stripe's prorated charge, so a late seat cannot buy a full year of credits. Valid only while `allowancePeriodStart` equals `periodStart`; otherwise the period includes `seats × 12`. The hourly billing reconcile keeps it in step with `seats` (`allowanceSeats` is the count it last accounted for)."
+        integer allowance_seats
+        decimal allowance_seat_months
     }
-    rate_limit_bucket {
-        text key PK
-        decimal tokens
-        timestamp last_refill_at
-        timestamp blocked_until
-        jsonb capacity_state "Bounded adaptive provider budgets and expiring request leases; ordinary buckets leave it null."
+    enterprise_seat_true_up {
+        text id PK
+        text subscription_id FK
+        text organization_id FK
+        timestamp window_start
+        timestamp window_end
+        integer peak_extra_seats
+        integer seat_price_cents "The contract's rate per seat per month when the window opened."
+        integer amount_cents "What the closed window was invoiced; null while it is open."
+        timestamp billed_at
+        timestamp created_at
         timestamp updated_at
+    }
+    trial_card {
+        text fingerprint PK
+        text user_id FK
+        text stripe_subscription_id
+        timestamp created_at
     }
     chat {
         text id PK
@@ -974,6 +991,7 @@ erDiagram
         boolean require_sso "Whether members must sign in through this organization's identity provider. Checked only when a session is created, so turning it on ends no session that already exists; signing everyone out stays the separate revoke action. Owners keep password sign-in as a break-glass path for a broken identity provider."
         json data_retention_settings
         decimal org_usage_limit
+        decimal self_serve_usage_limit "The usage limit an owner or admin chose on a self-serve Enterprise contract, in dollars. Kept apart from `orgUsageLimit`, which the contract webhook rederives on every reconcile, so the customer's choice survives allowance changes; null when the contract is not self-serve."
         bigint storage_used_bytes "Storage upload/delete hot-path tracker for org-scoped plans. This remains a direct aggregate write for organization file storage changes; personal storage writes update `user_stats.storageUsedBytes`."
         jsonb limit_notifications "Highest usage-limit threshold already emailed per category for this org (e.g. `{ seats: 80, storage: 100 }`). Mirrors `user_stats.limitNotifications` for org-scoped (pooled) limits. Re-arms when usage drops below the re-arm band; `credits` instead re-arms with a new billing period or a changed limit (see `claimCreditsThreshold`)."
         decimal credit_balance "Organization credit balance tracker. Still debited/credited by billing lifecycle paths and threshold/final overage collection. It is not a per-usage aggregate counter."
@@ -2724,7 +2742,7 @@ erDiagram
         text workspace_id FK
         jsonb data
         integer position
-        text order_key "Fractional order key (base-62 string) — the authoritative row order. Nullable during the backfill window. Ordered with `id` as a deterministic tiebreaker. Stored with `COLLATE 'C'` (migration 0228) so Postgres compares it bytewise, matching the fractional-indexing library's ASCII ordering. drizzle can't express column collation, so the collation lives only in the migration."
+        text order_key "Fractional order key (base-62 string) — the authoritative row order. Nullable during the backfill window. Ordered with `id` as a deterministic tiebreaker. Stored with `COLLATE 'C'` (migration 0228) so Postgres compares it bytewise, matching the fractional-indexing library's ASCII ordering. drizzle can't express column collation, so push-managed databases get it from `scripts/apply-dev-table-triggers.ts`."
         integer secret_provenance_version
         timestamp created_at
         timestamp updated_at

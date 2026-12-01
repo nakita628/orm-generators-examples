@@ -912,6 +912,20 @@ CREATE TABLE "embedding_secret_provenance" (
 	CONSTRAINT "embedding_secret_provenance_status_check" CHECK ("status" IN ('exact', 'unknown'))
 );
 
+CREATE TABLE "enterprise_seat_true_up" (
+	"id" text PRIMARY KEY,
+	"subscription_id" text NOT NULL,
+	"organization_id" text NOT NULL,
+	"window_start" timestamp NOT NULL,
+	"window_end" timestamp NOT NULL,
+	"peak_extra_seats" integer NOT NULL,
+	"seat_price_cents" integer NOT NULL,
+	"amount_cents" integer,
+	"billed_at" timestamp,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+
 CREATE TABLE "environment" (
 	"id" text PRIMARY KEY,
 	"user_id" text NOT NULL UNIQUE,
@@ -1650,6 +1664,7 @@ CREATE TABLE "organization" (
 	"require_sso" boolean DEFAULT false NOT NULL,
 	"data_retention_settings" json,
 	"org_usage_limit" numeric,
+	"self_serve_usage_limit" numeric,
 	"storage_used_bytes" bigint DEFAULT 0 NOT NULL,
 	"limit_notifications" jsonb DEFAULT '{}' NOT NULL,
 	"credit_balance" numeric DEFAULT '0' NOT NULL,
@@ -1712,7 +1727,7 @@ CREATE TABLE "organization_search_mcp_invocation" (
 	"outcome" text NOT NULL,
 	"duration_ms" integer NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "organization_search_mcp_invocation_tool_check" CHECK ("tool_name" IN ('search', 'read_document', 'chat')),
+	CONSTRAINT "organization_search_mcp_invocation_tool_check" CHECK ("tool_name" IN ('search', 'read_document', 'chat', 'search_people')),
 	CONSTRAINT "organization_search_mcp_invocation_outcome_check" CHECK ("outcome" IN ('success', 'error', 'cancelled', 'rate_limited')),
 	CONSTRAINT "organization_search_mcp_invocation_duration_check" CHECK ("duration_ms" >= 0),
 	CONSTRAINT "organization_search_mcp_invocation_client_name_check" CHECK (length("client_name") <= 256),
@@ -1954,15 +1969,6 @@ CREATE TABLE "public_share" (
         AND (("entity_type" = 'workspace' AND "workspace_id" IS NOT NULL AND "entity_id" = "workspace_id")
           OR ("entity_type" = 'project' AND "workspace_id" IS NULL AND "resource_type" = 'file')))
     )
-);
-
-CREATE TABLE "rate_limit_bucket" (
-	"key" text PRIMARY KEY,
-	"tokens" numeric NOT NULL,
-	"last_refill_at" timestamp NOT NULL,
-	"blocked_until" timestamp,
-	"capacity_state" jsonb,
-	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 
 CREATE TABLE "resource_policy" (
@@ -2315,6 +2321,9 @@ CREATE TABLE "subscription" (
 	"stripe_schedule_id" text,
 	"metadata" json,
 	"last_closed_period_start" timestamp,
+	"allowance_period_start" timestamp,
+	"allowance_seats" integer,
+	"allowance_seat_months" numeric,
 	CONSTRAINT "check_enterprise_metadata" CHECK (plan != 'enterprise' OR metadata IS NOT NULL)
 );
 
@@ -2380,6 +2389,13 @@ CREATE TABLE "table_views" (
 	"created_by" text,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+
+CREATE TABLE "trial_card" (
+	"fingerprint" text PRIMARY KEY,
+	"user_id" text,
+	"stripe_subscription_id" text NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL
 );
 
 CREATE TABLE "upload_session" (
@@ -3525,6 +3541,12 @@ CREATE INDEX "embedding_search_1024_cosine_hnsw_idx" ON "embedding_search" USING
 
 CREATE INDEX "embedding_search_3072_cosine_hnsw_idx" ON "embedding_search" USING hnsw ("vector_3072" halfvec_cosine_ops) WITH (m=16, ef_construction=64);
 
+CREATE UNIQUE INDEX "enterprise_seat_true_up_subscription_window_unique" ON "enterprise_seat_true_up" ("subscription_id","window_start");
+
+CREATE INDEX "enterprise_seat_true_up_organization_id_idx" ON "enterprise_seat_true_up" ("organization_id");
+
+CREATE INDEX "enterprise_seat_true_up_unbilled_idx" ON "enterprise_seat_true_up" ("window_end") WHERE billed_at IS NULL;
+
 CREATE INDEX "execution_large_value_dependencies_workspace_parent_key_idx" ON "execution_large_value_dependencies" ("workspace_id","parent_key");
 
 CREATE INDEX "execution_large_value_dependencies_workspace_child_key_idx" ON "execution_large_value_dependencies" ("workspace_id","child_key");
@@ -4002,6 +4024,8 @@ CREATE INDEX "table_views_table_created_idx" ON "table_views" ("table_id","creat
 CREATE INDEX "table_views_workspace_created_idx" ON "table_views" ("workspace_id","created_at","id");
 
 CREATE UNIQUE INDEX "table_views_table_default_unique" ON "table_views" ("table_id") WHERE is_default = true;
+
+CREATE INDEX "trial_card_user_id_idx" ON "trial_card" ("user_id");
 
 CREATE UNIQUE INDEX "upload_session_token_hash_unique" ON "upload_session" ("token_hash");
 
@@ -4541,6 +4565,10 @@ ALTER TABLE "embedding_search" ADD CONSTRAINT "embedding_search_id_embedding_id_
 
 ALTER TABLE "embedding_secret_provenance" ADD CONSTRAINT "embedding_secret_provenance_embedding_id_embedding_id_fkey" FOREIGN KEY ("embedding_id") REFERENCES "embedding"("id") ON DELETE CASCADE;
 
+ALTER TABLE "enterprise_seat_true_up" ADD CONSTRAINT "enterprise_seat_true_up_subscription_id_subscription_id_fkey" FOREIGN KEY ("subscription_id") REFERENCES "subscription"("id") ON DELETE CASCADE;
+
+ALTER TABLE "enterprise_seat_true_up" ADD CONSTRAINT "enterprise_seat_true_up_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
+
 ALTER TABLE "environment" ADD CONSTRAINT "environment_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
 
 ALTER TABLE "execution_large_value_dependencies" ADD CONSTRAINT "execution_large_value_dependencies_B8G287S6c4T8_fkey" FOREIGN KEY ("workspace_id") REFERENCES "workspace"("id") ON DELETE CASCADE;
@@ -4939,6 +4967,8 @@ ALTER TABLE "table_views" ADD CONSTRAINT "table_views_workspace_id_workspace_id_
 
 ALTER TABLE "table_views" ADD CONSTRAINT "table_views_created_by_user_id_fkey" FOREIGN KEY ("created_by") REFERENCES "user"("id") ON DELETE SET NULL;
 
+ALTER TABLE "trial_card" ADD CONSTRAINT "trial_card_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE SET NULL;
+
 ALTER TABLE "usage_log" ADD CONSTRAINT "usage_log_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
 
 ALTER TABLE "usage_log" ADD CONSTRAINT "usage_log_workspace_id_workspace_id_fkey" FOREIGN KEY ("workspace_id") REFERENCES "workspace"("id") ON DELETE SET NULL;
@@ -5184,9 +5214,10 @@ ALTER TABLE "workspace_visit" ADD CONSTRAINT "workspace_visit_workspace_id_works
 | [skill](#table-skill)                                                                           | `skill`                                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [skillMember](#table-skillMember)                                                               | `skill_member`                                   | Editor grants for a skill. A row makes the user an editor (edit, delete, share); workspace admins are derived editors and need no rows. Everyone with workspace access can see and use every skill regardless of rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | [subscription](#table-subscription)                                                             | `subscription`                                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| [rateLimitBucket](#table-rateLimitBucket)                                                       | `rate_limit_bucket`                              | contract-pending(after the release that stops using it is deployed): drop rate_limit_bucket — Redis is required and the Postgres token bucket and provider-capacity store were removed, so no deployed release reads or writes it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [enterpriseSeatTrueUp](#table-enterpriseSeatTrueUp)                                             | `enterprise_seat_true_up`                        | One seat true-up window of a self-serve Enterprise contract: a quarter of an annual term, or a monthly term. The seat sweep raises `peakExtraSeats` to the most members past the contract it sees while the window is open, priced at the rate in force when the window opened, then bills them once the window closes and stamps `billedAt`, so each window is invoiced at most once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| [trialCard](#table-trialCard)                                                                   | `trial_card`                                     | Cards that have started a Pro free trial, keyed by Stripe's card fingerprint, so a card gets one trial across every account. A row outlives its account (`user_id` is nulled), so deleting the account and signing up again cannot reuse the card.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [chat](#table-chat)                                                                             | `chat`                                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| [organization](#table-organization)                                                             | `organization`                                   | contract-pending(after the release that stops declaring it is deployed): drop organization.whitelabel_settings — whitelabeling was removed and no code reads or writes it after this release; earlier releases still select it explicitly, so dropping it now would break them mid-rollout                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [organization](#table-organization)                                                             | `organization`                                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [awsMarketplaceLicense](#table-awsMarketplaceLicense)                                           | `aws_marketplace_license`                        | An AWS Marketplace SaaS contract license, one row per license ARN: AWS grants a new license with every agreement, so one account can hold several, and the account ID names the buyer but not the license. `status` is the newest Entitlement Service read, never a contract amount; `pending` means AWS has returned no entitlement yet, which `inactive` (lapsed or deprovisioned) is not. While a buyer's setup is open, their browser holds a one-time claim whose hash and expiry live here; a verification recording `inactive` clears it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | [awsMarketplaceUsageTally](#table-awsMarketplaceUsageTally)                                     | `aws_marketplace_usage_tally`                    | How much of an organization's billed usage AWS Marketplace has been charged for, per dimension and billing period. Each meter run re-sums the period's usage and charges only the whole units above `units`, so a cost raised in place after it was first counted is still charged, and a fraction of a unit waits in `cost_usd` until it adds up. `counted_from` fixes where the period's sum starts, the moment the organization's billing through AWS began.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [awsMarketplaceUsageReport](#table-awsMarketplaceUsageReport)                                   | `aws_marketplace_usage_report`                   | The units owed to AWS Marketplace for usage counted during one hour, on one license and dimension: the key AWS deduplicates records on. A row gathers units while its hour is open and is sent once it closes, or at once for a license that has ended.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -5465,6 +5496,7 @@ CREATE INDEX "user_gmail_mailbox_idx" ON "user" ((CASE WHEN split_part(lower(btr
 - `id` → [skill.userId](#table-skill) (one to many, on delete set null)
 - `id` → [skillMember.userId](#table-skillMember) (one to many, on delete cascade)
 - `id` → [skillMember.invitedBy](#table-skillMember) (one to many, on delete set null)
+- `id` → [trialCard.userId](#table-trialCard) (one to many, on delete set null)
 - `id` → [chat.userId](#table-chat) (one to many, on delete cascade)
 - `id` → [awsMarketplaceLicense.linkedByUserId](#table-awsMarketplaceLicense) (one to many, on delete set null)
 - `id` → [organizationSearchHistory.userId](#table-organizationSearchHistory) (one to many, on delete cascade)
@@ -12361,7 +12393,7 @@ where "skill_member"."id" = $1
 
 ### subscription
 
-![subscription](tables/subscription.svg)
+![subscription and the tables it relates to](tables/subscription.svg)
 
 | Column                                               | Type        | Constraints | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ---------------------------------------------------- | ----------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -12384,6 +12416,9 @@ where "skill_member"."id" = $1
 | `stripeScheduleId` (`stripe_schedule_id`)            | `text`      | NULL        |         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `metadata`                                           | `json`      | NULL        |         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `lastClosedPeriodStart` (`last_closed_period_start`) | `timestamp` | NULL        |         | Durable cycle-close marker: the `periodStart` of the most recent period whose close (final overage collection, `billedOverageThisPeriod` reset, last-period bookkeeping) has been committed. The daily cycle-close sweep closes the previous period whenever this lags the row's `periodStart`, then advances it. Null = never initialized; the first sweep initializes it to the current `periodStart` without billing so historical periods are never retroactively closed. A deleted subscription's terminal settlement advances it to `periodEnd`: every period ending at or before the marker is settled, and a later charge into one is refused. |
+| `allowancePeriodStart` (`allowance_period_start`)    | `timestamp` | NULL        |         | Seat-months of usage an annual Team plan's current period includes. A seat added partway through the year includes only the months left, matching Stripe's prorated charge, so a late seat cannot buy a full year of credits. Valid only while `allowancePeriodStart` equals `periodStart`; otherwise the period includes `seats × 12`. The hourly billing reconcile keeps it in step with `seats` (`allowanceSeats` is the count it last accounted for).                                                                                                                                                                                              |
+| `allowanceSeats` (`allowance_seats`)                 | `integer`   | NULL        |         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `allowanceSeatMonths` (`allowance_seat_months`)      | `decimal`   | NULL        |         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 #### Definition
 
@@ -12408,6 +12443,9 @@ CREATE TABLE "subscription" (
 	"stripe_schedule_id" text,
 	"metadata" json,
 	"last_closed_period_start" timestamp,
+	"allowance_period_start" timestamp,
+	"allowance_seats" integer,
+	"allowance_seat_months" numeric,
 	CONSTRAINT "check_enterprise_metadata" CHECK (plan != 'enterprise' OR metadata IS NOT NULL)
 );
 
@@ -12421,6 +12459,10 @@ CREATE INDEX "subscription_cycle_close_lagging_idx" ON "subscription" ("id") WHE
 - INDEX `referenceId`, `status`
 - INDEX `id`
 
+#### Referenced by
+
+- `id` → [enterpriseSeatTrueUp.subscriptionId](#table-enterpriseSeatTrueUp) (one to many, on delete cascade)
+
 <details>
 <summary>Queries and their SQL</summary>
 
@@ -12431,7 +12473,7 @@ db.select().from(subscription);
 ```
 
 ```sql
-select "id", "plan", "reference_id", "stripe_customer_id", "stripe_subscription_id", "status", "period_start", "period_end", "cancel_at_period_end", "cancel_at", "canceled_at", "ended_at", "seats", "trial_start", "trial_end", "billing_interval", "stripe_schedule_id", "metadata", "last_closed_period_start"
+select "id", "plan", "reference_id", "stripe_customer_id", "stripe_subscription_id", "status", "period_start", "period_end", "cancel_at_period_end", "cancel_at", "canceled_at", "ended_at", "seats", "trial_start", "trial_end", "billing_interval", "stripe_schedule_id", "metadata", "last_closed_period_start", "allowance_period_start", "allowance_seats", "allowance_seat_months"
 from "subscription"
 ```
 
@@ -12453,7 +12495,7 @@ db.query.subscription.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."plan" as "plan", "d0"."reference_id" as "referenceId", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."stripe_subscription_id" as "stripeSubscriptionId", "d0"."status" as "status", "d0"."period_start" as "periodStart", "d0"."period_end" as "periodEnd", "d0"."cancel_at_period_end" as "cancelAtPeriodEnd", "d0"."cancel_at" as "cancelAt", "d0"."canceled_at" as "canceledAt", "d0"."ended_at" as "endedAt", "d0"."seats" as "seats", "d0"."trial_start" as "trialStart", "d0"."trial_end" as "trialEnd", "d0"."billing_interval" as "billingInterval", "d0"."stripe_schedule_id" as "stripeScheduleId", "d0"."metadata" as "metadata", "d0"."last_closed_period_start" as "lastClosedPeriodStart"
+select "d0"."id" as "id", "d0"."plan" as "plan", "d0"."reference_id" as "referenceId", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."stripe_subscription_id" as "stripeSubscriptionId", "d0"."status" as "status", "d0"."period_start" as "periodStart", "d0"."period_end" as "periodEnd", "d0"."cancel_at_period_end" as "cancelAtPeriodEnd", "d0"."cancel_at" as "cancelAt", "d0"."canceled_at" as "canceledAt", "d0"."ended_at" as "endedAt", "d0"."seats" as "seats", "d0"."trial_start" as "trialStart", "d0"."trial_end" as "trialEnd", "d0"."billing_interval" as "billingInterval", "d0"."stripe_schedule_id" as "stripeScheduleId", "d0"."metadata" as "metadata", "d0"."last_closed_period_start" as "lastClosedPeriodStart", "d0"."allowance_period_start" as "allowancePeriodStart", "d0"."allowance_seats" as "allowanceSeats", "d0"."allowance_seat_months" as "allowanceSeatMonths"
 from "subscription" as "d0"
 ```
 
@@ -12464,7 +12506,7 @@ db.query.subscription.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."plan" as "plan", "d0"."reference_id" as "referenceId", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."stripe_subscription_id" as "stripeSubscriptionId", "d0"."status" as "status", "d0"."period_start" as "periodStart", "d0"."period_end" as "periodEnd", "d0"."cancel_at_period_end" as "cancelAtPeriodEnd", "d0"."cancel_at" as "cancelAt", "d0"."canceled_at" as "canceledAt", "d0"."ended_at" as "endedAt", "d0"."seats" as "seats", "d0"."trial_start" as "trialStart", "d0"."trial_end" as "trialEnd", "d0"."billing_interval" as "billingInterval", "d0"."stripe_schedule_id" as "stripeScheduleId", "d0"."metadata" as "metadata", "d0"."last_closed_period_start" as "lastClosedPeriodStart"
+select "d0"."id" as "id", "d0"."plan" as "plan", "d0"."reference_id" as "referenceId", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."stripe_subscription_id" as "stripeSubscriptionId", "d0"."status" as "status", "d0"."period_start" as "periodStart", "d0"."period_end" as "periodEnd", "d0"."cancel_at_period_end" as "cancelAtPeriodEnd", "d0"."cancel_at" as "cancelAt", "d0"."canceled_at" as "canceledAt", "d0"."ended_at" as "endedAt", "d0"."seats" as "seats", "d0"."trial_start" as "trialStart", "d0"."trial_end" as "trialEnd", "d0"."billing_interval" as "billingInterval", "d0"."stripe_schedule_id" as "stripeScheduleId", "d0"."metadata" as "metadata", "d0"."last_closed_period_start" as "lastClosedPeriodStart", "d0"."allowance_period_start" as "allowancePeriodStart", "d0"."allowance_seats" as "allowanceSeats", "d0"."allowance_seat_months" as "allowanceSeatMonths"
 from "subscription" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -12478,8 +12520,8 @@ db.insert(subscription).values({ id: "id", plan: "plan", referenceId: "reference
 ```
 
 ```sql
-insert into "subscription" ("id", "plan", "reference_id", "stripe_customer_id", "stripe_subscription_id", "status", "period_start", "period_end", "cancel_at_period_end", "cancel_at", "canceled_at", "ended_at", "seats", "trial_start", "trial_end", "billing_interval", "stripe_schedule_id", "metadata", "last_closed_period_start")
-values ($1, $2, $3, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
+insert into "subscription" ("id", "plan", "reference_id", "stripe_customer_id", "stripe_subscription_id", "status", "period_start", "period_end", "cancel_at_period_end", "cancel_at", "canceled_at", "ended_at", "seats", "trial_start", "trial_end", "billing_interval", "stripe_schedule_id", "metadata", "last_closed_period_start", "allowance_period_start", "allowance_seats", "allowance_seat_months")
+values ($1, $2, $3, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["id","plan","referenceId"]
 ```
 
@@ -12510,125 +12552,292 @@ where "subscription"."id" = $1
 
 </details>
 
-<a id="table-rateLimitBucket"></a>
+<a id="table-enterpriseSeatTrueUp"></a>
 
-### rateLimitBucket
+### enterpriseSeatTrueUp
 
-Table `rate_limit_bucket`. contract-pending(after the release that stops using it is deployed): drop rate_limit_bucket — Redis is required and the Postgres token bucket and provider-capacity store were removed, so no deployed release reads or writes it.
+Table `enterprise_seat_true_up`. One seat true-up window of a self-serve Enterprise contract: a quarter of an annual term, or a monthly term. The seat sweep raises `peakExtraSeats` to the most members past the contract it sees while the window is open, priced at the rate in force when the window opened, then bills them once the window closes and stamps `billedAt`, so each window is invoiced at most once.
 
-![rateLimitBucket](tables/rateLimitBucket.svg)
+![enterpriseSeatTrueUp and the tables it relates to](tables/enterpriseSeatTrueUp.svg)
 
-| Column                             | Type        | Constraints | Default         | Description                                                                                    |
-| ---------------------------------- | ----------- | ----------- | --------------- | ---------------------------------------------------------------------------------------------- |
-| `key`                              | `text`      | PK NOT NULL |                 |                                                                                                |
-| `tokens`                           | `decimal`   | NOT NULL    |                 |                                                                                                |
-| `lastRefillAt` (`last_refill_at`)  | `timestamp` | NOT NULL    |                 |                                                                                                |
-| `blockedUntil` (`blocked_until`)   | `timestamp` | NULL        |                 |                                                                                                |
-| `capacityState` (`capacity_state`) | `jsonb`     | NULL        |                 | Bounded adaptive provider budgets and expiring request leases; ordinary buckets leave it null. |
-| `updatedAt` (`updated_at`)         | `timestamp` | NOT NULL    | `.defaultNow()` |                                                                                                |
+| Column                                | Type        | Constraints                                       | Default         | Description                                                    |
+| ------------------------------------- | ----------- | ------------------------------------------------- | --------------- | -------------------------------------------------------------- |
+| `id`                                  | `text`      | PK NOT NULL                                       |                 |                                                                |
+| `subscriptionId` (`subscription_id`)  | `text`      | NOT NULL → [subscription.id](#table-subscription) |                 |                                                                |
+| `organizationId` (`organization_id`)  | `text`      | NOT NULL → [organization.id](#table-organization) |                 |                                                                |
+| `windowStart` (`window_start`)        | `timestamp` | NOT NULL                                          |                 |                                                                |
+| `windowEnd` (`window_end`)            | `timestamp` | NOT NULL                                          |                 |                                                                |
+| `peakExtraSeats` (`peak_extra_seats`) | `integer`   | NOT NULL                                          |                 |                                                                |
+| `seatPriceCents` (`seat_price_cents`) | `integer`   | NOT NULL                                          |                 | The contract's rate per seat per month when the window opened. |
+| `amountCents` (`amount_cents`)        | `integer`   | NULL                                              |                 | What the closed window was invoiced; null while it is open.    |
+| `billedAt` (`billed_at`)              | `timestamp` | NULL                                              |                 |                                                                |
+| `createdAt` (`created_at`)            | `timestamp` | NOT NULL                                          | `.defaultNow()` |                                                                |
+| `updatedAt` (`updated_at`)            | `timestamp` | NOT NULL                                          | `.defaultNow()` |                                                                |
 
 #### Definition
 
 ```sql
-CREATE TABLE "rate_limit_bucket" (
-	"key" text PRIMARY KEY,
-	"tokens" numeric NOT NULL,
-	"last_refill_at" timestamp NOT NULL,
-	"blocked_until" timestamp,
-	"capacity_state" jsonb,
+CREATE TABLE "enterprise_seat_true_up" (
+	"id" text PRIMARY KEY,
+	"subscription_id" text NOT NULL,
+	"organization_id" text NOT NULL,
+	"window_start" timestamp NOT NULL,
+	"window_end" timestamp NOT NULL,
+	"peak_extra_seats" integer NOT NULL,
+	"seat_price_cents" integer NOT NULL,
+	"amount_cents" integer,
+	"billed_at" timestamp,
+	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL
 );
+
+CREATE UNIQUE INDEX "enterprise_seat_true_up_subscription_window_unique" ON "enterprise_seat_true_up" ("subscription_id","window_start");
+
+CREATE INDEX "enterprise_seat_true_up_organization_id_idx" ON "enterprise_seat_true_up" ("organization_id");
+
+CREATE INDEX "enterprise_seat_true_up_unbilled_idx" ON "enterprise_seat_true_up" ("window_end") WHERE billed_at IS NULL;
+
+ALTER TABLE "enterprise_seat_true_up" ADD CONSTRAINT "enterprise_seat_true_up_subscription_id_subscription_id_fkey" FOREIGN KEY ("subscription_id") REFERENCES "subscription"("id") ON DELETE CASCADE;
+
+ALTER TABLE "enterprise_seat_true_up" ADD CONSTRAINT "enterprise_seat_true_up_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
 ```
+
+#### Indexes
+
+- UNIQUE `subscriptionId`, `windowStart`
+- INDEX `organizationId`
+- INDEX `windowEnd`
+
+#### References
+
+- `subscriptionId` → [subscription.id](#table-subscription) (many to one, on delete cascade)
+- `organizationId` → [organization.id](#table-organization) (many to one, on delete cascade)
 
 <details>
 <summary>Queries and their SQL</summary>
 
-**Select**: Every row of rateLimitBucket.
+**Select**: Every row of enterpriseSeatTrueUp.
 
 ```ts
-db.select().from(rateLimitBucket);
+db.select().from(enterpriseSeatTrueUp);
 ```
 
 ```sql
-select "key", "tokens", "last_refill_at", "blocked_until", "capacity_state", "updated_at"
-from "rate_limit_bucket"
+select "id", "subscription_id", "organization_id", "window_start", "window_end", "peak_extra_seats", "seat_price_cents", "amount_cents", "billed_at", "created_at", "updated_at"
+from "enterprise_seat_true_up"
 ```
 
-**Count**: How many rows rateLimitBucket has.
+**Count**: How many rows enterpriseSeatTrueUp has.
 
 ```ts
-db.select({ count: count() }).from(rateLimitBucket);
+db.select({ count: count() }).from(enterpriseSeatTrueUp);
 ```
 
 ```sql
 select count(*)
-from "rate_limit_bucket"
+from "enterprise_seat_true_up"
 ```
 
-**Find many**: The rows of rateLimitBucket, through the relational query API.
+**Find many**: The rows of enterpriseSeatTrueUp, through the relational query API.
 
 ```ts
-db.query.rateLimitBucket.findMany();
+db.query.enterpriseSeatTrueUp.findMany();
 ```
 
 ```sql
-select "d0"."key" as "key", "d0"."tokens" as "tokens", "d0"."last_refill_at" as "lastRefillAt", "d0"."blocked_until" as "blockedUntil", "d0"."capacity_state" as "capacityState", "d0"."updated_at" as "updatedAt"
-from "rate_limit_bucket" as "d0"
+select "d0"."id" as "id", "d0"."subscription_id" as "subscriptionId", "d0"."organization_id" as "organizationId", "d0"."window_start" as "windowStart", "d0"."window_end" as "windowEnd", "d0"."peak_extra_seats" as "peakExtraSeats", "d0"."seat_price_cents" as "seatPriceCents", "d0"."amount_cents" as "amountCents", "d0"."billed_at" as "billedAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+from "enterprise_seat_true_up" as "d0"
 ```
 
-**Find by primary key**: One row of rateLimitBucket, through the relational query API.
+**Find by primary key**: One row of enterpriseSeatTrueUp, through the relational query API.
 
 ```ts
-db.query.rateLimitBucket.findFirst({ where: { key: "key" } });
+db.query.enterpriseSeatTrueUp.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select "d0"."key" as "key", "d0"."tokens" as "tokens", "d0"."last_refill_at" as "lastRefillAt", "d0"."blocked_until" as "blockedUntil", "d0"."capacity_state" as "capacityState", "d0"."updated_at" as "updatedAt"
-from "rate_limit_bucket" as "d0"
-where "d0"."key" = $1
+select "d0"."id" as "id", "d0"."subscription_id" as "subscriptionId", "d0"."organization_id" as "organizationId", "d0"."window_start" as "windowStart", "d0"."window_end" as "windowEnd", "d0"."peak_extra_seats" as "peakExtraSeats", "d0"."seat_price_cents" as "seatPriceCents", "d0"."amount_cents" as "amountCents", "d0"."billed_at" as "billedAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+from "enterprise_seat_true_up" as "d0"
+where "d0"."id" = $1
 limit $2
--- params: ["key",1]
+-- params: ["id",1]
 ```
 
-**Insert**: Adds a row to rateLimitBucket, giving the columns that have no default.
+**Insert**: Adds a row to enterpriseSeatTrueUp, giving the columns that have no default.
 
 ```ts
-db.insert(rateLimitBucket).values({
-  key: "key",
-  tokens: "1.00",
-  lastRefillAt: new Date("2026-01-01T00:00:00.000Z"),
+db.insert(enterpriseSeatTrueUp).values({
+  id: "id",
+  subscriptionId: "subscriptionId",
+  organizationId: "organizationId",
+  windowStart: new Date("2026-01-01T00:00:00.000Z"),
+  windowEnd: new Date("2026-01-01T00:00:00.000Z"),
+  peakExtraSeats: 1,
+  seatPriceCents: 1,
 });
 ```
 
 ```sql
-insert into "rate_limit_bucket" ("key", "tokens", "last_refill_at", "blocked_until", "capacity_state", "updated_at")
-values ($1, $2, $3, default, default, default)
--- params: ["key","1.00","2026-01-01T00:00:00.000Z"]
+insert into "enterprise_seat_true_up" ("id", "subscription_id", "organization_id", "window_start", "window_end", "peak_extra_seats", "seat_price_cents", "amount_cents", "billed_at", "created_at", "updated_at")
+values ($1, $2, $3, $4, $5, $6, $7, default, default, default, default)
+-- params: ["id","subscriptionId","organizationId","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z",1,1]
 ```
 
-**Update**: Changes a row of rateLimitBucket, found by its primary key.
+**Update**: Changes a row of enterpriseSeatTrueUp, found by its primary key.
 
 ```ts
-db.update(rateLimitBucket).set({ tokens: "1.00" }).where(eq(rateLimitBucket.key, "key"));
+db.update(enterpriseSeatTrueUp)
+  .set({ subscriptionId: "subscriptionId" })
+  .where(eq(enterpriseSeatTrueUp.id, "id"));
 ```
 
 ```sql
-update "rate_limit_bucket"
-set "tokens" = $1
-where "rate_limit_bucket"."key" = $2
--- params: ["1.00","key"]
+update "enterprise_seat_true_up"
+set "subscription_id" = $1
+where "enterprise_seat_true_up"."id" = $2
+-- params: ["subscriptionId","id"]
 ```
 
-**Delete**: Deletes a row of rateLimitBucket, found by its primary key.
+**Delete**: Deletes a row of enterpriseSeatTrueUp, found by its primary key.
 
 ```ts
-db.delete(rateLimitBucket).where(eq(rateLimitBucket.key, "key"));
+db.delete(enterpriseSeatTrueUp).where(eq(enterpriseSeatTrueUp.id, "id"));
 ```
 
 ```sql
-delete from "rate_limit_bucket"
-where "rate_limit_bucket"."key" = $1
--- params: ["key"]
+delete from "enterprise_seat_true_up"
+where "enterprise_seat_true_up"."id" = $1
+-- params: ["id"]
+```
+
+</details>
+
+<a id="table-trialCard"></a>
+
+### trialCard
+
+Table `trial_card`. Cards that have started a Pro free trial, keyed by Stripe's card fingerprint, so a card gets one trial across every account. A row outlives its account (`user_id` is nulled), so deleting the account and signing up again cannot reuse the card.
+
+![trialCard and the tables it relates to](tables/trialCard.svg)
+
+| Column                                            | Type        | Constraints                   | Default         | Description |
+| ------------------------------------------------- | ----------- | ----------------------------- | --------------- | ----------- |
+| `fingerprint`                                     | `text`      | PK NOT NULL                   |                 |             |
+| `userId` (`user_id`)                              | `text`      | NULL → [user.id](#table-user) |                 |             |
+| `stripeSubscriptionId` (`stripe_subscription_id`) | `text`      | NOT NULL                      |                 |             |
+| `createdAt` (`created_at`)                        | `timestamp` | NOT NULL                      | `.defaultNow()` |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "trial_card" (
+	"fingerprint" text PRIMARY KEY,
+	"user_id" text,
+	"stripe_subscription_id" text NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL
+);
+
+CREATE INDEX "trial_card_user_id_idx" ON "trial_card" ("user_id");
+
+ALTER TABLE "trial_card" ADD CONSTRAINT "trial_card_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE SET NULL;
+```
+
+#### Indexes
+
+- INDEX `userId`
+
+#### References
+
+- `userId` → [user.id](#table-user) (many to one, on delete set null)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of trialCard.
+
+```ts
+db.select().from(trialCard);
+```
+
+```sql
+select "fingerprint", "user_id", "stripe_subscription_id", "created_at"
+from "trial_card"
+```
+
+**Count**: How many rows trialCard has.
+
+```ts
+db.select({ count: count() }).from(trialCard);
+```
+
+```sql
+select count(*)
+from "trial_card"
+```
+
+**Find many**: The rows of trialCard, through the relational query API.
+
+```ts
+db.query.trialCard.findMany();
+```
+
+```sql
+select "d0"."fingerprint" as "fingerprint", "d0"."user_id" as "userId", "d0"."stripe_subscription_id" as "stripeSubscriptionId", "d0"."created_at" as "createdAt"
+from "trial_card" as "d0"
+```
+
+**Find by primary key**: One row of trialCard, through the relational query API.
+
+```ts
+db.query.trialCard.findFirst({ where: { fingerprint: "fingerprint" } });
+```
+
+```sql
+select "d0"."fingerprint" as "fingerprint", "d0"."user_id" as "userId", "d0"."stripe_subscription_id" as "stripeSubscriptionId", "d0"."created_at" as "createdAt"
+from "trial_card" as "d0"
+where "d0"."fingerprint" = $1
+limit $2
+-- params: ["fingerprint",1]
+```
+
+**Insert**: Adds a row to trialCard, giving the columns that have no default.
+
+```ts
+db.insert(trialCard).values({
+  fingerprint: "fingerprint",
+  stripeSubscriptionId: "stripeSubscriptionId",
+});
+```
+
+```sql
+insert into "trial_card" ("fingerprint", "user_id", "stripe_subscription_id", "created_at")
+values ($1, default, $2, default)
+-- params: ["fingerprint","stripeSubscriptionId"]
+```
+
+**Update**: Changes a row of trialCard, found by its primary key.
+
+```ts
+db.update(trialCard).set({ userId: "userId" }).where(eq(trialCard.fingerprint, "fingerprint"));
+```
+
+```sql
+update "trial_card"
+set "user_id" = $1
+where "trial_card"."fingerprint" = $2
+-- params: ["userId","fingerprint"]
+```
+
+**Delete**: Deletes a row of trialCard, found by its primary key.
+
+```ts
+db.delete(trialCard).where(eq(trialCard.fingerprint, "fingerprint"));
+```
+
+```sql
+delete from "trial_card"
+where "trial_card"."fingerprint" = $1
+-- params: ["fingerprint"]
 ```
 
 </details>
@@ -12806,8 +13015,6 @@ where "chat"."id" = $1
 
 ### organization
 
-contract-pending(after the release that stops declaring it is deployed): drop organization.whitelabel_settings — whitelabeling was removed and no code reads or writes it after this release; earlier releases still select it explicitly, so dropping it now would break them mid-rollout
-
 ![organization and the tables it relates to](tables/organization.svg)
 
 | Column                                              | Type        | Constraints | Default           | Description                                                                                                                                                                                                                                                                                                                                 |
@@ -12822,6 +13029,7 @@ contract-pending(after the release that stops declaring it is deployed): drop or
 | `requireSso` (`require_sso`)                        | `boolean`   | NOT NULL    | `.default(false)` | Whether members must sign in through this organization's identity provider. Checked only when a session is created, so turning it on ends no session that already exists; signing everyone out stays the separate revoke action. Owners keep password sign-in as a break-glass path for a broken identity provider.                         |
 | `dataRetentionSettings` (`data_retention_settings`) | `json`      | NULL        |                   |                                                                                                                                                                                                                                                                                                                                             |
 | `orgUsageLimit` (`org_usage_limit`)                 | `decimal`   | NULL        |                   |                                                                                                                                                                                                                                                                                                                                             |
+| `selfServeUsageLimit` (`self_serve_usage_limit`)    | `decimal`   | NULL        |                   | The usage limit an owner or admin chose on a self-serve Enterprise contract, in dollars. Kept apart from `orgUsageLimit`, which the contract webhook rederives on every reconcile, so the customer's choice survives allowance changes; null when the contract is not self-serve.                                                           |
 | `storageUsedBytes` (`storage_used_bytes`)           | `bigint`    | NOT NULL    | `.default(0)`     | Storage upload/delete hot-path tracker for org-scoped plans. This remains a direct aggregate write for organization file storage changes; personal storage writes update `user_stats.storageUsedBytes`.                                                                                                                                     |
 | `limitNotifications` (`limit_notifications`)        | `jsonb`     | NOT NULL    | `.default({})`    | Highest usage-limit threshold already emailed per category for this org (e.g. `{ seats: 80, storage: 100 }`). Mirrors `user_stats.limitNotifications` for org-scoped (pooled) limits. Re-arms when usage drops below the re-arm band; `credits` instead re-arms with a new billing period or a changed limit (see `claimCreditsThreshold`). |
 | `creditBalance` (`credit_balance`)                  | `decimal`   | NOT NULL    | `.default('0')`   | Organization credit balance tracker. Still debited/credited by billing lifecycle paths and threshold/final overage collection. It is not a per-usage aggregate counter.                                                                                                                                                                     |
@@ -12842,6 +13050,7 @@ CREATE TABLE "organization" (
 	"require_sso" boolean DEFAULT false NOT NULL,
 	"data_retention_settings" json,
 	"org_usage_limit" numeric,
+	"self_serve_usage_limit" numeric,
 	"storage_used_bytes" bigint DEFAULT 0 NOT NULL,
 	"limit_notifications" jsonb DEFAULT '{}' NOT NULL,
 	"credit_balance" numeric DEFAULT '0' NOT NULL,
@@ -12856,6 +13065,7 @@ CREATE TABLE "organization" (
 - `id` → [organizationSecretSource.organizationId](#table-organizationSecretSource) (one to one, on delete cascade)
 - `id` → [simLink.organizationId](#table-simLink) (one to many, on delete cascade)
 - `id` → [organizationBYOKKeys.organizationId](#table-organizationBYOKKeys) (one to many, on delete cascade)
+- `id` → [enterpriseSeatTrueUp.organizationId](#table-enterpriseSeatTrueUp) (one to many, on delete cascade)
 - `id` → [awsMarketplaceLicense.organizationId](#table-awsMarketplaceLicense) (one to many, on delete set null)
 - `id` → [awsMarketplaceUsageTally.organizationId](#table-awsMarketplaceUsageTally) (one to many, on delete cascade)
 - `id` → [awsMarketplaceUsageReport.organizationId](#table-awsMarketplaceUsageReport) (one to many, on delete set null)
@@ -12910,7 +13120,7 @@ db.select().from(organization);
 ```
 
 ```sql
-select "id", "name", "slug", "logo", "metadata", "session_policy_settings", "security_policy_version", "require_sso", "data_retention_settings", "org_usage_limit", "storage_used_bytes", "limit_notifications", "credit_balance", "created_at", "updated_at"
+select "id", "name", "slug", "logo", "metadata", "session_policy_settings", "security_policy_version", "require_sso", "data_retention_settings", "org_usage_limit", "self_serve_usage_limit", "storage_used_bytes", "limit_notifications", "credit_balance", "created_at", "updated_at"
 from "organization"
 ```
 
@@ -12932,7 +13142,7 @@ db.query.organization.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."logo" as "logo", "d0"."metadata" as "metadata", "d0"."session_policy_settings" as "sessionPolicySettings", "d0"."security_policy_version" as "securityPolicyVersion", "d0"."require_sso" as "requireSso", "d0"."data_retention_settings" as "dataRetentionSettings", "d0"."org_usage_limit" as "orgUsageLimit", "d0"."storage_used_bytes" as "storageUsedBytes", "d0"."limit_notifications" as "limitNotifications", "d0"."credit_balance" as "creditBalance", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."logo" as "logo", "d0"."metadata" as "metadata", "d0"."session_policy_settings" as "sessionPolicySettings", "d0"."security_policy_version" as "securityPolicyVersion", "d0"."require_sso" as "requireSso", "d0"."data_retention_settings" as "dataRetentionSettings", "d0"."org_usage_limit" as "orgUsageLimit", "d0"."self_serve_usage_limit" as "selfServeUsageLimit", "d0"."storage_used_bytes" as "storageUsedBytes", "d0"."limit_notifications" as "limitNotifications", "d0"."credit_balance" as "creditBalance", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
 from "organization" as "d0"
 ```
 
@@ -12943,7 +13153,7 @@ db.query.organization.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."logo" as "logo", "d0"."metadata" as "metadata", "d0"."session_policy_settings" as "sessionPolicySettings", "d0"."security_policy_version" as "securityPolicyVersion", "d0"."require_sso" as "requireSso", "d0"."data_retention_settings" as "dataRetentionSettings", "d0"."org_usage_limit" as "orgUsageLimit", "d0"."storage_used_bytes" as "storageUsedBytes", "d0"."limit_notifications" as "limitNotifications", "d0"."credit_balance" as "creditBalance", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."logo" as "logo", "d0"."metadata" as "metadata", "d0"."session_policy_settings" as "sessionPolicySettings", "d0"."security_policy_version" as "securityPolicyVersion", "d0"."require_sso" as "requireSso", "d0"."data_retention_settings" as "dataRetentionSettings", "d0"."org_usage_limit" as "orgUsageLimit", "d0"."self_serve_usage_limit" as "selfServeUsageLimit", "d0"."storage_used_bytes" as "storageUsedBytes", "d0"."limit_notifications" as "limitNotifications", "d0"."credit_balance" as "creditBalance", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
 from "organization" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -12957,8 +13167,8 @@ db.insert(organization).values({ id: "id", name: "name", slug: "slug" });
 ```
 
 ```sql
-insert into "organization" ("id", "name", "slug", "logo", "metadata", "session_policy_settings", "security_policy_version", "require_sso", "data_retention_settings", "org_usage_limit", "storage_used_bytes", "limit_notifications", "credit_balance", "created_at", "updated_at")
-values ($1, $2, $3, default, default, default, default, default, default, default, default, default, default, default, default)
+insert into "organization" ("id", "name", "slug", "logo", "metadata", "session_policy_settings", "security_policy_version", "require_sso", "data_retention_settings", "org_usage_limit", "self_serve_usage_limit", "storage_used_bytes", "limit_notifications", "credit_balance", "created_at", "updated_at")
+values ($1, $2, $3, default, default, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["id","name","slug"]
 ```
 
@@ -28474,7 +28684,7 @@ CREATE TABLE "organization_search_mcp_invocation" (
 	"outcome" text NOT NULL,
 	"duration_ms" integer NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "organization_search_mcp_invocation_tool_check" CHECK ("tool_name" IN ('search', 'read_document', 'chat')),
+	CONSTRAINT "organization_search_mcp_invocation_tool_check" CHECK ("tool_name" IN ('search', 'read_document', 'chat', 'search_people')),
 	CONSTRAINT "organization_search_mcp_invocation_outcome_check" CHECK ("outcome" IN ('success', 'error', 'cancelled', 'rate_limited')),
 	CONSTRAINT "organization_search_mcp_invocation_duration_check" CHECK ("duration_ms" >= 0),
 	CONSTRAINT "organization_search_mcp_invocation_client_name_check" CHECK (length("client_name") <= 256),
@@ -33776,18 +33986,18 @@ Table `user_table_rows`. User-defined table rows Stores actual row data as JSONB
 
 ![userTableRows and the tables it relates to](tables/userTableRows.svg)
 
-| Column                                                  | Type        | Constraints                                                       | Default         | Description                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------------------------------------- | ----------- | ----------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                                    | `text`      | PK NOT NULL                                                       |                 |                                                                                                                                                                                                                                                                                                                                                                                          |
-| `tableId` (`table_id`)                                  | `text`      | NOT NULL → [userTableDefinitions.id](#table-userTableDefinitions) |                 | The foreign key is `DEFERRABLE INITIALLY DEFERRED` (the `table_rows_version_at_commit` migration), so a row updated twice in one transaction does not key-share the definition row mid-transaction. drizzle can't express deferrability, so it lives only in the migration.                                                                                                              |
-| `workspaceId` (`workspace_id`)                          | `text`      | NOT NULL → [workspace.id](#table-workspace)                       |                 |                                                                                                                                                                                                                                                                                                                                                                                          |
-| `data`                                                  | `jsonb`     | NOT NULL                                                          |                 |                                                                                                                                                                                                                                                                                                                                                                                          |
-| `position`                                              | `integer`   | NOT NULL                                                          | `.default(0)`   |                                                                                                                                                                                                                                                                                                                                                                                          |
-| `orderKey` (`order_key`)                                | `text`      | NULL                                                              |                 | Fractional order key (base-62 string) — the authoritative row order. Nullable during the backfill window. Ordered with `id` as a deterministic tiebreaker. Stored with `COLLATE "C"` (migration 0228) so Postgres compares it bytewise, matching the fractional-indexing library's ASCII ordering. drizzle can't express column collation, so the collation lives only in the migration. |
-| `secretProvenanceVersion` (`secret_provenance_version`) | `integer`   | NULL                                                              |                 |                                                                                                                                                                                                                                                                                                                                                                                          |
-| `createdAt` (`created_at`)                              | `timestamp` | NOT NULL                                                          | `.defaultNow()` |                                                                                                                                                                                                                                                                                                                                                                                          |
-| `updatedAt` (`updated_at`)                              | `timestamp` | NOT NULL                                                          | `.defaultNow()` |                                                                                                                                                                                                                                                                                                                                                                                          |
-| `createdBy` (`created_by`)                              | `text`      | NULL → [user.id](#table-user)                                     |                 |                                                                                                                                                                                                                                                                                                                                                                                          |
+| Column                                                  | Type        | Constraints                                                       | Default         | Description                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------- | ----------- | ----------------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                    | `text`      | PK NOT NULL                                                       |                 |                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `tableId` (`table_id`)                                  | `text`      | NOT NULL → [userTableDefinitions.id](#table-userTableDefinitions) |                 | The foreign key is `DEFERRABLE INITIALLY DEFERRED` (the `table_rows_version_at_commit` migration), so a row updated twice in one transaction does not key-share the definition row mid-transaction. drizzle can't express deferrability, so it lives only in the migration.                                                                                                                                             |
+| `workspaceId` (`workspace_id`)                          | `text`      | NOT NULL → [workspace.id](#table-workspace)                       |                 |                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `data`                                                  | `jsonb`     | NOT NULL                                                          |                 |                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `position`                                              | `integer`   | NOT NULL                                                          | `.default(0)`   |                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `orderKey` (`order_key`)                                | `text`      | NULL                                                              |                 | Fractional order key (base-62 string) — the authoritative row order. Nullable during the backfill window. Ordered with `id` as a deterministic tiebreaker. Stored with `COLLATE "C"` (migration 0228) so Postgres compares it bytewise, matching the fractional-indexing library's ASCII ordering. drizzle can't express column collation, so push-managed databases get it from `scripts/apply-dev-table-triggers.ts`. |
+| `secretProvenanceVersion` (`secret_provenance_version`) | `integer`   | NULL                                                              |                 |                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `createdAt` (`created_at`)                              | `timestamp` | NOT NULL                                                          | `.defaultNow()` |                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `updatedAt` (`updated_at`)                              | `timestamp` | NOT NULL                                                          | `.defaultNow()` |                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `createdBy` (`created_by`)                              | `text`      | NULL → [user.id](#table-user)                                     |                 |                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 #### Definition
 

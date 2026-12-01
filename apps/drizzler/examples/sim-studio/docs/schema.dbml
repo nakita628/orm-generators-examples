@@ -819,20 +819,44 @@ Table subscription {
   stripe_schedule_id text
   metadata json
   last_closed_period_start timestamp [note: 'Durable cycle-close marker: the `periodStart` of the most recent period whose close (final overage collection, `billedOverageThisPeriod` reset, last-period bookkeeping) has been committed. The daily cycle-close sweep closes the previous period whenever this lags the row\'s `periodStart`, then advances it. Null = never initialized; the first sweep initializes it to the current `periodStart` without billing so historical periods are never retroactively closed. A deleted subscription\'s terminal settlement advances it to `periodEnd`: every period ending at or before the marker is settled, and a later charge into one is refused.']
+  allowance_period_start timestamp [note: 'Seat-months of usage an annual Team plan\'s current period includes. A seat added partway through the year includes only the months left, matching Stripe\'s prorated charge, so a late seat cannot buy a full year of credits. Valid only while `allowancePeriodStart` equals `periodStart`; otherwise the period includes `seats × 12`. The hourly billing reconcile keeps it in step with `seats` (`allowanceSeats` is the count it last accounted for).']
+  allowance_seats integer
+  allowance_seat_months decimal
   indexes {
     (reference_id, status) [name: 'subscription_reference_status_idx']
     (id) [name: 'subscription_cycle_close_lagging_idx']
   }
 }
 
-Table rate_limit_bucket {
-  key text [pk, not null]
-  tokens decimal [not null]
-  last_refill_at timestamp [not null]
-  blocked_until timestamp
-  capacity_state jsonb [note: 'Bounded adaptive provider budgets and expiring request leases; ordinary buckets leave it null.']
+Table enterprise_seat_true_up {
+  id text [pk, not null]
+  subscription_id text [not null]
+  organization_id text [not null]
+  window_start timestamp [not null]
+  window_end timestamp [not null]
+  peak_extra_seats integer [not null]
+  seat_price_cents integer [not null, note: 'The contract\'s rate per seat per month when the window opened.']
+  amount_cents integer [note: 'What the closed window was invoiced; null while it is open.']
+  billed_at timestamp
+  created_at timestamp [not null]
   updated_at timestamp [not null]
-  Note: 'contract-pending(after the release that stops using it is deployed): drop rate_limit_bucket — Redis is required and the Postgres token bucket and provider-capacity store were removed, so no deployed release reads or writes it.'
+  indexes {
+    (subscription_id, window_start) [unique, name: 'enterprise_seat_true_up_subscription_window_unique']
+    (organization_id) [name: 'enterprise_seat_true_up_organization_id_idx']
+    (window_end) [name: 'enterprise_seat_true_up_unbilled_idx']
+  }
+  Note: 'One seat true-up window of a self-serve Enterprise contract: a quarter of an annual term, or a monthly term. The seat sweep raises `peakExtraSeats` to the most members past the contract it sees while the window is open, priced at the rate in force when the window opened, then bills them once the window closes and stamps `billedAt`, so each window is invoiced at most once.'
+}
+
+Table trial_card {
+  fingerprint text [pk, not null]
+  user_id text
+  stripe_subscription_id text [not null]
+  created_at timestamp [not null]
+  indexes {
+    (user_id) [name: 'trial_card_user_id_idx']
+  }
+  Note: 'Cards that have started a Pro free trial, keyed by Stripe\'s card fingerprint, so a card gets one trial across every account. A row outlives its account (`user_id` is nulled), so deleting the account and signing up again cannot reuse the card.'
 }
 
 Table chat {
@@ -872,12 +896,12 @@ Table organization {
   require_sso boolean [not null, note: 'Whether members must sign in through this organization\'s identity provider. Checked only when a session is created, so turning it on ends no session that already exists; signing everyone out stays the separate revoke action. Owners keep password sign-in as a break-glass path for a broken identity provider.']
   data_retention_settings json
   org_usage_limit decimal
+  self_serve_usage_limit decimal [note: 'The usage limit an owner or admin chose on a self-serve Enterprise contract, in dollars. Kept apart from `orgUsageLimit`, which the contract webhook rederives on every reconcile, so the customer\'s choice survives allowance changes; null when the contract is not self-serve.']
   storage_used_bytes bigint [not null, note: 'Storage upload/delete hot-path tracker for org-scoped plans. This remains a direct aggregate write for organization file storage changes; personal storage writes update `user_stats.storageUsedBytes`.']
   limit_notifications jsonb [not null, note: 'Highest usage-limit threshold already emailed per category for this org (e.g. `{ seats: 80, storage: 100 }`). Mirrors `user_stats.limitNotifications` for org-scoped (pooled) limits. Re-arms when usage drops below the re-arm band; `credits` instead re-arms with a new billing period or a changed limit (see `claimCreditsThreshold`).']
   credit_balance decimal [not null, note: 'Organization credit balance tracker. Still debited/credited by billing lifecycle paths and threshold/final overage collection. It is not a per-usage aggregate counter.']
   created_at timestamp [not null]
   updated_at timestamp [not null]
-  Note: 'contract-pending(after the release that stops declaring it is deployed): drop organization.whitelabel_settings — whitelabeling was removed and no code reads or writes it after this release; earlier releases still select it explicitly, so dropping it now would break them mid-rollout'
 }
 
 Table aws_marketplace_license {
@@ -3543,7 +3567,7 @@ Table user_table_rows {
   workspace_id text [not null]
   data jsonb [not null]
   position integer [not null]
-  order_key text [note: 'Fractional order key (base-62 string) — the authoritative row order. Nullable during the backfill window. Ordered with `id` as a deterministic tiebreaker. Stored with `COLLATE "C"` (migration 0228) so Postgres compares it bytewise, matching the fractional-indexing library\'s ASCII ordering. drizzle can\'t express column collation, so the collation lives only in the migration.']
+  order_key text [note: 'Fractional order key (base-62 string) — the authoritative row order. Nullable during the backfill window. Ordered with `id` as a deterministic tiebreaker. Stored with `COLLATE "C"` (migration 0228) so Postgres compares it bytewise, matching the fractional-indexing library\'s ASCII ordering. drizzle can\'t express column collation, so push-managed databases get it from `scripts/apply-dev-table-triggers.ts`.']
   secret_provenance_version integer
   created_at timestamp [not null]
   updated_at timestamp [not null]
@@ -4114,6 +4138,12 @@ Ref skill_member_skill_id_skill_id_fk: skill_member.skill_id > skill.id [delete:
 Ref skill_member_user_id_user_id_fk: skill_member.user_id > user.id [delete: cascade]
 
 Ref skill_member_invited_by_user_id_fk: skill_member.invited_by > user.id [delete: set null]
+
+Ref enterprise_seat_true_up_subscription_id_subscription_id_fk: enterprise_seat_true_up.subscription_id > subscription.id [delete: cascade]
+
+Ref enterprise_seat_true_up_organization_id_organization_id_fk: enterprise_seat_true_up.organization_id > organization.id [delete: cascade]
+
+Ref trial_card_user_id_user_id_fk: trial_card.user_id > user.id [delete: set null]
 
 Ref chat_workflow_id_workflow_id_fk: chat.workflow_id > workflow.id [delete: cascade]
 

@@ -522,7 +522,7 @@ CREATE INDEX `importSessions_status_idx` ON `importSessions` (`status`);
 
 CREATE INDEX `importSessions_status_completedAt_idx` ON `importSessions` (`status`,`completedAt`);
 
-CREATE INDEX `importStaging_session_status_idx` ON `importStagingBookmarks` (`importSessionId`,`status`);
+CREATE INDEX `importStaging_session_status_createdAt_idx` ON `importStagingBookmarks` (`importSessionId`,`status`,`createdAt`);
 
 CREATE INDEX `importStaging_completedAt_idx` ON `importStagingBookmarks` (`completedAt`);
 
@@ -5283,7 +5283,7 @@ CREATE TABLE `importStagingBookmarks` (
 	CONSTRAINT `fk_importStagingBookmarks_resultBookmarkId_bookmarks_id_fk` FOREIGN KEY (`resultBookmarkId`) REFERENCES `bookmarks`(`id`) ON DELETE SET NULL
 );
 
-CREATE INDEX `importStaging_session_status_idx` ON `importStagingBookmarks` (`importSessionId`,`status`);
+CREATE INDEX `importStaging_session_status_createdAt_idx` ON `importStagingBookmarks` (`importSessionId`,`status`,`createdAt`);
 
 CREATE INDEX `importStaging_completedAt_idx` ON `importStagingBookmarks` (`completedAt`);
 
@@ -5296,7 +5296,7 @@ CREATE INDEX `importStaging_status_processingStartedAt_idx` ON `importStagingBoo
 
 #### Indexes
 
-- INDEX `importSessionId`, `status`
+- INDEX `importSessionId`, `status`, `createdAt`
 - INDEX `completedAt`
 - INDEX `resultBookmarkId`
 - INDEX `status`
