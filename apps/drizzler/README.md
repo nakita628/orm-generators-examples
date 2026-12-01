@@ -34,7 +34,7 @@ Each app holds one upstream schema with as few changes as possible, plus the doc
 | [papra](examples/papra) | papra-hq/papra | SQLite | — |
 | [onlook](examples/onlook) | onlook-dev/onlook | PostgreSQL | — |
 | [cap](examples/cap) | CapSoftware/Cap | MySQL | — |
-| [pages-cms](examples/pages-cms) | pages-cms/pages-cms | PostgreSQL | — |
+| [pages-cms](examples/pages-cms) | pages-cms/pages-cms | SQLite | — |
 | [turborepo-elysia](examples/turborepo-elysia) | vercel/turborepo (with-nextjs-elysia) | PostgreSQL | — |
 | [sigle](examples/sigle) | sigle/sigle | SQLite | — |
 | [create-t3-turbo](examples/create-t3-turbo) | t3-oss/create-t3-turbo | PostgreSQL | — |

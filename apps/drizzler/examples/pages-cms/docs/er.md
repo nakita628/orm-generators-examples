@@ -4,22 +4,30 @@ erDiagram
     user ||--o{ account : "(id) - (user_id)"
     user |o--o{ collaborator : "(id) - (user_id)"
     user |o--o{ collaborator : "(id) - (invited_by)"
+    repository ||--o{ config : "(id) - (repository_id)"
+    repository ||--o{ repository_address : "(id) - (repository_id)"
+    repository ||--o{ cache_file : "(id) - (repository_id)"
+    repository ||--o{ cache_file_meta : "(id) - (repository_id)"
+    repository ||--o{ activity : "(id) - (repository_id)"
+    repository ||--o{ action_run : "(id) - (repository_id)"
     user {
         text id PK
         text name
         text image
         text github_username
+        integer onboarding_completed_at
+        text preferences
         text email
-        boolean email_verified
-        timestamp created_at
-        timestamp updated_at
+        integer email_verified
+        integer created_at
+        integer updated_at
     }
     session {
         text id PK
-        timestamp expires_at
+        integer expires_at
         text token
-        timestamp created_at
-        timestamp updated_at
+        integer created_at
+        integer updated_at
         text ip_address
         text user_agent
         text user_id FK
@@ -32,63 +40,85 @@ erDiagram
         text access_token
         text refresh_token
         text id_token
-        timestamp access_token_expires_at
-        timestamp refresh_token_expires_at
+        integer access_token_expires_at
+        integer refresh_token_expires_at
         text scope
         text password
-        timestamp created_at
-        timestamp updated_at
+        integer created_at
+        integer updated_at
     }
     verification {
         text id PK
         text identifier
         text value
-        timestamp expires_at
-        timestamp created_at
-        timestamp updated_at
+        integer expires_at
+        integer created_at
+        integer updated_at
     }
     github_installation_token {
-        serial id PK
+        integer id PK
         text ciphertext
         text iv
         integer installation_id
-        timestamp expires_at
+        integer expires_at
     }
     collaborator {
-        serial id PK
+        integer id PK
         text type
         integer installation_id
         integer owner_id
         integer repo_id
         text owner
         text repo
-        text branch
         text email
+        text name
         text user_id FK
         text invited_by FK
+        integer pending
+        integer created_at
     }
     collaborator_invite {
-        serial id PK
+        integer id PK
+        integer repo_id
         text token
         text email
         text owner
         text repo
-        timestamp expires_at
-        timestamp created_at
-        timestamp updated_at
+        integer expires_at
+        integer created_at
+        integer updated_at
     }
     config {
-        serial id PK
+        integer id PK
+        integer repository_id FK
+        text source
         text owner
         text repo
         text branch
         text sha
         text version
         text object
-        timestamp last_checked_at
+        integer last_checked_at
+    }
+    repository {
+        integer id PK
+        text source
+        text external_id
+        text owner_id
+        text owner
+        text repo
+        integer last_opened_at
+    }
+    repository_address {
+        text source
+        text owner
+        text repo
+        integer repository_id FK
     }
     cache_file {
-        serial id PK
+        integer id PK
+        integer repository_id FK
+        text source
         text context
         text owner
         text repo
@@ -100,34 +130,51 @@ erDiagram
         text content
         text sha
         integer size
-        text download_url
-        text commit_sha
-        timestamp commit_timestamp
-        timestamp updated_at
+        text commit_sha "Known file-change commit; directory snapshot revisions live in cache_file_meta."
+        integer commit_timestamp
+        integer updated_at
     }
     cache_file_meta {
-        serial id PK
+        integer id PK
+        integer repository_id FK
+        text source
         text owner
         text repo
         text branch
         text path
         text context
         text commit_sha
-        timestamp commit_timestamp
+        integer commit_timestamp
+        integer refreshed_at
         text status
         text error
-        timestamp updated_at
-        timestamp last_checked_at
+        text publication_token
+        integer updated_at
+        integer last_checked_at
     }
-    cache_permission {
-        serial id PK
-        integer github_id
+    activity {
+        text id PK
+        integer repository_id FK
+        text source
         text owner
         text repo
-        timestamp last_updated
+        text branch "Empty branch is repository-wide activity, retained once rather than copied to every branch."
+        text kind
+        text area
+        text resource
+        text path
+        text previous_path
+        text actor
+        text actor_image
+        text actor_id
+        text title
+        text commit_sha
+        text origin
+        integer occurred_at
     }
     action_run {
-        serial id PK
+        integer id PK
+        integer repository_id FK
         text owner
         text repo
         text ref
@@ -138,15 +185,37 @@ erDiagram
         text context_name
         text context_path
         text workflow
-        bigint workflow_run_id
+        integer workflow_run_id
         text status
         text conclusion
         text html_url
-        jsonb triggered_by
-        jsonb failure
-        jsonb payload
-        timestamp created_at
-        timestamp updated_at
-        timestamp completed_at
+        text triggered_by
+        text failure
+        text payload
+        integer created_at
+        integer checked_at
+        integer updated_at
+        integer completed_at
+    }
+    rate_limit {
+        text id PK
+        text key
+        integer count
+        integer last_request
+    }
+    deployment_settings {
+        integer id PK
+        text default_language
+    }
+    sign_in_allowlist {
+        text id PK
+        text type
+        text value
+        integer created_at
+    }
+    auth_email_rate {
+        text key PK
+        integer count
+        integer started_at
     }
 ```

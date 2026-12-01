@@ -59,6 +59,31 @@ Table apiKey {
   metadata text
 }
 
+Table board_label {
+  id bigserial [pk, increment, not null]
+  publicId varchar [not null, unique]
+  name varchar [not null]
+  colourCode varchar
+  workspaceId bigint [not null]
+  createdBy uuid
+  createdAt timestamp [not null]
+  updatedAt timestamp
+  deletedAt timestamp
+  deletedBy uuid
+  indexes {
+    (workspaceId) [name: 'board_label_workspace_idx']
+  }
+}
+
+Table _board_board_labels {
+  boardId bigint [not null]
+  boardLabelId bigint [not null]
+  indexes {
+    (boardId, boardLabelId) [pk]
+    (boardLabelId) [name: 'board_board_labels_label_idx']
+  }
+}
+
 Table board {
   id bigserial [pk, increment, not null]
   publicId varchar [not null, unique]
@@ -114,6 +139,7 @@ Table card {
   title text [not null]
   description text
   index integer [not null]
+  position "text COLLATE \"C\""
   cardNumber integer
   createdBy uuid
   createdAt timestamp [not null]
@@ -127,6 +153,7 @@ Table card {
   dueDate timestamp
   indexes {
     (listId, cardNumber) [name: 'card_list_number_idx']
+    (listId, position) [name: 'card_list_position_idx']
     (archivedAt) [name: 'card_archived_at_idx']
   }
 }
@@ -213,6 +240,7 @@ Table card_checklist {
   publicId varchar [not null, unique]
   name varchar [not null]
   index integer [not null]
+  position "text COLLATE \"C\""
   cardId bigint [not null]
   createdBy uuid
   createdAt timestamp [not null]
@@ -221,6 +249,7 @@ Table card_checklist {
   deletedBy uuid
   indexes {
     (cardId, index) [name: 'card_checklist_card_index_idx']
+    (cardId, position) [name: 'card_checklist_card_position_idx']
   }
 }
 
@@ -230,6 +259,7 @@ Table card_checklist_item {
   title varchar [not null]
   completed boolean [not null]
   index integer [not null]
+  position "text COLLATE \"C\""
   checklistId bigint [not null]
   createdBy uuid
   createdAt timestamp [not null]
@@ -238,6 +268,7 @@ Table card_checklist_item {
   deletedBy uuid
   indexes {
     (checklistId, index) [name: 'card_checklist_item_checklist_index_idx']
+    (checklistId, position) [name: 'card_checklist_item_checklist_position_idx']
   }
 }
 
@@ -292,6 +323,7 @@ Table list {
   publicId varchar [not null, unique]
   name varchar [not null]
   index integer [not null]
+  position "text COLLATE \"C\""
   createdBy uuid
   createdAt timestamp [not null]
   updatedAt timestamp
@@ -299,6 +331,9 @@ Table list {
   deletedBy uuid
   boardId bigint [not null]
   importId bigint
+  indexes {
+    (boardId, position) [name: 'list_board_position_idx']
+  }
 }
 
 Table notification {
@@ -486,6 +521,16 @@ Ref session_userId_user_id_fk: session.userId > user.id [delete: cascade]
 Ref account_userId_user_id_fk: account.userId > user.id [delete: cascade]
 
 Ref apiKey_userId_user_id_fk: apiKey.userId > user.id [delete: cascade]
+
+Ref board_label_workspaceId_workspace_id_fk: board_label.workspaceId > workspace.id [delete: cascade]
+
+Ref board_label_createdBy_user_id_fk: board_label.createdBy > user.id [delete: set null]
+
+Ref board_label_deletedBy_user_id_fk: board_label.deletedBy > user.id [delete: set null]
+
+Ref _board_board_labels_boardId_board_id_fk: _board_board_labels.boardId > board.id [delete: cascade]
+
+Ref _board_board_labels_boardLabelId_board_label_id_fk: _board_board_labels.boardLabelId > board_label.id [delete: cascade]
 
 Ref board_createdBy_user_id_fk: board.createdBy > user.id [delete: set null]
 

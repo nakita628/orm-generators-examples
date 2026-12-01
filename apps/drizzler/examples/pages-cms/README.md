@@ -2,13 +2,14 @@
 
 The schema of Pages CMS, an open-source CMS for static sites on GitHub: Better Auth users, sessions, accounts and verifications, GitHub installation tokens, collaborators and invites, repository configs, the file and permission caches, and action runs.
 
-- Source: [pages-cms/pages-cms `db/schema.ts`](https://github.com/pages-cms/pages-cms/blob/6f4e860a35d934406580287e7042e5e111e207a1/db/schema.ts) (MIT)
-- Dialect: PostgreSQL
-- Covers: tables declared as unexported `const`s and exported together at the end (`export { userTable, ... }`), `serial` and `bigint` keys, many composite indexes and `uniqueIndex`, and the legacy object-style extra config
+- Source: [pages-cms/pages-cms `src/server/db/schema.ts`](https://github.com/pages-cms/pages-cms/blob/e23a34b0c0cde801a1b36b0dbca1c9f530943420/src/server/db/schema.ts) (MIT)
+- Dialect: SQLite
+- Covers: 18 tables declared as unexported `const`s and exported together at the end (`export { userTable, ... }`), integer keys with `autoIncrement`, `timestamp_ms` and `json` columns, composite indexes and `uniqueIndex`, and both the legacy object-style extra config and the array form
 
 ## Changes from upstream
 
-- `schema.ts` is copied as it is.
+- `schema.ts` is copied as it is, from `src/server/db/schema.ts` (it moved out of `db/schema.ts`, and the dialect is SQLite).
+- `#/shared/account-preferences` resolves through tsconfig `paths` to a stand-in that holds `AccountPreferences`.
 - `drizzle.config.ts` drops `strict` and `verbose`, which drizzle-kit 1.0 no longer accepts, and the env loading and database URL.
 
 ## Generate

@@ -650,6 +650,7 @@ CREATE TABLE `page_component` (
 	`order` integer DEFAULT 0,
 	`group_id` integer,
 	`group_order` integer DEFAULT 0,
+	`public` integer DEFAULT false NOT NULL,
 	`created_at` integer DEFAULT (strftime('%s', 'now')),
 	`updated_at` integer DEFAULT (strftime('%s', 'now')),
 	CONSTRAINT `fk_page_component_workspace_id_workspace_id_fk` FOREIGN KEY (`workspace_id`) REFERENCES `workspace`(`id`) ON DELETE CASCADE,
@@ -657,7 +658,8 @@ CREATE TABLE `page_component` (
 	CONSTRAINT `fk_page_component_monitor_id_monitor_id_fk` FOREIGN KEY (`monitor_id`) REFERENCES `monitor`(`id`) ON DELETE CASCADE,
 	CONSTRAINT `fk_page_component_group_id_page_component_groups_id_fk` FOREIGN KEY (`group_id`) REFERENCES `page_component_groups`(`id`) ON DELETE SET NULL,
 	CONSTRAINT `page_component_page_id_monitor_id_unique` UNIQUE(`page_id`,`monitor_id`),
-	CONSTRAINT "page_component_type_check" CHECK("type" = 'monitor' AND "monitor_id" IS NOT NULL OR "type" = 'static' AND "monitor_id" IS NULL)
+	CONSTRAINT "page_component_type_check" CHECK("type" = 'monitor' AND "monitor_id" IS NOT NULL OR "type" = 'static' AND "monitor_id" IS NULL),
+	CONSTRAINT "page_component_public_check" CHECK("public" = 0 OR "type" = 'monitor')
 );
 
 CREATE TABLE `page_component_groups` (
@@ -699,6 +701,23 @@ CREATE TABLE `page_subscriber_to_page_component` (
 	CONSTRAINT `page_subscriber_to_page_component_pk` PRIMARY KEY(`page_subscriber_id`, `page_component_id`),
 	CONSTRAINT `fk_page_subscriber_to_page_component_page_subscriber_id_page_subscriber_id_fk` FOREIGN KEY (`page_subscriber_id`) REFERENCES `page_subscriber`(`id`) ON DELETE CASCADE,
 	CONSTRAINT `fk_page_subscriber_to_page_component_page_component_id_page_component_id_fk` FOREIGN KEY (`page_component_id`) REFERENCES `page_component`(`id`) ON DELETE CASCADE
+);
+
+CREATE TABLE `playbook` (
+	`id` integer PRIMARY KEY AUTOINCREMENT,
+	`workspace_id` integer NOT NULL,
+	`slug` text NOT NULL,
+	`title` text NOT NULL,
+	`description` text NOT NULL,
+	`content` text NOT NULL,
+	`variables` text,
+	`created_by` integer,
+	`updated_by` integer,
+	`created_at` integer DEFAULT (strftime('%s', 'now')) NOT NULL,
+	`updated_at` integer DEFAULT (strftime('%s', 'now')) NOT NULL,
+	CONSTRAINT `fk_playbook_workspace_id_workspace_id_fk` FOREIGN KEY (`workspace_id`) REFERENCES `workspace`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_playbook_created_by_user_id_fk` FOREIGN KEY (`created_by`) REFERENCES `user`(`id`) ON DELETE SET NULL,
+	CONSTRAINT `fk_playbook_updated_by_user_id_fk` FOREIGN KEY (`updated_by`) REFERENCES `user`(`id`) ON DELETE SET NULL
 );
 
 CREATE TABLE `private_location` (
@@ -1045,6 +1064,8 @@ CREATE UNIQUE INDEX `idx_page_subscriber_webhook_page_active` ON `page_subscribe
 
 CREATE UNIQUE INDEX `idx_page_subscriber_slack_channel_page_active` ON `page_subscriber` (`slack_channel_id`,`page_id`) WHERE "page_subscriber"."unsubscribed_at" IS NULL AND "page_subscriber"."channel_type" = 'slack';
 
+CREATE UNIQUE INDEX `playbook_workspace_id_slug_idx` ON `playbook` (`workspace_id`,`slug`);
+
 CREATE INDEX `private_location_workspace_id_idx` ON `private_location` (`workspace_id`);
 
 CREATE INDEX `private_location_monitor_status_pl_id_idx` ON `private_location_monitor_status` (`private_location_id`);
@@ -1142,6 +1163,7 @@ CREATE INDEX `workspace_sso_domain_workspace_id_idx` ON `workspace_sso_domain` (
 | [monitorHeartbeatState](#table-monitorHeartbeatState)                           | `monitor_heartbeat_state`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | [monitorMaintenanceWindow](#table-monitorMaintenanceWindow)                     | `monitor_maintenance_window`             | [from, to) in which the window's monitors pause, or keep checking without status changes or alerts.                                                                                                                                                                                                                                                                                                                                                                                        |
 | [monitorMaintenanceWindowToMonitor](#table-monitorMaintenanceWindowToMonitor)   | `monitor_maintenance_window_to_monitor`  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [playbook](#table-playbook)                                                     | `playbook`                               | Autoincrement: audit rows are the history of a deleted playbook, so its id must never be reused.                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## Tables
 
@@ -1360,6 +1382,7 @@ CREATE TABLE `workspace` (
 - `id` → [incident.workspaceId](#table-incident) (one to many)
 - `id` → [slackUser.workspaceId](#table-slackUser) (one to many, on delete cascade)
 - `id` → [monitorMaintenanceWindow.workspaceId](#table-monitorMaintenanceWindow) (one to many, on delete cascade)
+- `id` → [playbook.workspaceId](#table-playbook) (one to many, on delete cascade)
 - `id` → [invitation.workspaceId](#table-invitation) (one to many, defineRelations)
 
 <details>
@@ -1655,6 +1678,8 @@ CREATE INDEX `user_email_idx` ON `user` (`email`);
 - `id` → [slackUser.userId](#table-slackUser) (one to many)
 - `id` → [monitorMaintenanceWindow.createdBy](#table-monitorMaintenanceWindow) (one to many, on delete set null)
 - `id` → [monitorMaintenanceWindow.updatedBy](#table-monitorMaintenanceWindow) (one to many, on delete set null)
+- `id` → [playbook.createdBy](#table-playbook) (one to many, on delete set null)
+- `id` → [playbook.updatedBy](#table-playbook) (one to many, on delete set null)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -6511,6 +6536,7 @@ Table `page_component`.
 | `order`                        | `integer` | NULL                                                      | `.default(0)`                              |             |
 | `groupId` (`group_id`)         | `integer` | NULL → [pageComponentGroup.id](#table-pageComponentGroup) |                                            |             |
 | `groupOrder` (`group_order`)   | `integer` | NULL                                                      | `.default(0)`                              |             |
+| `public`                       | `integer` | NOT NULL                                                  | `.default(false)`                          |             |
 | `createdAt` (`created_at`)     | `integer` | NULL                                                      | ``.default(sql`(strftime('%s', 'now'))`)`` |             |
 | `updatedAt` (`updated_at`)     | `integer` | NULL                                                      | ``.default(sql`(strftime('%s', 'now'))`)`` |             |
 
@@ -6528,6 +6554,7 @@ CREATE TABLE `page_component` (
 	`order` integer DEFAULT 0,
 	`group_id` integer,
 	`group_order` integer DEFAULT 0,
+	`public` integer DEFAULT false NOT NULL,
 	`created_at` integer DEFAULT (strftime('%s', 'now')),
 	`updated_at` integer DEFAULT (strftime('%s', 'now')),
 	CONSTRAINT `fk_page_component_workspace_id_workspace_id_fk` FOREIGN KEY (`workspace_id`) REFERENCES `workspace`(`id`) ON DELETE CASCADE,
@@ -6535,7 +6562,8 @@ CREATE TABLE `page_component` (
 	CONSTRAINT `fk_page_component_monitor_id_monitor_id_fk` FOREIGN KEY (`monitor_id`) REFERENCES `monitor`(`id`) ON DELETE CASCADE,
 	CONSTRAINT `fk_page_component_group_id_page_component_groups_id_fk` FOREIGN KEY (`group_id`) REFERENCES `page_component_groups`(`id`) ON DELETE SET NULL,
 	CONSTRAINT `page_component_page_id_monitor_id_unique` UNIQUE(`page_id`,`monitor_id`),
-	CONSTRAINT "page_component_type_check" CHECK("type" = 'monitor' AND "monitor_id" IS NOT NULL OR "type" = 'static' AND "monitor_id" IS NULL)
+	CONSTRAINT "page_component_type_check" CHECK("type" = 'monitor' AND "monitor_id" IS NOT NULL OR "type" = 'static' AND "monitor_id" IS NULL),
+	CONSTRAINT "page_component_public_check" CHECK("public" = 0 OR "type" = 'monitor')
 );
 
 CREATE INDEX `page_component_workspace_id_idx` ON `page_component` (`workspace_id`);
@@ -6570,7 +6598,7 @@ db.select().from(pageComponent);
 ```
 
 ```sql
-select "id", "workspace_id", "page_id", "type", "monitor_id", "name", "description", "order", "group_id", "group_order", "created_at", "updated_at"
+select "id", "workspace_id", "page_id", "type", "monitor_id", "name", "description", "order", "group_id", "group_order", "public", "created_at", "updated_at"
 from "page_component"
 ```
 
@@ -6592,7 +6620,7 @@ db.query.pageComponent.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."workspace_id" as "workspaceId", "d0"."page_id" as "pageId", "d0"."type" as "type", "d0"."monitor_id" as "monitorId", "d0"."name" as "name", "d0"."description" as "description", "d0"."order" as "order", "d0"."group_id" as "groupId", "d0"."group_order" as "groupOrder", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+select "d0"."id" as "id", "d0"."workspace_id" as "workspaceId", "d0"."page_id" as "pageId", "d0"."type" as "type", "d0"."monitor_id" as "monitorId", "d0"."name" as "name", "d0"."description" as "description", "d0"."order" as "order", "d0"."group_id" as "groupId", "d0"."group_order" as "groupOrder", "d0"."public" as "public", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
 from "page_component" as "d0"
 ```
 
@@ -6603,7 +6631,7 @@ db.query.pageComponent.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."workspace_id" as "workspaceId", "d0"."page_id" as "pageId", "d0"."type" as "type", "d0"."monitor_id" as "monitorId", "d0"."name" as "name", "d0"."description" as "description", "d0"."order" as "order", "d0"."group_id" as "groupId", "d0"."group_order" as "groupOrder", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+select "d0"."id" as "id", "d0"."workspace_id" as "workspaceId", "d0"."page_id" as "pageId", "d0"."type" as "type", "d0"."monitor_id" as "monitorId", "d0"."name" as "name", "d0"."description" as "description", "d0"."order" as "order", "d0"."group_id" as "groupId", "d0"."group_order" as "groupOrder", "d0"."public" as "public", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
 from "page_component" as "d0"
 where "d0"."id" = ?
 limit ?
@@ -6617,9 +6645,9 @@ db.insert(pageComponent).values({ id: 1, workspaceId: 1, pageId: 1, name: "name"
 ```
 
 ```sql
-insert into "page_component" ("id", "workspace_id", "page_id", "type", "monitor_id", "name", "description", "order", "group_id", "group_order", "created_at", "updated_at")
-values (?, ?, ?, ?, null, ?, null, ?, null, ?, (strftime('%s', 'now')), (strftime('%s', 'now')))
--- params: [1,1,1,"monitor","name",0,0]
+insert into "page_component" ("id", "workspace_id", "page_id", "type", "monitor_id", "name", "description", "order", "group_id", "group_order", "public", "created_at", "updated_at")
+values (?, ?, ?, ?, null, ?, null, ?, null, ?, ?, (strftime('%s', 'now')), (strftime('%s', 'now')))
+-- params: [1,1,1,"monitor","name",0,0,0]
 ```
 
 **Update**: Changes a row of pageComponent, found by its primary key.
@@ -10199,6 +10227,157 @@ db.delete(monitorMaintenanceWindowToMonitor).where(
 delete from "monitor_maintenance_window_to_monitor"
 where (("monitor_maintenance_window_to_monitor"."monitor_maintenance_window_id" = ?) and ("monitor_maintenance_window_to_monitor"."monitor_id" = ?))
 -- params: [1,1]
+```
+
+</details>
+
+<a id="table-playbook"></a>
+
+### playbook
+
+Autoincrement: audit rows are the history of a deleted playbook, so its id must never be reused.
+
+![playbook and the tables it relates to](tables/playbook.svg)
+
+| Column                         | Type      | Constraints                                 | Default                                    | Description |
+| ------------------------------ | --------- | ------------------------------------------- | ------------------------------------------ | ----------- |
+| `id`                           | `integer` | PK NOT NULL                                 |                                            |             |
+| `workspaceId` (`workspace_id`) | `integer` | NOT NULL → [workspace.id](#table-workspace) |                                            |             |
+| `slug`                         | `text`    | NOT NULL                                    |                                            |             |
+| `title`                        | `text`    | NOT NULL                                    |                                            |             |
+| `description`                  | `text`    | NOT NULL                                    |                                            |             |
+| `content`                      | `text`    | NOT NULL                                    |                                            |             |
+| `variables`                    | `text`    | NULL                                        |                                            |             |
+| `createdBy` (`created_by`)     | `integer` | NULL → [user.id](#table-user)               |                                            |             |
+| `updatedBy` (`updated_by`)     | `integer` | NULL → [user.id](#table-user)               |                                            |             |
+| `createdAt` (`created_at`)     | `integer` | NOT NULL                                    | ``.default(sql`(strftime('%s', 'now'))`)`` |             |
+| `updatedAt` (`updated_at`)     | `integer` | NOT NULL                                    | ``.default(sql`(strftime('%s', 'now'))`)`` |             |
+
+#### Definition
+
+```sql
+CREATE TABLE `playbook` (
+	`id` integer PRIMARY KEY AUTOINCREMENT,
+	`workspace_id` integer NOT NULL,
+	`slug` text NOT NULL,
+	`title` text NOT NULL,
+	`description` text NOT NULL,
+	`content` text NOT NULL,
+	`variables` text,
+	`created_by` integer,
+	`updated_by` integer,
+	`created_at` integer DEFAULT (strftime('%s', 'now')) NOT NULL,
+	`updated_at` integer DEFAULT (strftime('%s', 'now')) NOT NULL,
+	CONSTRAINT `fk_playbook_workspace_id_workspace_id_fk` FOREIGN KEY (`workspace_id`) REFERENCES `workspace`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_playbook_created_by_user_id_fk` FOREIGN KEY (`created_by`) REFERENCES `user`(`id`) ON DELETE SET NULL,
+	CONSTRAINT `fk_playbook_updated_by_user_id_fk` FOREIGN KEY (`updated_by`) REFERENCES `user`(`id`) ON DELETE SET NULL
+);
+
+CREATE UNIQUE INDEX `playbook_workspace_id_slug_idx` ON `playbook` (`workspace_id`,`slug`);
+```
+
+#### Indexes
+
+- UNIQUE `workspaceId`, `slug`
+
+#### References
+
+- `workspaceId` → [workspace.id](#table-workspace) (many to one, on delete cascade)
+- `createdBy` → [user.id](#table-user) (many to one, on delete set null)
+- `updatedBy` → [user.id](#table-user) (many to one, on delete set null)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of playbook.
+
+```ts
+db.select().from(playbook);
+```
+
+```sql
+select "id", "workspace_id", "slug", "title", "description", "content", "variables", "created_by", "updated_by", "created_at", "updated_at"
+from "playbook"
+```
+
+**Count**: How many rows playbook has.
+
+```ts
+db.select({ count: count() }).from(playbook);
+```
+
+```sql
+select count(*)
+from "playbook"
+```
+
+**Find many**: The rows of playbook, through the relational query API.
+
+```ts
+db.query.playbook.findMany();
+```
+
+```sql
+select "d0"."id" as "id", "d0"."workspace_id" as "workspaceId", "d0"."slug" as "slug", "d0"."title" as "title", "d0"."description" as "description", "d0"."content" as "content", "d0"."variables" as "variables", "d0"."created_by" as "createdBy", "d0"."updated_by" as "updatedBy", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+from "playbook" as "d0"
+```
+
+**Find by primary key**: One row of playbook, through the relational query API.
+
+```ts
+db.query.playbook.findFirst({ where: { id: 1 } });
+```
+
+```sql
+select "d0"."id" as "id", "d0"."workspace_id" as "workspaceId", "d0"."slug" as "slug", "d0"."title" as "title", "d0"."description" as "description", "d0"."content" as "content", "d0"."variables" as "variables", "d0"."created_by" as "createdBy", "d0"."updated_by" as "updatedBy", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+from "playbook" as "d0"
+where "d0"."id" = ?
+limit ?
+-- params: [1,1]
+```
+
+**Insert**: Adds a row to playbook, giving the columns that have no default.
+
+```ts
+db.insert(playbook).values({
+  id: 1,
+  workspaceId: 1,
+  slug: "slug",
+  title: "title",
+  description: "description",
+  content: "content",
+});
+```
+
+```sql
+insert into "playbook" ("id", "workspace_id", "slug", "title", "description", "content", "variables", "created_by", "updated_by", "created_at", "updated_at")
+values (?, ?, ?, ?, ?, ?, null, null, null, (strftime('%s', 'now')), (strftime('%s', 'now')))
+-- params: [1,1,"slug","title","description","content"]
+```
+
+**Update**: Changes a row of playbook, found by its primary key.
+
+```ts
+db.update(playbook).set({ workspaceId: 1 }).where(eq(playbook.id, 1));
+```
+
+```sql
+update "playbook"
+set "workspace_id" = ?
+where "playbook"."id" = ?
+-- params: [1,1]
+```
+
+**Delete**: Deletes a row of playbook, found by its primary key.
+
+```ts
+db.delete(playbook).where(eq(playbook.id, 1));
+```
+
+```sql
+delete from "playbook"
+where "playbook"."id" = ?
+-- params: [1]
 ```
 
 </details>

@@ -99,6 +99,29 @@ CREATE TABLE "verification" (
 
 ALTER TABLE "verification" ENABLE ROW LEVEL SECURITY;
 
+CREATE TABLE "board_label" (
+	"id" bigserial PRIMARY KEY,
+	"publicId" varchar(12) NOT NULL UNIQUE,
+	"name" varchar(255) NOT NULL,
+	"colourCode" varchar(12),
+	"workspaceId" bigint NOT NULL,
+	"createdBy" uuid,
+	"createdAt" timestamp DEFAULT now() NOT NULL,
+	"updatedAt" timestamp,
+	"deletedAt" timestamp,
+	"deletedBy" uuid
+);
+
+ALTER TABLE "board_label" ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE "_board_board_labels" (
+	"boardId" bigint,
+	"boardLabelId" bigint,
+	CONSTRAINT "_board_board_labels_pkey" PRIMARY KEY("boardId","boardLabelId")
+);
+
+ALTER TABLE "_board_board_labels" ENABLE ROW LEVEL SECURITY;
+
 CREATE TABLE "board_members" (
 	"boardId" bigint,
 	"workspaceMemberId" bigint,
@@ -195,7 +218,8 @@ CREATE TABLE "card" (
 	"publicId" varchar(12) NOT NULL UNIQUE,
 	"title" text NOT NULL,
 	"description" text,
-	"index" integer NOT NULL,
+	"index" integer DEFAULT 0 NOT NULL,
+	"position" text COLLATE "C",
 	"cardNumber" integer,
 	"createdBy" uuid,
 	"createdAt" timestamp DEFAULT now() NOT NULL,
@@ -238,7 +262,8 @@ CREATE TABLE "card_checklist_item" (
 	"publicId" varchar(12) NOT NULL UNIQUE,
 	"title" varchar(500) NOT NULL,
 	"completed" boolean DEFAULT false NOT NULL,
-	"index" integer NOT NULL,
+	"index" integer DEFAULT 0 NOT NULL,
+	"position" text COLLATE "C",
 	"checklistId" bigint NOT NULL,
 	"createdBy" uuid,
 	"createdAt" timestamp DEFAULT now() NOT NULL,
@@ -253,7 +278,8 @@ CREATE TABLE "card_checklist" (
 	"id" bigserial PRIMARY KEY,
 	"publicId" varchar(12) NOT NULL UNIQUE,
 	"name" varchar(255) NOT NULL,
-	"index" integer NOT NULL,
+	"index" integer DEFAULT 0 NOT NULL,
+	"position" text COLLATE "C",
 	"cardId" bigint NOT NULL,
 	"createdBy" uuid,
 	"createdAt" timestamp DEFAULT now() NOT NULL,
@@ -320,7 +346,8 @@ CREATE TABLE "list" (
 	"id" bigserial PRIMARY KEY,
 	"publicId" varchar(12) NOT NULL UNIQUE,
 	"name" varchar(255) NOT NULL,
-	"index" integer NOT NULL,
+	"index" integer DEFAULT 0 NOT NULL,
+	"position" text COLLATE "C",
 	"createdBy" uuid,
 	"createdAt" timestamp DEFAULT now() NOT NULL,
 	"updatedAt" timestamp,
@@ -509,6 +536,10 @@ CREATE TABLE "workspace" (
 
 ALTER TABLE "workspace" ENABLE ROW LEVEL SECURITY;
 
+CREATE INDEX "board_label_workspace_idx" ON "board_label" ("workspaceId");
+
+CREATE INDEX "board_board_labels_label_idx" ON "_board_board_labels" ("boardLabelId");
+
 CREATE INDEX "board_members_workspace_member_idx" ON "board_members" ("workspaceMemberId");
 
 CREATE INDEX "board_is_archived_idx" ON "board" ("isArchived");
@@ -531,13 +562,21 @@ CREATE INDEX "card_attachment_card_created_at_idx" ON "card_attachment" ("cardId
 
 CREATE INDEX "card_list_number_idx" ON "card" ("listId","cardNumber");
 
+CREATE INDEX "card_list_position_idx" ON "card" ("listId","position") WHERE "deletedAt" is null and "archivedAt" is null;
+
 CREATE INDEX "card_archived_at_idx" ON "card" ("archivedAt") WHERE "archivedAt" is not null;
 
 CREATE INDEX "card_comments_card_id_idx" ON "card_comments" ("cardId");
 
 CREATE INDEX "card_checklist_item_checklist_index_idx" ON "card_checklist_item" ("checklistId","index");
 
+CREATE INDEX "card_checklist_item_checklist_position_idx" ON "card_checklist_item" ("checklistId","position") WHERE "deletedAt" is null;
+
 CREATE INDEX "card_checklist_card_index_idx" ON "card_checklist" ("cardId","index");
+
+CREATE INDEX "card_checklist_card_position_idx" ON "card_checklist" ("cardId","position") WHERE "deletedAt" is null;
+
+CREATE INDEX "list_board_position_idx" ON "list" ("boardId","position") WHERE "deletedAt" is null;
 
 CREATE INDEX "notification_user_deleted_idx" ON "notification" ("userId","deletedAt");
 
@@ -570,6 +609,16 @@ ALTER TABLE "account" ADD CONSTRAINT "account_userId_user_id_fkey" FOREIGN KEY (
 ALTER TABLE "apiKey" ADD CONSTRAINT "apiKey_userId_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE;
 
 ALTER TABLE "session" ADD CONSTRAINT "session_userId_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE;
+
+ALTER TABLE "board_label" ADD CONSTRAINT "board_label_workspaceId_workspace_id_fkey" FOREIGN KEY ("workspaceId") REFERENCES "workspace"("id") ON DELETE CASCADE;
+
+ALTER TABLE "board_label" ADD CONSTRAINT "board_label_createdBy_user_id_fkey" FOREIGN KEY ("createdBy") REFERENCES "user"("id") ON DELETE SET NULL;
+
+ALTER TABLE "board_label" ADD CONSTRAINT "board_label_deletedBy_user_id_fkey" FOREIGN KEY ("deletedBy") REFERENCES "user"("id") ON DELETE SET NULL;
+
+ALTER TABLE "_board_board_labels" ADD CONSTRAINT "_board_board_labels_boardId_board_id_fkey" FOREIGN KEY ("boardId") REFERENCES "board"("id") ON DELETE CASCADE;
+
+ALTER TABLE "_board_board_labels" ADD CONSTRAINT "_board_board_labels_boardLabelId_board_label_id_fkey" FOREIGN KEY ("boardLabelId") REFERENCES "board_label"("id") ON DELETE CASCADE;
 
 ALTER TABLE "board_members" ADD CONSTRAINT "board_members_boardId_board_id_fkey" FOREIGN KEY ("boardId") REFERENCES "board"("id") ON DELETE CASCADE;
 
@@ -720,6 +769,8 @@ ALTER TABLE "workspace" ADD CONSTRAINT "workspace_deletedBy_user_id_fkey" FOREIG
 | [account](#table-account)                                       | `account`                      |             |
 | [verification](#table-verification)                             | `verification`                 |             |
 | [apikey](#table-apikey)                                         | `apiKey`                       |             |
+| [boardLabels](#table-boardLabels)                               | `board_label`                  |             |
+| [boardsToBoardLabels](#table-boardsToBoardLabels)               | `_board_board_labels`          |             |
 | [boards](#table-boards)                                         | `board`                        |             |
 | [userBoardFavorites](#table-userBoardFavorites)                 | `user_board_favorites`         |             |
 | [boardMembers](#table-boardMembers)                             | `board_members`                |             |
@@ -1335,6 +1386,276 @@ where "apiKey"."id" = $1
 
 </details>
 
+<a id="table-boardLabels"></a>
+
+### boardLabels
+
+Table `board_label`.
+
+![boardLabels and the tables it relates to](tables/boardLabels.svg)
+
+| Column        | Type        | Constraints                                   | Default         | Description |
+| ------------- | ----------- | --------------------------------------------- | --------------- | ----------- |
+| `id`          | `bigserial` | PK NOT NULL                                   |                 |             |
+| `publicId`    | `varchar`   | UNIQUE NOT NULL                               |                 |             |
+| `name`        | `varchar`   | NOT NULL                                      |                 |             |
+| `colourCode`  | `varchar`   | NULL                                          |                 |             |
+| `workspaceId` | `bigint`    | NOT NULL → [workspaces.id](#table-workspaces) |                 |             |
+| `createdBy`   | `uuid`      | NULL → [users.id](#table-users)               |                 |             |
+| `createdAt`   | `timestamp` | NOT NULL                                      | `.defaultNow()` |             |
+| `updatedAt`   | `timestamp` | NULL                                          |                 |             |
+| `deletedAt`   | `timestamp` | NULL                                          |                 |             |
+| `deletedBy`   | `uuid`      | NULL → [users.id](#table-users)               |                 |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "board_label" (
+	"id" bigserial PRIMARY KEY,
+	"publicId" varchar(12) NOT NULL UNIQUE,
+	"name" varchar(255) NOT NULL,
+	"colourCode" varchar(12),
+	"workspaceId" bigint NOT NULL,
+	"createdBy" uuid,
+	"createdAt" timestamp DEFAULT now() NOT NULL,
+	"updatedAt" timestamp,
+	"deletedAt" timestamp,
+	"deletedBy" uuid
+);
+
+ALTER TABLE "board_label" ENABLE ROW LEVEL SECURITY;
+
+CREATE INDEX "board_label_workspace_idx" ON "board_label" ("workspaceId");
+
+ALTER TABLE "board_label" ADD CONSTRAINT "board_label_workspaceId_workspace_id_fkey" FOREIGN KEY ("workspaceId") REFERENCES "workspace"("id") ON DELETE CASCADE;
+
+ALTER TABLE "board_label" ADD CONSTRAINT "board_label_createdBy_user_id_fkey" FOREIGN KEY ("createdBy") REFERENCES "user"("id") ON DELETE SET NULL;
+
+ALTER TABLE "board_label" ADD CONSTRAINT "board_label_deletedBy_user_id_fkey" FOREIGN KEY ("deletedBy") REFERENCES "user"("id") ON DELETE SET NULL;
+```
+
+#### Indexes
+
+- INDEX `workspaceId`
+
+#### References
+
+- `workspaceId` → [workspaces.id](#table-workspaces) (many to one, on delete cascade)
+- `createdBy` → [users.id](#table-users) (many to one, on delete set null)
+- `deletedBy` → [users.id](#table-users) (many to one, on delete set null)
+
+#### Referenced by
+
+- `id` → [boardsToBoardLabels.boardLabelId](#table-boardsToBoardLabels) (one to many, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of boardLabels.
+
+```ts
+db.select().from(boardLabels);
+```
+
+```sql
+select "id", "publicId", "name", "colourCode", "workspaceId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy"
+from "board_label"
+```
+
+**Count**: How many rows boardLabels has.
+
+```ts
+db.select({ count: count() }).from(boardLabels);
+```
+
+```sql
+select count(*)
+from "board_label"
+```
+
+**Find many**: The rows of boardLabels, through the relational query API.
+
+```ts
+db.query.boardLabels.findMany();
+```
+
+```sql
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."name" as "name", "d0"."colourCode" as "colourCode", "d0"."workspaceId" as "workspaceId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy"
+from "board_label" as "d0"
+```
+
+**Find by primary key**: One row of boardLabels, through the relational query API.
+
+```ts
+db.query.boardLabels.findFirst({ where: { id: 1 } });
+```
+
+```sql
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."name" as "name", "d0"."colourCode" as "colourCode", "d0"."workspaceId" as "workspaceId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy"
+from "board_label" as "d0"
+where "d0"."id" = $1
+limit $2
+-- params: [1,1]
+```
+
+**Insert**: Adds a row to boardLabels, giving the columns that have no default.
+
+```ts
+db.insert(boardLabels).values({ publicId: "publicId", name: "name", workspaceId: 1 });
+```
+
+```sql
+insert into "board_label" ("id", "publicId", "name", "colourCode", "workspaceId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy")
+values (default, $1, $2, default, $3, default, default, default, default, default)
+-- params: ["publicId","name",1]
+```
+
+**Update**: Changes a row of boardLabels, found by its primary key.
+
+```ts
+db.update(boardLabels).set({ publicId: "publicId" }).where(eq(boardLabels.id, 1));
+```
+
+```sql
+update "board_label"
+set "publicId" = $1
+where "board_label"."id" = $2
+-- params: ["publicId",1]
+```
+
+**Delete**: Deletes a row of boardLabels, found by its primary key.
+
+```ts
+db.delete(boardLabels).where(eq(boardLabels.id, 1));
+```
+
+```sql
+delete from "board_label"
+where "board_label"."id" = $1
+-- params: [1]
+```
+
+</details>
+
+<a id="table-boardsToBoardLabels"></a>
+
+### boardsToBoardLabels
+
+Table `_board_board_labels`.
+
+![boardsToBoardLabels and the tables it relates to](tables/boardsToBoardLabels.svg)
+
+| Column         | Type     | Constraints                                        | Default | Description |
+| -------------- | -------- | -------------------------------------------------- | ------- | ----------- |
+| `boardId`      | `bigint` | PK NOT NULL → [boards.id](#table-boards)           |         |             |
+| `boardLabelId` | `bigint` | PK NOT NULL → [boardLabels.id](#table-boardLabels) |         |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "_board_board_labels" (
+	"boardId" bigint,
+	"boardLabelId" bigint,
+	CONSTRAINT "_board_board_labels_pkey" PRIMARY KEY("boardId","boardLabelId")
+);
+
+ALTER TABLE "_board_board_labels" ENABLE ROW LEVEL SECURITY;
+
+CREATE INDEX "board_board_labels_label_idx" ON "_board_board_labels" ("boardLabelId");
+
+ALTER TABLE "_board_board_labels" ADD CONSTRAINT "_board_board_labels_boardId_board_id_fkey" FOREIGN KEY ("boardId") REFERENCES "board"("id") ON DELETE CASCADE;
+
+ALTER TABLE "_board_board_labels" ADD CONSTRAINT "_board_board_labels_boardLabelId_board_label_id_fkey" FOREIGN KEY ("boardLabelId") REFERENCES "board_label"("id") ON DELETE CASCADE;
+```
+
+#### Indexes
+
+- PRIMARY KEY `boardId`, `boardLabelId`
+- INDEX `boardLabelId`
+
+#### References
+
+- `boardId` → [boards.id](#table-boards) (many to one, on delete cascade)
+- `boardLabelId` → [boardLabels.id](#table-boardLabels) (many to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of boardsToBoardLabels.
+
+```ts
+db.select().from(boardsToBoardLabels);
+```
+
+```sql
+select "boardId", "boardLabelId"
+from "_board_board_labels"
+```
+
+**Count**: How many rows boardsToBoardLabels has.
+
+```ts
+db.select({ count: count() }).from(boardsToBoardLabels);
+```
+
+```sql
+select count(*)
+from "_board_board_labels"
+```
+
+**Find many**: The rows of boardsToBoardLabels, through the relational query API.
+
+```ts
+db.query.boardsToBoardLabels.findMany();
+```
+
+```sql
+select "d0"."boardId" as "boardId", "d0"."boardLabelId" as "boardLabelId"
+from "_board_board_labels" as "d0"
+```
+
+**Find by primary key**: One row of boardsToBoardLabels, through the relational query API.
+
+```ts
+db.query.boardsToBoardLabels.findFirst({ where: { boardId: 1, boardLabelId: 1 } });
+```
+
+```sql
+select "d0"."boardId" as "boardId", "d0"."boardLabelId" as "boardLabelId"
+from "_board_board_labels" as "d0"
+where (("d0"."boardId" = $1) and ("d0"."boardLabelId" = $2))
+limit $3
+-- params: [1,1,1]
+```
+
+**Insert**: Adds a row to boardsToBoardLabels, giving the columns that have no default.
+
+```ts
+db.insert(boardsToBoardLabels).values({ boardId: 1, boardLabelId: 1 });
+```
+
+```sql
+insert into "_board_board_labels" ("boardId", "boardLabelId")
+values ($1, $2)
+-- params: [1,1]
+```
+
+**Delete**: Deletes a row of boardsToBoardLabels, found by its primary key.
+
+```ts
+db.delete(boardsToBoardLabels).where(
+  and(eq(boardsToBoardLabels.boardId, 1), eq(boardsToBoardLabels.boardLabelId, 1)),
+);
+```
+
+```sql
+delete from "_board_board_labels"
+where (("_board_board_labels"."boardId" = $1) and ("_board_board_labels"."boardLabelId" = $2))
+-- params: [1,1]
+```
+
+</details>
+
 <a id="table-boards"></a>
 
 ### boards
@@ -1422,6 +1743,7 @@ ALTER TABLE "board" ADD CONSTRAINT "board_workspaceId_workspace_id_fkey" FOREIGN
 
 #### Referenced by
 
+- `id` → [boardsToBoardLabels.boardId](#table-boardsToBoardLabels) (one to many, on delete cascade)
 - `id` → [userBoardFavorites.boardId](#table-userBoardFavorites) (one to many, on delete cascade)
 - `id` → [boardMembers.boardId](#table-boardMembers) (one to many, on delete cascade)
 - `id` → [cardActivities.sourceBoardId](#table-cardActivities) (one to many, on delete set null)
@@ -1818,24 +2140,25 @@ Table `card`.
 
 ![cards and the tables it relates to](tables/cards.svg)
 
-| Column        | Type        | Constraints                         | Default         | Description |
-| ------------- | ----------- | ----------------------------------- | --------------- | ----------- |
-| `id`          | `bigserial` | PK NOT NULL                         |                 |             |
-| `publicId`    | `varchar`   | UNIQUE NOT NULL                     |                 |             |
-| `title`       | `text`      | NOT NULL                            |                 |             |
-| `description` | `text`      | NULL                                |                 |             |
-| `index`       | `integer`   | NOT NULL                            |                 |             |
-| `cardNumber`  | `integer`   | NULL                                |                 |             |
-| `createdBy`   | `uuid`      | NULL → [users.id](#table-users)     |                 |             |
-| `createdAt`   | `timestamp` | NOT NULL                            | `.defaultNow()` |             |
-| `updatedAt`   | `timestamp` | NULL                                |                 |             |
-| `deletedAt`   | `timestamp` | NULL                                |                 |             |
-| `deletedBy`   | `uuid`      | NULL → [users.id](#table-users)     |                 |             |
-| `archivedAt`  | `timestamp` | NULL                                |                 |             |
-| `archivedBy`  | `uuid`      | NULL → [users.id](#table-users)     |                 |             |
-| `listId`      | `bigint`    | NOT NULL → [lists.id](#table-lists) |                 |             |
-| `importId`    | `bigint`    | NULL → [imports.id](#table-imports) |                 |             |
-| `dueDate`     | `timestamp` | NULL                                |                 |             |
+| Column        | Type               | Constraints                         | Default         | Description |
+| ------------- | ------------------ | ----------------------------------- | --------------- | ----------- |
+| `id`          | `bigserial`        | PK NOT NULL                         |                 |             |
+| `publicId`    | `varchar`          | UNIQUE NOT NULL                     |                 |             |
+| `title`       | `text`             | NOT NULL                            |                 |             |
+| `description` | `text`             | NULL                                |                 |             |
+| `index`       | `integer`          | NOT NULL                            | `.default(0)`   |             |
+| `position`    | `text COLLATE "C"` | NULL                                |                 |             |
+| `cardNumber`  | `integer`          | NULL                                |                 |             |
+| `createdBy`   | `uuid`             | NULL → [users.id](#table-users)     |                 |             |
+| `createdAt`   | `timestamp`        | NOT NULL                            | `.defaultNow()` |             |
+| `updatedAt`   | `timestamp`        | NULL                                |                 |             |
+| `deletedAt`   | `timestamp`        | NULL                                |                 |             |
+| `deletedBy`   | `uuid`             | NULL → [users.id](#table-users)     |                 |             |
+| `archivedAt`  | `timestamp`        | NULL                                |                 |             |
+| `archivedBy`  | `uuid`             | NULL → [users.id](#table-users)     |                 |             |
+| `listId`      | `bigint`           | NOT NULL → [lists.id](#table-lists) |                 |             |
+| `importId`    | `bigint`           | NULL → [imports.id](#table-imports) |                 |             |
+| `dueDate`     | `timestamp`        | NULL                                |                 |             |
 
 #### Definition
 
@@ -1845,7 +2168,8 @@ CREATE TABLE "card" (
 	"publicId" varchar(12) NOT NULL UNIQUE,
 	"title" text NOT NULL,
 	"description" text,
-	"index" integer NOT NULL,
+	"index" integer DEFAULT 0 NOT NULL,
+	"position" text COLLATE "C",
 	"cardNumber" integer,
 	"createdBy" uuid,
 	"createdAt" timestamp DEFAULT now() NOT NULL,
@@ -1863,6 +2187,8 @@ ALTER TABLE "card" ENABLE ROW LEVEL SECURITY;
 
 CREATE INDEX "card_list_number_idx" ON "card" ("listId","cardNumber");
 
+CREATE INDEX "card_list_position_idx" ON "card" ("listId","position") WHERE "deletedAt" is null and "archivedAt" is null;
+
 CREATE INDEX "card_archived_at_idx" ON "card" ("archivedAt") WHERE "archivedAt" is not null;
 
 ALTER TABLE "card" ADD CONSTRAINT "card_createdBy_user_id_fkey" FOREIGN KEY ("createdBy") REFERENCES "user"("id") ON DELETE SET NULL;
@@ -1879,6 +2205,7 @@ ALTER TABLE "card" ADD CONSTRAINT "card_importId_import_id_fkey" FOREIGN KEY ("i
 #### Indexes
 
 - INDEX `listId`, `cardNumber`
+- INDEX `listId`, `position`
 - INDEX `archivedAt`
 
 #### References
@@ -1909,7 +2236,7 @@ db.select().from(cards);
 ```
 
 ```sql
-select "id", "publicId", "title", "description", "index", "cardNumber", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "archivedAt", "archivedBy", "listId", "importId", "dueDate"
+select "id", "publicId", "title", "description", "index", "position", "cardNumber", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "archivedAt", "archivedBy", "listId", "importId", "dueDate"
 from "card"
 ```
 
@@ -1931,7 +2258,7 @@ db.query.cards.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."description" as "description", "d0"."index" as "index", "d0"."cardNumber" as "cardNumber", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."archivedAt" as "archivedAt", "d0"."archivedBy" as "archivedBy", "d0"."listId" as "listId", "d0"."importId" as "importId", "d0"."dueDate" as "dueDate"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."description" as "description", "d0"."index" as "index", "d0"."position" as "position", "d0"."cardNumber" as "cardNumber", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."archivedAt" as "archivedAt", "d0"."archivedBy" as "archivedBy", "d0"."listId" as "listId", "d0"."importId" as "importId", "d0"."dueDate" as "dueDate"
 from "card" as "d0"
 ```
 
@@ -1942,7 +2269,7 @@ db.query.cards.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."description" as "description", "d0"."index" as "index", "d0"."cardNumber" as "cardNumber", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."archivedAt" as "archivedAt", "d0"."archivedBy" as "archivedBy", "d0"."listId" as "listId", "d0"."importId" as "importId", "d0"."dueDate" as "dueDate"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."description" as "description", "d0"."index" as "index", "d0"."position" as "position", "d0"."cardNumber" as "cardNumber", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."archivedAt" as "archivedAt", "d0"."archivedBy" as "archivedBy", "d0"."listId" as "listId", "d0"."importId" as "importId", "d0"."dueDate" as "dueDate"
 from "card" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -1952,13 +2279,13 @@ limit $2
 **Insert**: Adds a row to cards, giving the columns that have no default.
 
 ```ts
-db.insert(cards).values({ publicId: "publicId", title: "title", index: 1, listId: 1 });
+db.insert(cards).values({ publicId: "publicId", title: "title", listId: 1 });
 ```
 
 ```sql
-insert into "card" ("id", "publicId", "title", "description", "index", "cardNumber", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "archivedAt", "archivedBy", "listId", "importId", "dueDate")
-values (default, $1, $2, default, $3, default, default, default, default, default, default, default, default, $4, default, default)
--- params: ["publicId","title",1,1]
+insert into "card" ("id", "publicId", "title", "description", "index", "position", "cardNumber", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "archivedAt", "archivedBy", "listId", "importId", "dueDate")
+values (default, $1, $2, default, default, default, default, default, default, default, default, default, default, default, $3, default, default)
+-- params: ["publicId","title",1]
 ```
 
 **Update**: Changes a row of cards, found by its primary key.
@@ -2725,18 +3052,19 @@ Table `card_checklist`.
 
 ![checklists and the tables it relates to](tables/checklists.svg)
 
-| Column      | Type        | Constraints                         | Default         | Description |
-| ----------- | ----------- | ----------------------------------- | --------------- | ----------- |
-| `id`        | `bigserial` | PK NOT NULL                         |                 |             |
-| `publicId`  | `varchar`   | UNIQUE NOT NULL                     |                 |             |
-| `name`      | `varchar`   | NOT NULL                            |                 |             |
-| `index`     | `integer`   | NOT NULL                            |                 |             |
-| `cardId`    | `bigint`    | NOT NULL → [cards.id](#table-cards) |                 |             |
-| `createdBy` | `uuid`      | NULL → [users.id](#table-users)     |                 |             |
-| `createdAt` | `timestamp` | NOT NULL                            | `.defaultNow()` |             |
-| `updatedAt` | `timestamp` | NULL                                |                 |             |
-| `deletedAt` | `timestamp` | NULL                                |                 |             |
-| `deletedBy` | `uuid`      | NULL → [users.id](#table-users)     |                 |             |
+| Column      | Type               | Constraints                         | Default         | Description |
+| ----------- | ------------------ | ----------------------------------- | --------------- | ----------- |
+| `id`        | `bigserial`        | PK NOT NULL                         |                 |             |
+| `publicId`  | `varchar`          | UNIQUE NOT NULL                     |                 |             |
+| `name`      | `varchar`          | NOT NULL                            |                 |             |
+| `index`     | `integer`          | NOT NULL                            | `.default(0)`   |             |
+| `position`  | `text COLLATE "C"` | NULL                                |                 |             |
+| `cardId`    | `bigint`           | NOT NULL → [cards.id](#table-cards) |                 |             |
+| `createdBy` | `uuid`             | NULL → [users.id](#table-users)     |                 |             |
+| `createdAt` | `timestamp`        | NOT NULL                            | `.defaultNow()` |             |
+| `updatedAt` | `timestamp`        | NULL                                |                 |             |
+| `deletedAt` | `timestamp`        | NULL                                |                 |             |
+| `deletedBy` | `uuid`             | NULL → [users.id](#table-users)     |                 |             |
 
 #### Definition
 
@@ -2745,7 +3073,8 @@ CREATE TABLE "card_checklist" (
 	"id" bigserial PRIMARY KEY,
 	"publicId" varchar(12) NOT NULL UNIQUE,
 	"name" varchar(255) NOT NULL,
-	"index" integer NOT NULL,
+	"index" integer DEFAULT 0 NOT NULL,
+	"position" text COLLATE "C",
 	"cardId" bigint NOT NULL,
 	"createdBy" uuid,
 	"createdAt" timestamp DEFAULT now() NOT NULL,
@@ -2758,6 +3087,8 @@ ALTER TABLE "card_checklist" ENABLE ROW LEVEL SECURITY;
 
 CREATE INDEX "card_checklist_card_index_idx" ON "card_checklist" ("cardId","index");
 
+CREATE INDEX "card_checklist_card_position_idx" ON "card_checklist" ("cardId","position") WHERE "deletedAt" is null;
+
 ALTER TABLE "card_checklist" ADD CONSTRAINT "card_checklist_cardId_card_id_fkey" FOREIGN KEY ("cardId") REFERENCES "card"("id") ON DELETE CASCADE;
 
 ALTER TABLE "card_checklist" ADD CONSTRAINT "card_checklist_createdBy_user_id_fkey" FOREIGN KEY ("createdBy") REFERENCES "user"("id") ON DELETE SET NULL;
@@ -2768,6 +3099,7 @@ ALTER TABLE "card_checklist" ADD CONSTRAINT "card_checklist_deletedBy_user_id_fk
 #### Indexes
 
 - INDEX `cardId`, `index`
+- INDEX `cardId`, `position`
 
 #### References
 
@@ -2789,7 +3121,7 @@ db.select().from(checklists);
 ```
 
 ```sql
-select "id", "publicId", "name", "index", "cardId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy"
+select "id", "publicId", "name", "index", "position", "cardId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy"
 from "card_checklist"
 ```
 
@@ -2811,7 +3143,7 @@ db.query.checklists.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."name" as "name", "d0"."index" as "index", "d0"."cardId" as "cardId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."name" as "name", "d0"."index" as "index", "d0"."position" as "position", "d0"."cardId" as "cardId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy"
 from "card_checklist" as "d0"
 ```
 
@@ -2822,7 +3154,7 @@ db.query.checklists.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."name" as "name", "d0"."index" as "index", "d0"."cardId" as "cardId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."name" as "name", "d0"."index" as "index", "d0"."position" as "position", "d0"."cardId" as "cardId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy"
 from "card_checklist" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -2832,13 +3164,13 @@ limit $2
 **Insert**: Adds a row to checklists, giving the columns that have no default.
 
 ```ts
-db.insert(checklists).values({ publicId: "publicId", name: "name", index: 1, cardId: 1 });
+db.insert(checklists).values({ publicId: "publicId", name: "name", cardId: 1 });
 ```
 
 ```sql
-insert into "card_checklist" ("id", "publicId", "name", "index", "cardId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy")
-values (default, $1, $2, $3, $4, default, default, default, default, default)
--- params: ["publicId","name",1,1]
+insert into "card_checklist" ("id", "publicId", "name", "index", "position", "cardId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy")
+values (default, $1, $2, default, default, $3, default, default, default, default, default)
+-- params: ["publicId","name",1]
 ```
 
 **Update**: Changes a row of checklists, found by its primary key.
@@ -2876,19 +3208,20 @@ Table `card_checklist_item`.
 
 ![checklistItems and the tables it relates to](tables/checklistItems.svg)
 
-| Column        | Type        | Constraints                                   | Default           | Description |
-| ------------- | ----------- | --------------------------------------------- | ----------------- | ----------- |
-| `id`          | `bigserial` | PK NOT NULL                                   |                   |             |
-| `publicId`    | `varchar`   | UNIQUE NOT NULL                               |                   |             |
-| `title`       | `varchar`   | NOT NULL                                      |                   |             |
-| `completed`   | `boolean`   | NOT NULL                                      | `.default(false)` |             |
-| `index`       | `integer`   | NOT NULL                                      |                   |             |
-| `checklistId` | `bigint`    | NOT NULL → [checklists.id](#table-checklists) |                   |             |
-| `createdBy`   | `uuid`      | NULL → [users.id](#table-users)               |                   |             |
-| `createdAt`   | `timestamp` | NOT NULL                                      | `.defaultNow()`   |             |
-| `updatedAt`   | `timestamp` | NULL                                          |                   |             |
-| `deletedAt`   | `timestamp` | NULL                                          |                   |             |
-| `deletedBy`   | `uuid`      | NULL → [users.id](#table-users)               |                   |             |
+| Column        | Type               | Constraints                                   | Default           | Description |
+| ------------- | ------------------ | --------------------------------------------- | ----------------- | ----------- |
+| `id`          | `bigserial`        | PK NOT NULL                                   |                   |             |
+| `publicId`    | `varchar`          | UNIQUE NOT NULL                               |                   |             |
+| `title`       | `varchar`          | NOT NULL                                      |                   |             |
+| `completed`   | `boolean`          | NOT NULL                                      | `.default(false)` |             |
+| `index`       | `integer`          | NOT NULL                                      | `.default(0)`     |             |
+| `position`    | `text COLLATE "C"` | NULL                                          |                   |             |
+| `checklistId` | `bigint`           | NOT NULL → [checklists.id](#table-checklists) |                   |             |
+| `createdBy`   | `uuid`             | NULL → [users.id](#table-users)               |                   |             |
+| `createdAt`   | `timestamp`        | NOT NULL                                      | `.defaultNow()`   |             |
+| `updatedAt`   | `timestamp`        | NULL                                          |                   |             |
+| `deletedAt`   | `timestamp`        | NULL                                          |                   |             |
+| `deletedBy`   | `uuid`             | NULL → [users.id](#table-users)               |                   |             |
 
 #### Definition
 
@@ -2898,7 +3231,8 @@ CREATE TABLE "card_checklist_item" (
 	"publicId" varchar(12) NOT NULL UNIQUE,
 	"title" varchar(500) NOT NULL,
 	"completed" boolean DEFAULT false NOT NULL,
-	"index" integer NOT NULL,
+	"index" integer DEFAULT 0 NOT NULL,
+	"position" text COLLATE "C",
 	"checklistId" bigint NOT NULL,
 	"createdBy" uuid,
 	"createdAt" timestamp DEFAULT now() NOT NULL,
@@ -2911,6 +3245,8 @@ ALTER TABLE "card_checklist_item" ENABLE ROW LEVEL SECURITY;
 
 CREATE INDEX "card_checklist_item_checklist_index_idx" ON "card_checklist_item" ("checklistId","index");
 
+CREATE INDEX "card_checklist_item_checklist_position_idx" ON "card_checklist_item" ("checklistId","position") WHERE "deletedAt" is null;
+
 ALTER TABLE "card_checklist_item" ADD CONSTRAINT "card_checklist_item_checklistId_card_checklist_id_fkey" FOREIGN KEY ("checklistId") REFERENCES "card_checklist"("id") ON DELETE CASCADE;
 
 ALTER TABLE "card_checklist_item" ADD CONSTRAINT "card_checklist_item_createdBy_user_id_fkey" FOREIGN KEY ("createdBy") REFERENCES "user"("id") ON DELETE SET NULL;
@@ -2921,6 +3257,7 @@ ALTER TABLE "card_checklist_item" ADD CONSTRAINT "card_checklist_item_deletedBy_
 #### Indexes
 
 - INDEX `checklistId`, `index`
+- INDEX `checklistId`, `position`
 
 #### References
 
@@ -2938,7 +3275,7 @@ db.select().from(checklistItems);
 ```
 
 ```sql
-select "id", "publicId", "title", "completed", "index", "checklistId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy"
+select "id", "publicId", "title", "completed", "index", "position", "checklistId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy"
 from "card_checklist_item"
 ```
 
@@ -2960,7 +3297,7 @@ db.query.checklistItems.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."completed" as "completed", "d0"."index" as "index", "d0"."checklistId" as "checklistId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."completed" as "completed", "d0"."index" as "index", "d0"."position" as "position", "d0"."checklistId" as "checklistId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy"
 from "card_checklist_item" as "d0"
 ```
 
@@ -2971,7 +3308,7 @@ db.query.checklistItems.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."completed" as "completed", "d0"."index" as "index", "d0"."checklistId" as "checklistId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."completed" as "completed", "d0"."index" as "index", "d0"."position" as "position", "d0"."checklistId" as "checklistId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy"
 from "card_checklist_item" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -2981,18 +3318,13 @@ limit $2
 **Insert**: Adds a row to checklistItems, giving the columns that have no default.
 
 ```ts
-db.insert(checklistItems).values({
-  publicId: "publicId",
-  title: "title",
-  index: 1,
-  checklistId: 1,
-});
+db.insert(checklistItems).values({ publicId: "publicId", title: "title", checklistId: 1 });
 ```
 
 ```sql
-insert into "card_checklist_item" ("id", "publicId", "title", "completed", "index", "checklistId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy")
-values (default, $1, $2, default, $3, $4, default, default, default, default, default)
--- params: ["publicId","title",1,1]
+insert into "card_checklist_item" ("id", "publicId", "title", "completed", "index", "position", "checklistId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy")
+values (default, $1, $2, default, default, default, $3, default, default, default, default, default)
+-- params: ["publicId","title",1]
 ```
 
 **Update**: Changes a row of checklistItems, found by its primary key.
@@ -3595,19 +3927,20 @@ Table `list`.
 
 ![lists and the tables it relates to](tables/lists.svg)
 
-| Column      | Type        | Constraints                           | Default         | Description |
-| ----------- | ----------- | ------------------------------------- | --------------- | ----------- |
-| `id`        | `bigserial` | PK NOT NULL                           |                 |             |
-| `publicId`  | `varchar`   | UNIQUE NOT NULL                       |                 |             |
-| `name`      | `varchar`   | NOT NULL                              |                 |             |
-| `index`     | `integer`   | NOT NULL                              |                 |             |
-| `createdBy` | `uuid`      | NULL → [users.id](#table-users)       |                 |             |
-| `createdAt` | `timestamp` | NOT NULL                              | `.defaultNow()` |             |
-| `updatedAt` | `timestamp` | NULL                                  |                 |             |
-| `deletedAt` | `timestamp` | NULL                                  |                 |             |
-| `deletedBy` | `uuid`      | NULL → [users.id](#table-users)       |                 |             |
-| `boardId`   | `bigint`    | NOT NULL → [boards.id](#table-boards) |                 |             |
-| `importId`  | `bigint`    | NULL → [imports.id](#table-imports)   |                 |             |
+| Column      | Type               | Constraints                           | Default         | Description |
+| ----------- | ------------------ | ------------------------------------- | --------------- | ----------- |
+| `id`        | `bigserial`        | PK NOT NULL                           |                 |             |
+| `publicId`  | `varchar`          | UNIQUE NOT NULL                       |                 |             |
+| `name`      | `varchar`          | NOT NULL                              |                 |             |
+| `index`     | `integer`          | NOT NULL                              | `.default(0)`   |             |
+| `position`  | `text COLLATE "C"` | NULL                                  |                 |             |
+| `createdBy` | `uuid`             | NULL → [users.id](#table-users)       |                 |             |
+| `createdAt` | `timestamp`        | NOT NULL                              | `.defaultNow()` |             |
+| `updatedAt` | `timestamp`        | NULL                                  |                 |             |
+| `deletedAt` | `timestamp`        | NULL                                  |                 |             |
+| `deletedBy` | `uuid`             | NULL → [users.id](#table-users)       |                 |             |
+| `boardId`   | `bigint`           | NOT NULL → [boards.id](#table-boards) |                 |             |
+| `importId`  | `bigint`           | NULL → [imports.id](#table-imports)   |                 |             |
 
 #### Definition
 
@@ -3616,7 +3949,8 @@ CREATE TABLE "list" (
 	"id" bigserial PRIMARY KEY,
 	"publicId" varchar(12) NOT NULL UNIQUE,
 	"name" varchar(255) NOT NULL,
-	"index" integer NOT NULL,
+	"index" integer DEFAULT 0 NOT NULL,
+	"position" text COLLATE "C",
 	"createdBy" uuid,
 	"createdAt" timestamp DEFAULT now() NOT NULL,
 	"updatedAt" timestamp,
@@ -3628,6 +3962,8 @@ CREATE TABLE "list" (
 
 ALTER TABLE "list" ENABLE ROW LEVEL SECURITY;
 
+CREATE INDEX "list_board_position_idx" ON "list" ("boardId","position") WHERE "deletedAt" is null;
+
 ALTER TABLE "list" ADD CONSTRAINT "list_createdBy_user_id_fkey" FOREIGN KEY ("createdBy") REFERENCES "user"("id") ON DELETE SET NULL;
 
 ALTER TABLE "list" ADD CONSTRAINT "list_deletedBy_user_id_fkey" FOREIGN KEY ("deletedBy") REFERENCES "user"("id") ON DELETE SET NULL;
@@ -3636,6 +3972,10 @@ ALTER TABLE "list" ADD CONSTRAINT "list_boardId_board_id_fkey" FOREIGN KEY ("boa
 
 ALTER TABLE "list" ADD CONSTRAINT "list_importId_import_id_fkey" FOREIGN KEY ("importId") REFERENCES "import"("id");
 ```
+
+#### Indexes
+
+- INDEX `boardId`, `position`
 
 #### References
 
@@ -3660,7 +4000,7 @@ db.select().from(lists);
 ```
 
 ```sql
-select "id", "publicId", "name", "index", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "boardId", "importId"
+select "id", "publicId", "name", "index", "position", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "boardId", "importId"
 from "list"
 ```
 
@@ -3682,7 +4022,7 @@ db.query.lists.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."name" as "name", "d0"."index" as "index", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."boardId" as "boardId", "d0"."importId" as "importId"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."name" as "name", "d0"."index" as "index", "d0"."position" as "position", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."boardId" as "boardId", "d0"."importId" as "importId"
 from "list" as "d0"
 ```
 
@@ -3693,7 +4033,7 @@ db.query.lists.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."name" as "name", "d0"."index" as "index", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."boardId" as "boardId", "d0"."importId" as "importId"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."name" as "name", "d0"."index" as "index", "d0"."position" as "position", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."boardId" as "boardId", "d0"."importId" as "importId"
 from "list" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -3703,13 +4043,13 @@ limit $2
 **Insert**: Adds a row to lists, giving the columns that have no default.
 
 ```ts
-db.insert(lists).values({ publicId: "publicId", name: "name", index: 1, boardId: 1 });
+db.insert(lists).values({ publicId: "publicId", name: "name", boardId: 1 });
 ```
 
 ```sql
-insert into "list" ("id", "publicId", "name", "index", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "boardId", "importId")
-values (default, $1, $2, $3, default, default, default, default, default, $4, default)
--- params: ["publicId","name",1,1]
+insert into "list" ("id", "publicId", "name", "index", "position", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "boardId", "importId")
+values (default, $1, $2, default, default, default, default, default, default, default, $3, default)
+-- params: ["publicId","name",1]
 ```
 
 **Update**: Changes a row of lists, found by its primary key.
@@ -4529,6 +4869,8 @@ ALTER TABLE "user" ENABLE ROW LEVEL SECURITY;
 - `id` → [session.userId](#table-session) (one to many, on delete cascade)
 - `id` → [account.userId](#table-account) (one to many, on delete cascade)
 - `id` → [apikey.userId](#table-apikey) (one to many, on delete cascade)
+- `id` → [boardLabels.createdBy](#table-boardLabels) (one to many, on delete set null)
+- `id` → [boardLabels.deletedBy](#table-boardLabels) (one to many, on delete set null)
 - `id` → [boards.createdBy](#table-boards) (one to many, on delete set null)
 - `id` → [boards.deletedBy](#table-boards) (one to many, on delete set null)
 - `id` → [userBoardFavorites.userId](#table-userBoardFavorites) (one to many, on delete cascade)
@@ -5012,6 +5354,7 @@ ALTER TABLE "workspace" ADD CONSTRAINT "workspace_deletedBy_user_id_fkey" FOREIG
 
 #### Referenced by
 
+- `id` → [boardLabels.workspaceId](#table-boardLabels) (one to many, on delete cascade)
 - `id` → [boards.workspaceId](#table-boards) (one to many, on delete cascade)
 - `id` → [notifications.workspaceId](#table-notifications) (one to many, on delete cascade)
 - `id` → [workspaceRoles.workspaceId](#table-workspaceRoles) (one to many, on delete cascade)

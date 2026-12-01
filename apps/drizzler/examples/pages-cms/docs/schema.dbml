@@ -3,18 +3,20 @@ Table user {
   name text [not null]
   image text
   github_username text
+  onboarding_completed_at integer
+  preferences text [not null]
   email text [not null, unique]
-  email_verified boolean [not null]
-  created_at timestamp [not null]
-  updated_at timestamp [not null]
+  email_verified integer [not null]
+  created_at integer [not null]
+  updated_at integer [not null]
 }
 
 Table session {
   id text [pk, not null]
-  expires_at timestamp [not null]
+  expires_at integer [not null]
   token text [not null, unique]
-  created_at timestamp [not null]
-  updated_at timestamp [not null]
+  created_at integer [not null]
+  updated_at integer [not null]
   ip_address text
   user_agent text
   user_id text [not null]
@@ -31,15 +33,16 @@ Table account {
   access_token text
   refresh_token text
   id_token text
-  access_token_expires_at timestamp
-  refresh_token_expires_at timestamp
+  access_token_expires_at integer
+  refresh_token_expires_at integer
   scope text
   password text
-  created_at timestamp [not null]
-  updated_at timestamp [not null]
+  created_at integer [not null]
+  updated_at integer [not null]
   indexes {
     (user_id) [name: 'idx_account_userId']
     (provider_id) [name: 'idx_account_providerId']
+    (provider_id, account_id) [unique, name: 'account_providerId_accountId_uidx']
   }
 }
 
@@ -47,76 +50,108 @@ Table verification {
   id text [pk, not null]
   identifier text [not null]
   value text [not null]
-  expires_at timestamp [not null]
-  created_at timestamp [not null]
-  updated_at timestamp [not null]
+  expires_at integer [not null]
+  created_at integer [not null]
+  updated_at integer [not null]
   indexes {
     (identifier) [name: 'idx_verification_identifier']
   }
 }
 
 Table github_installation_token {
-  id serial [pk, increment, not null]
+  id integer [pk, increment, not null]
   ciphertext text [not null]
   iv text [not null]
   installation_id integer [not null]
-  expires_at timestamp [not null]
+  expires_at integer [not null]
   indexes {
     (installation_id) [unique, name: 'uq_github_installation_token_installationId']
   }
 }
 
 Table collaborator {
-  id serial [pk, increment, not null]
+  id integer [pk, increment, not null]
   type text [not null]
   installation_id integer [not null]
   owner_id integer [not null]
-  repo_id integer
+  repo_id integer [not null]
   owner text [not null]
   repo text [not null]
-  branch text
   email text [not null]
+  name text
   user_id text
   invited_by text
+  pending integer [not null]
+  created_at integer
   indexes {
     (owner, repo, email) [name: 'idx_collaborator_owner_repo_email']
     (user_id) [name: 'idx_collaborator_userId']
-    `lower(owner), lower(repo), lower(email)` [unique, name: 'uq_collaborator_owner_repo_email_ci']
+    `repo_id, lower(email)` [unique, name: 'uq_collaborator_owner_repo_email_ci']
   }
 }
 
 Table collaborator_invite {
-  id serial [pk, increment, not null]
+  id integer [pk, increment, not null]
+  repo_id integer [not null]
   token text [not null]
   email text [not null]
   owner text [not null]
   repo text [not null]
-  expires_at timestamp [not null]
-  created_at timestamp [not null]
-  updated_at timestamp [not null]
+  expires_at integer [not null]
+  created_at integer [not null]
+  updated_at integer [not null]
   indexes {
     (token) [unique, name: 'uq_collaborator_invite_token']
     (owner, repo, email) [name: 'idx_collaborator_invite_owner_repo_email']
-    `lower(owner), lower(repo), lower(email)` [unique, name: 'uq_collaborator_invite_owner_repo_email_ci']
+    `repo_id, lower(email)` [unique, name: 'uq_collaborator_invite_owner_repo_email_ci']
   }
 }
 
 Table config {
-  id serial [pk, increment, not null]
+  id integer [pk, increment, not null]
+  repository_id integer [not null]
+  source text [not null]
   owner text [not null]
   repo text [not null]
   branch text [not null]
   sha text [not null]
   version text [not null]
   object text [not null]
-  last_checked_at timestamp [not null]
+  last_checked_at integer [not null]
   indexes {
-    (owner, repo, branch) [unique, name: 'idx_config_owner_repo_branch']
+    (repository_id, branch) [unique, name: 'idx_config_source_owner_repo_branch']
+  }
+}
+
+Table repository {
+  id integer [pk, increment, not null]
+  source text [not null]
+  external_id text
+  owner_id text
+  owner text [not null]
+  repo text [not null]
+  last_opened_at integer [not null]
+  indexes {
+    (source, external_id) [unique, name: 'uq_repository_source_external_id']
+    (source, owner) [name: 'idx_repository_owner']
+  }
+}
+
+Table repository_address {
+  source text [not null]
+  owner text [not null]
+  repo text [not null]
+  repository_id integer [not null]
+  indexes {
+    (source, owner, repo) [unique, name: 'uq_repository_address']
+    (repository_id) [name: 'idx_repository_address_id']
   }
 }
 
 Table cache_file {
-  id serial [pk, increment, not null]
+  id integer [pk, increment, not null]
+  repository_id integer [not null]
+  source text [not null]
   context text [not null]
   owner text [not null]
   repo text [not null]
@@ -128,47 +163,64 @@ Table cache_file {
   content text
   sha text
   size integer
-  download_url text
-  commit_sha text
-  commit_timestamp timestamp
-  updated_at timestamp [not null]
+  commit_sha text [note: 'Known file-change commit; directory snapshot revisions live in cache_file_meta.']
+  commit_timestamp integer
+  updated_at integer [not null]
   indexes {
-    (owner, repo, branch, parent_path) [name: 'idx_cache_file_owner_repo_branch_parentPath']
-    (owner, repo, branch, path) [unique, name: 'idx_cache_file_owner_repo_branch_path']
+    (repository_id, branch, parent_path) [name: 'idx_cache_file_source_owner_repo_branch_parentPath']
+    (repository_id, branch, path, context) [unique, name: 'idx_cache_file_source_owner_repo_branch_path_context']
   }
 }
 
 Table cache_file_meta {
-  id serial [pk, increment, not null]
+  id integer [pk, increment, not null]
+  repository_id integer [not null]
+  source text [not null]
   owner text [not null]
   repo text [not null]
   branch text [not null]
   path text [not null]
   context text [not null]
   commit_sha text
-  commit_timestamp timestamp
+  commit_timestamp integer
+  refreshed_at integer
   status text [not null]
   error text
-  updated_at timestamp [not null]
-  last_checked_at timestamp [not null]
+  publication_token text
+  updated_at integer [not null]
+  last_checked_at integer [not null]
   indexes {
-    (owner, repo, branch, path, context) [unique, name: 'idx_cache_file_meta_owner_repo_branch_path_context']
+    (repository_id, branch, path, context) [unique, name: 'idx_cache_file_meta_source_owner_repo_branch_path_context']
   }
 }
 
-Table cache_permission {
-  id serial [pk, increment, not null]
-  github_id integer [not null]
+Table activity {
+  id text [pk, not null]
+  repository_id integer [not null]
+  source text [not null]
   owner text [not null]
   repo text [not null]
-  last_updated timestamp [not null]
+  branch text [not null, note: 'Empty branch is repository-wide activity, retained once rather than copied to every branch.']
+  kind text [not null]
+  area text [not null]
+  resource text [not null]
+  path text [not null]
+  previous_path text
+  actor text
+  actor_image text
+  actor_id text
+  title text
+  commit_sha text
+  origin text [not null]
+  occurred_at integer [not null]
   indexes {
-    (github_id, owner, repo) [unique, name: 'idx_cache_permission_githubId_owner_repo']
+    (repository_id, branch, occurred_at, id) [name: 'idx_activity_scope_time']
   }
 }
 
 Table action_run {
-  id serial [pk, increment, not null]
+  id integer [pk, increment, not null]
+  repository_id integer [not null]
   owner text [not null]
   repo text [not null]
   ref text [not null]
@@ -179,22 +231,55 @@ Table action_run {
   context_name text
   context_path text
   workflow text [not null]
-  workflow_run_id bigint
+  workflow_run_id integer
   status text [not null]
   conclusion text
   html_url text
-  triggered_by jsonb [not null]
-  failure jsonb
-  payload jsonb [not null]
-  created_at timestamp [not null]
-  updated_at timestamp [not null]
-  completed_at timestamp
+  triggered_by text [not null]
+  failure text
+  payload text [not null]
+  created_at integer [not null]
+  checked_at integer
+  updated_at integer [not null]
+  completed_at integer
   indexes {
-    (owner, repo, created_at) [name: 'idx_action_run_owner_repo_createdAt']
-    (owner, repo, action_name) [name: 'idx_action_run_owner_repo_actionName']
-    (owner, repo, status) [name: 'idx_action_run_owner_repo_status']
-    (owner, repo, context_type, context_name, context_path) [name: 'idx_action_run_context']
+    (repository_id, created_at) [name: 'idx_action_run_owner_repo_createdAt']
+    (repository_id, ref, created_at, id) [name: 'idx_action_run_scope_time_ci']
+    (repository_id, action_name) [name: 'idx_action_run_owner_repo_actionName']
+    (repository_id, status) [name: 'idx_action_run_owner_repo_status']
+    (repository_id, context_type, context_name, context_path) [name: 'idx_action_run_context']
     (workflow_run_id) [unique, name: 'idx_action_run_workflowRunId']
+  }
+}
+
+Table rate_limit {
+  id text [pk, not null]
+  key text [not null, unique]
+  count integer [not null]
+  last_request integer [not null]
+}
+
+Table deployment_settings {
+  id integer [pk, not null]
+  default_language text [not null]
+}
+
+Table sign_in_allowlist {
+  id text [pk, not null]
+  type text [not null]
+  value text [not null]
+  created_at integer [not null]
+  indexes {
+    (type, value) [unique, name: 'sign_in_allowlist_type_value_idx']
+  }
+}
+
+Table auth_email_rate {
+  key text [pk, not null]
+  count integer [not null]
+  started_at integer [not null]
+  indexes {
+    (started_at) [name: 'auth_email_rate_started_at_idx']
   }
 }
 
@@ -205,3 +290,15 @@ Ref account_user_id_user_id_fk: account.user_id > user.id [delete: cascade]
 Ref collaborator_user_id_user_id_fk: collaborator.user_id > user.id
 
 Ref collaborator_invited_by_user_id_fk: collaborator.invited_by > user.id
+
+Ref config_repository_id_repository_id_fk: config.repository_id > repository.id [delete: cascade]
+
+Ref repository_address_repository_id_repository_id_fk: repository_address.repository_id > repository.id [delete: cascade]
+
+Ref cache_file_repository_id_repository_id_fk: cache_file.repository_id > repository.id [delete: cascade]
+
+Ref cache_file_meta_repository_id_repository_id_fk: cache_file_meta.repository_id > repository.id [delete: cascade]
+
+Ref activity_repository_id_repository_id_fk: activity.repository_id > repository.id [delete: cascade]
+
+Ref action_run_repository_id_repository_id_fk: action_run.repository_id > repository.id [delete: cascade]

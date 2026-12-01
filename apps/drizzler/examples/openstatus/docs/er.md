@@ -111,6 +111,9 @@ erDiagram
     user |o--o{ monitor_maintenance_window : "(id) - (updated_by)"
     monitor_maintenance_window ||--o{ monitor_maintenance_window_to_monitor : "(id) - (monitor_maintenance_window_id)"
     monitor ||--o{ monitor_maintenance_window_to_monitor : "(id) - (monitor_id)"
+    workspace ||--o{ playbook : "(id) - (workspace_id)"
+    user |o--o{ playbook : "(id) - (created_by)"
+    user |o--o{ playbook : "(id) - (updated_by)"
     workspace ||..o{ invitation : "(id) - (workspace_id)"
     integration {
         integer id PK
@@ -542,6 +545,7 @@ erDiagram
         integer order
         integer group_id FK
         integer group_order
+        integer public
         integer created_at
         integer updated_at
     }
@@ -809,5 +813,18 @@ erDiagram
     monitor_maintenance_window_to_monitor {
         integer monitor_maintenance_window_id PK, FK
         integer monitor_id PK, FK
+    }
+    playbook {
+        integer id PK
+        integer workspace_id FK
+        text slug
+        text title
+        text description
+        text content
+        text variables
+        integer created_by FK
+        integer updated_by FK
+        integer created_at
+        integer updated_at
     }
 ```

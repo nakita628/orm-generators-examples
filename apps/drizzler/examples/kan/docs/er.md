@@ -3,6 +3,11 @@ erDiagram
     user ||--o{ session : "(id) - (userId)"
     user ||--o{ account : "(id) - (userId)"
     user ||--o{ apiKey : "(id) - (userId)"
+    workspace ||--o{ board_label : "(id) - (workspaceId)"
+    user |o--o{ board_label : "(id) - (createdBy)"
+    user |o--o{ board_label : "(id) - (deletedBy)"
+    board ||--o{ _board_board_labels : "(id) - (boardId)"
+    board_label ||--o{ _board_board_labels : "(id) - (boardLabelId)"
     user |o--o{ board : "(id) - (createdBy)"
     user |o--o{ board : "(id) - (deletedBy)"
     import |o--o{ board : "(id) - (importId)"
@@ -131,6 +136,22 @@ erDiagram
         text permissions
         text metadata
     }
+    board_label {
+        bigserial id PK
+        varchar publicId
+        varchar name
+        varchar colourCode
+        bigint workspaceId FK
+        uuid createdBy FK
+        timestamp createdAt
+        timestamp updatedAt
+        timestamp deletedAt
+        uuid deletedBy FK
+    }
+    _board_board_labels {
+        bigint boardId PK, FK
+        bigint boardLabelId PK, FK
+    }
     board {
         bigserial id PK
         varchar publicId
@@ -167,6 +188,7 @@ erDiagram
         text title
         text description
         integer index
+        text_COLLATE_"C" position
         integer cardNumber
         uuid createdBy FK
         timestamp createdAt
@@ -241,6 +263,7 @@ erDiagram
         varchar publicId
         varchar name
         integer index
+        text_COLLATE_"C" position
         bigint cardId FK
         uuid createdBy FK
         timestamp createdAt
@@ -254,6 +277,7 @@ erDiagram
         varchar title
         boolean completed
         integer index
+        text_COLLATE_"C" position
         bigint checklistId FK
         uuid createdBy FK
         timestamp createdAt
@@ -305,6 +329,7 @@ erDiagram
         varchar publicId
         varchar name
         integer index
+        text_COLLATE_"C" position
         uuid createdBy FK
         timestamp createdAt
         timestamp updatedAt

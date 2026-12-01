@@ -594,6 +594,7 @@ Table page_component {
   order integer
   group_id integer
   group_order integer
+  public integer [not null]
   created_at integer
   updated_at integer
   indexes {
@@ -988,6 +989,24 @@ Table monitor_maintenance_window_to_monitor {
   }
 }
 
+Table playbook {
+  id integer [pk, increment, not null]
+  workspace_id integer [not null]
+  slug text [not null]
+  title text [not null]
+  description text [not null]
+  content text [not null]
+  variables text
+  created_by integer
+  updated_by integer
+  created_at integer [not null]
+  updated_at integer [not null]
+  indexes {
+    (workspace_id, slug) [unique, name: 'playbook_workspace_id_slug_idx']
+  }
+  Note: 'Autoincrement: audit rows are the history of a deleted playbook, so its id must never be reused.'
+}
+
 Ref integration_workspace_id_workspace_id_fk: integration.workspace_id > workspace.id
 
 Ref workspace_sso_domain_workspace_id_workspace_id_fk: workspace_sso_domain.workspace_id > workspace.id [delete: cascade]
@@ -1209,5 +1228,11 @@ Ref monitor_maintenance_window_updated_by_user_id_fk: monitor_maintenance_window
 Ref monitor_maintenance_window_to_monitor_monitor_maintenance_window_id_monitor_maintenance_window_id_fk: monitor_maintenance_window_to_monitor.monitor_maintenance_window_id > monitor_maintenance_window.id [delete: cascade]
 
 Ref monitor_maintenance_window_to_monitor_monitor_id_monitor_id_fk: monitor_maintenance_window_to_monitor.monitor_id > monitor.id [delete: cascade]
+
+Ref playbook_workspace_id_workspace_id_fk: playbook.workspace_id > workspace.id [delete: cascade]
+
+Ref playbook_created_by_user_id_fk: playbook.created_by > user.id [delete: set null]
+
+Ref playbook_updated_by_user_id_fk: playbook.updated_by > user.id [delete: set null]
 
 Ref invitation_workspace_id_workspace_id: invitation.workspace_id > workspace.id

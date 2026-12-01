@@ -673,6 +673,8 @@ Table games {
 }
 
 Table games_list {
+  achievements_total integer
+  achievements_unlocked integer
   playtime integer
   platform text
   id integer [pk, not null]
@@ -970,35 +972,36 @@ Table achievement {
   name text [not null]
   description text [not null]
   code_name text [not null, unique]
-  media_type text [not null]
-  value text
-}
-
-Table achievement_tier {
-  id integer [pk, not null]
-  achievement_id integer [not null]
-  difficulty text [not null]
-  criteria text [not null]
+  media_type text
+  target integer [not null]
+  sort_order integer [not null]
+  icon text [not null]
+  shape text [not null]
+  category text [not null]
+  pattern text [not null]
+  secret integer [not null]
   rarity real
   indexes {
-    (achievement_id, difficulty) [unique, name: 'achievement_difficulty_unique_idx']
+    (media_type) [name: 'ix_achievement_media_type']
+    (category, sort_order) [name: 'ix_achievement_category_sort']
   }
 }
 
 Table user_achievement {
   id integer [pk, not null]
   user_id integer [not null]
-  tier_id integer [not null]
-  progress real
-  count real
-  completed integer
+  achievement_id integer [not null]
   completed_at text
   last_calculated_at text
+  count real [not null]
+  progress real [not null]
+  metadata text
+  completed integer [not null]
   indexes {
-    (user_id, tier_id) [unique, name: 'user_achievement_user_tier_unique_idx']
-    (tier_id, user_id) [name: 'ix_user_achievement_tier_user']
+    (achievement_id, user_id) [name: 'ix_user_achievement_ach_user']
+    (user_id, achievement_id) [unique, name: 'user_achievement_user_ach_unique_idx']
+    (achievement_id) [name: 'ix_user_achievement_completed_ach']
     (user_id, completed_at) [name: 'ix_user_achievement_user_completed_at']
-    (tier_id) [name: 'ix_user_achievement_completed_tier']
   }
 }
 
@@ -1426,11 +1429,9 @@ Ref which_came_first_runs_user_id_user_id_fk: which_came_first_runs.user_id - us
 
 Ref which_came_first_rounds_run_id_which_came_first_runs_id_fk: which_came_first_rounds.run_id - which_came_first_runs.id [delete: cascade]
 
-Ref achievement_tier_achievement_id_achievement_id_fk: achievement_tier.achievement_id > achievement.id [delete: cascade]
-
 Ref user_achievement_user_id_user_id_fk: user_achievement.user_id > user.id [delete: cascade]
 
-Ref user_achievement_tier_id_achievement_tier_id_fk: user_achievement.tier_id > achievement_tier.id [delete: cascade]
+Ref user_achievement_achievement_id_achievement_id_fk: user_achievement.achievement_id > achievement.id [delete: cascade]
 
 Ref social_notifications_actor_id_user_id_fk: social_notifications.actor_id > user.id [delete: cascade]
 

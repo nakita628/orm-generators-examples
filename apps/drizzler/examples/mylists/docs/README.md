@@ -28,19 +28,18 @@ CREATE TABLE `achievement` (
 	`name` text NOT NULL,
 	`description` text NOT NULL,
 	`code_name` text NOT NULL UNIQUE,
-	`media_type` text NOT NULL,
-	`value` text
-);
-
-CREATE TABLE `achievement_tier` (
-	`id` integer PRIMARY KEY,
-	`achievement_id` integer NOT NULL,
-	`difficulty` text NOT NULL,
-	`criteria` text NOT NULL,
+	`media_type` text,
+	`target` integer DEFAULT 1 NOT NULL,
+	`sort_order` integer DEFAULT 0 NOT NULL,
+	`icon` text NOT NULL,
+	`shape` text NOT NULL,
+	`category` text NOT NULL,
+	`pattern` text NOT NULL,
+	`secret` integer DEFAULT false NOT NULL,
 	`rarity` real,
-	CONSTRAINT `fk_achievement_tier_achievement_id_achievement_id_fk` FOREIGN KEY (`achievement_id`) REFERENCES `achievement`(`id`) ON DELETE CASCADE,
-	CONSTRAINT "achievement_tier_criteria_json_check" CHECK(json_valid("criteria")),
-	CONSTRAINT "achievement_tier_rarity_range_check" CHECK("rarity" IS NULL OR ("rarity" >= 0 AND "rarity" <= 100))
+	CONSTRAINT "achievement_secret_check" CHECK("secret" IN (0, 1)),
+	CONSTRAINT "achievement_target_positive_check" CHECK("target" >= 1),
+	CONSTRAINT "achievement_rarity_range_check" CHECK("rarity" IS NULL OR ("rarity" >= 0 AND "rarity" <= 100))
 );
 
 CREATE TABLE `anime` (
@@ -392,6 +391,8 @@ CREATE TABLE `games_genre` (
 );
 
 CREATE TABLE `games_list` (
+	`achievements_total` integer,
+	`achievements_unlocked` integer,
 	`playtime` integer DEFAULT 0,
 	`platform` text,
 	`id` integer PRIMARY KEY,
@@ -408,7 +409,14 @@ CREATE TABLE `games_list` (
 	CONSTRAINT `fk_games_list_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE,
 	CONSTRAINT `fk_games_list_media_id_games_id_fk` FOREIGN KEY (`media_id`) REFERENCES `games`(`id`),
 	CONSTRAINT "games_list_rating_check" CHECK("rating" IS NULL OR ("rating" >= 0 AND "rating" <= 10)),
-	CONSTRAINT "games_list_favorite_check" CHECK("favorite" IN (0, 1))
+	CONSTRAINT "games_list_favorite_check" CHECK("favorite" IN (0, 1)),
+	CONSTRAINT "games_list_achievements_check" CHECK(
+        ("achievements_unlocked" IS NULL AND "achievements_total" IS NULL)
+        OR ("achievements_unlocked" IS NOT NULL AND "achievements_total" IS NOT NULL
+            AND "achievements_unlocked" >= 0
+            AND "achievements_total" >= 1
+            AND "achievements_unlocked" <= "achievements_total")
+    )
 );
 
 CREATE TABLE `games_platforms` (
@@ -1003,18 +1011,20 @@ CREATE TABLE `user` (
 CREATE TABLE `user_achievement` (
 	`id` integer PRIMARY KEY,
 	`user_id` integer NOT NULL,
-	`tier_id` integer NOT NULL,
-	`progress` real,
-	`count` real,
-	`completed` integer,
+	`achievement_id` integer NOT NULL,
 	`completed_at` text,
 	`last_calculated_at` text,
+	`count` real DEFAULT 0 NOT NULL,
+	`progress` real DEFAULT 0 NOT NULL,
+	`metadata` text,
+	`completed` integer DEFAULT false NOT NULL,
 	CONSTRAINT `fk_user_achievement_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE,
-	CONSTRAINT `fk_user_achievement_tier_id_achievement_tier_id_fk` FOREIGN KEY (`tier_id`) REFERENCES `achievement_tier`(`id`) ON DELETE CASCADE,
-	CONSTRAINT "user_achievement_progress_range_check" CHECK("progress" IS NULL OR ("progress" >= 0 AND "progress" <= 100)),
-	CONSTRAINT "user_achievement_count_nonnegative_check" CHECK("count" IS NULL OR "count" >= 0),
-	CONSTRAINT "user_achievement_completed_check" CHECK("completed" IS NULL OR "completed" IN (0, 1)),
-	CONSTRAINT "user_achievement_completed_at_check" CHECK("completed" IS NULL OR "completed" = 0 OR "completed_at" IS NOT NULL)
+	CONSTRAINT `fk_user_achievement_achievement_id_achievement_id_fk` FOREIGN KEY (`achievement_id`) REFERENCES `achievement`(`id`) ON DELETE CASCADE,
+	CONSTRAINT "user_achievement_count_nonnegative_check" CHECK("count" >= 0),
+	CONSTRAINT "user_achievement_completed_check" CHECK("completed" IN (0, 1)),
+	CONSTRAINT "user_achievement_progress_range_check" CHECK("progress" >= 0 AND "progress" <= 100),
+	CONSTRAINT "user_achievement_completed_at_check" CHECK("completed" = 0 OR "completed_at" IS NOT NULL),
+	CONSTRAINT "user_achievement_metadata_json_check" CHECK("metadata" IS NULL OR json_valid("metadata"))
 );
 
 CREATE TABLE `user_media_monthly_activity` (
@@ -1167,7 +1177,9 @@ CREATE TABLE `year_recap_release` (
 
 CREATE INDEX `account_user_id_idx` ON `account` (`user_id`);
 
-CREATE UNIQUE INDEX `achievement_difficulty_unique_idx` ON `achievement_tier` (`achievement_id`,`difficulty`);
+CREATE INDEX `ix_achievement_media_type` ON `achievement` (`media_type`);
+
+CREATE INDEX `ix_achievement_category_sort` ON `achievement` (`category`,`sort_order`);
 
 CREATE UNIQUE INDEX `ux_anime_actors_media_name` ON `anime_actors` (`media_id`,`name`);
 
@@ -1427,13 +1439,13 @@ CREATE INDEX `ix_task_history_user_id` ON `task_history` (`user_id`);
 
 CREATE UNIQUE INDEX `user_name_unique` ON `user` (`name`);
 
-CREATE UNIQUE INDEX `user_achievement_user_tier_unique_idx` ON `user_achievement` (`user_id`,`tier_id`);
+CREATE INDEX `ix_user_achievement_ach_user` ON `user_achievement` (`achievement_id`,`user_id`);
 
-CREATE INDEX `ix_user_achievement_tier_user` ON `user_achievement` (`tier_id`,`user_id`);
+CREATE UNIQUE INDEX `user_achievement_user_ach_unique_idx` ON `user_achievement` (`user_id`,`achievement_id`);
+
+CREATE INDEX `ix_user_achievement_completed_ach` ON `user_achievement` (`achievement_id`) WHERE "user_achievement"."completed" = 1;
 
 CREATE INDEX `ix_user_achievement_user_completed_at` ON `user_achievement` (`user_id`,`completed_at`) WHERE "user_achievement"."completed" = 1;
-
-CREATE INDEX `ix_user_achievement_completed_tier` ON `user_achievement` (`tier_id`) WHERE "user_achievement"."completed" = 1;
 
 CREATE INDEX `ix_user_media_monthly_activity_media_id` ON `user_media_monthly_activity` (`media_id`);
 
@@ -1554,7 +1566,6 @@ CREATE UNIQUE INDEX `ux_wcf_runs_user_active` ON `which_came_first_runs` (`user_
 | [whichCameFirstRuns](#table-whichCameFirstRuns)             | `which_came_first_runs`       |                                                                                              |
 | [whichCameFirstRounds](#table-whichCameFirstRounds)         | `which_came_first_rounds`     |                                                                                              |
 | [achievement](#table-achievement)                           | `achievement`                 |                                                                                              |
-| [achievementTier](#table-achievementTier)                   | `achievement_tier`            |                                                                                              |
 | [userAchievement](#table-userAchievement)                   | `user_achievement`            |                                                                                              |
 | [socialNotifications](#table-socialNotifications)           | `social_notifications`        |                                                                                              |
 | [mediaNotifications](#table-mediaNotifications)             | `media_notifications`         |                                                                                              |
@@ -7544,6 +7555,8 @@ Table `games_list`.
 
 | Column                                                          | Type      | Constraints                         | Default                                | Description |
 | --------------------------------------------------------------- | --------- | ----------------------------------- | -------------------------------------- | ----------- |
+| `achievementsTotal` (`achievements_total`)                      | `integer` | NULL                                |                                        |             |
+| `achievementsUnlocked` (`achievements_unlocked`)                | `integer` | NULL                                |                                        |             |
 | `playtime`                                                      | `integer` | NULL                                | `.default(0)`                          |             |
 | `platform`                                                      | `text`    | NULL                                |                                        |             |
 | `id`                                                            | `integer` | PK NOT NULL                         |                                        |             |
@@ -7562,6 +7575,8 @@ Table `games_list`.
 
 ```sql
 CREATE TABLE `games_list` (
+	`achievements_total` integer,
+	`achievements_unlocked` integer,
 	`playtime` integer DEFAULT 0,
 	`platform` text,
 	`id` integer PRIMARY KEY,
@@ -7578,7 +7593,14 @@ CREATE TABLE `games_list` (
 	CONSTRAINT `fk_games_list_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE,
 	CONSTRAINT `fk_games_list_media_id_games_id_fk` FOREIGN KEY (`media_id`) REFERENCES `games`(`id`),
 	CONSTRAINT "games_list_rating_check" CHECK("rating" IS NULL OR ("rating" >= 0 AND "rating" <= 10)),
-	CONSTRAINT "games_list_favorite_check" CHECK("favorite" IN (0, 1))
+	CONSTRAINT "games_list_favorite_check" CHECK("favorite" IN (0, 1)),
+	CONSTRAINT "games_list_achievements_check" CHECK(
+        ("achievements_unlocked" IS NULL AND "achievements_total" IS NULL)
+        OR ("achievements_unlocked" IS NOT NULL AND "achievements_total" IS NOT NULL
+            AND "achievements_unlocked" >= 0
+            AND "achievements_total" >= 1
+            AND "achievements_unlocked" <= "achievements_total")
+    )
 );
 
 CREATE UNIQUE INDEX `ux_games_list_user_media` ON `games_list` (`user_id`,`media_id`);
@@ -7616,7 +7638,7 @@ db.select().from(gamesList);
 ```
 
 ```sql
-select "playtime", "platform", "id", "user_id", "media_id", "status", "release_notifications_enabled", "favorite", "comment", "rating", "custom_cover", "added_at", "last_updated"
+select "achievements_total", "achievements_unlocked", "playtime", "platform", "id", "user_id", "media_id", "status", "release_notifications_enabled", "favorite", "comment", "rating", "custom_cover", "added_at", "last_updated"
 from "games_list"
 ```
 
@@ -7638,7 +7660,7 @@ db.query.gamesList.findMany();
 ```
 
 ```sql
-select "d0"."playtime" as "playtime", "d0"."platform" as "platform", "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."media_id" as "mediaId", "d0"."status" as "status", "d0"."release_notifications_enabled" as "releaseNotificationsEnabled", "d0"."favorite" as "favorite", "d0"."comment" as "comment", "d0"."rating" as "rating", "d0"."custom_cover" as "customCover", "d0"."added_at" as "addedAt", "d0"."last_updated" as "lastUpdated"
+select "d0"."achievements_total" as "achievementsTotal", "d0"."achievements_unlocked" as "achievementsUnlocked", "d0"."playtime" as "playtime", "d0"."platform" as "platform", "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."media_id" as "mediaId", "d0"."status" as "status", "d0"."release_notifications_enabled" as "releaseNotificationsEnabled", "d0"."favorite" as "favorite", "d0"."comment" as "comment", "d0"."rating" as "rating", "d0"."custom_cover" as "customCover", "d0"."added_at" as "addedAt", "d0"."last_updated" as "lastUpdated"
 from "games_list" as "d0"
 ```
 
@@ -7649,7 +7671,7 @@ db.query.gamesList.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."playtime" as "playtime", "d0"."platform" as "platform", "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."media_id" as "mediaId", "d0"."status" as "status", "d0"."release_notifications_enabled" as "releaseNotificationsEnabled", "d0"."favorite" as "favorite", "d0"."comment" as "comment", "d0"."rating" as "rating", "d0"."custom_cover" as "customCover", "d0"."added_at" as "addedAt", "d0"."last_updated" as "lastUpdated"
+select "d0"."achievements_total" as "achievementsTotal", "d0"."achievements_unlocked" as "achievementsUnlocked", "d0"."playtime" as "playtime", "d0"."platform" as "platform", "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."media_id" as "mediaId", "d0"."status" as "status", "d0"."release_notifications_enabled" as "releaseNotificationsEnabled", "d0"."favorite" as "favorite", "d0"."comment" as "comment", "d0"."rating" as "rating", "d0"."custom_cover" as "customCover", "d0"."added_at" as "addedAt", "d0"."last_updated" as "lastUpdated"
 from "games_list" as "d0"
 where "d0"."id" = ?
 limit ?
@@ -7663,20 +7685,20 @@ db.insert(gamesList).values({ id: 1, userId: 1, mediaId: 1, status: "status" });
 ```
 
 ```sql
-insert into "games_list" ("playtime", "platform", "id", "user_id", "media_id", "status", "release_notifications_enabled", "favorite", "comment", "rating", "custom_cover", "added_at", "last_updated")
-values (?, null, ?, ?, ?, ?, ?, ?, null, null, null, (CURRENT_TIMESTAMP), null)
+insert into "games_list" ("achievements_total", "achievements_unlocked", "playtime", "platform", "id", "user_id", "media_id", "status", "release_notifications_enabled", "favorite", "comment", "rating", "custom_cover", "added_at", "last_updated")
+values (null, null, ?, null, ?, ?, ?, ?, ?, ?, null, null, null, (CURRENT_TIMESTAMP), null)
 -- params: [0,1,1,1,"status",1,0]
 ```
 
 **Update**: Changes a row of gamesList, found by its primary key.
 
 ```ts
-db.update(gamesList).set({ playtime: 1 }).where(eq(gamesList.id, 1));
+db.update(gamesList).set({ achievementsTotal: 1 }).where(eq(gamesList.id, 1));
 ```
 
 ```sql
 update "games_list"
-set "playtime" = ?
+set "achievements_total" = ?
 where "games_list"."id" = ?
 -- params: [1,1]
 ```
@@ -10421,14 +10443,21 @@ where "which_came_first_rounds"."id" = ?
 
 ![achievement and the tables it relates to](tables/achievement.svg)
 
-| Column                     | Type      | Constraints     | Default | Description |
-| -------------------------- | --------- | --------------- | ------- | ----------- |
-| `id`                       | `integer` | PK NOT NULL     |         |             |
-| `name`                     | `text`    | NOT NULL        |         |             |
-| `description`              | `text`    | NOT NULL        |         |             |
-| `codeName` (`code_name`)   | `text`    | UNIQUE NOT NULL |         |             |
-| `mediaType` (`media_type`) | `text`    | NOT NULL        |         |             |
-| `value`                    | `text`    | NULL            |         |             |
+| Column                     | Type      | Constraints     | Default           | Description |
+| -------------------------- | --------- | --------------- | ----------------- | ----------- |
+| `id`                       | `integer` | PK NOT NULL     |                   |             |
+| `name`                     | `text`    | NOT NULL        |                   |             |
+| `description`              | `text`    | NOT NULL        |                   |             |
+| `codeName` (`code_name`)   | `text`    | UNIQUE NOT NULL |                   |             |
+| `mediaType` (`media_type`) | `text`    | NULL            |                   |             |
+| `target`                   | `integer` | NOT NULL        | `.default(1)`     |             |
+| `sortOrder` (`sort_order`) | `integer` | NOT NULL        | `.default(0)`     |             |
+| `icon`                     | `text`    | NOT NULL        |                   |             |
+| `shape`                    | `text`    | NOT NULL        |                   |             |
+| `category`                 | `text`    | NOT NULL        |                   |             |
+| `pattern`                  | `text`    | NOT NULL        |                   |             |
+| `secret`                   | `integer` | NOT NULL        | `.default(false)` |             |
+| `rarity`                   | `real`    | NULL            |                   |             |
 
 #### Definition
 
@@ -10438,14 +10467,33 @@ CREATE TABLE `achievement` (
 	`name` text NOT NULL,
 	`description` text NOT NULL,
 	`code_name` text NOT NULL UNIQUE,
-	`media_type` text NOT NULL,
-	`value` text
+	`media_type` text,
+	`target` integer DEFAULT 1 NOT NULL,
+	`sort_order` integer DEFAULT 0 NOT NULL,
+	`icon` text NOT NULL,
+	`shape` text NOT NULL,
+	`category` text NOT NULL,
+	`pattern` text NOT NULL,
+	`secret` integer DEFAULT false NOT NULL,
+	`rarity` real,
+	CONSTRAINT "achievement_secret_check" CHECK("secret" IN (0, 1)),
+	CONSTRAINT "achievement_target_positive_check" CHECK("target" >= 1),
+	CONSTRAINT "achievement_rarity_range_check" CHECK("rarity" IS NULL OR ("rarity" >= 0 AND "rarity" <= 100))
 );
+
+CREATE INDEX `ix_achievement_media_type` ON `achievement` (`media_type`);
+
+CREATE INDEX `ix_achievement_category_sort` ON `achievement` (`category`,`sort_order`);
 ```
+
+#### Indexes
+
+- INDEX `mediaType`
+- INDEX `category`, `sortOrder`
 
 #### Referenced by
 
-- `id` → [achievementTier.achievementId](#table-achievementTier) (one to many, on delete cascade)
+- `id` → [userAchievement.achievementId](#table-userAchievement) (one to many, on delete cascade)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -10457,7 +10505,7 @@ db.select().from(achievement);
 ```
 
 ```sql
-select "id", "name", "description", "code_name", "media_type", "value"
+select "id", "name", "description", "code_name", "media_type", "target", "sort_order", "icon", "shape", "category", "pattern", "secret", "rarity"
 from "achievement"
 ```
 
@@ -10479,7 +10527,7 @@ db.query.achievement.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."description" as "description", "d0"."code_name" as "codeName", "d0"."media_type" as "mediaType", "d0"."value" as "value"
+select "d0"."id" as "id", "d0"."name" as "name", "d0"."description" as "description", "d0"."code_name" as "codeName", "d0"."media_type" as "mediaType", "d0"."target" as "target", "d0"."sort_order" as "sortOrder", "d0"."icon" as "icon", "d0"."shape" as "shape", "d0"."category" as "category", "d0"."pattern" as "pattern", "d0"."secret" as "secret", "d0"."rarity" as "rarity"
 from "achievement" as "d0"
 ```
 
@@ -10490,7 +10538,7 @@ db.query.achievement.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."description" as "description", "d0"."code_name" as "codeName", "d0"."media_type" as "mediaType", "d0"."value" as "value"
+select "d0"."id" as "id", "d0"."name" as "name", "d0"."description" as "description", "d0"."code_name" as "codeName", "d0"."media_type" as "mediaType", "d0"."target" as "target", "d0"."sort_order" as "sortOrder", "d0"."icon" as "icon", "d0"."shape" as "shape", "d0"."category" as "category", "d0"."pattern" as "pattern", "d0"."secret" as "secret", "d0"."rarity" as "rarity"
 from "achievement" as "d0"
 where "d0"."id" = ?
 limit ?
@@ -10505,14 +10553,17 @@ db.insert(achievement).values({
   name: "name",
   description: "description",
   codeName: "codeName",
-  mediaType: "mediaType",
+  icon: "icon",
+  shape: "shape",
+  category: "category",
+  pattern: "pattern",
 });
 ```
 
 ```sql
-insert into "achievement" ("id", "name", "description", "code_name", "media_type", "value")
-values (?, ?, ?, ?, ?, null)
--- params: [1,"name","description","codeName","mediaType"]
+insert into "achievement" ("id", "name", "description", "code_name", "media_type", "target", "sort_order", "icon", "shape", "category", "pattern", "secret", "rarity")
+values (?, ?, ?, ?, null, ?, ?, ?, ?, ?, ?, ?, null)
+-- params: [1,"name","description","codeName",1,0,"icon","shape","category","pattern",0]
 ```
 
 **Update**: Changes a row of achievement, found by its primary key.
@@ -10542,145 +10593,6 @@ where "achievement"."id" = ?
 
 </details>
 
-<a id="table-achievementTier"></a>
-
-### achievementTier
-
-Table `achievement_tier`.
-
-![achievementTier and the tables it relates to](tables/achievementTier.svg)
-
-| Column                             | Type      | Constraints                                     | Default | Description |
-| ---------------------------------- | --------- | ----------------------------------------------- | ------- | ----------- |
-| `id`                               | `integer` | PK NOT NULL                                     |         |             |
-| `achievementId` (`achievement_id`) | `integer` | NOT NULL → [achievement.id](#table-achievement) |         |             |
-| `difficulty`                       | `text`    | NOT NULL                                        |         |             |
-| `criteria`                         | `text`    | NOT NULL                                        |         |             |
-| `rarity`                           | `real`    | NULL                                            |         |             |
-
-#### Definition
-
-```sql
-CREATE TABLE `achievement_tier` (
-	`id` integer PRIMARY KEY,
-	`achievement_id` integer NOT NULL,
-	`difficulty` text NOT NULL,
-	`criteria` text NOT NULL,
-	`rarity` real,
-	CONSTRAINT `fk_achievement_tier_achievement_id_achievement_id_fk` FOREIGN KEY (`achievement_id`) REFERENCES `achievement`(`id`) ON DELETE CASCADE,
-	CONSTRAINT "achievement_tier_criteria_json_check" CHECK(json_valid("criteria")),
-	CONSTRAINT "achievement_tier_rarity_range_check" CHECK("rarity" IS NULL OR ("rarity" >= 0 AND "rarity" <= 100))
-);
-
-CREATE UNIQUE INDEX `achievement_difficulty_unique_idx` ON `achievement_tier` (`achievement_id`,`difficulty`);
-```
-
-#### Indexes
-
-- UNIQUE `achievementId`, `difficulty`
-
-#### References
-
-- `achievementId` → [achievement.id](#table-achievement) (many to one, on delete cascade)
-
-#### Referenced by
-
-- `id` → [userAchievement.tierId](#table-userAchievement) (one to many, on delete cascade)
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of achievementTier.
-
-```ts
-db.select().from(achievementTier);
-```
-
-```sql
-select "id", "achievement_id", "difficulty", "criteria", "rarity"
-from "achievement_tier"
-```
-
-**Count**: How many rows achievementTier has.
-
-```ts
-db.select({ count: count() }).from(achievementTier);
-```
-
-```sql
-select count(*)
-from "achievement_tier"
-```
-
-**Find many**: The rows of achievementTier, through the relational query API.
-
-```ts
-db.query.achievementTier.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."achievement_id" as "achievementId", "d0"."difficulty" as "difficulty", "d0"."criteria" as "criteria", "d0"."rarity" as "rarity"
-from "achievement_tier" as "d0"
-```
-
-**Find by primary key**: One row of achievementTier, through the relational query API.
-
-```ts
-db.query.achievementTier.findFirst({ where: { id: 1 } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."achievement_id" as "achievementId", "d0"."difficulty" as "difficulty", "d0"."criteria" as "criteria", "d0"."rarity" as "rarity"
-from "achievement_tier" as "d0"
-where "d0"."id" = ?
-limit ?
--- params: [1,1]
-```
-
-**Insert**: Adds a row to achievementTier, giving the columns that have no default.
-
-```ts
-db.insert(achievementTier).values({
-  id: 1,
-  achievementId: 1,
-  difficulty: "difficulty",
-  criteria: "criteria",
-});
-```
-
-```sql
-insert into "achievement_tier" ("id", "achievement_id", "difficulty", "criteria", "rarity")
-values (?, ?, ?, ?, null)
--- params: [1,1,"difficulty","\"criteria\""]
-```
-
-**Update**: Changes a row of achievementTier, found by its primary key.
-
-```ts
-db.update(achievementTier).set({ achievementId: 1 }).where(eq(achievementTier.id, 1));
-```
-
-```sql
-update "achievement_tier"
-set "achievement_id" = ?
-where "achievement_tier"."id" = ?
--- params: [1,1]
-```
-
-**Delete**: Deletes a row of achievementTier, found by its primary key.
-
-```ts
-db.delete(achievementTier).where(eq(achievementTier.id, 1));
-```
-
-```sql
-delete from "achievement_tier"
-where "achievement_tier"."id" = ?
--- params: [1]
-```
-
-</details>
-
 <a id="table-userAchievement"></a>
 
 ### userAchievement
@@ -10689,16 +10601,17 @@ Table `user_achievement`.
 
 ![userAchievement and the tables it relates to](tables/userAchievement.svg)
 
-| Column                                    | Type      | Constraints                                             | Default | Description |
-| ----------------------------------------- | --------- | ------------------------------------------------------- | ------- | ----------- |
-| `id`                                      | `integer` | PK NOT NULL                                             |         |             |
-| `userId` (`user_id`)                      | `integer` | NOT NULL → [user.id](#table-user)                       |         |             |
-| `tierId` (`tier_id`)                      | `integer` | NOT NULL → [achievementTier.id](#table-achievementTier) |         |             |
-| `progress`                                | `real`    | NULL                                                    |         |             |
-| `count`                                   | `real`    | NULL                                                    |         |             |
-| `completed`                               | `integer` | NULL                                                    |         |             |
-| `completedAt` (`completed_at`)            | `text`    | NULL                                                    |         |             |
-| `lastCalculatedAt` (`last_calculated_at`) | `text`    | NULL                                                    |         |             |
+| Column                                    | Type      | Constraints                                     | Default           | Description |
+| ----------------------------------------- | --------- | ----------------------------------------------- | ----------------- | ----------- |
+| `id`                                      | `integer` | PK NOT NULL                                     |                   |             |
+| `userId` (`user_id`)                      | `integer` | NOT NULL → [user.id](#table-user)               |                   |             |
+| `achievementId` (`achievement_id`)        | `integer` | NOT NULL → [achievement.id](#table-achievement) |                   |             |
+| `completedAt` (`completed_at`)            | `text`    | NULL                                            |                   |             |
+| `lastCalculatedAt` (`last_calculated_at`) | `text`    | NULL                                            |                   |             |
+| `count`                                   | `real`    | NOT NULL                                        | `.default(0)`     |             |
+| `progress`                                | `real`    | NOT NULL                                        | `.default(0)`     |             |
+| `metadata`                                | `text`    | NULL                                            |                   |             |
+| `completed`                               | `integer` | NOT NULL                                        | `.default(false)` |             |
 
 #### Definition
 
@@ -10706,40 +10619,42 @@ Table `user_achievement`.
 CREATE TABLE `user_achievement` (
 	`id` integer PRIMARY KEY,
 	`user_id` integer NOT NULL,
-	`tier_id` integer NOT NULL,
-	`progress` real,
-	`count` real,
-	`completed` integer,
+	`achievement_id` integer NOT NULL,
 	`completed_at` text,
 	`last_calculated_at` text,
+	`count` real DEFAULT 0 NOT NULL,
+	`progress` real DEFAULT 0 NOT NULL,
+	`metadata` text,
+	`completed` integer DEFAULT false NOT NULL,
 	CONSTRAINT `fk_user_achievement_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE,
-	CONSTRAINT `fk_user_achievement_tier_id_achievement_tier_id_fk` FOREIGN KEY (`tier_id`) REFERENCES `achievement_tier`(`id`) ON DELETE CASCADE,
-	CONSTRAINT "user_achievement_progress_range_check" CHECK("progress" IS NULL OR ("progress" >= 0 AND "progress" <= 100)),
-	CONSTRAINT "user_achievement_count_nonnegative_check" CHECK("count" IS NULL OR "count" >= 0),
-	CONSTRAINT "user_achievement_completed_check" CHECK("completed" IS NULL OR "completed" IN (0, 1)),
-	CONSTRAINT "user_achievement_completed_at_check" CHECK("completed" IS NULL OR "completed" = 0 OR "completed_at" IS NOT NULL)
+	CONSTRAINT `fk_user_achievement_achievement_id_achievement_id_fk` FOREIGN KEY (`achievement_id`) REFERENCES `achievement`(`id`) ON DELETE CASCADE,
+	CONSTRAINT "user_achievement_count_nonnegative_check" CHECK("count" >= 0),
+	CONSTRAINT "user_achievement_completed_check" CHECK("completed" IN (0, 1)),
+	CONSTRAINT "user_achievement_progress_range_check" CHECK("progress" >= 0 AND "progress" <= 100),
+	CONSTRAINT "user_achievement_completed_at_check" CHECK("completed" = 0 OR "completed_at" IS NOT NULL),
+	CONSTRAINT "user_achievement_metadata_json_check" CHECK("metadata" IS NULL OR json_valid("metadata"))
 );
 
-CREATE UNIQUE INDEX `user_achievement_user_tier_unique_idx` ON `user_achievement` (`user_id`,`tier_id`);
+CREATE INDEX `ix_user_achievement_ach_user` ON `user_achievement` (`achievement_id`,`user_id`);
 
-CREATE INDEX `ix_user_achievement_tier_user` ON `user_achievement` (`tier_id`,`user_id`);
+CREATE UNIQUE INDEX `user_achievement_user_ach_unique_idx` ON `user_achievement` (`user_id`,`achievement_id`);
+
+CREATE INDEX `ix_user_achievement_completed_ach` ON `user_achievement` (`achievement_id`) WHERE "user_achievement"."completed" = 1;
 
 CREATE INDEX `ix_user_achievement_user_completed_at` ON `user_achievement` (`user_id`,`completed_at`) WHERE "user_achievement"."completed" = 1;
-
-CREATE INDEX `ix_user_achievement_completed_tier` ON `user_achievement` (`tier_id`) WHERE "user_achievement"."completed" = 1;
 ```
 
 #### Indexes
 
-- UNIQUE `userId`, `tierId`
-- INDEX `tierId`, `userId`
+- INDEX `achievementId`, `userId`
+- UNIQUE `userId`, `achievementId`
+- INDEX `achievementId`
 - INDEX `userId`, `completedAt`
-- INDEX `tierId`
 
 #### References
 
 - `userId` → [user.id](#table-user) (many to one, on delete cascade)
-- `tierId` → [achievementTier.id](#table-achievementTier) (many to one, on delete cascade)
+- `achievementId` → [achievement.id](#table-achievement) (many to one, on delete cascade)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -10751,7 +10666,7 @@ db.select().from(userAchievement);
 ```
 
 ```sql
-select "id", "user_id", "tier_id", "progress", "count", "completed", "completed_at", "last_calculated_at"
+select "id", "user_id", "achievement_id", "completed_at", "last_calculated_at", "count", "progress", "metadata", "completed"
 from "user_achievement"
 ```
 
@@ -10773,7 +10688,7 @@ db.query.userAchievement.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."tier_id" as "tierId", "d0"."progress" as "progress", "d0"."count" as "count", "d0"."completed" as "completed", "d0"."completed_at" as "completedAt", "d0"."last_calculated_at" as "lastCalculatedAt"
+select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."achievement_id" as "achievementId", "d0"."completed_at" as "completedAt", "d0"."last_calculated_at" as "lastCalculatedAt", "d0"."count" as "count", "d0"."progress" as "progress", "d0"."metadata" as "metadata", "d0"."completed" as "completed"
 from "user_achievement" as "d0"
 ```
 
@@ -10784,7 +10699,7 @@ db.query.userAchievement.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."tier_id" as "tierId", "d0"."progress" as "progress", "d0"."count" as "count", "d0"."completed" as "completed", "d0"."completed_at" as "completedAt", "d0"."last_calculated_at" as "lastCalculatedAt"
+select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."achievement_id" as "achievementId", "d0"."completed_at" as "completedAt", "d0"."last_calculated_at" as "lastCalculatedAt", "d0"."count" as "count", "d0"."progress" as "progress", "d0"."metadata" as "metadata", "d0"."completed" as "completed"
 from "user_achievement" as "d0"
 where "d0"."id" = ?
 limit ?
@@ -10794,13 +10709,13 @@ limit ?
 **Insert**: Adds a row to userAchievement, giving the columns that have no default.
 
 ```ts
-db.insert(userAchievement).values({ id: 1, userId: 1, tierId: 1 });
+db.insert(userAchievement).values({ id: 1, userId: 1, achievementId: 1 });
 ```
 
 ```sql
-insert into "user_achievement" ("id", "user_id", "tier_id", "progress", "count", "completed", "completed_at", "last_calculated_at")
-values (?, ?, ?, null, null, null, null, null)
--- params: [1,1,1]
+insert into "user_achievement" ("id", "user_id", "achievement_id", "completed_at", "last_calculated_at", "count", "progress", "metadata", "completed")
+values (?, ?, ?, null, null, ?, ?, null, ?)
+-- params: [1,1,1,0,0,0]
 ```
 
 **Update**: Changes a row of userAchievement, found by its primary key.

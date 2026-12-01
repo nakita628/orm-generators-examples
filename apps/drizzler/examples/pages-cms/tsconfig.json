@@ -1,4 +1,9 @@
 {
   "extends": "@drizzler-examples/tsconfig/base.json",
-  "include": ["db", "drizzle.config.ts"]
+  "compilerOptions": {
+    "paths": {
+      "#/*": ["./stubs/*"]
+    }
+  },
+  "include": ["db", "drizzle.config.ts", "stubs"]
 }

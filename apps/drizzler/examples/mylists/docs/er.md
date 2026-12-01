@@ -71,9 +71,8 @@ erDiagram
     daily_mediadle ||--o{ user_mediadle_progress : "(id) - (daily_mediadle_id)"
     user ||--o| which_came_first_runs : "(id) - (user_id)"
     which_came_first_runs ||--o| which_came_first_rounds : "(id) - (run_id)"
-    achievement ||--o{ achievement_tier : "(id) - (achievement_id)"
     user ||--o{ user_achievement : "(id) - (user_id)"
-    achievement_tier ||--o{ user_achievement : "(id) - (tier_id)"
+    achievement ||--o{ user_achievement : "(id) - (achievement_id)"
     user ||--o{ social_notifications : "(id) - (actor_id)"
     user ||--o{ social_notifications : "(id) - (user_id)"
     feature_requests |o--o{ social_notifications : "(id) - (feature_request_id)"
@@ -581,6 +580,8 @@ erDiagram
         text last_api_update
     }
     games_list {
+        integer achievements_total
+        integer achievements_unlocked
         integer playtime
         text platform
         integer id PK
@@ -777,24 +778,25 @@ erDiagram
         text description
         text code_name
         text media_type
-        text value
-    }
-    achievement_tier {
-        integer id PK
-        integer achievement_id FK
-        text difficulty
-        text criteria
+        integer target
+        integer sort_order
+        text icon
+        text shape
+        text category
+        text pattern
+        integer secret
         real rarity
     }
     user_achievement {
         integer id PK
         integer user_id FK
-        integer tier_id FK
-        real progress
-        real count
-        integer completed
+        integer achievement_id FK
         text completed_at
         text last_calculated_at
+        real count
+        real progress
+        text metadata
+        integer completed
     }
     social_notifications {
         integer id PK
