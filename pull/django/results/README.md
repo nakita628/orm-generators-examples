@@ -9,8 +9,10 @@ Each project's tables as Django created them (`<project>/source.sql`), written u
 | [django-oidc-provider](django-oidc-provider.md) | 16 | 0.52.2 | ✅ 111/111 · tables ≠ | ⚠️ 68/75 · no tables | ✅ 111/111 · tables ≠ | ✅ 111/111 · tables ❌ | ⚠️ 107/111 · tables ❌ | ⚠️ 101/104 · tables ≠ | ✅ 111/111 · no tables | ✅ 111/111 · no tables | ✅ 111/111 · no tables | ✅ 111/111 · tables ≠ | ✅ 111/111 · tables ✅ |
 | [django-simple-captcha](django-simple-captcha.md) | 10 | 0.52.2 | ✅ 64/64 · tables ≠ | ✅ 46/46 · no tables | ✅ 64/64 · tables ≠ | ✅ 64/64 · tables ❌ | ✅ 64/64 · tables ≠ | ⚠️ 54/57 · tables ≠ | ✅ 64/64 · no tables | ✅ 64/64 · no tables | ✅ 64/64 · no tables | ✅ 64/64 · tables ≠ | ✅ 64/64 · tables ✅ |
 | [django-user-accounts](django-user-accounts.md) | 18 | 0.52.20 | ✅ 120/120 · tables ≠ | ✅ 84/84 · no tables | ✅ 120/120 · tables ≠ | ✅ 120/120 · tables ≠ | ✅ 120/120 · tables ✅ | ✅ 120/120 · tables ≠ | ✅ 120/120 · no tables | ✅ 120/120 · no tables | ✅ 120/120 · no tables | ✅ 120/120 · tables ≠ | ✅ 120/120 · tables ✅ |
+| [djangocms-stories](djangocms-stories.md) | 54 | 0.59.1 | ✅ 427/427 · tables ✅ | ✅ 255/255 · no tables | ✅ 427/427 · tables ✅ | ✅ 427/427 · tables ≠ | ✅ 427/427 · tables ✅ | ✅ 419/419 · tables ≠ | ✅ 427/427 · no tables | ✅ 427/427 · no tables | ✅ 427/427 · no tables | ✅ 427/427 · tables ✅ | ❌ did not run |
 | [wagtail](wagtail.md) | 55 | 0.52.2 | ✅ 430/430 · tables ≠ | ⚠️ 251/252 · no tables | ✅ 430/430 · tables ≠ | ✅ 430/430 · tables ❌ | ✅ 430/430 · tables ❌ | ⚠️ 293/311 · tables ❌ | ⚠️ 302/321 · no tables | ⚠️ 426/427 · no tables | ✅ 430/430 · no tables | ⚠️ 429/430 · tables ≠ | ✅ 430/430 · tables ≠ |
 | [wagtail-headless-preview](wagtail-headless-preview.md) | 52 | 0.55.0 | ✅ 413/413 · tables ≠ | ✅ 239/239 · no tables | ✅ 413/413 · tables ≠ | ✅ 413/413 · tables ≠ | ✅ 413/413 · tables ❌ | ✅ 411/411 · tables ❌ | ✅ 413/413 · no tables | ✅ 413/413 · no tables | ✅ 413/413 · no tables | ✅ 413/413 · tables ≠ | ✅ 413/413 · tables ≠ |
+| [wagtail-localize-git](wagtail-localize-git.md) | 66 | 0.59.1 | ✅ 542/542 · tables ≠ | ✅ 304/304 · no tables | ✅ 542/542 · tables ≠ | ✅ 542/542 · tables ≠ | ✅ 542/542 · tables ❌ | ✅ 540/540 · tables ❌ | ✅ 542/542 · no tables | ✅ 542/542 · no tables | ✅ 542/542 · no tables | ✅ 542/542 · tables ≠ | ❌ did not run |
 | [weblate](weblate.md) | 110 | 0.52.20 | ⚠️ 760/778 · tables ≠ | ⚠️ 458/476 · no tables | ⚠️ 841/847 · tables ≠ | ⚠️ 841/847 · tables ≠ | ⚠️ 760/778 · tables ≠ | ⚠️ 746/765 · tables ≠ | ⚠️ 754/773 · no tables | ⚠️ 760/778 · no tables | ⚠️ 760/778 · no tables | ⚠️ 754/773 · tables ≠ | ⚠️ 760/778 · tables ✅ |
 
 ## The SQL each ORM creates from the write-up
@@ -26,8 +28,10 @@ Each project's tables as Django created them (`<project>/source.sql`), written u
 | [django-oidc-provider](../django-oidc-provider/README.md) | ≠ 16 | ≠ 16 | ≠ 16 | ❌ | ❌ | ≠ 16 | ≠ 16 | ≠ 16 |
 | [django-simple-captcha](../django-simple-captcha/README.md) | ≠ 10 | ≠ 10 | ≠ 10 | ❌ | ≠ 10 | ≠ 10 | ≠ 10 | ≠ 10 |
 | [django-user-accounts](../django-user-accounts/README.md) | ≠ 18 | ≠ 18 | ≠ 18 | ≠ 3 | ≠ 18 | ≠ 18 | ≠ 18 | ≠ 18 |
+| [djangocms-stories](../djangocms-stories/README.md) | ≠ 54 | ≠ 54 | ≠ 54 | ≠ 13 | ≠ 54 | ≠ 54 | ≠ 54 | ❌ |
 | [wagtail](../wagtail/README.md) | ≠ 55 | ≠ 55 | ≠ 55 | ❌ | ❌ | ❌ | ≠ 55 | ≠ 55 |
 | [wagtail-headless-preview](../wagtail-headless-preview/README.md) | ≠ 52 | ≠ 52 | ≠ 52 | ≠ 12 | ❌ | ❌ | ≠ 52 | ≠ 52 |
+| [wagtail-localize-git](../wagtail-localize-git/README.md) | ≠ 66 | ≠ 66 | ≠ 66 | ≠ 18 | ❌ | ❌ | ≠ 66 | ❌ |
 | [weblate](../weblate/README.md) | ≠ 110 | ≠ 110 | ≠ 110 | ≠ 38 | ≠ 111 | ≠ 110 | ≠ 110 | ≠ 110 |
 
 ### Against prisma.sql, what Prisma itself creates from the same write-up
@@ -41,6 +45,12 @@ What the write-up cannot say (Django's identity columns become serial ones, chec
 | [django-oidc-provider](../django-oidc-provider/README.md) | ≈ | ≈ | ❌ | ❌ | ≠ 16 | ≈ | ≈ |
 | [django-simple-captcha](../django-simple-captcha/README.md) | ≈ | ≈ | ❌ | ≠ 9 | ≠ 10 | ≈ | ≈ |
 | [django-user-accounts](../django-user-accounts/README.md) | ≈ | ≈ | ≠ 18 | = | ≠ 16 | ≈ | ≈ |
+| [djangocms-stories](../djangocms-stories/README.md) | = | = | ≠ 54 | = | ≠ 47 | ≈ | ❌ |
 | [wagtail](../wagtail/README.md) | ≠ 4 | ≠ 4 | ❌ | ❌ | ❌ | ≠ 2 | ≠ 1 |
 | [wagtail-headless-preview](../wagtail-headless-preview/README.md) | ≠ 1 | ≠ 1 | ≠ 52 | ❌ | ❌ | ≠ 1 | ≠ 1 |
+| [wagtail-localize-git](../wagtail-localize-git/README.md) | ≠ 1 | ≠ 1 | ≠ 66 | ❌ | ❌ | ≠ 1 | ❌ |
 | [weblate](../weblate/README.md) | ≠ 13 | ≠ 13 | ≠ 109 | ≠ 34 | ≠ 105 | ≠ 11 | ≈ |
+
+## Not pulled
+
+- **django/kiwitcms**: Django could not create the tables: /home/ubuntu/.cache/orm-generators-examples/djangoer/venvs/kiwitcms/lib/python3.14/site-packages/tcms/settings/common.py:8: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package i

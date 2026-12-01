@@ -20,8 +20,9 @@ Work from the root of the repository. The daily scheduled task runs this after t
    session, make sure its djangoer environments are gone
    (`rm -rf ~/.cache/orm-generators-examples/djangoer/venvs`, about 24 GB): the compat images take
    about 19 GB, and the session's disk is limited.
-2. `pkg-config --exists mysqlclient || apt-get install -y libmysqlclient-dev pkg-config` (the
-   compat Django harness builds mysqlclient).
+2. `pkg-config --exists mysqlclient || apt-get install -y libmysqlclient-dev pkg-config` and
+   `test -e /usr/include/python3.12/Python.h || apt-get install -y python3-dev` (the compat Django
+   harness builds mysqlclient against Python 3.12).
 3. Docker. On a machine of your own, use it as it is. In a cloud session:
    `eval "$(bash tools/cloud/prepare.sh | tail -1)"`. It builds every compat image (a few
    minutes; SeaORM's is the longest). If an image does not build, say which in the report and go

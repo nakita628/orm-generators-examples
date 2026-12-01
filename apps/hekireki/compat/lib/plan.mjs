@@ -202,8 +202,13 @@ function sample(f, enums, n, dialect) {
         return n + 0.5
       case 'Decimal': {
         // As many fraction digits as the column keeps: @db.Decimal(p, s) rounds to s.
+        // The integer part has p - s digits, so numeric(5, 3) takes 12.250 and not 100.250.
+        const precision = nativeArgs?.[0] !== undefined ? Number(nativeArgs[0]) : null
         const scale = nativeArgs?.[1] !== undefined ? Number(nativeArgs[1]) : 2
-        return scale === 0 ? String(n) : `${n}.${'25'.padEnd(scale, '0').slice(0, scale)}`
+        const intDigits = precision != null && Number.isFinite(precision) ? precision - scale : null
+        const intPart =
+          intDigits != null && intDigits > 0 ? String(n % 10 ** intDigits) : intDigits === 0 ? '0' : String(n)
+        return scale === 0 ? intPart : `${intPart}.${'25'.padEnd(scale, '0').slice(0, scale)}`
       }
       case 'Boolean':
         return true
