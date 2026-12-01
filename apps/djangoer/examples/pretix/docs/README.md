@@ -3239,7 +3239,7 @@ Items are often also called 'products' but are named 'items' internally due to h
 | `hidden_if_available_id` | `ForeignKey` | `bigint` | yes | FK |  | If you select a quota here, this product will only be shown when that quota is unavailable. If combined with the option to hide sold-out products, this allows you to swap out products for more expensive ones once they are sold out. There might be a short period in which both products are visible while all tickets in the referenced quota are reserved, but not yet sold. |
 | `hidden_if_item_available_id` | `ForeignKey` | `bigint` | yes | FK |  | If you select a product here, this product will only be shown when that product is no longer available. This will happen either because the other product has sold out or because the time is outside of the sales window for the other product. If combined with the option to hide sold-out products, this allows you to swap out products for more expensive ones once the cheaper option is sold out. There might be a short period in which both products are visible while all tickets of the referenced product are reserved, but not yet sold. |
 | `hidden_if_item_available_mode` | `ItemHiddenIfItemAvailableMode` | `varchar(16)` |  |  | `'hide'` |  |
-| `require_voucher` | `BooleanField` | `bool` |  |  | `False` | To buy this product, the user needs a voucher that applies to this product either directly or via a quota. |
+| `require_voucher` | `BooleanField` | `bool` |  |  | `False` | To buy this product, the user needs a voucher that applies to this product either directly or via a quota. Please note that the waitinglist is not available for products requiring a voucher. |
 | `require_approval` | `BooleanField` | `bool` |  |  | `False` | If this product is part of an order, the order will be put into an "approval" state and will need to be confirmed by you before it can be paid and completed. You can use this e.g. for discounted tickets that are only available to specific groups. |
 | `hide_without_voucher` | `BooleanField` | `bool` |  |  | `False` | This product will be hidden from the event page until the user enters a voucher that unlocks this product. |
 | `require_bundling` | `BooleanField` | `bool` |  |  | `False` | If this option is set, the product will only be sold as part of bundle products. Do <strong>not</strong> check this option if you want to use this product as an add-on product, but only for fixed bundles! |
@@ -8128,8 +8128,10 @@ Relations:
 | --- | --- |
 | `Compute taxes for every line individually` | `line` |
 | `Compute taxes based on net total` | `sum_by_net` |
-| `For business customers, compute taxes based on net total. For individuals, use line-based rounding` | `sum_by_net_only_business` |
+| `Compute taxes based on gross total` | `sum_by_gross` |
+| `For business customers, compute taxes based on net total. For individuals, compute taxes based on gross total.` | `sum_by_net_business_else_gross` |
 | `Compute taxes based on net total with stable gross prices` | `sum_by_net_keep_gross` |
+| `For business customers, compute taxes based on net total. For individuals, use line-based rounding` | `sum_by_net_only_business` |
 
 ## OrderPaymentState
 

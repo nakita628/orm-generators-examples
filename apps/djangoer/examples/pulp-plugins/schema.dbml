@@ -665,7 +665,7 @@ Table core_userrole {
   user_id integer [not null]
   role_id uuid [not null]
   content_type_id integer
-  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.user_roles, Domain.user_roles, AlternateContentSource.user_roles, AlternateContentSourcePath.user_roles, Artifact.user_roles, PulpTemporaryFile.user_roles, Content.user_roles, ContentArtifact.user_roles, RemoteArtifact.user_roles, SigningService.user_roles, AsciiArmoredDetachedSigningService.user_roles, AppStatus.user_roles, core.Role.user_roles, UserRole.user_roles, GroupRole.user_roles, ProfileArtifact.user_roles, Task.user_roles, TaskGroup.user_roles, CreatedResource.user_roles, TaskSchedule.user_roles, Repository.user_roles, Remote.user_roles, RepositoryContent.user_roles, RepositoryVersion.user_roles, Export.user_roles, ExportedResource.user_roles, Exporter.user_roles, FilesystemExport.user_roles, FilesystemExporter.user_roles, PulpExport.user_roles, PulpExporter.user_roles, Import.user_roles, Importer.user_roles, PulpImporter.user_roles, PulpImporterRepository.user_roles, PulpImport.user_roles, Publication.user_roles, PublishedArtifact.user_roles, PublishedMetadata.user_roles, ContentGuard.user_roles, RBACContentGuard.user_roles, ContentRedirectContentGuard.user_roles, HeaderContentGuard.user_roles, EnvVarHeaderContentGuard.user_roles, CompositeContentGuard.user_roles, Distribution.user_roles, ArtifactDistribution.user_roles, DistributedPublication.user_roles, core.Upload.user_roles, UploadChunk.user_roles, VulnerabilityReport.user_roles, ProgressReport.user_roles, GroupProgressReport.user_roles, UpstreamPulp.user_roles, OpenPGPPublicKey.user_roles, OpenPGPPublicSubkey.user_roles, OpenPGPUserID.user_roles, OpenPGPUserAttribute.user_roles, OpenPGPSignature.user_roles, OpenPGPKeyring.user_roles, OpenPGPDistribution.user_roles, Blob.user_roles, Manifest.user_roles, Tag.user_roles, ManifestSignature.user_roles, ContainerNamespace.user_roles, ContainerRemote.user_roles, ContainerPullThroughRemote.user_roles, ManifestSigningService.user_roles, ContainerRepository.user_roles, ContainerPushRepository.user_roles, ContainerPullThroughDistribution.user_roles, ContainerDistribution.user_roles, container.Upload.user_roles, ansible.Role.user_roles, Collection.user_roles, AnsibleNamespace.user_roles, CollectionVersion.user_roles, CollectionVersionMark.user_roles, CollectionVersionSignature.user_roles, AnsibleNamespaceMetadata.user_roles, DownloadLog.user_roles, CollectionDownloadCount.user_roles, RoleRemote.user_roles, CollectionRemote.user_roles, GitRemote.user_roles, AnsibleCollectionDeprecated.user_roles, AnsibleRepository.user_roles, AnsibleDistribution.user_roles, PythonDistribution.user_roles, PythonPackageContent.user_roles, PackageProvenance.user_roles, PackageYank.user_roles, PythonPublication.user_roles, PythonRemote.user_roles, PythonRepository.user_roles, PythonBlocklistEntry.user_roles, RHSMCertGuard.user_roles, X509CertGuard.user_roles, FileContent.user_roles, FileRemote.user_roles, FileGitRemote.user_roles, FileRepository.user_roles, FilePublication.user_roles, FileDistribution.user_roles, FileAlternateContentSource.user_roles)']
+  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.user_roles, Domain.user_roles, AlternateContentSource.user_roles, AlternateContentSourcePath.user_roles, Artifact.user_roles, PulpTemporaryFile.user_roles, Content.user_roles, ContentArtifact.user_roles, RemoteArtifact.user_roles, SigningService.user_roles, AsciiArmoredDetachedSigningService.user_roles, AppStatus.user_roles, core.Role.user_roles, UserRole.user_roles, GroupRole.user_roles, ProfileArtifact.user_roles, Task.user_roles, TaskGroup.user_roles, CreatedResource.user_roles, TaskSchedule.user_roles, Repository.user_roles, Remote.user_roles, RepositoryContent.user_roles, RepositoryVersion.user_roles, Export.user_roles, ExportedResource.user_roles, Exporter.user_roles, FilesystemExport.user_roles, FilesystemExporter.user_roles, PulpExport.user_roles, PulpExporter.user_roles, Import.user_roles, Importer.user_roles, PulpImporter.user_roles, PulpImporterRepository.user_roles, PulpImport.user_roles, Publication.user_roles, PublishedArtifact.user_roles, PublishedMetadata.user_roles, ContentGuard.user_roles, RBACContentGuard.user_roles, ContentRedirectContentGuard.user_roles, HeaderContentGuard.user_roles, EnvVarHeaderContentGuard.user_roles, CompositeContentGuard.user_roles, Distribution.user_roles, ArtifactDistribution.user_roles, DistributedPublication.user_roles, core.Upload.user_roles, UploadChunk.user_roles, VulnerabilityReport.user_roles, ProgressReport.user_roles, GroupProgressReport.user_roles, UpstreamPulp.user_roles, OpenPGPPublicKey.user_roles, OpenPGPPublicSubkey.user_roles, OpenPGPUserID.user_roles, OpenPGPUserAttribute.user_roles, OpenPGPSignature.user_roles, OpenPGPKeyring.user_roles, OpenPGPDistribution.user_roles, Blob.user_roles, Manifest.user_roles, Tag.user_roles, ManifestSignature.user_roles, ContainerNamespace.user_roles, ContainerRemote.user_roles, ContainerPullThroughRemote.user_roles, ManifestSigningService.user_roles, ContainerRepository.user_roles, ContainerPushRepository.user_roles, ContainerPullThroughDistribution.user_roles, ContainerDistribution.user_roles, container.Upload.user_roles, PythonDistribution.user_roles, PythonPackageContent.user_roles, PackageProvenance.user_roles, PackageYank.user_roles, PythonPublication.user_roles, PythonRemote.user_roles, PythonRepository.user_roles, PythonBlocklistEntry.user_roles, ansible.Role.user_roles, Collection.user_roles, AnsibleNamespace.user_roles, CollectionVersion.user_roles, CollectionVersionMark.user_roles, CollectionVersionSignature.user_roles, AnsibleNamespaceMetadata.user_roles, DownloadLog.user_roles, CollectionDownloadCount.user_roles, RoleRemote.user_roles, CollectionRemote.user_roles, GitRemote.user_roles, AnsibleCollectionDeprecated.user_roles, AnsibleRepository.user_roles, AnsibleDistribution.user_roles, RHSMCertGuard.user_roles, X509CertGuard.user_roles, FileContent.user_roles, FileRemote.user_roles, FileGitRemote.user_roles, FileRepository.user_roles, FilePublication.user_roles, FileDistribution.user_roles, FileAlternateContentSource.user_roles)']
   domain_id uuid
 
   indexes {
@@ -698,7 +698,7 @@ Table core_grouprole {
   group_id integer [not null]
   role_id uuid [not null]
   content_type_id integer
-  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.group_roles, Domain.group_roles, AlternateContentSource.group_roles, AlternateContentSourcePath.group_roles, Artifact.group_roles, PulpTemporaryFile.group_roles, Content.group_roles, ContentArtifact.group_roles, RemoteArtifact.group_roles, SigningService.group_roles, AsciiArmoredDetachedSigningService.group_roles, AppStatus.group_roles, core.Role.group_roles, UserRole.group_roles, GroupRole.group_roles, ProfileArtifact.group_roles, Task.group_roles, TaskGroup.group_roles, CreatedResource.group_roles, TaskSchedule.group_roles, Repository.group_roles, Remote.group_roles, RepositoryContent.group_roles, RepositoryVersion.group_roles, Export.group_roles, ExportedResource.group_roles, Exporter.group_roles, FilesystemExport.group_roles, FilesystemExporter.group_roles, PulpExport.group_roles, PulpExporter.group_roles, Import.group_roles, Importer.group_roles, PulpImporter.group_roles, PulpImporterRepository.group_roles, PulpImport.group_roles, Publication.group_roles, PublishedArtifact.group_roles, PublishedMetadata.group_roles, ContentGuard.group_roles, RBACContentGuard.group_roles, ContentRedirectContentGuard.group_roles, HeaderContentGuard.group_roles, EnvVarHeaderContentGuard.group_roles, CompositeContentGuard.group_roles, Distribution.group_roles, ArtifactDistribution.group_roles, DistributedPublication.group_roles, core.Upload.group_roles, UploadChunk.group_roles, VulnerabilityReport.group_roles, ProgressReport.group_roles, GroupProgressReport.group_roles, UpstreamPulp.group_roles, OpenPGPPublicKey.group_roles, OpenPGPPublicSubkey.group_roles, OpenPGPUserID.group_roles, OpenPGPUserAttribute.group_roles, OpenPGPSignature.group_roles, OpenPGPKeyring.group_roles, OpenPGPDistribution.group_roles, Blob.group_roles, Manifest.group_roles, Tag.group_roles, ManifestSignature.group_roles, ContainerNamespace.group_roles, ContainerRemote.group_roles, ContainerPullThroughRemote.group_roles, ManifestSigningService.group_roles, ContainerRepository.group_roles, ContainerPushRepository.group_roles, ContainerPullThroughDistribution.group_roles, ContainerDistribution.group_roles, container.Upload.group_roles, ansible.Role.group_roles, Collection.group_roles, AnsibleNamespace.group_roles, CollectionVersion.group_roles, CollectionVersionMark.group_roles, CollectionVersionSignature.group_roles, AnsibleNamespaceMetadata.group_roles, DownloadLog.group_roles, CollectionDownloadCount.group_roles, RoleRemote.group_roles, CollectionRemote.group_roles, GitRemote.group_roles, AnsibleCollectionDeprecated.group_roles, AnsibleRepository.group_roles, AnsibleDistribution.group_roles, PythonDistribution.group_roles, PythonPackageContent.group_roles, PackageProvenance.group_roles, PackageYank.group_roles, PythonPublication.group_roles, PythonRemote.group_roles, PythonRepository.group_roles, PythonBlocklistEntry.group_roles, RHSMCertGuard.group_roles, X509CertGuard.group_roles, FileContent.group_roles, FileRemote.group_roles, FileGitRemote.group_roles, FileRepository.group_roles, FilePublication.group_roles, FileDistribution.group_roles, FileAlternateContentSource.group_roles)']
+  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.group_roles, Domain.group_roles, AlternateContentSource.group_roles, AlternateContentSourcePath.group_roles, Artifact.group_roles, PulpTemporaryFile.group_roles, Content.group_roles, ContentArtifact.group_roles, RemoteArtifact.group_roles, SigningService.group_roles, AsciiArmoredDetachedSigningService.group_roles, AppStatus.group_roles, core.Role.group_roles, UserRole.group_roles, GroupRole.group_roles, ProfileArtifact.group_roles, Task.group_roles, TaskGroup.group_roles, CreatedResource.group_roles, TaskSchedule.group_roles, Repository.group_roles, Remote.group_roles, RepositoryContent.group_roles, RepositoryVersion.group_roles, Export.group_roles, ExportedResource.group_roles, Exporter.group_roles, FilesystemExport.group_roles, FilesystemExporter.group_roles, PulpExport.group_roles, PulpExporter.group_roles, Import.group_roles, Importer.group_roles, PulpImporter.group_roles, PulpImporterRepository.group_roles, PulpImport.group_roles, Publication.group_roles, PublishedArtifact.group_roles, PublishedMetadata.group_roles, ContentGuard.group_roles, RBACContentGuard.group_roles, ContentRedirectContentGuard.group_roles, HeaderContentGuard.group_roles, EnvVarHeaderContentGuard.group_roles, CompositeContentGuard.group_roles, Distribution.group_roles, ArtifactDistribution.group_roles, DistributedPublication.group_roles, core.Upload.group_roles, UploadChunk.group_roles, VulnerabilityReport.group_roles, ProgressReport.group_roles, GroupProgressReport.group_roles, UpstreamPulp.group_roles, OpenPGPPublicKey.group_roles, OpenPGPPublicSubkey.group_roles, OpenPGPUserID.group_roles, OpenPGPUserAttribute.group_roles, OpenPGPSignature.group_roles, OpenPGPKeyring.group_roles, OpenPGPDistribution.group_roles, Blob.group_roles, Manifest.group_roles, Tag.group_roles, ManifestSignature.group_roles, ContainerNamespace.group_roles, ContainerRemote.group_roles, ContainerPullThroughRemote.group_roles, ManifestSigningService.group_roles, ContainerRepository.group_roles, ContainerPushRepository.group_roles, ContainerPullThroughDistribution.group_roles, ContainerDistribution.group_roles, container.Upload.group_roles, PythonDistribution.group_roles, PythonPackageContent.group_roles, PackageProvenance.group_roles, PackageYank.group_roles, PythonPublication.group_roles, PythonRemote.group_roles, PythonRepository.group_roles, PythonBlocklistEntry.group_roles, ansible.Role.group_roles, Collection.group_roles, AnsibleNamespace.group_roles, CollectionVersion.group_roles, CollectionVersionMark.group_roles, CollectionVersionSignature.group_roles, AnsibleNamespaceMetadata.group_roles, DownloadLog.group_roles, CollectionDownloadCount.group_roles, RoleRemote.group_roles, CollectionRemote.group_roles, GitRemote.group_roles, AnsibleCollectionDeprecated.group_roles, AnsibleRepository.group_roles, AnsibleDistribution.group_roles, RHSMCertGuard.group_roles, X509CertGuard.group_roles, FileContent.group_roles, FileRemote.group_roles, FileGitRemote.group_roles, FileRepository.group_roles, FilePublication.group_roles, FileDistribution.group_roles, FileAlternateContentSource.group_roles)']
   domain_id uuid
 
   indexes {
@@ -2362,6 +2362,167 @@ Table container_upload {
   Note: '''Model for tracking Blob uploads.'''
 }
 
+Table python_pythondistribution {
+  distribution_ptr_id uuid [pk, note: 'parent link: a PythonDistribution is a Distribution (multi-table inheritance)']
+  allow_uploads boolean [default: true, not null]
+
+  Note: '''Distribution for \'Python\' Content.'''
+}
+
+Table python_pythonpackagecontent {
+  content_ptr_id uuid [pk, note: 'parent link: a PythonPackageContent is a Content (multi-table inheritance)']
+  author text [not null]
+  author_email text [not null]
+  description text [not null]
+  home_page text [not null]
+  keywords text [not null]
+  license text [not null]
+  metadata_version text [not null]
+  name text [not null]
+  platform text [not null]
+  summary text [not null]
+  version text [not null]
+  classifiers jsonb [not null, note: 'default in Python: list()']
+  download_url text [not null]
+  supported_platform text [not null]
+  maintainer text [not null]
+  maintainer_email text [not null]
+  obsoletes_dist jsonb [not null, note: 'default in Python: list()']
+  project_url text [not null]
+  project_urls jsonb [not null, note: 'default in Python: dict()']
+  provides_dist jsonb [not null, note: 'default in Python: list()']
+  requires_external jsonb [not null, note: 'default in Python: list()']
+  requires_dist jsonb [not null, note: 'default in Python: list()']
+  requires_python text [not null]
+  description_content_type text [not null]
+  provides_extras jsonb [not null, note: 'default in Python: list()']
+  dynamic jsonb [not null, note: 'default in Python: list()']
+  license_expression text [not null]
+  license_file jsonb [not null, note: 'default in Python: list()']
+  name_normalized text [default: '', not null]
+  filename text [not null]
+  packagetype PythonPackageContentPackagetype [not null]
+  python_version text [not null]
+  sha256 varchar(64) [not null]
+  metadata_sha256 varchar(64)
+  size bigint [default: 0, not null]
+  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
+
+  indexes {
+    (name_normalized) [name: 'python_pythonpackagecontent_name_normalized_5336b45f']
+    (name_normalized) [name: 'python_pythonpackagecontent_name_normalized_5336b45f_like', note: 'text_pattern_ops']
+    (filename) [name: 'python_pythonpackagecontent_filename_017951e5']
+    (filename) [name: 'python_pythonpackagecontent_filename_017951e5_like', note: 'text_pattern_ops']
+    (sha256) [name: 'python_pythonpackagecontent_sha256_8ad23813']
+    (sha256) [name: 'python_pythonpackagecontent_sha256_8ad23813_like', note: 'varchar_pattern_ops']
+    (_pulp_domain_id) [name: 'python_pythonpackagecontent__pulp_domain_id_dfd6c709']
+    (sha256, _pulp_domain_id) [unique, name: 'python_pythonpackagecont_sha256__pulp_domain_id_8cfea919_uniq']
+  }
+
+  Note: '''A Content Type representing Python\'s Distribution Package.
+
+Core Metadata:
+    https://packaging.python.org/en/latest/specifications/core-metadata/
+
+Release metadata (JSON API):
+    https://docs.pypi.org/api/json/
+
+File Formats:
+    https://packaging.python.org/en/latest/specifications/source-distribution-format/
+    https://packaging.python.org/en/latest/specifications/binary-distribution-format/'''
+}
+
+Table python_packageprovenance {
+  content_ptr_id uuid [pk, note: 'parent link: a PackageProvenance is a Content (multi-table inheritance)']
+  package_id uuid [not null]
+  provenance jsonb [not null]
+  sha256 varchar(64) [not null]
+  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
+
+  indexes {
+    (package_id) [name: 'python_packageprovenance_package_id_bf4916cf']
+    (_pulp_domain_id) [name: 'python_packageprovenance__pulp_domain_id_bc019693']
+    (sha256, _pulp_domain_id) [unique, name: 'python_packageprovenance_sha256__pulp_domain_id_e12e4c73_uniq']
+  }
+
+  Note: '''PEP 740 provenance objects.'''
+}
+
+Table python_packageyank {
+  content_ptr_id uuid [pk, note: 'parent link: a PackageYank is a Content (multi-table inheritance)']
+  name_normalized text [not null]
+  version text [not null]
+  yanked_reason text [default: '', not null]
+  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
+
+  indexes {
+    (_pulp_domain_id) [name: 'python_packageyank__pulp_domain_id_0acb011b']
+    (name_normalized, version, yanked_reason, _pulp_domain_id) [unique, name: 'python_packageyank_name_normalized_version__96a211ce_uniq']
+  }
+
+  Note: '''A marker content type indicating a package version is yanked in a repository (PEP 592).
+
+Its presence in a repository version means all files for the matching
+(name_normalized, version) pair are yanked. Yank/unyank operations
+add/remove this marker, creating new repository versions.'''
+}
+
+Table python_pythonpublication {
+  publication_ptr_id uuid [pk, note: 'parent link: a PythonPublication is a Publication (multi-table inheritance)']
+
+  Note: '''A Publication for PythonContent.'''
+}
+
+Table python_pythonremote {
+  remote_ptr_id uuid [pk, note: 'parent link: a PythonRemote is a Remote (multi-table inheritance)']
+  prereleases boolean [default: false, not null]
+  includes jsonb [not null, note: 'default in Python: list()']
+  excludes jsonb [not null, note: 'default in Python: list()']
+  package_types PythonRemotePackageTypes [not null, note: 'default in Python: list()']
+  keep_latest_packages integer [default: 0, not null]
+  exclude_platforms PythonRemoteExcludePlatforms [not null, note: 'default in Python: list()']
+  provenance boolean [default: false, not null]
+  vulnerabilities boolean [default: false, not null]
+
+  Note: '''A Remote for Python Content.
+
+Fields:
+
+    prereleases (models.BooleanField): Whether to sync pre-release versions of packages.'''
+}
+
+Table python_pythonrepository {
+  repository_ptr_id uuid [pk, note: 'parent link: a PythonRepository is a Repository (multi-table inheritance)']
+  autopublish boolean [default: false, not null]
+  allow_package_substitution boolean [default: true, not null]
+  error_on_reject boolean [default: true, not null]
+
+  Note: '''Repository for "python" content.'''
+}
+
+Table python_pythonblocklistentry {
+  pulp_id uuid [pk, note: 'default in Python: pulp_uuid()']
+  pulp_created "timestamp with time zone" [not null, note: 'default in Python: now()']
+  pulp_last_updated "timestamp with time zone" [note: 'default in Python: now()']
+  name text [default: null]
+  version text [default: null]
+  filename text [default: null]
+  added_by text [default: '', not null]
+  repository_id uuid [not null]
+
+  indexes {
+    (repository_id) [name: 'python_pythonblocklistentry_repository_id_e10c20b5']
+  }
+
+  Note: '''An entry in a PythonRepository\'s package blocklist.
+
+Blocklist entries prevent packages from being added to the repository.
+Entries can match by package `name` (all versions), package `name` + `version`,
+or exact `filename`. Exactly one of `name` or `filename` must be provided.
+
+Columns from BaseModel (abstract): pulp_id, pulp_created, pulp_last_updated.'''
+}
+
 Table ansible_role {
   content_ptr_id uuid [pk, note: 'parent link: a ansible.Role is a Content (multi-table inheritance)']
   namespace varchar(64) [not null]
@@ -2702,167 +2863,6 @@ Table ansible_crossrepositorycollectionversionindex {
   }
 
   Note: '''A model that indexes all CV content across all repositories.'''
-}
-
-Table python_pythondistribution {
-  distribution_ptr_id uuid [pk, note: 'parent link: a PythonDistribution is a Distribution (multi-table inheritance)']
-  allow_uploads boolean [default: true, not null]
-
-  Note: '''Distribution for \'Python\' Content.'''
-}
-
-Table python_pythonpackagecontent {
-  content_ptr_id uuid [pk, note: 'parent link: a PythonPackageContent is a Content (multi-table inheritance)']
-  author text [not null]
-  author_email text [not null]
-  description text [not null]
-  home_page text [not null]
-  keywords text [not null]
-  license text [not null]
-  metadata_version text [not null]
-  name text [not null]
-  platform text [not null]
-  summary text [not null]
-  version text [not null]
-  classifiers jsonb [not null, note: 'default in Python: list()']
-  download_url text [not null]
-  supported_platform text [not null]
-  maintainer text [not null]
-  maintainer_email text [not null]
-  obsoletes_dist jsonb [not null, note: 'default in Python: list()']
-  project_url text [not null]
-  project_urls jsonb [not null, note: 'default in Python: dict()']
-  provides_dist jsonb [not null, note: 'default in Python: list()']
-  requires_external jsonb [not null, note: 'default in Python: list()']
-  requires_dist jsonb [not null, note: 'default in Python: list()']
-  requires_python text [not null]
-  description_content_type text [not null]
-  provides_extras jsonb [not null, note: 'default in Python: list()']
-  dynamic jsonb [not null, note: 'default in Python: list()']
-  license_expression text [not null]
-  license_file jsonb [not null, note: 'default in Python: list()']
-  name_normalized text [default: '', not null]
-  filename text [not null]
-  packagetype PythonPackageContentPackagetype [not null]
-  python_version text [not null]
-  sha256 varchar(64) [not null]
-  metadata_sha256 varchar(64)
-  size bigint [default: 0, not null]
-  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
-
-  indexes {
-    (name_normalized) [name: 'python_pythonpackagecontent_name_normalized_5336b45f']
-    (name_normalized) [name: 'python_pythonpackagecontent_name_normalized_5336b45f_like', note: 'text_pattern_ops']
-    (filename) [name: 'python_pythonpackagecontent_filename_017951e5']
-    (filename) [name: 'python_pythonpackagecontent_filename_017951e5_like', note: 'text_pattern_ops']
-    (sha256) [name: 'python_pythonpackagecontent_sha256_8ad23813']
-    (sha256) [name: 'python_pythonpackagecontent_sha256_8ad23813_like', note: 'varchar_pattern_ops']
-    (_pulp_domain_id) [name: 'python_pythonpackagecontent__pulp_domain_id_dfd6c709']
-    (sha256, _pulp_domain_id) [unique, name: 'python_pythonpackagecont_sha256__pulp_domain_id_8cfea919_uniq']
-  }
-
-  Note: '''A Content Type representing Python\'s Distribution Package.
-
-Core Metadata:
-    https://packaging.python.org/en/latest/specifications/core-metadata/
-
-Release metadata (JSON API):
-    https://docs.pypi.org/api/json/
-
-File Formats:
-    https://packaging.python.org/en/latest/specifications/source-distribution-format/
-    https://packaging.python.org/en/latest/specifications/binary-distribution-format/'''
-}
-
-Table python_packageprovenance {
-  content_ptr_id uuid [pk, note: 'parent link: a PackageProvenance is a Content (multi-table inheritance)']
-  package_id uuid [not null]
-  provenance jsonb [not null]
-  sha256 varchar(64) [not null]
-  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
-
-  indexes {
-    (package_id) [name: 'python_packageprovenance_package_id_bf4916cf']
-    (_pulp_domain_id) [name: 'python_packageprovenance__pulp_domain_id_bc019693']
-    (sha256, _pulp_domain_id) [unique, name: 'python_packageprovenance_sha256__pulp_domain_id_e12e4c73_uniq']
-  }
-
-  Note: '''PEP 740 provenance objects.'''
-}
-
-Table python_packageyank {
-  content_ptr_id uuid [pk, note: 'parent link: a PackageYank is a Content (multi-table inheritance)']
-  name_normalized text [not null]
-  version text [not null]
-  yanked_reason text [default: '', not null]
-  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
-
-  indexes {
-    (_pulp_domain_id) [name: 'python_packageyank__pulp_domain_id_0acb011b']
-    (name_normalized, version, yanked_reason, _pulp_domain_id) [unique, name: 'python_packageyank_name_normalized_version__96a211ce_uniq']
-  }
-
-  Note: '''A marker content type indicating a package version is yanked in a repository (PEP 592).
-
-Its presence in a repository version means all files for the matching
-(name_normalized, version) pair are yanked. Yank/unyank operations
-add/remove this marker, creating new repository versions.'''
-}
-
-Table python_pythonpublication {
-  publication_ptr_id uuid [pk, note: 'parent link: a PythonPublication is a Publication (multi-table inheritance)']
-
-  Note: '''A Publication for PythonContent.'''
-}
-
-Table python_pythonremote {
-  remote_ptr_id uuid [pk, note: 'parent link: a PythonRemote is a Remote (multi-table inheritance)']
-  prereleases boolean [default: false, not null]
-  includes jsonb [not null, note: 'default in Python: list()']
-  excludes jsonb [not null, note: 'default in Python: list()']
-  package_types PythonRemotePackageTypes [not null, note: 'default in Python: list()']
-  keep_latest_packages integer [default: 0, not null]
-  exclude_platforms PythonRemoteExcludePlatforms [not null, note: 'default in Python: list()']
-  provenance boolean [default: false, not null]
-  vulnerabilities boolean [default: false, not null]
-
-  Note: '''A Remote for Python Content.
-
-Fields:
-
-    prereleases (models.BooleanField): Whether to sync pre-release versions of packages.'''
-}
-
-Table python_pythonrepository {
-  repository_ptr_id uuid [pk, note: 'parent link: a PythonRepository is a Repository (multi-table inheritance)']
-  autopublish boolean [default: false, not null]
-  allow_package_substitution boolean [default: true, not null]
-  error_on_reject boolean [default: true, not null]
-
-  Note: '''Repository for "python" content.'''
-}
-
-Table python_pythonblocklistentry {
-  pulp_id uuid [pk, note: 'default in Python: pulp_uuid()']
-  pulp_created "timestamp with time zone" [not null, note: 'default in Python: now()']
-  pulp_last_updated "timestamp with time zone" [note: 'default in Python: now()']
-  name text [default: null]
-  version text [default: null]
-  filename text [default: null]
-  added_by text [default: '', not null]
-  repository_id uuid [not null]
-
-  indexes {
-    (repository_id) [name: 'python_pythonblocklistentry_repository_id_e10c20b5']
-  }
-
-  Note: '''An entry in a PythonRepository\'s package blocklist.
-
-Blocklist entries prevent packages from being added to the repository.
-Entries can match by package `name` (all versions), package `name` + `version`,
-or exact `filename`. Exactly one of `name` or `filename` must be provided.
-
-Columns from BaseModel (abstract): pulp_id, pulp_created, pulp_last_updated.'''
 }
 
 Table certguard_rhsmcertguard {
@@ -3408,6 +3408,30 @@ Ref container_upload_repository_id_fk: container_upload.repository_id > core_rep
 
 Ref container_upload_artifact_id_fk: container_upload.artifact_id > core_artifact.pulp_id [delete: set null]
 
+Ref python_pythondistribution_distribution_ptr_id_fk: python_pythondistribution.distribution_ptr_id - core_distribution.pulp_id [delete: cascade]
+
+Ref python_pythonpackagecontent_content_ptr_id_fk: python_pythonpackagecontent.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref python_pythonpackagecontent__pulp_domain_id_fk: python_pythonpackagecontent._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref python_packageprovenance_content_ptr_id_fk: python_packageprovenance.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref python_packageprovenance_package_id_fk: python_packageprovenance.package_id > python_pythonpackagecontent.content_ptr_id [delete: cascade]
+
+Ref python_packageprovenance__pulp_domain_id_fk: python_packageprovenance._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref python_packageyank_content_ptr_id_fk: python_packageyank.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref python_packageyank__pulp_domain_id_fk: python_packageyank._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref python_pythonpublication_publication_ptr_id_fk: python_pythonpublication.publication_ptr_id - core_publication.pulp_id [delete: cascade]
+
+Ref python_pythonremote_remote_ptr_id_fk: python_pythonremote.remote_ptr_id - core_remote.pulp_id [delete: cascade]
+
+Ref python_pythonrepository_repository_ptr_id_fk: python_pythonrepository.repository_ptr_id - core_repository.pulp_id [delete: cascade]
+
+Ref python_pythonblocklistentry_repository_id_fk: python_pythonblocklistentry.repository_id > python_pythonrepository.repository_ptr_id [delete: cascade]
+
 Ref ansible_role_content_ptr_id_fk: ansible_role.content_ptr_id - core_content.pulp_id [delete: cascade]
 
 Ref ansible_role__pulp_domain_id_fk: ansible_role._pulp_domain_id > core_domain.pulp_id [delete: restrict]
@@ -3475,30 +3499,6 @@ Ref ansible_crossrepositorycollectionversionindex_repository_version_id_fk: ansi
 Ref ansible_crossrepositorycollectionversionindex_collection_version_id_fk: ansible_crossrepositorycollectionversionindex.collection_version_id > ansible_collectionversion.content_ptr_id [delete: cascade]
 
 Ref ansible_crossrepositorycollectionversionindex_namespace_metadata_id_fk: ansible_crossrepositorycollectionversionindex.namespace_metadata_id > ansible_ansiblenamespacemetadata.content_ptr_id [delete: set null]
-
-Ref python_pythondistribution_distribution_ptr_id_fk: python_pythondistribution.distribution_ptr_id - core_distribution.pulp_id [delete: cascade]
-
-Ref python_pythonpackagecontent_content_ptr_id_fk: python_pythonpackagecontent.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref python_pythonpackagecontent__pulp_domain_id_fk: python_pythonpackagecontent._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref python_packageprovenance_content_ptr_id_fk: python_packageprovenance.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref python_packageprovenance_package_id_fk: python_packageprovenance.package_id > python_pythonpackagecontent.content_ptr_id [delete: cascade]
-
-Ref python_packageprovenance__pulp_domain_id_fk: python_packageprovenance._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref python_packageyank_content_ptr_id_fk: python_packageyank.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref python_packageyank__pulp_domain_id_fk: python_packageyank._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref python_pythonpublication_publication_ptr_id_fk: python_pythonpublication.publication_ptr_id - core_publication.pulp_id [delete: cascade]
-
-Ref python_pythonremote_remote_ptr_id_fk: python_pythonremote.remote_ptr_id - core_remote.pulp_id [delete: cascade]
-
-Ref python_pythonrepository_repository_ptr_id_fk: python_pythonrepository.repository_ptr_id - core_repository.pulp_id [delete: cascade]
-
-Ref python_pythonblocklistentry_repository_id_fk: python_pythonblocklistentry.repository_id > python_pythonrepository.repository_ptr_id [delete: cascade]
 
 Ref certguard_rhsmcertguard_contentguard_ptr_id_fk: certguard_rhsmcertguard.contentguard_ptr_id - core_contentguard.pulp_id [delete: cascade]
 

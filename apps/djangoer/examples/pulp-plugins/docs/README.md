@@ -2,7 +2,7 @@
 
 ![ER diagram](er.svg)
 
-[Permission](#permission) · [Group](#group) · [User](#user) · [ContentType](#contenttype) · [Session](#session) · [AccessPolicy](#accesspolicy) · [Domain](#domain) · [AlternateContentSource](#alternatecontentsource) · [AlternateContentSourcePath](#alternatecontentsourcepath) · [Artifact](#artifact) · [PulpTemporaryFile](#pulptemporaryfile) · [Content](#content) · [ContentArtifact](#contentartifact) · [RemoteArtifact](#remoteartifact) · [SigningService](#signingservice) · [AsciiArmoredDetachedSigningService](#asciiarmoreddetachedsigningservice) · [AppStatus](#appstatus) · [core.Role](#corerole) · [UserRole](#userrole) · [GroupRole](#grouprole) · [ProfileArtifact](#profileartifact) · [Task](#task) · [TaskGroup](#taskgroup) · [CreatedResource](#createdresource) · [TaskSchedule](#taskschedule) · [Repository](#repository) · [Remote](#remote) · [RepositoryContent](#repositorycontent) · [RepositoryVersion](#repositoryversion) · [RepositoryVersionContentDetails](#repositoryversioncontentdetails) · [Export](#export) · [ExportedResource](#exportedresource) · [Exporter](#exporter) · [FilesystemExport](#filesystemexport) · [FilesystemExporter](#filesystemexporter) · [PulpExport](#pulpexport) · [PulpExporter](#pulpexporter) · [Import](#import) · [Importer](#importer) · [PulpImporter](#pulpimporter) · [PulpImporterRepository](#pulpimporterrepository) · [PulpImport](#pulpimport) · [Publication](#publication) · [PublishedArtifact](#publishedartifact) · [PublishedMetadata](#publishedmetadata) · [ContentGuard](#contentguard) · [RBACContentGuard](#rbaccontentguard) · [ContentRedirectContentGuard](#contentredirectcontentguard) · [HeaderContentGuard](#headercontentguard) · [EnvVarHeaderContentGuard](#envvarheadercontentguard) · [CompositeContentGuard](#compositecontentguard) · [Distribution](#distribution) · [ArtifactDistribution](#artifactdistribution) · [DistributedPublication](#distributedpublication) · [SystemID](#systemid) · [core.Upload](#coreupload) · [UploadChunk](#uploadchunk) · [VulnerabilityReport](#vulnerabilityreport) · [ProgressReport](#progressreport) · [GroupProgressReport](#groupprogressreport) · [UpstreamPulp](#upstreampulp) · [OpenPGPPublicKey](#openpgppublickey) · [OpenPGPPublicSubkey](#openpgppublicsubkey) · [OpenPGPUserID](#openpgpuserid) · [OpenPGPUserAttribute](#openpgpuserattribute) · [OpenPGPSignature](#openpgpsignature) · [OpenPGPKeyring](#openpgpkeyring) · [OpenPGPDistribution](#openpgpdistribution) · [Blob](#blob) · [Manifest](#manifest) · [BlobManifest](#blobmanifest) · [ManifestListManifest](#manifestlistmanifest) · [Tag](#tag) · [ManifestSignature](#manifestsignature) · [ContainerNamespace](#containernamespace) · [ContainerRemote](#containerremote) · [ContainerPullThroughRemote](#containerpullthroughremote) · [ManifestSigningService](#manifestsigningservice) · [ContainerRepository](#containerrepository) · [ContainerPushRepository](#containerpushrepository) · [ContainerPullThroughDistribution](#containerpullthroughdistribution) · [ContainerDistribution](#containerdistribution) · [container.Upload](#containerupload) · [ansible.Role](#ansiblerole) · [Collection](#collection) · [CollectionImport](#collectionimport) · [AnsibleNamespace](#ansiblenamespace) · [CollectionVersion](#collectionversion) · [CollectionVersionMark](#collectionversionmark) · [CollectionVersionSignature](#collectionversionsignature) · [AnsibleNamespaceMetadata](#ansiblenamespacemetadata) · [DownloadLog](#downloadlog) · [CollectionDownloadCount](#collectiondownloadcount) · [RoleRemote](#roleremote) · [CollectionRemote](#collectionremote) · [GitRemote](#gitremote) · [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated) · [AnsibleRepository](#ansiblerepository) · [AnsibleDistribution](#ansibledistribution) · [CrossRepositoryCollectionVersionIndex](#crossrepositorycollectionversionindex) · [PythonDistribution](#pythondistribution) · [PythonPackageContent](#pythonpackagecontent) · [PackageProvenance](#packageprovenance) · [PackageYank](#packageyank) · [PythonPublication](#pythonpublication) · [PythonRemote](#pythonremote) · [PythonRepository](#pythonrepository) · [PythonBlocklistEntry](#pythonblocklistentry) · [RHSMCertGuard](#rhsmcertguard) · [X509CertGuard](#x509certguard) · [FileContent](#filecontent) · [FileRemote](#fileremote) · [FileGitRemote](#filegitremote) · [FileRepository](#filerepository) · [FilePublication](#filepublication) · [FileDistribution](#filedistribution) · [FileAlternateContentSource](#filealternatecontentsource)
+[Permission](#permission) · [Group](#group) · [User](#user) · [ContentType](#contenttype) · [Session](#session) · [AccessPolicy](#accesspolicy) · [Domain](#domain) · [AlternateContentSource](#alternatecontentsource) · [AlternateContentSourcePath](#alternatecontentsourcepath) · [Artifact](#artifact) · [PulpTemporaryFile](#pulptemporaryfile) · [Content](#content) · [ContentArtifact](#contentartifact) · [RemoteArtifact](#remoteartifact) · [SigningService](#signingservice) · [AsciiArmoredDetachedSigningService](#asciiarmoreddetachedsigningservice) · [AppStatus](#appstatus) · [core.Role](#corerole) · [UserRole](#userrole) · [GroupRole](#grouprole) · [ProfileArtifact](#profileartifact) · [Task](#task) · [TaskGroup](#taskgroup) · [CreatedResource](#createdresource) · [TaskSchedule](#taskschedule) · [Repository](#repository) · [Remote](#remote) · [RepositoryContent](#repositorycontent) · [RepositoryVersion](#repositoryversion) · [RepositoryVersionContentDetails](#repositoryversioncontentdetails) · [Export](#export) · [ExportedResource](#exportedresource) · [Exporter](#exporter) · [FilesystemExport](#filesystemexport) · [FilesystemExporter](#filesystemexporter) · [PulpExport](#pulpexport) · [PulpExporter](#pulpexporter) · [Import](#import) · [Importer](#importer) · [PulpImporter](#pulpimporter) · [PulpImporterRepository](#pulpimporterrepository) · [PulpImport](#pulpimport) · [Publication](#publication) · [PublishedArtifact](#publishedartifact) · [PublishedMetadata](#publishedmetadata) · [ContentGuard](#contentguard) · [RBACContentGuard](#rbaccontentguard) · [ContentRedirectContentGuard](#contentredirectcontentguard) · [HeaderContentGuard](#headercontentguard) · [EnvVarHeaderContentGuard](#envvarheadercontentguard) · [CompositeContentGuard](#compositecontentguard) · [Distribution](#distribution) · [ArtifactDistribution](#artifactdistribution) · [DistributedPublication](#distributedpublication) · [SystemID](#systemid) · [core.Upload](#coreupload) · [UploadChunk](#uploadchunk) · [VulnerabilityReport](#vulnerabilityreport) · [ProgressReport](#progressreport) · [GroupProgressReport](#groupprogressreport) · [UpstreamPulp](#upstreampulp) · [OpenPGPPublicKey](#openpgppublickey) · [OpenPGPPublicSubkey](#openpgppublicsubkey) · [OpenPGPUserID](#openpgpuserid) · [OpenPGPUserAttribute](#openpgpuserattribute) · [OpenPGPSignature](#openpgpsignature) · [OpenPGPKeyring](#openpgpkeyring) · [OpenPGPDistribution](#openpgpdistribution) · [Blob](#blob) · [Manifest](#manifest) · [BlobManifest](#blobmanifest) · [ManifestListManifest](#manifestlistmanifest) · [Tag](#tag) · [ManifestSignature](#manifestsignature) · [ContainerNamespace](#containernamespace) · [ContainerRemote](#containerremote) · [ContainerPullThroughRemote](#containerpullthroughremote) · [ManifestSigningService](#manifestsigningservice) · [ContainerRepository](#containerrepository) · [ContainerPushRepository](#containerpushrepository) · [ContainerPullThroughDistribution](#containerpullthroughdistribution) · [ContainerDistribution](#containerdistribution) · [container.Upload](#containerupload) · [PythonDistribution](#pythondistribution) · [PythonPackageContent](#pythonpackagecontent) · [PackageProvenance](#packageprovenance) · [PackageYank](#packageyank) · [PythonPublication](#pythonpublication) · [PythonRemote](#pythonremote) · [PythonRepository](#pythonrepository) · [PythonBlocklistEntry](#pythonblocklistentry) · [ansible.Role](#ansiblerole) · [Collection](#collection) · [CollectionImport](#collectionimport) · [AnsibleNamespace](#ansiblenamespace) · [CollectionVersion](#collectionversion) · [CollectionVersionMark](#collectionversionmark) · [CollectionVersionSignature](#collectionversionsignature) · [AnsibleNamespaceMetadata](#ansiblenamespacemetadata) · [DownloadLog](#downloadlog) · [CollectionDownloadCount](#collectiondownloadcount) · [RoleRemote](#roleremote) · [CollectionRemote](#collectionremote) · [GitRemote](#gitremote) · [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated) · [AnsibleRepository](#ansiblerepository) · [AnsibleDistribution](#ansibledistribution) · [CrossRepositoryCollectionVersionIndex](#crossrepositorycollectionversionindex) · [RHSMCertGuard](#rhsmcertguard) · [X509CertGuard](#x509certguard) · [FileContent](#filecontent) · [FileRemote](#fileremote) · [FileGitRemote](#filegitremote) · [FileRepository](#filerepository) · [FilePublication](#filepublication) · [FileDistribution](#filedistribution) · [FileAlternateContentSource](#filealternatecontentsource)
 
 <details>
 <summary>The whole schema as SQL</summary>
@@ -196,6 +196,22 @@ CREATE TABLE "container_containerdistribution" ("distribution_ptr_id" uuid NOT N
 
 CREATE TABLE "container_upload" ("upload_ptr_id" uuid NOT NULL PRIMARY KEY, "repository_id" uuid NOT NULL, "artifact_id" uuid NULL);
 
+CREATE TABLE "python_pythondistribution" ("distribution_ptr_id" uuid NOT NULL PRIMARY KEY, "allow_uploads" boolean NOT NULL);
+
+CREATE TABLE "python_pythonpackagecontent" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "author" text NOT NULL, "author_email" text NOT NULL, "description" text NOT NULL, "home_page" text NOT NULL, "keywords" text NOT NULL, "license" text NOT NULL, "metadata_version" text NOT NULL, "name" text NOT NULL, "platform" text NOT NULL, "summary" text NOT NULL, "version" text NOT NULL, "classifiers" jsonb NOT NULL, "download_url" text NOT NULL, "supported_platform" text NOT NULL, "maintainer" text NOT NULL, "maintainer_email" text NOT NULL, "obsoletes_dist" jsonb NOT NULL, "project_url" text NOT NULL, "project_urls" jsonb NOT NULL, "provides_dist" jsonb NOT NULL, "requires_external" jsonb NOT NULL, "requires_dist" jsonb NOT NULL, "requires_python" text NOT NULL, "description_content_type" text NOT NULL, "provides_extras" jsonb NOT NULL, "dynamic" jsonb NOT NULL, "license_expression" text NOT NULL, "license_file" jsonb NOT NULL, "name_normalized" text NOT NULL, "filename" text NOT NULL, "packagetype" text NOT NULL, "python_version" text NOT NULL, "sha256" varchar(64) NOT NULL, "metadata_sha256" varchar(64) NULL, "size" bigint NOT NULL, "_pulp_domain_id" uuid NOT NULL);
+
+CREATE TABLE "python_packageprovenance" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "package_id" uuid NOT NULL, "provenance" jsonb NOT NULL, "sha256" varchar(64) NOT NULL, "_pulp_domain_id" uuid NOT NULL);
+
+CREATE TABLE "python_packageyank" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "name_normalized" text NOT NULL, "version" text NOT NULL, "yanked_reason" text NOT NULL, "_pulp_domain_id" uuid NOT NULL);
+
+CREATE TABLE "python_pythonpublication" ("publication_ptr_id" uuid NOT NULL PRIMARY KEY);
+
+CREATE TABLE "python_pythonremote" ("remote_ptr_id" uuid NOT NULL PRIMARY KEY, "prereleases" boolean NOT NULL, "includes" jsonb NOT NULL, "excludes" jsonb NOT NULL, "package_types" varchar(15)[] NOT NULL, "keep_latest_packages" integer NOT NULL, "exclude_platforms" varchar(10)[] NOT NULL, "provenance" boolean NOT NULL, "vulnerabilities" boolean NOT NULL);
+
+CREATE TABLE "python_pythonrepository" ("repository_ptr_id" uuid NOT NULL PRIMARY KEY, "autopublish" boolean NOT NULL, "allow_package_substitution" boolean NOT NULL, "error_on_reject" boolean NOT NULL);
+
+CREATE TABLE "python_pythonblocklistentry" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "name" text NULL, "version" text NULL, "filename" text NULL, "added_by" text NOT NULL, "repository_id" uuid NOT NULL);
+
 CREATE TABLE "ansible_role" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "namespace" varchar(64) NOT NULL, "name" varchar(64) NOT NULL, "version" varchar(128) COLLATE "pulp_ansible_semver" NOT NULL, "_pulp_domain_id" uuid NOT NULL);
 
 CREATE TABLE "ansible_collection" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "namespace" varchar(64) NOT NULL, "name" varchar(64) NOT NULL, "pulp_domain_id" uuid NOT NULL);
@@ -229,22 +245,6 @@ CREATE TABLE "ansible_ansiblerepository" ("repository_ptr_id" uuid NOT NULL PRIM
 CREATE TABLE "ansible_ansibledistribution" ("distribution_ptr_id" uuid NOT NULL PRIMARY KEY);
 
 CREATE TABLE "ansible_crossrepositorycollectionversionindex" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "repository_id" uuid NOT NULL, "repository_version_id" uuid NULL, "collection_version_id" uuid NOT NULL, "namespace_metadata_id" uuid NULL, "is_deprecated" boolean NOT NULL, "is_signed" boolean NOT NULL, "is_highest" boolean NOT NULL);
-
-CREATE TABLE "python_pythondistribution" ("distribution_ptr_id" uuid NOT NULL PRIMARY KEY, "allow_uploads" boolean NOT NULL);
-
-CREATE TABLE "python_pythonpackagecontent" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "author" text NOT NULL, "author_email" text NOT NULL, "description" text NOT NULL, "home_page" text NOT NULL, "keywords" text NOT NULL, "license" text NOT NULL, "metadata_version" text NOT NULL, "name" text NOT NULL, "platform" text NOT NULL, "summary" text NOT NULL, "version" text NOT NULL, "classifiers" jsonb NOT NULL, "download_url" text NOT NULL, "supported_platform" text NOT NULL, "maintainer" text NOT NULL, "maintainer_email" text NOT NULL, "obsoletes_dist" jsonb NOT NULL, "project_url" text NOT NULL, "project_urls" jsonb NOT NULL, "provides_dist" jsonb NOT NULL, "requires_external" jsonb NOT NULL, "requires_dist" jsonb NOT NULL, "requires_python" text NOT NULL, "description_content_type" text NOT NULL, "provides_extras" jsonb NOT NULL, "dynamic" jsonb NOT NULL, "license_expression" text NOT NULL, "license_file" jsonb NOT NULL, "name_normalized" text NOT NULL, "filename" text NOT NULL, "packagetype" text NOT NULL, "python_version" text NOT NULL, "sha256" varchar(64) NOT NULL, "metadata_sha256" varchar(64) NULL, "size" bigint NOT NULL, "_pulp_domain_id" uuid NOT NULL);
-
-CREATE TABLE "python_packageprovenance" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "package_id" uuid NOT NULL, "provenance" jsonb NOT NULL, "sha256" varchar(64) NOT NULL, "_pulp_domain_id" uuid NOT NULL);
-
-CREATE TABLE "python_packageyank" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "name_normalized" text NOT NULL, "version" text NOT NULL, "yanked_reason" text NOT NULL, "_pulp_domain_id" uuid NOT NULL);
-
-CREATE TABLE "python_pythonpublication" ("publication_ptr_id" uuid NOT NULL PRIMARY KEY);
-
-CREATE TABLE "python_pythonremote" ("remote_ptr_id" uuid NOT NULL PRIMARY KEY, "prereleases" boolean NOT NULL, "includes" jsonb NOT NULL, "excludes" jsonb NOT NULL, "package_types" varchar(15)[] NOT NULL, "keep_latest_packages" integer NOT NULL, "exclude_platforms" varchar(10)[] NOT NULL, "provenance" boolean NOT NULL, "vulnerabilities" boolean NOT NULL);
-
-CREATE TABLE "python_pythonrepository" ("repository_ptr_id" uuid NOT NULL PRIMARY KEY, "autopublish" boolean NOT NULL, "allow_package_substitution" boolean NOT NULL, "error_on_reject" boolean NOT NULL);
-
-CREATE TABLE "python_pythonblocklistentry" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "name" text NULL, "version" text NULL, "filename" text NULL, "added_by" text NOT NULL, "repository_id" uuid NOT NULL);
 
 CREATE TABLE "certguard_rhsmcertguard" ("contentguard_ptr_id" uuid NOT NULL PRIMARY KEY, "ca_certificate" text NOT NULL);
 
@@ -1114,6 +1114,58 @@ CREATE INDEX "container_upload_repository_id_df854aa2" ON "container_upload" ("r
 
 CREATE INDEX "container_upload_artifact_id_d1e92ba6" ON "container_upload" ("artifact_id");
 
+ALTER TABLE "python_pythondistribution" ADD CONSTRAINT "python_pythondistrib_distribution_ptr_id_4f9b21dc_fk_core_dist" FOREIGN KEY ("distribution_ptr_id") REFERENCES "core_distribution" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "python_pythonpackagecontent" ADD CONSTRAINT "python_pythonpackagecont_sha256__pulp_domain_id_8cfea919_uniq" UNIQUE ("sha256", "_pulp_domain_id");
+
+ALTER TABLE "python_pythonpackagecontent" ADD CONSTRAINT "python_pythonpackage_content_ptr_id_853234d0_fk_core_cont" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "python_pythonpackagecontent" ADD CONSTRAINT "python_pythonpackage__pulp_domain_id_dfd6c709_fk_core_doma" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "python_pythonpackagecontent_name_normalized_5336b45f" ON "python_pythonpackagecontent" ("name_normalized");
+
+CREATE INDEX "python_pythonpackagecontent_name_normalized_5336b45f_like" ON "python_pythonpackagecontent" ("name_normalized" text_pattern_ops);
+
+CREATE INDEX "python_pythonpackagecontent_filename_017951e5" ON "python_pythonpackagecontent" ("filename");
+
+CREATE INDEX "python_pythonpackagecontent_filename_017951e5_like" ON "python_pythonpackagecontent" ("filename" text_pattern_ops);
+
+CREATE INDEX "python_pythonpackagecontent_sha256_8ad23813" ON "python_pythonpackagecontent" ("sha256");
+
+CREATE INDEX "python_pythonpackagecontent_sha256_8ad23813_like" ON "python_pythonpackagecontent" ("sha256" varchar_pattern_ops);
+
+CREATE INDEX "python_pythonpackagecontent__pulp_domain_id_dfd6c709" ON "python_pythonpackagecontent" ("_pulp_domain_id");
+
+ALTER TABLE "python_packageprovenance" ADD CONSTRAINT "python_packageprovenance_sha256__pulp_domain_id_e12e4c73_uniq" UNIQUE ("sha256", "_pulp_domain_id");
+
+ALTER TABLE "python_packageprovenance" ADD CONSTRAINT "python_packageproven_content_ptr_id_be9986c8_fk_core_cont" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "python_packageprovenance" ADD CONSTRAINT "python_packageproven_package_id_bf4916cf_fk_python_py" FOREIGN KEY ("package_id") REFERENCES "python_pythonpackagecontent" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "python_packageprovenance" ADD CONSTRAINT "python_packageproven__pulp_domain_id_bc019693_fk_core_doma" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "python_packageprovenance_package_id_bf4916cf" ON "python_packageprovenance" ("package_id");
+
+CREATE INDEX "python_packageprovenance__pulp_domain_id_bc019693" ON "python_packageprovenance" ("_pulp_domain_id");
+
+ALTER TABLE "python_packageyank" ADD CONSTRAINT "python_packageyank_name_normalized_version__96a211ce_uniq" UNIQUE ("name_normalized", "version", "yanked_reason", "_pulp_domain_id");
+
+ALTER TABLE "python_packageyank" ADD CONSTRAINT "python_packageyank_content_ptr_id_1c89fe83_fk_core_cont" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "python_packageyank" ADD CONSTRAINT "python_packageyank__pulp_domain_id_0acb011b_fk_core_doma" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "python_packageyank__pulp_domain_id_0acb011b" ON "python_packageyank" ("_pulp_domain_id");
+
+ALTER TABLE "python_pythonpublication" ADD CONSTRAINT "python_pythonpublica_publication_ptr_id_b5b75442_fk_core_publ" FOREIGN KEY ("publication_ptr_id") REFERENCES "core_publication" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "python_pythonremote" ADD CONSTRAINT "python_pythonremote_remote_ptr_id_578ddf31_fk_core_remo" FOREIGN KEY ("remote_ptr_id") REFERENCES "core_remote" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "python_pythonrepository" ADD CONSTRAINT "python_pythonreposit_repository_ptr_id_3f3ba33c_fk_core_repo" FOREIGN KEY ("repository_ptr_id") REFERENCES "core_repository" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "python_pythonblocklistentry" ADD CONSTRAINT "python_pythonblockli_repository_id_e10c20b5_fk_python_py" FOREIGN KEY ("repository_id") REFERENCES "python_pythonrepository" ("repository_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "python_pythonblocklistentry_repository_id_e10c20b5" ON "python_pythonblocklistentry" ("repository_id");
+
 ALTER TABLE "ansible_role" ADD CONSTRAINT "ansible_role_version_name_namespace___8aeabb32_uniq" UNIQUE ("version", "name", "namespace", "_pulp_domain_id");
 
 ALTER TABLE "ansible_role" ADD CONSTRAINT "ansible_role_content_ptr_id_74958bfa_fk_core_content_pulp_id" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
@@ -1267,58 +1319,6 @@ CREATE INDEX "ansible_crossrepositorycol_repository_version_id_5fd258cf" ON "ans
 CREATE INDEX "ansible_crossrepositorycol_collection_version_id_8c2d8b14" ON "ansible_crossrepositorycollectionversionindex" ("collection_version_id");
 
 CREATE INDEX "ansible_crossrepositorycol_namespace_metadata_id_acec4834" ON "ansible_crossrepositorycollectionversionindex" ("namespace_metadata_id");
-
-ALTER TABLE "python_pythondistribution" ADD CONSTRAINT "python_pythondistrib_distribution_ptr_id_4f9b21dc_fk_core_dist" FOREIGN KEY ("distribution_ptr_id") REFERENCES "core_distribution" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "python_pythonpackagecontent" ADD CONSTRAINT "python_pythonpackagecont_sha256__pulp_domain_id_8cfea919_uniq" UNIQUE ("sha256", "_pulp_domain_id");
-
-ALTER TABLE "python_pythonpackagecontent" ADD CONSTRAINT "python_pythonpackage_content_ptr_id_853234d0_fk_core_cont" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "python_pythonpackagecontent" ADD CONSTRAINT "python_pythonpackage__pulp_domain_id_dfd6c709_fk_core_doma" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "python_pythonpackagecontent_name_normalized_5336b45f" ON "python_pythonpackagecontent" ("name_normalized");
-
-CREATE INDEX "python_pythonpackagecontent_name_normalized_5336b45f_like" ON "python_pythonpackagecontent" ("name_normalized" text_pattern_ops);
-
-CREATE INDEX "python_pythonpackagecontent_filename_017951e5" ON "python_pythonpackagecontent" ("filename");
-
-CREATE INDEX "python_pythonpackagecontent_filename_017951e5_like" ON "python_pythonpackagecontent" ("filename" text_pattern_ops);
-
-CREATE INDEX "python_pythonpackagecontent_sha256_8ad23813" ON "python_pythonpackagecontent" ("sha256");
-
-CREATE INDEX "python_pythonpackagecontent_sha256_8ad23813_like" ON "python_pythonpackagecontent" ("sha256" varchar_pattern_ops);
-
-CREATE INDEX "python_pythonpackagecontent__pulp_domain_id_dfd6c709" ON "python_pythonpackagecontent" ("_pulp_domain_id");
-
-ALTER TABLE "python_packageprovenance" ADD CONSTRAINT "python_packageprovenance_sha256__pulp_domain_id_e12e4c73_uniq" UNIQUE ("sha256", "_pulp_domain_id");
-
-ALTER TABLE "python_packageprovenance" ADD CONSTRAINT "python_packageproven_content_ptr_id_be9986c8_fk_core_cont" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "python_packageprovenance" ADD CONSTRAINT "python_packageproven_package_id_bf4916cf_fk_python_py" FOREIGN KEY ("package_id") REFERENCES "python_pythonpackagecontent" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "python_packageprovenance" ADD CONSTRAINT "python_packageproven__pulp_domain_id_bc019693_fk_core_doma" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "python_packageprovenance_package_id_bf4916cf" ON "python_packageprovenance" ("package_id");
-
-CREATE INDEX "python_packageprovenance__pulp_domain_id_bc019693" ON "python_packageprovenance" ("_pulp_domain_id");
-
-ALTER TABLE "python_packageyank" ADD CONSTRAINT "python_packageyank_name_normalized_version__96a211ce_uniq" UNIQUE ("name_normalized", "version", "yanked_reason", "_pulp_domain_id");
-
-ALTER TABLE "python_packageyank" ADD CONSTRAINT "python_packageyank_content_ptr_id_1c89fe83_fk_core_cont" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "python_packageyank" ADD CONSTRAINT "python_packageyank__pulp_domain_id_0acb011b_fk_core_doma" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "python_packageyank__pulp_domain_id_0acb011b" ON "python_packageyank" ("_pulp_domain_id");
-
-ALTER TABLE "python_pythonpublication" ADD CONSTRAINT "python_pythonpublica_publication_ptr_id_b5b75442_fk_core_publ" FOREIGN KEY ("publication_ptr_id") REFERENCES "core_publication" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "python_pythonremote" ADD CONSTRAINT "python_pythonremote_remote_ptr_id_578ddf31_fk_core_remo" FOREIGN KEY ("remote_ptr_id") REFERENCES "core_remote" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "python_pythonrepository" ADD CONSTRAINT "python_pythonreposit_repository_ptr_id_3f3ba33c_fk_core_repo" FOREIGN KEY ("repository_ptr_id") REFERENCES "core_repository" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "python_pythonblocklistentry" ADD CONSTRAINT "python_pythonblockli_repository_id_e10c20b5_fk_python_py" FOREIGN KEY ("repository_id") REFERENCES "python_pythonrepository" ("repository_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "python_pythonblocklistentry_repository_id_e10c20b5" ON "python_pythonblocklistentry" ("repository_id");
 
 ALTER TABLE "certguard_rhsmcertguard" ADD CONSTRAINT "certguard_rhsmcertgu_contentguard_ptr_id_248b230c_fk_core_cont" FOREIGN KEY ("contentguard_ptr_id") REFERENCES "core_contentguard" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
 
@@ -1655,6 +1655,9 @@ Relations:
 - [Tag](#tag).`_pulp_domain_id` → `pulp_id`, on delete protect
 - [ManifestSignature](#manifestsignature).`_pulp_domain_id` → `pulp_id`, on delete protect
 - [ContainerNamespace](#containernamespace).`pulp_domain_id` → `pulp_id`, on delete protect
+- [PythonPackageContent](#pythonpackagecontent).`_pulp_domain_id` → `pulp_id`, on delete protect
+- [PackageProvenance](#packageprovenance).`_pulp_domain_id` → `pulp_id`, on delete protect
+- [PackageYank](#packageyank).`_pulp_domain_id` → `pulp_id`, on delete protect
 - [ansible.Role](#ansiblerole).`_pulp_domain_id` → `pulp_id`, on delete protect
 - [Collection](#collection).`pulp_domain_id` → `pulp_id`, on delete protect
 - [AnsibleNamespace](#ansiblenamespace).`pulp_domain_id` → `pulp_id`, on delete protect
@@ -1664,9 +1667,6 @@ Relations:
 - [AnsibleNamespaceMetadata](#ansiblenamespacemetadata).`_pulp_domain_id` → `pulp_id`, on delete protect
 - [CollectionDownloadCount](#collectiondownloadcount).`pulp_domain_id` → `pulp_id`, on delete protect
 - [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated).`_pulp_domain_id` → `pulp_id`, on delete protect
-- [PythonPackageContent](#pythonpackagecontent).`_pulp_domain_id` → `pulp_id`, on delete protect
-- [PackageProvenance](#packageprovenance).`_pulp_domain_id` → `pulp_id`, on delete protect
-- [PackageYank](#packageyank).`_pulp_domain_id` → `pulp_id`, on delete protect
 - [FileContent](#filecontent).`_pulp_domain_id` → `pulp_id`, on delete protect
 
 ## AlternateContentSource
@@ -1885,7 +1885,7 @@ Relations:
 
 Table `core_content`, app `core`.
 
-Subclasses (multi-table): [PublishedMetadata](#publishedmetadata), [OpenPGPPublicKey](#openpgppublickey), [OpenPGPPublicSubkey](#openpgppublicsubkey), [OpenPGPUserID](#openpgpuserid), [OpenPGPUserAttribute](#openpgpuserattribute), [OpenPGPSignature](#openpgpsignature), [Blob](#blob), [Manifest](#manifest), [Tag](#tag), [ManifestSignature](#manifestsignature), [ansible.Role](#ansiblerole), [CollectionVersion](#collectionversion), [CollectionVersionMark](#collectionversionmark), [CollectionVersionSignature](#collectionversionsignature), [AnsibleNamespaceMetadata](#ansiblenamespacemetadata), [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated), [PythonPackageContent](#pythonpackagecontent), [PackageProvenance](#packageprovenance), [PackageYank](#packageyank), [FileContent](#filecontent).
+Subclasses (multi-table): [PublishedMetadata](#publishedmetadata), [OpenPGPPublicKey](#openpgppublickey), [OpenPGPPublicSubkey](#openpgppublicsubkey), [OpenPGPUserID](#openpgpuserid), [OpenPGPUserAttribute](#openpgpuserattribute), [OpenPGPSignature](#openpgpsignature), [Blob](#blob), [Manifest](#manifest), [Tag](#tag), [ManifestSignature](#manifestsignature), [PythonPackageContent](#pythonpackagecontent), [PackageProvenance](#packageprovenance), [PackageYank](#packageyank), [ansible.Role](#ansiblerole), [CollectionVersion](#collectionversion), [CollectionVersionMark](#collectionversionmark), [CollectionVersionSignature](#collectionversionsignature), [AnsibleNamespaceMetadata](#ansiblenamespacemetadata), [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated), [FileContent](#filecontent).
 
 Columns from `MasterModel` (abstract): `pulp_type`.
 
@@ -1944,6 +1944,9 @@ Relations:
 - [Manifest](#manifest).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [Tag](#tag).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [ManifestSignature](#manifestsignature).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [PythonPackageContent](#pythonpackagecontent).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [PackageProvenance](#packageprovenance).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [PackageYank](#packageyank).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [ansible.Role](#ansiblerole).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [CollectionVersion](#collectionversion).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [CollectionVersionMark](#collectionversionmark).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
@@ -1951,9 +1954,6 @@ Relations:
 - [AnsibleNamespaceMetadata](#ansiblenamespacemetadata).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [DownloadLog](#downloadlog).`content_unit_id` → `pulp_id`, on delete cascade
 - [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [PythonPackageContent](#pythonpackagecontent).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [PackageProvenance](#packageprovenance).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [PackageYank](#packageyank).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [FileContent](#filecontent).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 
 ## ContentArtifact
@@ -2324,6 +2324,14 @@ Relations:
 - `object_id` → [ContainerPullThroughDistribution](#containerpullthroughdistribution).`distribution_ptr_id` where `content_type_id` is ContainerPullThroughDistribution (generic, `ContainerPullThroughDistribution.user_roles`)
 - `object_id` → [ContainerDistribution](#containerdistribution).`distribution_ptr_id` where `content_type_id` is ContainerDistribution (generic, `ContainerDistribution.user_roles`)
 - `object_id` → [container.Upload](#containerupload).`upload_ptr_id` where `content_type_id` is container.Upload (generic, `container.Upload.user_roles`)
+- `object_id` → [PythonDistribution](#pythondistribution).`distribution_ptr_id` where `content_type_id` is PythonDistribution (generic, `PythonDistribution.user_roles`)
+- `object_id` → [PythonPackageContent](#pythonpackagecontent).`content_ptr_id` where `content_type_id` is PythonPackageContent (generic, `PythonPackageContent.user_roles`)
+- `object_id` → [PackageProvenance](#packageprovenance).`content_ptr_id` where `content_type_id` is PackageProvenance (generic, `PackageProvenance.user_roles`)
+- `object_id` → [PackageYank](#packageyank).`content_ptr_id` where `content_type_id` is PackageYank (generic, `PackageYank.user_roles`)
+- `object_id` → [PythonPublication](#pythonpublication).`publication_ptr_id` where `content_type_id` is PythonPublication (generic, `PythonPublication.user_roles`)
+- `object_id` → [PythonRemote](#pythonremote).`remote_ptr_id` where `content_type_id` is PythonRemote (generic, `PythonRemote.user_roles`)
+- `object_id` → [PythonRepository](#pythonrepository).`repository_ptr_id` where `content_type_id` is PythonRepository (generic, `PythonRepository.user_roles`)
+- `object_id` → [PythonBlocklistEntry](#pythonblocklistentry).`pulp_id` where `content_type_id` is PythonBlocklistEntry (generic, `PythonBlocklistEntry.user_roles`)
 - `object_id` → [ansible.Role](#ansiblerole).`content_ptr_id` where `content_type_id` is ansible.Role (generic, `ansible.Role.user_roles`)
 - `object_id` → [Collection](#collection).`pulp_id` where `content_type_id` is Collection (generic, `Collection.user_roles`)
 - `object_id` → [AnsibleNamespace](#ansiblenamespace).`pulp_id` where `content_type_id` is AnsibleNamespace (generic, `AnsibleNamespace.user_roles`)
@@ -2339,14 +2347,6 @@ Relations:
 - `object_id` → [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated).`content_ptr_id` where `content_type_id` is AnsibleCollectionDeprecated (generic, `AnsibleCollectionDeprecated.user_roles`)
 - `object_id` → [AnsibleRepository](#ansiblerepository).`repository_ptr_id` where `content_type_id` is AnsibleRepository (generic, `AnsibleRepository.user_roles`)
 - `object_id` → [AnsibleDistribution](#ansibledistribution).`distribution_ptr_id` where `content_type_id` is AnsibleDistribution (generic, `AnsibleDistribution.user_roles`)
-- `object_id` → [PythonDistribution](#pythondistribution).`distribution_ptr_id` where `content_type_id` is PythonDistribution (generic, `PythonDistribution.user_roles`)
-- `object_id` → [PythonPackageContent](#pythonpackagecontent).`content_ptr_id` where `content_type_id` is PythonPackageContent (generic, `PythonPackageContent.user_roles`)
-- `object_id` → [PackageProvenance](#packageprovenance).`content_ptr_id` where `content_type_id` is PackageProvenance (generic, `PackageProvenance.user_roles`)
-- `object_id` → [PackageYank](#packageyank).`content_ptr_id` where `content_type_id` is PackageYank (generic, `PackageYank.user_roles`)
-- `object_id` → [PythonPublication](#pythonpublication).`publication_ptr_id` where `content_type_id` is PythonPublication (generic, `PythonPublication.user_roles`)
-- `object_id` → [PythonRemote](#pythonremote).`remote_ptr_id` where `content_type_id` is PythonRemote (generic, `PythonRemote.user_roles`)
-- `object_id` → [PythonRepository](#pythonrepository).`repository_ptr_id` where `content_type_id` is PythonRepository (generic, `PythonRepository.user_roles`)
-- `object_id` → [PythonBlocklistEntry](#pythonblocklistentry).`pulp_id` where `content_type_id` is PythonBlocklistEntry (generic, `PythonBlocklistEntry.user_roles`)
 - `object_id` → [RHSMCertGuard](#rhsmcertguard).`contentguard_ptr_id` where `content_type_id` is RHSMCertGuard (generic, `RHSMCertGuard.user_roles`)
 - `object_id` → [X509CertGuard](#x509certguard).`contentguard_ptr_id` where `content_type_id` is X509CertGuard (generic, `X509CertGuard.user_roles`)
 - `object_id` → [FileContent](#filecontent).`content_ptr_id` where `content_type_id` is FileContent (generic, `FileContent.user_roles`)
@@ -2478,6 +2478,14 @@ Relations:
 - `object_id` → [ContainerPullThroughDistribution](#containerpullthroughdistribution).`distribution_ptr_id` where `content_type_id` is ContainerPullThroughDistribution (generic, `ContainerPullThroughDistribution.group_roles`)
 - `object_id` → [ContainerDistribution](#containerdistribution).`distribution_ptr_id` where `content_type_id` is ContainerDistribution (generic, `ContainerDistribution.group_roles`)
 - `object_id` → [container.Upload](#containerupload).`upload_ptr_id` where `content_type_id` is container.Upload (generic, `container.Upload.group_roles`)
+- `object_id` → [PythonDistribution](#pythondistribution).`distribution_ptr_id` where `content_type_id` is PythonDistribution (generic, `PythonDistribution.group_roles`)
+- `object_id` → [PythonPackageContent](#pythonpackagecontent).`content_ptr_id` where `content_type_id` is PythonPackageContent (generic, `PythonPackageContent.group_roles`)
+- `object_id` → [PackageProvenance](#packageprovenance).`content_ptr_id` where `content_type_id` is PackageProvenance (generic, `PackageProvenance.group_roles`)
+- `object_id` → [PackageYank](#packageyank).`content_ptr_id` where `content_type_id` is PackageYank (generic, `PackageYank.group_roles`)
+- `object_id` → [PythonPublication](#pythonpublication).`publication_ptr_id` where `content_type_id` is PythonPublication (generic, `PythonPublication.group_roles`)
+- `object_id` → [PythonRemote](#pythonremote).`remote_ptr_id` where `content_type_id` is PythonRemote (generic, `PythonRemote.group_roles`)
+- `object_id` → [PythonRepository](#pythonrepository).`repository_ptr_id` where `content_type_id` is PythonRepository (generic, `PythonRepository.group_roles`)
+- `object_id` → [PythonBlocklistEntry](#pythonblocklistentry).`pulp_id` where `content_type_id` is PythonBlocklistEntry (generic, `PythonBlocklistEntry.group_roles`)
 - `object_id` → [ansible.Role](#ansiblerole).`content_ptr_id` where `content_type_id` is ansible.Role (generic, `ansible.Role.group_roles`)
 - `object_id` → [Collection](#collection).`pulp_id` where `content_type_id` is Collection (generic, `Collection.group_roles`)
 - `object_id` → [AnsibleNamespace](#ansiblenamespace).`pulp_id` where `content_type_id` is AnsibleNamespace (generic, `AnsibleNamespace.group_roles`)
@@ -2493,14 +2501,6 @@ Relations:
 - `object_id` → [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated).`content_ptr_id` where `content_type_id` is AnsibleCollectionDeprecated (generic, `AnsibleCollectionDeprecated.group_roles`)
 - `object_id` → [AnsibleRepository](#ansiblerepository).`repository_ptr_id` where `content_type_id` is AnsibleRepository (generic, `AnsibleRepository.group_roles`)
 - `object_id` → [AnsibleDistribution](#ansibledistribution).`distribution_ptr_id` where `content_type_id` is AnsibleDistribution (generic, `AnsibleDistribution.group_roles`)
-- `object_id` → [PythonDistribution](#pythondistribution).`distribution_ptr_id` where `content_type_id` is PythonDistribution (generic, `PythonDistribution.group_roles`)
-- `object_id` → [PythonPackageContent](#pythonpackagecontent).`content_ptr_id` where `content_type_id` is PythonPackageContent (generic, `PythonPackageContent.group_roles`)
-- `object_id` → [PackageProvenance](#packageprovenance).`content_ptr_id` where `content_type_id` is PackageProvenance (generic, `PackageProvenance.group_roles`)
-- `object_id` → [PackageYank](#packageyank).`content_ptr_id` where `content_type_id` is PackageYank (generic, `PackageYank.group_roles`)
-- `object_id` → [PythonPublication](#pythonpublication).`publication_ptr_id` where `content_type_id` is PythonPublication (generic, `PythonPublication.group_roles`)
-- `object_id` → [PythonRemote](#pythonremote).`remote_ptr_id` where `content_type_id` is PythonRemote (generic, `PythonRemote.group_roles`)
-- `object_id` → [PythonRepository](#pythonrepository).`repository_ptr_id` where `content_type_id` is PythonRepository (generic, `PythonRepository.group_roles`)
-- `object_id` → [PythonBlocklistEntry](#pythonblocklistentry).`pulp_id` where `content_type_id` is PythonBlocklistEntry (generic, `PythonBlocklistEntry.group_roles`)
 - `object_id` → [RHSMCertGuard](#rhsmcertguard).`contentguard_ptr_id` where `content_type_id` is RHSMCertGuard (generic, `RHSMCertGuard.group_roles`)
 - `object_id` → [X509CertGuard](#x509certguard).`contentguard_ptr_id` where `content_type_id` is X509CertGuard (generic, `X509CertGuard.group_roles`)
 - `object_id` → [FileContent](#filecontent).`content_ptr_id` where `content_type_id` is FileContent (generic, `FileContent.group_roles`)
@@ -2760,7 +2760,7 @@ Relations:
 
 Table `core_repository`, app `core`.
 
-Subclasses (multi-table): [OpenPGPKeyring](#openpgpkeyring), [ContainerRepository](#containerrepository), [ContainerPushRepository](#containerpushrepository), [AnsibleRepository](#ansiblerepository), [PythonRepository](#pythonrepository), [FileRepository](#filerepository).
+Subclasses (multi-table): [OpenPGPKeyring](#openpgpkeyring), [ContainerRepository](#containerrepository), [ContainerPushRepository](#containerpushrepository), [PythonRepository](#pythonrepository), [AnsibleRepository](#ansiblerepository), [FileRepository](#filerepository).
 
 Columns from `MasterModel` (abstract): `pulp_type`.
 
@@ -2831,16 +2831,16 @@ Relations:
 - [ContainerRepository](#containerrepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [ContainerPushRepository](#containerpushrepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [container.Upload](#containerupload).`repository_id` → `pulp_id`, on delete cascade
+- [PythonRepository](#pythonrepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [DownloadLog](#downloadlog).`repository_id` → `pulp_id`, on delete cascade
 - [AnsibleRepository](#ansiblerepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [PythonRepository](#pythonrepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [FileRepository](#filerepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
 
 ## Remote
 
 Table `core_remote`, app `core`.
 
-Subclasses (multi-table): [ContainerRemote](#containerremote), [ContainerPullThroughRemote](#containerpullthroughremote), [RoleRemote](#roleremote), [CollectionRemote](#collectionremote), [GitRemote](#gitremote), [PythonRemote](#pythonremote), [FileRemote](#fileremote), [FileGitRemote](#filegitremote).
+Subclasses (multi-table): [ContainerRemote](#containerremote), [ContainerPullThroughRemote](#containerpullthroughremote), [PythonRemote](#pythonremote), [RoleRemote](#roleremote), [CollectionRemote](#collectionremote), [GitRemote](#gitremote), [FileRemote](#fileremote), [FileGitRemote](#filegitremote).
 
 Columns from `MasterModel` (abstract): `pulp_type`.
 
@@ -2941,10 +2941,10 @@ Relations:
 - [Distribution](#distribution).`remote_id` → `pulp_id`, on delete set null
 - [ContainerRemote](#containerremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [ContainerPullThroughRemote](#containerpullthroughremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [PythonRemote](#pythonremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [RoleRemote](#roleremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [CollectionRemote](#collectionremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [GitRemote](#gitremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [PythonRemote](#pythonremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [FileRemote](#fileremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [FileGitRemote](#filegitremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 
@@ -3842,7 +3842,7 @@ Relations:
 
 Table `core_distribution`, app `core`.
 
-Subclasses (multi-table): [ArtifactDistribution](#artifactdistribution), [OpenPGPDistribution](#openpgpdistribution), [ContainerPullThroughDistribution](#containerpullthroughdistribution), [ContainerDistribution](#containerdistribution), [AnsibleDistribution](#ansibledistribution), [PythonDistribution](#pythondistribution), [FileDistribution](#filedistribution).
+Subclasses (multi-table): [ArtifactDistribution](#artifactdistribution), [OpenPGPDistribution](#openpgpdistribution), [ContainerPullThroughDistribution](#containerpullthroughdistribution), [ContainerDistribution](#containerdistribution), [PythonDistribution](#pythondistribution), [AnsibleDistribution](#ansibledistribution), [FileDistribution](#filedistribution).
 
 Columns from `MasterModel` (abstract): `pulp_type`.
 
@@ -3930,8 +3930,8 @@ Relations:
 - [OpenPGPDistribution](#openpgpdistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [ContainerPullThroughDistribution](#containerpullthroughdistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [ContainerDistribution](#containerdistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [AnsibleDistribution](#ansibledistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [PythonDistribution](#pythondistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [AnsibleDistribution](#ansibledistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [FileDistribution](#filedistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
 
 ## ArtifactDistribution
@@ -5138,6 +5138,283 @@ Relations:
 - `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
 - `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
 
+## PythonDistribution
+
+Table `python_pythondistribution`, app `python`.
+
+Inherits from [Distribution](#distribution) (multi-table): its rows are joined on `distribution_ptr_id`.
+
+Distribution for 'Python' Content.
+
+![PythonDistribution and the models it relates to](tables/PythonDistribution.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `distribution_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `allow_uploads` | `BooleanField` | `boolean` |  |  | `True` |  |
+
+Relations:
+
+- `distribution_ptr_id` → [Distribution](#distribution).`pulp_id`, parent link, on delete cascade
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## PythonPackageContent
+
+Table `python_pythonpackagecontent`, app `python`.
+
+Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
+
+A Content Type representing Python's Distribution Package.
+
+Core Metadata:
+    https://packaging.python.org/en/latest/specifications/core-metadata/
+
+Release metadata (JSON API):
+    https://docs.pypi.org/api/json/
+
+File Formats:
+    https://packaging.python.org/en/latest/specifications/source-distribution-format/
+    https://packaging.python.org/en/latest/specifications/binary-distribution-format/
+
+![PythonPackageContent and the models it relates to](tables/PythonPackageContent.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `author` | `TextField` | `text` |  |  |  |  |
+| `author_email` | `TextField` | `text` |  |  |  |  |
+| `description` | `TextField` | `text` |  |  |  |  |
+| `home_page` | `TextField` | `text` |  |  |  |  |
+| `keywords` | `TextField` | `text` |  |  |  |  |
+| `license` | `TextField` | `text` |  |  |  |  |
+| `metadata_version` | `TextField` | `text` |  |  |  |  |
+| `name` | `TextField` | `text` |  |  |  |  |
+| `platform` | `TextField` | `text` |  |  |  |  |
+| `summary` | `TextField` | `text` |  |  |  |  |
+| `version` | `TextField` | `text` |  |  |  |  |
+| `classifiers` | `JSONField` | `jsonb` |  |  | `list()` |  |
+| `download_url` | `TextField` | `text` |  |  |  |  |
+| `supported_platform` | `TextField` | `text` |  |  |  |  |
+| `maintainer` | `TextField` | `text` |  |  |  |  |
+| `maintainer_email` | `TextField` | `text` |  |  |  |  |
+| `obsoletes_dist` | `JSONField` | `jsonb` |  |  | `list()` |  |
+| `project_url` | `TextField` | `text` |  |  |  |  |
+| `project_urls` | `JSONField` | `jsonb` |  |  | `dict()` |  |
+| `provides_dist` | `JSONField` | `jsonb` |  |  | `list()` |  |
+| `requires_external` | `JSONField` | `jsonb` |  |  | `list()` |  |
+| `requires_dist` | `JSONField` | `jsonb` |  |  | `list()` |  |
+| `requires_python` | `TextField` | `text` |  |  |  |  |
+| `description_content_type` | `TextField` | `text` |  |  |  |  |
+| `provides_extras` | `JSONField` | `jsonb` |  |  | `list()` |  |
+| `dynamic` | `JSONField` | `jsonb` |  |  | `list()` |  |
+| `license_expression` | `TextField` | `text` |  |  |  |  |
+| `license_file` | `JSONField` | `jsonb` |  |  | `list()` |  |
+| `name_normalized` | `TextField` | `text` |  |  | `''` |  |
+| `filename` | `TextField` | `text` |  |  |  |  |
+| `packagetype` | `PythonPackageContentPackagetype` | `text` |  |  |  |  |
+| `python_version` | `TextField` | `text` |  |  |  |  |
+| `sha256` | `CharField` | `varchar(64)` |  |  |  |  |
+| `metadata_sha256` | `CharField` | `varchar(64)` | yes |  |  |  |
+| `size` | `BigIntegerField` | `bigint` |  |  | `0` |  |
+| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
+
+Indexes:
+
+- index `python_pythonpackagecontent_name_normalized_5336b45f` on `name_normalized`
+- index `python_pythonpackagecontent_name_normalized_5336b45f_like` on `name_normalized` (`text_pattern_ops`)
+- index `python_pythonpackagecontent_filename_017951e5` on `filename`
+- index `python_pythonpackagecontent_filename_017951e5_like` on `filename` (`text_pattern_ops`)
+- index `python_pythonpackagecontent_sha256_8ad23813` on `sha256`
+- index `python_pythonpackagecontent_sha256_8ad23813_like` on `sha256` (`varchar_pattern_ops`)
+- index `python_pythonpackagecontent__pulp_domain_id_dfd6c709` on `_pulp_domain_id`
+- unique `python_pythonpackagecont_sha256__pulp_domain_id_8cfea919_uniq` on `sha256`, `_pulp_domain_id`
+
+Relations:
+
+- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
+- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+- [PackageProvenance](#packageprovenance).`package_id` → `content_ptr_id`, on delete cascade
+
+## PackageProvenance
+
+Table `python_packageprovenance`, app `python`.
+
+Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
+
+PEP 740 provenance objects.
+
+![PackageProvenance and the models it relates to](tables/PackageProvenance.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `package_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `provenance` | `JSONField` | `jsonb` |  |  |  |  |
+| `sha256` | `CharField` | `varchar(64)` |  |  |  |  |
+| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
+
+Indexes:
+
+- index `python_packageprovenance_package_id_bf4916cf` on `package_id`
+- index `python_packageprovenance__pulp_domain_id_bc019693` on `_pulp_domain_id`
+- unique `python_packageprovenance_sha256__pulp_domain_id_e12e4c73_uniq` on `sha256`, `_pulp_domain_id`
+
+Relations:
+
+- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
+- `package_id` → [PythonPackageContent](#pythonpackagecontent).`content_ptr_id`, on delete cascade
+- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## PackageYank
+
+Table `python_packageyank`, app `python`.
+
+Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
+
+A marker content type indicating a package version is yanked in a repository (PEP 592).
+
+Its presence in a repository version means all files for the matching
+(name_normalized, version) pair are yanked. Yank/unyank operations
+add/remove this marker, creating new repository versions.
+
+![PackageYank and the models it relates to](tables/PackageYank.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `name_normalized` | `TextField` | `text` |  |  |  |  |
+| `version` | `TextField` | `text` |  |  |  |  |
+| `yanked_reason` | `TextField` | `text` |  |  | `''` |  |
+| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
+
+Indexes:
+
+- index `python_packageyank__pulp_domain_id_0acb011b` on `_pulp_domain_id`
+- unique `python_packageyank_name_normalized_version__96a211ce_uniq` on `name_normalized`, `version`, `yanked_reason`, `_pulp_domain_id`
+
+Relations:
+
+- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
+- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## PythonPublication
+
+Table `python_pythonpublication`, app `python`.
+
+Inherits from [Publication](#publication) (multi-table): its rows are joined on `publication_ptr_id`.
+
+A Publication for PythonContent.
+
+![PythonPublication and the models it relates to](tables/PythonPublication.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `publication_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+
+Relations:
+
+- `publication_ptr_id` → [Publication](#publication).`pulp_id`, parent link, on delete cascade
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## PythonRemote
+
+Table `python_pythonremote`, app `python`.
+
+Inherits from [Remote](#remote) (multi-table): its rows are joined on `remote_ptr_id`.
+
+A Remote for Python Content.
+
+Fields:
+
+    prereleases (models.BooleanField): Whether to sync pre-release versions of packages.
+
+![PythonRemote and the models it relates to](tables/PythonRemote.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `remote_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `prereleases` | `BooleanField` | `boolean` |  |  | `False` |  |
+| `includes` | `JSONField` | `jsonb` |  |  | `list()` |  |
+| `excludes` | `JSONField` | `jsonb` |  |  | `list()` |  |
+| `package_types` | `PythonRemotePackageTypes` | `varchar(15)[]` |  |  | `list()` |  |
+| `keep_latest_packages` | `IntegerField` | `integer` |  |  | `0` |  |
+| `exclude_platforms` | `PythonRemoteExcludePlatforms` | `varchar(10)[]` |  |  | `list()` |  |
+| `provenance` | `BooleanField` | `boolean` |  |  | `False` |  |
+| `vulnerabilities` | `BooleanField` | `boolean` |  |  | `False` |  |
+
+Relations:
+
+- `remote_ptr_id` → [Remote](#remote).`pulp_id`, parent link, on delete cascade
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## PythonRepository
+
+Table `python_pythonrepository`, app `python`.
+
+Inherits from [Repository](#repository) (multi-table): its rows are joined on `repository_ptr_id`.
+
+Repository for "python" content.
+
+![PythonRepository and the models it relates to](tables/PythonRepository.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `repository_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `autopublish` | `BooleanField` | `boolean` |  |  | `False` |  |
+| `allow_package_substitution` | `BooleanField` | `boolean` |  |  | `True` |  |
+| `error_on_reject` | `BooleanField` | `boolean` |  |  | `True` |  |
+
+Relations:
+
+- `repository_ptr_id` → [Repository](#repository).`pulp_id`, parent link, on delete cascade
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+- [PythonBlocklistEntry](#pythonblocklistentry).`repository_id` → `repository_ptr_id`, on delete cascade
+
+## PythonBlocklistEntry
+
+Table `python_pythonblocklistentry`, app `python`.
+
+Columns from `BaseModel` (abstract): `pulp_id`, `pulp_created`, `pulp_last_updated`.
+
+An entry in a PythonRepository's package blocklist.
+
+Blocklist entries prevent packages from being added to the repository.
+Entries can match by package `name` (all versions), package `name` + `version`,
+or exact `filename`. Exactly one of `name` or `filename` must be provided.
+
+![PythonBlocklistEntry and the models it relates to](tables/PythonBlocklistEntry.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pulp_id` | `UUIDField` | `uuid` |  | PK | `pulp_uuid()` |  |
+| `pulp_created` | `DateTimeField` | `timestamp with time zone` |  |  | `now()` |  |
+| `pulp_last_updated` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
+| `name` | `TextField` | `text` | yes |  | `None` |  |
+| `version` | `TextField` | `text` | yes |  | `None` |  |
+| `filename` | `TextField` | `text` | yes |  | `None` |  |
+| `added_by` | `TextField` | `text` |  |  | `''` |  |
+| `repository_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+
+Indexes:
+
+- index `python_pythonblocklistentry_repository_id_e10c20b5` on `repository_id`
+
+Relations:
+
+- `repository_id` → [PythonRepository](#pythonrepository).`repository_ptr_id`, on delete cascade
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
 ## ansible.Role
 
 Table `ansible_role`, app `ansible`.
@@ -5725,283 +6002,6 @@ Relations:
 - `repository_version_id` → [RepositoryVersion](#repositoryversion).`pulp_id`, on delete cascade
 - `collection_version_id` → [CollectionVersion](#collectionversion).`content_ptr_id`, on delete cascade
 - `namespace_metadata_id` → [AnsibleNamespaceMetadata](#ansiblenamespacemetadata).`content_ptr_id`, on delete set null
-
-## PythonDistribution
-
-Table `python_pythondistribution`, app `python`.
-
-Inherits from [Distribution](#distribution) (multi-table): its rows are joined on `distribution_ptr_id`.
-
-Distribution for 'Python' Content.
-
-![PythonDistribution and the models it relates to](tables/PythonDistribution.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `distribution_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `allow_uploads` | `BooleanField` | `boolean` |  |  | `True` |  |
-
-Relations:
-
-- `distribution_ptr_id` → [Distribution](#distribution).`pulp_id`, parent link, on delete cascade
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## PythonPackageContent
-
-Table `python_pythonpackagecontent`, app `python`.
-
-Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
-
-A Content Type representing Python's Distribution Package.
-
-Core Metadata:
-    https://packaging.python.org/en/latest/specifications/core-metadata/
-
-Release metadata (JSON API):
-    https://docs.pypi.org/api/json/
-
-File Formats:
-    https://packaging.python.org/en/latest/specifications/source-distribution-format/
-    https://packaging.python.org/en/latest/specifications/binary-distribution-format/
-
-![PythonPackageContent and the models it relates to](tables/PythonPackageContent.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `author` | `TextField` | `text` |  |  |  |  |
-| `author_email` | `TextField` | `text` |  |  |  |  |
-| `description` | `TextField` | `text` |  |  |  |  |
-| `home_page` | `TextField` | `text` |  |  |  |  |
-| `keywords` | `TextField` | `text` |  |  |  |  |
-| `license` | `TextField` | `text` |  |  |  |  |
-| `metadata_version` | `TextField` | `text` |  |  |  |  |
-| `name` | `TextField` | `text` |  |  |  |  |
-| `platform` | `TextField` | `text` |  |  |  |  |
-| `summary` | `TextField` | `text` |  |  |  |  |
-| `version` | `TextField` | `text` |  |  |  |  |
-| `classifiers` | `JSONField` | `jsonb` |  |  | `list()` |  |
-| `download_url` | `TextField` | `text` |  |  |  |  |
-| `supported_platform` | `TextField` | `text` |  |  |  |  |
-| `maintainer` | `TextField` | `text` |  |  |  |  |
-| `maintainer_email` | `TextField` | `text` |  |  |  |  |
-| `obsoletes_dist` | `JSONField` | `jsonb` |  |  | `list()` |  |
-| `project_url` | `TextField` | `text` |  |  |  |  |
-| `project_urls` | `JSONField` | `jsonb` |  |  | `dict()` |  |
-| `provides_dist` | `JSONField` | `jsonb` |  |  | `list()` |  |
-| `requires_external` | `JSONField` | `jsonb` |  |  | `list()` |  |
-| `requires_dist` | `JSONField` | `jsonb` |  |  | `list()` |  |
-| `requires_python` | `TextField` | `text` |  |  |  |  |
-| `description_content_type` | `TextField` | `text` |  |  |  |  |
-| `provides_extras` | `JSONField` | `jsonb` |  |  | `list()` |  |
-| `dynamic` | `JSONField` | `jsonb` |  |  | `list()` |  |
-| `license_expression` | `TextField` | `text` |  |  |  |  |
-| `license_file` | `JSONField` | `jsonb` |  |  | `list()` |  |
-| `name_normalized` | `TextField` | `text` |  |  | `''` |  |
-| `filename` | `TextField` | `text` |  |  |  |  |
-| `packagetype` | `PythonPackageContentPackagetype` | `text` |  |  |  |  |
-| `python_version` | `TextField` | `text` |  |  |  |  |
-| `sha256` | `CharField` | `varchar(64)` |  |  |  |  |
-| `metadata_sha256` | `CharField` | `varchar(64)` | yes |  |  |  |
-| `size` | `BigIntegerField` | `bigint` |  |  | `0` |  |
-| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
-
-Indexes:
-
-- index `python_pythonpackagecontent_name_normalized_5336b45f` on `name_normalized`
-- index `python_pythonpackagecontent_name_normalized_5336b45f_like` on `name_normalized` (`text_pattern_ops`)
-- index `python_pythonpackagecontent_filename_017951e5` on `filename`
-- index `python_pythonpackagecontent_filename_017951e5_like` on `filename` (`text_pattern_ops`)
-- index `python_pythonpackagecontent_sha256_8ad23813` on `sha256`
-- index `python_pythonpackagecontent_sha256_8ad23813_like` on `sha256` (`varchar_pattern_ops`)
-- index `python_pythonpackagecontent__pulp_domain_id_dfd6c709` on `_pulp_domain_id`
-- unique `python_pythonpackagecont_sha256__pulp_domain_id_8cfea919_uniq` on `sha256`, `_pulp_domain_id`
-
-Relations:
-
-- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
-- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-- [PackageProvenance](#packageprovenance).`package_id` → `content_ptr_id`, on delete cascade
-
-## PackageProvenance
-
-Table `python_packageprovenance`, app `python`.
-
-Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
-
-PEP 740 provenance objects.
-
-![PackageProvenance and the models it relates to](tables/PackageProvenance.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `package_id` | `ForeignKey` | `uuid` |  | FK |  |  |
-| `provenance` | `JSONField` | `jsonb` |  |  |  |  |
-| `sha256` | `CharField` | `varchar(64)` |  |  |  |  |
-| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
-
-Indexes:
-
-- index `python_packageprovenance_package_id_bf4916cf` on `package_id`
-- index `python_packageprovenance__pulp_domain_id_bc019693` on `_pulp_domain_id`
-- unique `python_packageprovenance_sha256__pulp_domain_id_e12e4c73_uniq` on `sha256`, `_pulp_domain_id`
-
-Relations:
-
-- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
-- `package_id` → [PythonPackageContent](#pythonpackagecontent).`content_ptr_id`, on delete cascade
-- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## PackageYank
-
-Table `python_packageyank`, app `python`.
-
-Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
-
-A marker content type indicating a package version is yanked in a repository (PEP 592).
-
-Its presence in a repository version means all files for the matching
-(name_normalized, version) pair are yanked. Yank/unyank operations
-add/remove this marker, creating new repository versions.
-
-![PackageYank and the models it relates to](tables/PackageYank.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `name_normalized` | `TextField` | `text` |  |  |  |  |
-| `version` | `TextField` | `text` |  |  |  |  |
-| `yanked_reason` | `TextField` | `text` |  |  | `''` |  |
-| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
-
-Indexes:
-
-- index `python_packageyank__pulp_domain_id_0acb011b` on `_pulp_domain_id`
-- unique `python_packageyank_name_normalized_version__96a211ce_uniq` on `name_normalized`, `version`, `yanked_reason`, `_pulp_domain_id`
-
-Relations:
-
-- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
-- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## PythonPublication
-
-Table `python_pythonpublication`, app `python`.
-
-Inherits from [Publication](#publication) (multi-table): its rows are joined on `publication_ptr_id`.
-
-A Publication for PythonContent.
-
-![PythonPublication and the models it relates to](tables/PythonPublication.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `publication_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-
-Relations:
-
-- `publication_ptr_id` → [Publication](#publication).`pulp_id`, parent link, on delete cascade
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## PythonRemote
-
-Table `python_pythonremote`, app `python`.
-
-Inherits from [Remote](#remote) (multi-table): its rows are joined on `remote_ptr_id`.
-
-A Remote for Python Content.
-
-Fields:
-
-    prereleases (models.BooleanField): Whether to sync pre-release versions of packages.
-
-![PythonRemote and the models it relates to](tables/PythonRemote.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `remote_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `prereleases` | `BooleanField` | `boolean` |  |  | `False` |  |
-| `includes` | `JSONField` | `jsonb` |  |  | `list()` |  |
-| `excludes` | `JSONField` | `jsonb` |  |  | `list()` |  |
-| `package_types` | `PythonRemotePackageTypes` | `varchar(15)[]` |  |  | `list()` |  |
-| `keep_latest_packages` | `IntegerField` | `integer` |  |  | `0` |  |
-| `exclude_platforms` | `PythonRemoteExcludePlatforms` | `varchar(10)[]` |  |  | `list()` |  |
-| `provenance` | `BooleanField` | `boolean` |  |  | `False` |  |
-| `vulnerabilities` | `BooleanField` | `boolean` |  |  | `False` |  |
-
-Relations:
-
-- `remote_ptr_id` → [Remote](#remote).`pulp_id`, parent link, on delete cascade
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## PythonRepository
-
-Table `python_pythonrepository`, app `python`.
-
-Inherits from [Repository](#repository) (multi-table): its rows are joined on `repository_ptr_id`.
-
-Repository for "python" content.
-
-![PythonRepository and the models it relates to](tables/PythonRepository.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `repository_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `autopublish` | `BooleanField` | `boolean` |  |  | `False` |  |
-| `allow_package_substitution` | `BooleanField` | `boolean` |  |  | `True` |  |
-| `error_on_reject` | `BooleanField` | `boolean` |  |  | `True` |  |
-
-Relations:
-
-- `repository_ptr_id` → [Repository](#repository).`pulp_id`, parent link, on delete cascade
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-- [PythonBlocklistEntry](#pythonblocklistentry).`repository_id` → `repository_ptr_id`, on delete cascade
-
-## PythonBlocklistEntry
-
-Table `python_pythonblocklistentry`, app `python`.
-
-Columns from `BaseModel` (abstract): `pulp_id`, `pulp_created`, `pulp_last_updated`.
-
-An entry in a PythonRepository's package blocklist.
-
-Blocklist entries prevent packages from being added to the repository.
-Entries can match by package `name` (all versions), package `name` + `version`,
-or exact `filename`. Exactly one of `name` or `filename` must be provided.
-
-![PythonBlocklistEntry and the models it relates to](tables/PythonBlocklistEntry.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `pulp_id` | `UUIDField` | `uuid` |  | PK | `pulp_uuid()` |  |
-| `pulp_created` | `DateTimeField` | `timestamp with time zone` |  |  | `now()` |  |
-| `pulp_last_updated` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
-| `name` | `TextField` | `text` | yes |  | `None` |  |
-| `version` | `TextField` | `text` | yes |  | `None` |  |
-| `filename` | `TextField` | `text` | yes |  | `None` |  |
-| `added_by` | `TextField` | `text` |  |  | `''` |  |
-| `repository_id` | `ForeignKey` | `uuid` |  | FK |  |  |
-
-Indexes:
-
-- index `python_pythonblocklistentry_repository_id_e10c20b5` on `repository_id`
-
-Relations:
-
-- `repository_id` → [PythonRepository](#pythonrepository).`repository_ptr_id`, on delete cascade
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
 
 ## RHSMCertGuard
 

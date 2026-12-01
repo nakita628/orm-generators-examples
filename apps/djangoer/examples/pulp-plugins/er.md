@@ -292,6 +292,34 @@ erDiagram
     core_artifact |o--o{ container_upload : "(pulp_id) - (artifact_id)"
     container_upload ||..o{ core_userrole : "(upload_ptr_id) - (object_id)"
     container_upload ||..o{ core_grouprole : "(upload_ptr_id) - (object_id)"
+    core_distribution ||--o| python_pythondistribution : "is a, by distribution_ptr_id"
+    python_pythondistribution ||..o{ core_userrole : "(distribution_ptr_id) - (object_id)"
+    python_pythondistribution ||..o{ core_grouprole : "(distribution_ptr_id) - (object_id)"
+    core_content ||--o| python_pythonpackagecontent : "is a, by content_ptr_id"
+    core_domain ||--o{ python_pythonpackagecontent : "(pulp_id) - (_pulp_domain_id)"
+    python_pythonpackagecontent ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
+    python_pythonpackagecontent ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
+    core_content ||--o| python_packageprovenance : "is a, by content_ptr_id"
+    python_pythonpackagecontent ||--o{ python_packageprovenance : "(content_ptr_id) - (package_id)"
+    core_domain ||--o{ python_packageprovenance : "(pulp_id) - (_pulp_domain_id)"
+    python_packageprovenance ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
+    python_packageprovenance ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
+    core_content ||--o| python_packageyank : "is a, by content_ptr_id"
+    core_domain ||--o{ python_packageyank : "(pulp_id) - (_pulp_domain_id)"
+    python_packageyank ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
+    python_packageyank ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
+    core_publication ||--o| python_pythonpublication : "is a, by publication_ptr_id"
+    python_pythonpublication ||..o{ core_userrole : "(publication_ptr_id) - (object_id)"
+    python_pythonpublication ||..o{ core_grouprole : "(publication_ptr_id) - (object_id)"
+    core_remote ||--o| python_pythonremote : "is a, by remote_ptr_id"
+    python_pythonremote ||..o{ core_userrole : "(remote_ptr_id) - (object_id)"
+    python_pythonremote ||..o{ core_grouprole : "(remote_ptr_id) - (object_id)"
+    core_repository ||--o| python_pythonrepository : "is a, by repository_ptr_id"
+    python_pythonrepository ||..o{ core_userrole : "(repository_ptr_id) - (object_id)"
+    python_pythonrepository ||..o{ core_grouprole : "(repository_ptr_id) - (object_id)"
+    python_pythonrepository ||--o{ python_pythonblocklistentry : "(repository_ptr_id) - (repository_id)"
+    python_pythonblocklistentry ||..o{ core_userrole : "(pulp_id) - (object_id)"
+    python_pythonblocklistentry ||..o{ core_grouprole : "(pulp_id) - (object_id)"
     core_content ||--o| ansible_role : "is a, by content_ptr_id"
     core_domain ||--o{ ansible_role : "(pulp_id) - (_pulp_domain_id)"
     ansible_role ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
@@ -356,34 +384,6 @@ erDiagram
     core_repositoryversion |o--o{ ansible_crossrepositorycollectionversionindex : "(pulp_id) - (repository_version_id)"
     ansible_collectionversion ||--o{ ansible_crossrepositorycollectionversionindex : "(content_ptr_id) - (collection_version_id)"
     ansible_ansiblenamespacemetadata |o--o{ ansible_crossrepositorycollectionversionindex : "(content_ptr_id) - (namespace_metadata_id)"
-    core_distribution ||--o| python_pythondistribution : "is a, by distribution_ptr_id"
-    python_pythondistribution ||..o{ core_userrole : "(distribution_ptr_id) - (object_id)"
-    python_pythondistribution ||..o{ core_grouprole : "(distribution_ptr_id) - (object_id)"
-    core_content ||--o| python_pythonpackagecontent : "is a, by content_ptr_id"
-    core_domain ||--o{ python_pythonpackagecontent : "(pulp_id) - (_pulp_domain_id)"
-    python_pythonpackagecontent ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
-    python_pythonpackagecontent ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
-    core_content ||--o| python_packageprovenance : "is a, by content_ptr_id"
-    python_pythonpackagecontent ||--o{ python_packageprovenance : "(content_ptr_id) - (package_id)"
-    core_domain ||--o{ python_packageprovenance : "(pulp_id) - (_pulp_domain_id)"
-    python_packageprovenance ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
-    python_packageprovenance ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
-    core_content ||--o| python_packageyank : "is a, by content_ptr_id"
-    core_domain ||--o{ python_packageyank : "(pulp_id) - (_pulp_domain_id)"
-    python_packageyank ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
-    python_packageyank ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
-    core_publication ||--o| python_pythonpublication : "is a, by publication_ptr_id"
-    python_pythonpublication ||..o{ core_userrole : "(publication_ptr_id) - (object_id)"
-    python_pythonpublication ||..o{ core_grouprole : "(publication_ptr_id) - (object_id)"
-    core_remote ||--o| python_pythonremote : "is a, by remote_ptr_id"
-    python_pythonremote ||..o{ core_userrole : "(remote_ptr_id) - (object_id)"
-    python_pythonremote ||..o{ core_grouprole : "(remote_ptr_id) - (object_id)"
-    core_repository ||--o| python_pythonrepository : "is a, by repository_ptr_id"
-    python_pythonrepository ||..o{ core_userrole : "(repository_ptr_id) - (object_id)"
-    python_pythonrepository ||..o{ core_grouprole : "(repository_ptr_id) - (object_id)"
-    python_pythonrepository ||--o{ python_pythonblocklistentry : "(repository_ptr_id) - (repository_id)"
-    python_pythonblocklistentry ||..o{ core_userrole : "(pulp_id) - (object_id)"
-    python_pythonblocklistentry ||..o{ core_grouprole : "(pulp_id) - (object_id)"
     core_contentguard ||--o| certguard_rhsmcertguard : "is a, by contentguard_ptr_id"
     certguard_rhsmcertguard ||..o{ core_userrole : "(contentguard_ptr_id) - (object_id)"
     certguard_rhsmcertguard ||..o{ core_grouprole : "(contentguard_ptr_id) - (object_id)"
@@ -1110,6 +1110,93 @@ erDiagram
         ForeignKey repository_id FK
         ForeignKey artifact_id FK
     }
+    python_pythondistribution {
+        OneToOneField distribution_ptr_id PK
+        BooleanField allow_uploads
+    }
+    python_pythonpackagecontent {
+        OneToOneField content_ptr_id PK
+        TextField author
+        TextField author_email
+        TextField description
+        TextField home_page
+        TextField keywords
+        TextField license
+        TextField metadata_version
+        TextField name
+        TextField platform
+        TextField summary
+        TextField version
+        JSONField classifiers
+        TextField download_url
+        TextField supported_platform
+        TextField maintainer
+        TextField maintainer_email
+        JSONField obsoletes_dist
+        TextField project_url
+        JSONField project_urls
+        JSONField provides_dist
+        JSONField requires_external
+        JSONField requires_dist
+        TextField requires_python
+        TextField description_content_type
+        JSONField provides_extras
+        JSONField dynamic
+        TextField license_expression
+        JSONField license_file
+        TextField name_normalized
+        TextField filename
+        PythonPackageContentPackagetype packagetype
+        TextField python_version
+        CharField sha256
+        CharField metadata_sha256
+        BigIntegerField size
+        ForeignKey _pulp_domain_id FK
+    }
+    python_packageprovenance {
+        OneToOneField content_ptr_id PK
+        ForeignKey package_id FK
+        JSONField provenance
+        CharField sha256
+        ForeignKey _pulp_domain_id FK
+    }
+    python_packageyank {
+        OneToOneField content_ptr_id PK
+        TextField name_normalized
+        TextField version
+        TextField yanked_reason
+        ForeignKey _pulp_domain_id FK
+    }
+    python_pythonpublication {
+        OneToOneField publication_ptr_id PK
+    }
+    python_pythonremote {
+        OneToOneField remote_ptr_id PK
+        BooleanField prereleases
+        JSONField includes
+        JSONField excludes
+        PythonRemotePackageTypes package_types
+        IntegerField keep_latest_packages
+        PythonRemoteExcludePlatforms exclude_platforms
+        BooleanField provenance
+        BooleanField vulnerabilities
+    }
+    python_pythonrepository {
+        OneToOneField repository_ptr_id PK
+        BooleanField autopublish
+        BooleanField allow_package_substitution
+        BooleanField error_on_reject
+    }
+    python_pythonblocklistentry {
+        UUIDField pulp_id PK
+        DateTimeField pulp_created
+        DateTimeField pulp_last_updated
+        TextField name
+        TextField version
+        TextField filename
+        TextField added_by
+        ForeignKey repository_id FK
+    }
     ansible_role {
         OneToOneField content_ptr_id PK
         CharField namespace
@@ -1254,93 +1341,6 @@ erDiagram
         BooleanField is_deprecated
         BooleanField is_signed
         BooleanField is_highest
-    }
-    python_pythondistribution {
-        OneToOneField distribution_ptr_id PK
-        BooleanField allow_uploads
-    }
-    python_pythonpackagecontent {
-        OneToOneField content_ptr_id PK
-        TextField author
-        TextField author_email
-        TextField description
-        TextField home_page
-        TextField keywords
-        TextField license
-        TextField metadata_version
-        TextField name
-        TextField platform
-        TextField summary
-        TextField version
-        JSONField classifiers
-        TextField download_url
-        TextField supported_platform
-        TextField maintainer
-        TextField maintainer_email
-        JSONField obsoletes_dist
-        TextField project_url
-        JSONField project_urls
-        JSONField provides_dist
-        JSONField requires_external
-        JSONField requires_dist
-        TextField requires_python
-        TextField description_content_type
-        JSONField provides_extras
-        JSONField dynamic
-        TextField license_expression
-        JSONField license_file
-        TextField name_normalized
-        TextField filename
-        PythonPackageContentPackagetype packagetype
-        TextField python_version
-        CharField sha256
-        CharField metadata_sha256
-        BigIntegerField size
-        ForeignKey _pulp_domain_id FK
-    }
-    python_packageprovenance {
-        OneToOneField content_ptr_id PK
-        ForeignKey package_id FK
-        JSONField provenance
-        CharField sha256
-        ForeignKey _pulp_domain_id FK
-    }
-    python_packageyank {
-        OneToOneField content_ptr_id PK
-        TextField name_normalized
-        TextField version
-        TextField yanked_reason
-        ForeignKey _pulp_domain_id FK
-    }
-    python_pythonpublication {
-        OneToOneField publication_ptr_id PK
-    }
-    python_pythonremote {
-        OneToOneField remote_ptr_id PK
-        BooleanField prereleases
-        JSONField includes
-        JSONField excludes
-        PythonRemotePackageTypes package_types
-        IntegerField keep_latest_packages
-        PythonRemoteExcludePlatforms exclude_platforms
-        BooleanField provenance
-        BooleanField vulnerabilities
-    }
-    python_pythonrepository {
-        OneToOneField repository_ptr_id PK
-        BooleanField autopublish
-        BooleanField allow_package_substitution
-        BooleanField error_on_reject
-    }
-    python_pythonblocklistentry {
-        UUIDField pulp_id PK
-        DateTimeField pulp_created
-        DateTimeField pulp_last_updated
-        TextField name
-        TextField version
-        TextField filename
-        TextField added_by
-        ForeignKey repository_id FK
     }
     certguard_rhsmcertguard {
         OneToOneField contentguard_ptr_id PK
