@@ -2,6 +2,7 @@
 # v2Enabled:: @deprecated
 # v2MarqsEnabled:: @deprecated
 # hasRequestedV3:: @deprecated
+# bufferRateLimitConfig:: Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults.
 # webhookLimitsConfig:: Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults.
 # maxSessionDuration:: Maximum session lifetime in seconds for members of this organization.
 #   When set, caps each member's User.sessionDuration. The most restrictive cap across
@@ -38,6 +39,8 @@ class Organization < ApplicationRecord
   validates :slug, presence: true, uniqueness: true
   validates :title, presence: true
 
+  has_one :mcp_policy, class_name: "McpOrganizationPolicy", foreign_key: "organizationId", inverse_of: :organization,
+                       dependent: :destroy
   has_many :environments, class_name: "RuntimeEnvironment", foreign_key: "organizationId", inverse_of: :organization,
                           dependent: :destroy
   has_many :projects, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
@@ -59,4 +62,6 @@ class Organization < ApplicationRecord
   has_many :platform_notifications, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :error_group_states, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :support_access_requests, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
+  has_many :mcp_tool_policies, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
+  has_many :mcp_client_blocks, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
 end

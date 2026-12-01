@@ -117,6 +117,8 @@ public partial class WorkerDeployment
 
     public virtual ICollection<WorkerDeploymentPromotion> Promotions { get; set; } = new List<WorkerDeploymentPromotion>();
 
+    public virtual ICollection<WorkerDeploymentMachine> Machines { get; set; } = new List<WorkerDeploymentMachine>();
+
     public virtual ICollection<ProjectAlert> Alerts { get; set; } = new List<ProjectAlert>();
 
     public virtual ICollection<WorkerInstance> WorkerInstance { get; set; } = new List<WorkerInstance>();

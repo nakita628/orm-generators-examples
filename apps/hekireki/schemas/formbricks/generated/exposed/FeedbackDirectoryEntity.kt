@@ -32,6 +32,13 @@ class FeedbackDirectoryEntity(
     val feedbackSources by FeedbackSourceEntity referrersOn FeedbackSourceTable.feedbackDirectoryId
     val charts by ChartEntity referrersOn ChartTable.feedbackDirectoryId
 
+    /** How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any"). */
+    var viewerAccessJoin by FeedbackDirectoryTable.viewerAccessJoin
+
+    /** Dashboard Viewer access (ENG-7476, ADR-0061): with no conditions, Dashboard Viewers see every record. */
+    val viewerAccessConditions by FeedbackDirectoryViewerConditionEntity referrersOn
+        FeedbackDirectoryViewerConditionTable.feedbackDirectoryId
+
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {
             if (!isWritten(FeedbackDirectoryTable.updatedAt)) {

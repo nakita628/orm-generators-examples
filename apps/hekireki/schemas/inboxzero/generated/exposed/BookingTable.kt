@@ -25,6 +25,7 @@ object BookingTable : IdTable<String>("\"Booking\"") {
     val cancelTokenHash = text("cancelTokenHash")
     val cancellationReason = text("cancellationReason").nullable()
     val idempotencyToken = text("idempotencyToken").nullable()
+    val rescheduleClaimedAt = pgTimestamp("rescheduleClaimedAt", 3).nullable()
     val bookingLinkId =
         reference(
             "bookingLinkId",

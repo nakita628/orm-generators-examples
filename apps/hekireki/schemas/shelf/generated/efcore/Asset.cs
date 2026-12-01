@@ -73,6 +73,8 @@ public partial class Asset
 
     public virtual ICollection<ReportFound> Reports { get; set; } = new List<ReportFound>();
 
+    public virtual ICollection<ProblemReport> ProblemReports { get; set; } = new List<ProblemReport>();
+
     public virtual ICollection<Tag> Tags { get; set; } = new List<Tag>();
 
     public virtual ICollection<AssetCustomFieldValue> CustomFields { get; set; } = new List<AssetCustomFieldValue>();

@@ -7,4 +7,5 @@ enum class TaskTriggerSource(
     SCHEDULED("SCHEDULED"),
     AGENT("AGENT"),
     WEBHOOK("WEBHOOK"),
+    BUFFERED("BUFFERED"),
 }

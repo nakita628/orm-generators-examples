@@ -169,6 +169,7 @@ type Organization struct {
 	AiFeaturesEnabled                bool                         `gorm:"column:ai_features_enabled;default:false;not null" json:"ai_features_enabled"`
 	AiTelemetryEnabled               *bool                        `gorm:"column:ai_telemetry_enabled;default:true;not null" json:"ai_telemetry_enabled"`
 	AccessAuditLogEnabled            bool                         `gorm:"column:access_audit_log_enabled;default:false;not null" json:"access_audit_log_enabled"`
+	PublicSharingDisabled            bool                         `gorm:"column:public_sharing_disabled;default:false;not null" json:"public_sharing_disabled"`
 	FeatureFlagOrgDefaults           ScalarList[string]           `gorm:"column:feature_flag_org_defaults;type:text[]" json:"feature_flag_org_defaults"`
 	SfdcOrgID                        *string                      `gorm:"column:sfdc_org_id" json:"sfdc_org_id"`
 	OrganizationMemberships          []OrganizationMembership     `gorm:"foreignKey:OrgID;constraint:organization_memberships_org_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -456,6 +457,7 @@ type GatewayAiConnection struct {
 	BaseURL             *string            `gorm:"column:base_url" json:"base_url"`
 	ExtraHeaders        *string            `gorm:"column:extra_headers" json:"extra_headers"`
 	ExtraHeaderKeys     ScalarList[string] `gorm:"column:extra_header_keys;type:text[]" json:"extra_header_keys"`
+	ExternalID          *string            `gorm:"column:external_id" json:"external_id"`
 	CreatedAt           DateTime           `gorm:"column:created_at;index:gateway_ai_conn_org_created_at_id_idx,priority:2;index:gateway_ai_conn_org_status_created_at_id_idx,priority:3;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
 	UpdatedAt           DateTime           `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
 	Organization        *Organization      `gorm:"belongsTo"`
@@ -578,8 +580,11 @@ type GatewayGuardrail struct {
 	Name                string                       `gorm:"column:name;uniqueIndex:gateway_guardrails_organization_id_name_key,priority:2;not null" json:"name"`
 	Type                string                       `gorm:"column:type;default:'REGEX';not null" json:"type"`
 	Action              string                       `gorm:"column:action;not null" json:"action"`
+	Scope               string                       `gorm:"column:scope;default:'LAST_TURN';not null" json:"scope"`
 	Config              datatypes.JSON               `gorm:"column:config;type:jsonb;default:'{}';not null" json:"config"`
 	EncryptedCredential *string                      `gorm:"column:encrypted_credentials" json:"encrypted_credentials"`
+	ExternalID          *string                      `gorm:"column:external_id" json:"external_id"`
+	RedactionLabel      *string                      `gorm:"column:redaction_label" json:"redaction_label"`
 	CreatedBy           *string                      `gorm:"column:created_by" json:"created_by"`
 	CreatedAt           DateTime                     `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
 	UpdatedAt           DateTime                     `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`

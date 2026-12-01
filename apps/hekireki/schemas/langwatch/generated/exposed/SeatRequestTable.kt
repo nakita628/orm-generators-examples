@@ -22,8 +22,14 @@ object SeatRequestTable : IdTable<String>("\"SeatRequest\"") {
     /** OPEN | APPROVED | DECLINED */
     val status = text("status")
 
-    /** pending | lite | idp_refused: how the person was left when the request opened. */
+    /**
+     * pending | lite | idp_refused | requested: how the person was left when the request opened,
+     * or `requested` when a Lite Member pressed Request access.
+     */
     val source1 = text("source")
+
+    /** What a member who pressed Request access was trying to do; null for arrivals. */
+    val reason = text("reason").nullable()
 
     /** The identity provider also refused this person's sign-in. */
     val idpRefused = bool("idpRefused").default(false)

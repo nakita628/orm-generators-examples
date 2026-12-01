@@ -216,6 +216,7 @@ public partial class LangfuseContext : DbContext
         npgsql.MapEnum<GatewaySpendLimitAlertType>("GatewaySpendLimitAlertType");
         npgsql.MapEnum<GatewayGuardrailType>("GatewayGuardrailType");
         npgsql.MapEnum<GatewayGuardrailAction>("GatewayGuardrailAction");
+        npgsql.MapEnum<GatewayGuardrailScope>("GatewayGuardrailScope");
         npgsql.MapEnum<GatewayGuardrailAssignmentScope>("GatewayGuardrailAssignmentScope");
         npgsql.MapEnum<InAppAgentConversationVisibilityScope>("InAppAgentConversationVisibilityScope");
         npgsql.MapEnum<Role>("Role");
@@ -282,6 +283,7 @@ public partial class LangfuseContext : DbContext
         dataSource.MapEnum<GatewaySpendLimitAlertType>("GatewaySpendLimitAlertType");
         dataSource.MapEnum<GatewayGuardrailType>("GatewayGuardrailType");
         dataSource.MapEnum<GatewayGuardrailAction>("GatewayGuardrailAction");
+        dataSource.MapEnum<GatewayGuardrailScope>("GatewayGuardrailScope");
         dataSource.MapEnum<GatewayGuardrailAssignmentScope>("GatewayGuardrailAssignmentScope");
         dataSource.MapEnum<InAppAgentConversationVisibilityScope>("InAppAgentConversationVisibilityScope");
         dataSource.MapEnum<Role>("Role");
@@ -346,6 +348,7 @@ public partial class LangfuseContext : DbContext
         modelBuilder.HasPostgresEnum<GatewaySpendLimitAlertType>(name: "GatewaySpendLimitAlertType");
         modelBuilder.HasPostgresEnum<GatewayGuardrailType>(name: "GatewayGuardrailType");
         modelBuilder.HasPostgresEnum<GatewayGuardrailAction>(name: "GatewayGuardrailAction");
+        modelBuilder.HasPostgresEnum<GatewayGuardrailScope>(name: "GatewayGuardrailScope");
         modelBuilder.HasPostgresEnum<GatewayGuardrailAssignmentScope>(name: "GatewayGuardrailAssignmentScope");
         modelBuilder.HasPostgresEnum<InAppAgentConversationVisibilityScope>(name: "InAppAgentConversationVisibilityScope");
         modelBuilder.HasPostgresEnum<Role>(name: "Role");
@@ -564,6 +567,10 @@ public partial class LangfuseContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
                 .HasColumnName("access_audit_log_enabled");
+            entity.Property(e => e.PublicSharingDisabled)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("public_sharing_disabled");
             entity.Property(e => e.FeatureFlagOrgDefaults)
                 .ValueGeneratedNever()
                 .HasDefaultValue(new List<string>())
@@ -864,6 +871,7 @@ public partial class LangfuseContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(new List<string>())
                 .HasColumnName("extra_header_keys");
+            entity.Property(e => e.ExternalId).HasColumnName("external_id");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -1033,12 +1041,18 @@ public partial class LangfuseContext : DbContext
                 .HasDefaultValue(GatewayGuardrailType.Regex)
                 .HasColumnName("type");
             entity.Property(e => e.Action).HasColumnName("action");
+            entity.Property(e => e.Scope)
+                .ValueGeneratedNever()
+                .HasDefaultValue(GatewayGuardrailScope.LastTurn)
+                .HasColumnName("scope");
             entity.Property(e => e.Config)
                 .ValueGeneratedNever()
                 .HasDefaultValue("{}")
                 .HasColumnType("jsonb")
                 .HasColumnName("config");
             entity.Property(e => e.EncryptedCredential).HasColumnName("encrypted_credentials");
+            entity.Property(e => e.ExternalId).HasColumnName("external_id");
+            entity.Property(e => e.RedactionLabel).HasColumnName("redaction_label");
             entity.Property(e => e.CreatedBy).HasColumnName("created_by");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()

@@ -134,6 +134,8 @@ export const users = pgTable(
     password: text('password'),
     type: authMethodEnum('type').notNull(),
     emailVerified: boolean('emailVerified').notNull().default(false),
+    termsAcceptedAt: timestamp('termsAcceptedAt', { precision: 3 }),
+    termsVersion: text('termsVersion'),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)

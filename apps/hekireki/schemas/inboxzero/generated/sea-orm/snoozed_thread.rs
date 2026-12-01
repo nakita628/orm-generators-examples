@@ -20,6 +20,48 @@ pub struct Model {
     pub status: SnoozedThreadStatus,
     #[sea_orm(column_name = "clientMutationId", column_type = "Text")]
     pub client_mutation_id: Option<String>,
+    #[sea_orm(column_name = "clientMutationPayloadHash", column_type = "Text")]
+    pub client_mutation_payload_hash: Option<String>,
+    #[sea_orm(column_name = "archiveStarted", default_value = false)]
+    pub archive_started: bool,
+    #[sea_orm(
+        column_name = "archiveClaimedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub archive_claimed_at: Option<DateTime>,
+    #[sea_orm(column_name = "pendingArchiveMessageId", column_type = "Text")]
+    pub pending_archive_message_id: Option<String>,
+    #[sea_orm(
+        column_name = "pendingArchiveDispatchedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub pending_archive_dispatched_at: Option<DateTime>,
+    #[sea_orm(column_name = "archiveFolderId", column_type = "Text")]
+    pub archive_folder_id: Option<String>,
+    #[sea_orm(column_name = "inboxFolderId", column_type = "Text")]
+    pub inbox_folder_id: Option<String>,
+    #[sea_orm(
+        column_name = "restoreMessageIds",
+        column_type = "Array(RcOrArc::new(ColumnType::Text))"
+    )]
+    pub restore_message_ids: Vec<String>,
+    #[sea_orm(column_name = "targetOutcomes", column_type = "JsonBinary")]
+    pub target_outcomes: Option<Json>,
+    #[sea_orm(
+        column_name = "pendingRollbackMessageIds",
+        column_type = "Array(RcOrArc::new(ColumnType::Text))"
+    )]
+    pub pending_rollback_message_ids: Vec<String>,
+    #[sea_orm(
+        column_name = "rollbackDispatchedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub rollback_dispatched_at: Option<DateTime>,
+    #[sea_orm(
+        column_name = "rollbackArchiveObservedIds",
+        column_type = "Array(RcOrArc::new(ColumnType::Text))"
+    )]
+    pub rollback_archive_observed_ids: Vec<String>,
     #[sea_orm(column_name = "emailAccountId", column_type = "Text")]
     pub email_account_id: String,
 }

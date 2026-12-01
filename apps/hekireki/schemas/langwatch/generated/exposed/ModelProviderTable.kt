@@ -15,6 +15,7 @@ object ModelProviderTable : IdTable<String>("\"ModelProvider\"") {
     val extraHeaders = jsonb<String>("extraHeaders", { it }, { it }).nullable()
     val customModels = jsonb<String>("customModels", { it }, { it }).nullable()
     val customEmbeddingsModels = jsonb<String>("customEmbeddingsModels", { it }, { it }).nullable()
+    val lastListedModelIds = jsonb<String>("lastListedModelIds", { it }, { it }).nullable()
     val deploymentMapping = jsonb<String>("deploymentMapping", { it }, { it }).nullable()
     val rateLimitRpm = integer("rateLimitRpm").nullable()
     val rateLimitTpm = integer("rateLimitTpm").nullable()

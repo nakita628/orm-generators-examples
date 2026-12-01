@@ -28,5 +28,11 @@ class SessionRunEntity(
      */
     var reason by SessionRunTable.reason
     var triggeredAt by SessionRunTable.triggeredAt
+
+    /**
+     * Set when this run continues a reply the previous run handed over mid-turn:
+     * `{ afterSteps, messageId?, thresholdVersion? }`.
+     */
+    var handover by SessionRunTable.handover
     var session by SessionEntity referencedOn SessionRunTable.sessionId
 }

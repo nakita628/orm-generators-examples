@@ -1,6 +1,6 @@
 // InboxZero: Inbox Zero email assistant: users, email accounts, threads, rules, drafts and digests.
 //
-// Imported from https://github.com/elie222/inbox-zero/blob/ea6bd36a9aef12965349ada40e725de5ba357a5b/apps/web/prisma/schema.prisma
+// Imported from https://github.com/elie222/inbox-zero/blob/7eec1cccdd8043f3c6f6eacbc4b6fbf8ba31c37e/apps/web/prisma/schema.prisma
 // (AGPL-3.0-with-additional-terms license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -241,6 +241,7 @@ model EmailAccount {
   includeSentWithSignature       Boolean   @default(true) // "Sent with <brand>" footer on emails sent from the mail client
   sentMessageOpenTrackingEnabled Boolean   @default(true) // show when sent mail-client emails are opened
   watchEmailsExpirationDate      DateTime?
+  snoozeMutationLeaseUntil       DateTime?
   watchEmailsSubscriptionId      String? // For Outlook subscription ID
   watchEmailsSubscriptionHistory Json? // Historical Outlook subscription IDs: [{ subscriptionId, createdAt, replacedAt }]
   lastSyncedHistoryId            String?
@@ -1033,12 +1034,24 @@ model ScheduledAction {
 }
 
 model SnoozedThread {
-  id               String              @id @default(cuid())
-  updatedAt        DateTime            @updatedAt
-  threadId         String
-  scheduledFor     DateTime
-  status           SnoozedThreadStatus @default(PENDING)
-  clientMutationId String?
+  id                        String              @id @default(cuid())
+  updatedAt                 DateTime            @updatedAt
+  threadId                  String
+  scheduledFor              DateTime
+  status                    SnoozedThreadStatus @default(PENDING)
+  clientMutationId          String?
+  clientMutationPayloadHash String?
+  archiveStarted            Boolean             @default(false)
+  archiveClaimedAt          DateTime?
+  pendingArchiveMessageId   String?
+  pendingArchiveDispatchedAt DateTime?
+  archiveFolderId           String?
+  inboxFolderId             String?
+  restoreMessageIds          String[]            @default([])
+  targetOutcomes             Json?
+  pendingRollbackMessageIds  String[]            @default([])
+  rollbackDispatchedAt       DateTime?
+  rollbackArchiveObservedIds String[]            @default([])
 
   emailAccountId String
   emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
@@ -1809,6 +1822,7 @@ model Booking {
   cancelTokenHash      String
   cancellationReason   String?
   idempotencyToken     String?
+  rescheduleClaimedAt  DateTime?
 
   bookingLinkId  String
   bookingLink    BookingLink  @relation(fields: [bookingLinkId], references: [id], onDelete: Cascade)
@@ -2055,6 +2069,7 @@ model AutomationJobRun {
   status       AutomationJobRunStatus @default(PENDING)
   scheduledFor DateTime
   processedAt  DateTime?
+  attempts     Int                    @default(0)
 
   outboundMessage   String? @db.Text
   providerMessageId String? // Provider message ID (e.g. Slack `ts`)
@@ -2336,6 +2351,7 @@ model MobilePushDelivery {
 enum MobilePushPlatform {
   ANDROID @map("android")
   IOS     @map("ios")
+  MACOS   @map("macos")
 }
 
 enum MobilePushTokenType {

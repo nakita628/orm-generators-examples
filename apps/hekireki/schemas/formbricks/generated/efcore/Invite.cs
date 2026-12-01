@@ -47,4 +47,6 @@ public partial class Invite
     public OrganizationRole Role { get; set; } = OrganizationRole.Member;
 
     public List<string>? TeamIds { get; set; } = new List<string>();
+
+    public virtual ICollection<InviteAttributeValue> AttributeValues { get; set; } = new List<InviteAttributeValue>();
 }

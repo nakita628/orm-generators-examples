@@ -4,7 +4,9 @@
 # email:: Lowercased address of the person asking.
 # userId:: Null when only the address is known (a sign-in the identity provider refused).
 # status:: OPEN | APPROVED | DECLINED
-# source:: pending | lite | idp_refused: how the person was left when the request opened.
+# source:: pending | lite | idp_refused | requested: how the person was left when the request opened,
+#   or `requested` when a Lite Member pressed Request access.
+# reason:: What a member who pressed Request access was trying to do; null for arrivals.
 # idpRefused:: The identity provider also refused this person's sign-in.
 # idpKind:: okta | entra | google | onelogin | jumpcloud | ping | auth0 | oidc | saml
 # salesNotifiedAt:: When sales were told about this request; reset when it reopens.

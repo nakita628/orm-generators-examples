@@ -20,6 +20,7 @@ defmodule InboxZero.Booking do
           cancel_token_hash: String.t(),
           cancellation_reason: String.t() | nil,
           idempotency_token: String.t() | nil,
+          reschedule_claimed_at: DateTime.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           booking_link: InboxZero.BookingLink.t() | nil,
@@ -42,6 +43,7 @@ defmodule InboxZero.Booking do
     field(:cancel_token_hash, :string, source: :cancelTokenHash)
     field(:cancellation_reason, :string, source: :cancellationReason)
     field(:idempotency_token, :string, source: :idempotencyToken)
+    field(:reschedule_claimed_at, InboxZero.PrismaDateTime, source: :rescheduleClaimedAt)
     field(:booking_link_id, :string, source: :bookingLinkId)
     field(:email_account_id, :string, source: :emailAccountId)
     belongs_to(:booking_link, InboxZero.BookingLink, foreign_key: :booking_link_id, define_field: false, type: :string)

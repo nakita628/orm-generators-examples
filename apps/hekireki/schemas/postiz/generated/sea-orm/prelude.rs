@@ -1,5 +1,8 @@
 pub use super::announcement::Entity as Announcement;
 pub use super::auto_post::Entity as AutoPost;
+pub use super::automation::Entity as Automation;
+pub use super::automation_opt_out::Entity as AutomationOptOut;
+pub use super::automation_run::Entity as AutomationRun;
 pub use super::clipping::Entity as Clipping;
 pub use super::clipping_clip::Entity as ClippingClip;
 pub use super::comments::Entity as Comments;

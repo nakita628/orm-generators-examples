@@ -26,6 +26,7 @@ defmodule Trigger.Organization do
           realtime_rate_limiter_config: map() | list() | String.t() | number() | boolean() | nil,
           batch_rate_limit_config: map() | list() | String.t() | number() | boolean() | nil,
           batch_queue_concurrency_config: map() | list() | String.t() | number() | boolean() | nil,
+          buffer_rate_limit_config: map() | list() | String.t() | number() | boolean() | nil,
           webhook_limits_config: map() | list() | String.t() | number() | boolean() | nil,
           feature_flags: map() | list() | String.t() | number() | boolean() | nil,
           maximum_project_count: integer(),
@@ -39,6 +40,7 @@ defmodule Trigger.Organization do
           mfa_step_up_window_minutes: integer(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
+          mcp_policy: Trigger.McpOrganizationPolicy.t() | nil,
           environments: [Trigger.RuntimeEnvironment.t()],
           projects: [Trigger.Project.t()],
           members: [Trigger.OrgMember.t()],
@@ -53,7 +55,9 @@ defmodule Trigger.Organization do
           prompts: [Trigger.Prompt.t()],
           platform_notifications: [Trigger.PlatformNotification.t()],
           error_group_states: [Trigger.ErrorGroupState.t()],
-          support_access_requests: [Trigger.SupportAccessRequest.t()]
+          support_access_requests: [Trigger.SupportAccessRequest.t()],
+          mcp_tool_policies: [Trigger.McpToolPolicy.t()],
+          mcp_client_blocks: [Trigger.McpClientBlock.t()]
         }
 
   schema "Organization" do
@@ -82,6 +86,8 @@ defmodule Trigger.Organization do
     field(:realtime_rate_limiter_config, Trigger.PrismaJson, source: :realtimeRateLimiterConfig)
     field(:batch_rate_limit_config, Trigger.PrismaJson, source: :batchRateLimitConfig)
     field(:batch_queue_concurrency_config, Trigger.PrismaJson, source: :batchQueueConcurrencyConfig)
+    # Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults.
+    field(:buffer_rate_limit_config, Trigger.PrismaJson, source: :bufferRateLimitConfig)
     # Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults.
     field(:webhook_limits_config, Trigger.PrismaJson, source: :webhookLimitsConfig)
     field(:feature_flags, Trigger.PrismaJson, source: :featureFlags)
@@ -104,6 +110,7 @@ defmodule Trigger.Organization do
     # Dashboard actions that need an MFA check within the step-up window (see MfaStepUpAction in the webapp).
     field(:mfa_step_up_actions, {:array, :string}, source: :mfaStepUpActions)
     field(:mfa_step_up_window_minutes, :integer, default: 5, source: :mfaStepUpWindowMinutes)
+    has_one(:mcp_policy, Trigger.McpOrganizationPolicy, foreign_key: :organization_id, references: :id)
     has_many(:environments, Trigger.RuntimeEnvironment, foreign_key: :organization_id, references: :id)
     has_many(:projects, Trigger.Project, foreign_key: :organization_id, references: :id)
     has_many(:members, Trigger.OrgMember, foreign_key: :organization_id, references: :id)
@@ -119,6 +126,8 @@ defmodule Trigger.Organization do
     has_many(:platform_notifications, Trigger.PlatformNotification, foreign_key: :organization_id, references: :id)
     has_many(:error_group_states, Trigger.ErrorGroupState, foreign_key: :organization_id, references: :id)
     has_many(:support_access_requests, Trigger.SupportAccessRequest, foreign_key: :organization_id, references: :id)
+    has_many(:mcp_tool_policies, Trigger.McpToolPolicy, foreign_key: :organization_id, references: :id)
+    has_many(:mcp_client_blocks, Trigger.McpClientBlock, foreign_key: :organization_id, references: :id)
     timestamps(inserted_at_source: :createdAt, updated_at_source: :updatedAt)
   end
 end

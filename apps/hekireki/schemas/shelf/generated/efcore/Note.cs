@@ -23,4 +23,6 @@ public partial class Note
     public virtual Asset Asset { get; set; } = null!;
 
     public string AssetId { get; set; } = null!;
+
+    public virtual ProblemReport? ProblemReport { get; set; }
 }

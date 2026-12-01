@@ -175,6 +175,8 @@ pub enum Relation {
     TeamMemberNotes,
     #[sea_orm(has_many = "super::activity_event::Entity")]
     ActivityEvents,
+    #[sea_orm(has_many = "super::problem_report::Entity")]
+    ProblemReports,
     #[sea_orm(has_one = "super::working_hours::Entity")]
     WorkingHours,
     #[sea_orm(has_one = "super::booking_settings::Entity")]
@@ -370,6 +372,12 @@ impl Related<super::team_member_note::Entity> for Entity {
 impl Related<super::activity_event::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ActivityEvents.def()
+    }
+}
+
+impl Related<super::problem_report::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ProblemReports.def()
     }
 }
 

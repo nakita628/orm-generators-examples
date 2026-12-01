@@ -216,6 +216,13 @@ export const workspaceTeamPermissionEnum = pgEnum('WorkspaceTeamPermission', [
 
 export const chartTypeEnum = pgEnum('ChartType', ['area', 'bar', 'pie', 'big_number', 'matrix'])
 
+export const dashboardWidgetKindEnum = pgEnum('DashboardWidgetKind', [
+  'chart',
+  'image',
+  'text',
+  'separator',
+])
+
 export const feedbackSourceTypeEnum = pgEnum('FeedbackSourceType', ['formbricks_survey', 'csv'])
 
 export const feedbackSourceStatusEnum = pgEnum('FeedbackSourceStatus', [
@@ -283,6 +290,8 @@ export const attachmentExportStatusEnum = pgEnum('AttachmentExportStatus', [
   'failed',
   'expired',
 ])
+
+export const dashboardViewerAccessJoinEnum = pgEnum('DashboardViewerAccessJoin', ['all', 'any'])
 
 /** Data retention (ENG-3697). The kind of data a policy governs. */
 export const retentionEntityEnum = pgEnum('RetentionEntity', ['responses', 'surveys', 'members'])
@@ -1745,6 +1754,138 @@ export const membership = pgTable(
 )
 
 /**
+ * A Member attribute key (ENG-7468): one entry of an organization-wide list that Owners and Managers
+ * define, such as Country. Dashboard Viewer access matches a Feedback Record field against a viewer's
+ * values for a key. The built-in Email attribute is never stored: it is read from the login email.
+ *
+ * @property key - The identifier used in Dashboard Viewer access and CSV columns. Never changes.
+ * @property label - The name shown as a column and field label
+ */
+export const memberAttributeKey = pgTable(
+  'MemberAttributeKey',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
+    organizationId: text('organizationId').notNull(),
+    key: text('key').notNull(),
+    label: text('label').notNull(),
+    description: text('description'),
+  },
+  (table) => [
+    index('MemberAttributeKey_organizationId_created_at_idx').on(
+      table.organizationId,
+      table.createdAt,
+    ),
+    uniqueIndex('MemberAttributeKey_organizationId_key_key').on(table.organizationId, table.key),
+    foreignKey({
+      name: 'MemberAttributeKey_organizationId_fkey',
+      columns: [table.organizationId],
+      foreignColumns: [organization.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * One value of one Member attribute for one membership. A member holds several values for a key as
+ * several rows ("Sweden", "Norway"). Deleted with the membership or the key.
+ *
+ * @property value - Stored as entered (trimmed). Matching ignores case and surrounding spaces.
+ * @property normalizedValue - `lower(trim(value))`, unique per member and key, so "sweden" next to
+ * "Sweden" is one value
+ */
+export const memberAttributeValue = pgTable(
+  'MemberAttributeValue',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    attributeKeyId: text('attributeKeyId').notNull(),
+    userId: text('userId').notNull(),
+    organizationId: text('organizationId').notNull(),
+    value: text('value').notNull(),
+    normalizedValue: text('normalizedValue').notNull(),
+  },
+  (table) => [
+    index('MemberAttributeValue_userId_organizationId_idx').on(table.userId, table.organizationId),
+    index('MemberAttributeValue_attributeKeyId_normalizedValue_idx').on(
+      table.attributeKeyId,
+      table.normalizedValue,
+    ),
+    uniqueIndex('MemberAttributeValue_attributeKeyId_userId_normalizedValue_key').on(
+      table.attributeKeyId,
+      table.userId,
+      table.normalizedValue,
+    ),
+    foreignKey({
+      name: 'MemberAttributeValue_attributeKeyId_fkey',
+      columns: [table.attributeKeyId],
+      foreignColumns: [memberAttributeKey.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'MemberAttributeValue_userId_organizationId_fkey',
+      columns: [table.userId, table.organizationId],
+      foreignColumns: [membership.userId, membership.organizationId],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/** Member attribute values an invite carries. Copied onto the membership when the person accepts. */
+export const inviteAttributeValue = pgTable(
+  'InviteAttributeValue',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    inviteId: text('inviteId').notNull(),
+    attributeKeyId: text('attributeKeyId').notNull(),
+    value: text('value').notNull(),
+    normalizedValue: text('normalizedValue').notNull(),
+  },
+  (table) => [
+    index('InviteAttributeValue_attributeKeyId_idx').on(table.attributeKeyId),
+    uniqueIndex('InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key').on(
+      table.inviteId,
+      table.attributeKeyId,
+      table.normalizedValue,
+    ),
+    foreignKey({
+      name: 'InviteAttributeValue_inviteId_fkey',
+      columns: [table.inviteId],
+      foreignColumns: [invite.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'InviteAttributeValue_attributeKeyId_fkey',
+      columns: [table.attributeKeyId],
+      foreignColumns: [memberAttributeKey.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
  * Represents pending invitations to join an organization.
  * Used to manage the process of adding new users to an organization.
  * Once accepted, invites are converted into memberships.
@@ -2567,6 +2708,22 @@ export const user = pgTable(
 )
 
 /**
+ * Singleton row recording that the instance's initial setup has happened (ENG-7313).
+ *
+ * "Fresh instance" used to be derived from `user.count() === 0`, which re-arms the unauthenticated
+ * administrator sign-up whenever the last user deletes their account. Once this row exists the
+ * instance is never fresh again, whatever the user count. The fixed `id` is what keeps it a
+ * singleton: a second insert collides on the primary key.
+ */
+export const instanceSetup = pgTable('InstanceSetup', {
+  id: text('id').primaryKey().default('instance'),
+  completedAt: timestamp('completedAt', { precision: 3 })
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`)
+    .$defaultFn(utcNow),
+})
+
+/**
  * Defines a segment of contacts based on attributes.
  * Used for targeting surveys to specific user groups.
  *
@@ -2821,6 +2978,12 @@ export const team = pgTable(
     updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
     name: text('name').notNull(),
     organizationId: text('organizationId').notNull(),
+    /**
+     * Whether the team's Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the
+     * limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and
+     * reaches no dashboard, rather than silently widening to every dashboard (fail closed).
+     */
+    dashboardLimited: boolean('dashboardLimited').notNull().default(false),
   },
   (table) => [
     uniqueIndex('Team_organizationId_name_key').on(table.organizationId, table.name),
@@ -2828,6 +2991,41 @@ export const team = pgTable(
       name: 'Team_organizationId_fkey',
       columns: [table.organizationId],
       foreignColumns: [organization.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * One dashboard a team's Dashboard Viewers are limited to. Only dashboards of the team's workspaces
+ * count: a row whose dashboard's workspace no longer grants the team is ignored by SpiceDB (ADR-0060)
+ * and removed when that grant is removed.
+ */
+export const teamDashboard = pgTable(
+  'TeamDashboard',
+  {
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    teamId: text('teamId').notNull(),
+    dashboardId: text('dashboardId').notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'TeamDashboard_pkey', columns: [table.teamId, table.dashboardId] }),
+    index('TeamDashboard_dashboardId_idx').on(table.dashboardId),
+    foreignKey({
+      name: 'TeamDashboard_teamId_fkey',
+      columns: [table.teamId],
+      foreignColumns: [team.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'TeamDashboard_dashboardId_fkey',
+      columns: [table.dashboardId],
+      foreignColumns: [dashboard.id],
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
@@ -3053,14 +3251,84 @@ export const dashboard = pgTable(
 )
 
 /**
- * Represents a chart widget on a dashboard.
- * Widgets are positioned using a grid layout system.
+ * A Dashboard page (ENG-7467): a tab of a dashboard. Every dashboard has at least one. A page can be
+ * limited to selected teams; with no limit it is open to everyone who can open its dashboard. Limits
+ * bind Dashboard Viewers only and are enforced in SpiceDB (ADR-0060).
  *
- * @property id - Unique identifier for the widget
- * @property dashboard - The dashboard this widget belongs to
- * @property chart - The chart displayed in this widget (chart name is used for display)
+ * @property order - Sort key of the tab, ascending
+ * @property teamLimited - Whether the page is limited to its `teamLimits` teams. Stays true when the
+ * page is limited to no team, as when its last limited team is deleted: such a
+ * page is open to no Dashboard Viewer, never reopened to all of them.
+ */
+export const dashboardPage = pgTable(
+  'DashboardPage',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
+    dashboardId: text('dashboardId').notNull(),
+    name: text('name').notNull(),
+    order: integer('order').notNull().default(0),
+    teamLimited: boolean('teamLimited').notNull().default(false),
+  },
+  (table) => [
+    index('DashboardPage_dashboardId_order_idx').on(table.dashboardId, table.order),
+    foreignKey({
+      name: 'DashboardPage_dashboardId_fkey',
+      columns: [table.dashboardId],
+      foreignColumns: [dashboard.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/** One team a Dashboard page is limited to. */
+export const dashboardPageTeam = pgTable(
+  'DashboardPageTeam',
+  {
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    pageId: text('pageId').notNull(),
+    teamId: text('teamId').notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'DashboardPageTeam_pkey', columns: [table.pageId, table.teamId] }),
+    index('DashboardPageTeam_teamId_idx').on(table.teamId),
+    foreignKey({
+      name: 'DashboardPageTeam_pageId_fkey',
+      columns: [table.pageId],
+      foreignColumns: [dashboardPage.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'DashboardPageTeam_teamId_fkey',
+      columns: [table.teamId],
+      foreignColumns: [team.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * A Widget: one block on one Dashboard page — a chart's placement, or a layout block (image, text,
+ * separator). Widgets are positioned on the page's 12-column grid.
+ *
+ * @property kind - What the widget shows. Only `chart` widgets reference a chart.
+ * @property chart - The chart a `chart` widget shows. A chart sits on a page at most once, but can sit
+ * on several pages of one dashboard.
+ * @property content - [DashboardWidgetContent] An image or text widget's own content; null otherwise
  * @property layout - Grid layout configuration (x, y, width, height)
- * @property order - Display order within the dashboard
+ * @property order - Display order within the page
  */
 export const dashboardWidget = pgTable(
   'DashboardWidget',
@@ -3074,18 +3342,30 @@ export const dashboardWidget = pgTable(
       .$defaultFn(utcNow),
     updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
     dashboardId: text('dashboardId').notNull(),
-    chartId: text('chartId').notNull(),
+    pageId: text('pageId').notNull(),
+    kind: dashboardWidgetKindEnum('kind').notNull().default('chart'),
+    chartId: text('chartId'),
+    /** [DashboardWidgetContent] */
+    content: jsonb('content'),
     /** [WidgetLayout] - Grid layout: { x, y, w, h } */
-    layout: jsonb('layout').notNull().default({ x: 0, y: 0, w: 4, h: 3 }),
+    layout: jsonb('layout').notNull().default({ x: 0, y: 0, w: 4, h: 12 }),
     order: integer('order').notNull().default(0),
   },
   (table) => [
     index('DashboardWidget_dashboardId_order_idx').on(table.dashboardId, table.order),
-    uniqueIndex('DashboardWidget_dashboardId_chartId_key').on(table.dashboardId, table.chartId),
+    index('DashboardWidget_chartId_idx').on(table.chartId),
+    uniqueIndex('DashboardWidget_pageId_chartId_key').on(table.pageId, table.chartId),
     foreignKey({
       name: 'DashboardWidget_dashboardId_fkey',
       columns: [table.dashboardId],
       foreignColumns: [dashboard.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'DashboardWidget_pageId_fkey',
+      columns: [table.pageId],
+      foreignColumns: [dashboardPage.id],
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
@@ -3430,6 +3710,8 @@ export const feedbackDirectory = pgTable(
     name: text('name').notNull(),
     isArchived: boolean('isArchived').notNull().default(false),
     organizationId: text('organizationId').notNull(),
+    /** How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any"). */
+    viewerAccessJoin: dashboardViewerAccessJoinEnum('viewerAccessJoin').notNull().default('all'),
   },
   (table) => [
     uniqueIndex('FeedbackDirectory_organizationId_name_key').on(table.organizationId, table.name),
@@ -3439,6 +3721,52 @@ export const feedbackDirectory = pgTable(
       foreignColumns: [organization.id],
     })
       .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * One condition of a Feedback Dataset's Dashboard Viewer access: the record field `field` equals one of
+ * the viewer's values for the Member attribute (ADR-0061). `field` names a string field of the Feedback
+ * Record itself or an embedded-data key. A key in use cannot be deleted (`onDelete: Restrict`).
+ *
+ * @property field - A Feedback Record string field id, or `ed:<key>` for an embedded-data key
+ * @property attributeKey - The Member attribute matched against; null means the built-in Email
+ */
+export const feedbackDirectoryViewerCondition = pgTable(
+  'FeedbackDirectoryViewerCondition',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    feedbackDirectoryId: text('feedbackDirectoryId').notNull(),
+    field: text('field').notNull(),
+    attributeKeyId: text('attributeKeyId'),
+    order: integer('order').notNull().default(0),
+  },
+  (table) => [
+    index('FeedbackDirectoryViewerCondition_feedbackDirectoryId_order_idx').on(
+      table.feedbackDirectoryId,
+      table.order,
+    ),
+    index('FeedbackDirectoryViewerCondition_attributeKeyId_idx').on(table.attributeKeyId),
+    foreignKey({
+      name: 'FeedbackDirectoryViewerCondition_feedbackDirectoryId_fkey',
+      columns: [table.feedbackDirectoryId],
+      foreignColumns: [feedbackDirectory.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'FeedbackDirectoryViewerCondition_attributeKeyId_fkey',
+      columns: [table.attributeKeyId],
+      foreignColumns: [memberAttributeKey.id],
+    })
+      .onDelete('restrict')
       .onUpdate('cascade'),
   ],
 )
@@ -4229,6 +4557,9 @@ export const relations = defineRelations(
     organization,
     organizationBilling,
     membership,
+    memberAttributeKey,
+    memberAttributeValue,
+    inviteAttributeValue,
     invite,
     apiKey,
     apiKeyWorkspace,
@@ -4249,17 +4580,21 @@ export const relations = defineRelations(
     oauthClientAssertion,
     passwordResetToken,
     user,
+    instanceSetup,
     segment,
     language,
     surveyLanguage,
     embeddedData,
     surveyEmbeddedData,
     team,
+    teamDashboard,
     teamUser,
     workspaceTeam,
     chart,
     embeddedFieldLabel,
     dashboard,
+    dashboardPage,
+    dashboardPageTeam,
     dashboardWidget,
     deletionCleanup,
     attachmentExport,
@@ -4267,6 +4602,7 @@ export const relations = defineRelations(
     feedbackSourceFormbricksMapping,
     feedbackSourceFieldMapping,
     feedbackDirectory,
+    feedbackDirectoryViewerCondition,
     feedbackDirectoryWorkspace,
     authzedProjectionScopeState,
     authzedProjectionOutbox,
@@ -4530,6 +4866,7 @@ export const relations = defineRelations(
       retentionRuns: r.many.retentionRun(),
       retentionNotices: r.many.retentionNotice(),
       mcpGrants: r.many.mcpGrantOrganization(),
+      memberAttributeKeys: r.many.memberAttributeKey(),
     },
     organizationBilling: {
       organization: r.one.organization({
@@ -4545,6 +4882,41 @@ export const relations = defineRelations(
         optional: false,
       }),
       user: r.one.user({ from: r.membership.userId, to: r.user.id, optional: false }),
+      attributeValues: r.many.memberAttributeValue(),
+    },
+    memberAttributeKey: {
+      organization: r.one.organization({
+        from: r.memberAttributeKey.organizationId,
+        to: r.organization.id,
+        optional: false,
+      }),
+      values: r.many.memberAttributeValue(),
+      inviteValues: r.many.inviteAttributeValue(),
+      dashboardViewerAccess: r.many.feedbackDirectoryViewerCondition(),
+    },
+    memberAttributeValue: {
+      attributeKey: r.one.memberAttributeKey({
+        from: r.memberAttributeValue.attributeKeyId,
+        to: r.memberAttributeKey.id,
+        optional: false,
+      }),
+      membership: r.one.membership({
+        from: [r.memberAttributeValue.userId, r.memberAttributeValue.organizationId],
+        to: [r.membership.userId, r.membership.organizationId],
+        optional: false,
+      }),
+    },
+    inviteAttributeValue: {
+      invite: r.one.invite({
+        from: r.inviteAttributeValue.inviteId,
+        to: r.invite.id,
+        optional: false,
+      }),
+      attributeKey: r.one.memberAttributeKey({
+        from: r.inviteAttributeValue.attributeKeyId,
+        to: r.memberAttributeKey.id,
+        optional: false,
+      }),
     },
     invite: {
       organization: r.one.organization({
@@ -4559,6 +4931,7 @@ export const relations = defineRelations(
         alias: 'inviteCreatedBy',
       }),
       acceptor: r.one.user({ from: r.invite.acceptorId, to: r.user.id, alias: 'inviteAcceptedBy' }),
+      attributeValues: r.many.inviteAttributeValue(),
     },
     apiKey: {
       organization: r.one.organization({
@@ -4760,6 +5133,16 @@ export const relations = defineRelations(
       }),
       teamUsers: r.many.teamUser(),
       workspaceTeams: r.many.workspaceTeam(),
+      dashboardLimits: r.many.teamDashboard(),
+      pageLimits: r.many.dashboardPageTeam(),
+    },
+    teamDashboard: {
+      team: r.one.team({ from: r.teamDashboard.teamId, to: r.team.id, optional: false }),
+      dashboard: r.one.dashboard({
+        from: r.teamDashboard.dashboardId,
+        to: r.dashboard.id,
+        optional: false,
+      }),
     },
     teamUser: {
       team: r.one.team({ from: r.teamUser.teamId, to: r.team.id, optional: false }),
@@ -4802,6 +5185,25 @@ export const relations = defineRelations(
       }),
       creator: r.one.user({ from: r.dashboard.createdBy, to: r.user.id }),
       widgets: r.many.dashboardWidget(),
+      pages: r.many.dashboardPage(),
+      teamLimits: r.many.teamDashboard(),
+    },
+    dashboardPage: {
+      dashboard: r.one.dashboard({
+        from: r.dashboardPage.dashboardId,
+        to: r.dashboard.id,
+        optional: false,
+      }),
+      widgets: r.many.dashboardWidget(),
+      teamLimits: r.many.dashboardPageTeam(),
+    },
+    dashboardPageTeam: {
+      page: r.one.dashboardPage({
+        from: r.dashboardPageTeam.pageId,
+        to: r.dashboardPage.id,
+        optional: false,
+      }),
+      team: r.one.team({ from: r.dashboardPageTeam.teamId, to: r.team.id, optional: false }),
     },
     dashboardWidget: {
       dashboard: r.one.dashboard({
@@ -4809,7 +5211,12 @@ export const relations = defineRelations(
         to: r.dashboard.id,
         optional: false,
       }),
-      chart: r.one.chart({ from: r.dashboardWidget.chartId, to: r.chart.id, optional: false }),
+      page: r.one.dashboardPage({
+        from: r.dashboardWidget.pageId,
+        to: r.dashboardPage.id,
+        optional: false,
+      }),
+      chart: r.one.chart({ from: r.dashboardWidget.chartId, to: r.chart.id }),
     },
     attachmentExport: {
       survey: r.one.survey({
@@ -4884,6 +5291,18 @@ export const relations = defineRelations(
       workspaces: r.many.feedbackDirectoryWorkspace(),
       feedbackSources: r.many.feedbackSource(),
       charts: r.many.chart(),
+      viewerAccessConditions: r.many.feedbackDirectoryViewerCondition(),
+    },
+    feedbackDirectoryViewerCondition: {
+      feedbackDirectory: r.one.feedbackDirectory({
+        from: r.feedbackDirectoryViewerCondition.feedbackDirectoryId,
+        to: r.feedbackDirectory.id,
+        optional: false,
+      }),
+      attributeKey: r.one.memberAttributeKey({
+        from: r.feedbackDirectoryViewerCondition.attributeKeyId,
+        to: r.memberAttributeKey.id,
+      }),
     },
     feedbackDirectoryWorkspace: {
       feedbackDirectory: r.one.feedbackDirectory({

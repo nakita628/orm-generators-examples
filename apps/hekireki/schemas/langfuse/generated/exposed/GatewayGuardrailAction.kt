@@ -6,4 +6,5 @@ enum class GatewayGuardrailAction(
     BLOCK("BLOCK"),
     LOG("LOG"),
     REDACT("REDACT"),
+    ENFORCE("ENFORCE"),
 }

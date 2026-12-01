@@ -77,6 +77,7 @@ pub mod pdf_template;
 pub mod pdf_template_kind;
 pub mod prelude;
 pub mod print_batch;
+pub mod problem_report;
 pub mod push_token;
 pub mod qr;
 pub mod qr_id_display_preference;

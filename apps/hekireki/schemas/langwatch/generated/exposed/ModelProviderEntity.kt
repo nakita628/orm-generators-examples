@@ -20,6 +20,7 @@ class ModelProviderEntity(
     var extraHeaders by ModelProviderTable.extraHeaders
     var customModels by ModelProviderTable.customModels
     var customEmbeddingsModels by ModelProviderTable.customEmbeddingsModels
+    var lastListedModelIds by ModelProviderTable.lastListedModelIds
     var deploymentMapping by ModelProviderTable.deploymentMapping
     var rateLimitRpm by ModelProviderTable.rateLimitRpm
     var rateLimitTpm by ModelProviderTable.rateLimitTpm

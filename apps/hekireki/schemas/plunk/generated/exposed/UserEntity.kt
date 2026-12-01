@@ -16,6 +16,8 @@ class UserEntity(
     var password by UserTable.password
     var type by UserTable.type
     var emailVerified by UserTable.emailVerified
+    var termsAcceptedAt by UserTable.termsAcceptedAt
+    var termsVersion by UserTable.termsVersion
     val memberships by MembershipEntity referrersOn MembershipTable.userId
     var createdAt by UserTable.createdAt
     var updatedAt by UserTable.updatedAt

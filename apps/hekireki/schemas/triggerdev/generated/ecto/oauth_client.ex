@@ -19,7 +19,8 @@ defmodule Trigger.OAuthClient do
           updated_at: DateTime.t(),
           authorization_codes: [Trigger.AuthorizationCode.t()],
           personal_access_tokens: [Trigger.PersonalAccessToken.t()],
-          refresh_tokens: [Trigger.OAuthRefreshToken.t()]
+          refresh_tokens: [Trigger.OAuthRefreshToken.t()],
+          mcp_client_blocks: [Trigger.McpClientBlock.t()]
         }
 
   schema "OAuthClient" do
@@ -36,6 +37,7 @@ defmodule Trigger.OAuthClient do
     has_many(:authorization_codes, Trigger.AuthorizationCode, foreign_key: :oauth_client_id, references: :id)
     has_many(:personal_access_tokens, Trigger.PersonalAccessToken, foreign_key: :oauth_client_id, references: :id)
     has_many(:refresh_tokens, Trigger.OAuthRefreshToken, foreign_key: :oauth_client_id, references: :id)
+    has_many(:mcp_client_blocks, Trigger.McpClientBlock, foreign_key: :oauth_client_id, references: :id)
     timestamps(inserted_at_source: :createdAt, updated_at_source: :updatedAt)
   end
 end

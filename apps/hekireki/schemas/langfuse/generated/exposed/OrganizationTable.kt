@@ -24,6 +24,7 @@ object OrganizationTable : IdTable<String>("organizations") {
     val aiFeaturesEnabled = bool("ai_features_enabled").default(false)
     val aiTelemetryEnabled = bool("ai_telemetry_enabled").default(true)
     val accessAuditLogEnabled = bool("access_audit_log_enabled").default(false)
+    val publicSharingDisabled = bool("public_sharing_disabled").default(false)
     val featureFlagOrgDefaults = array("feature_flag_org_defaults", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val sfdcOrgId = text("sfdc_org_id").nullable()
     override val primaryKey = PrimaryKey(id, name = "organizations_pkey")

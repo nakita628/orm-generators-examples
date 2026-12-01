@@ -207,7 +207,7 @@ erDiagram
         string actorUserId "The impersonation claims (D06), aligned with the authz Principal {actor, subject}. The actor is the operator who really made the request and the subject is the person whose access they are borrowing; both are recorded on every authorization decision, so the audit trail can answer who really did it. These replace the legacy `impersonating` JSON blob, which is dropped in the release AFTER this one.  NULL on every ordinary session, which is all of them: an impersonation is a handful of rows at a time and nothing else reads these columns."
         string subjectUserId
         string impersonationReason "Why the operator started it. Required to start one (specs/features/backoffice-user-impersonation-reason.feature) and kept beside both people rather than only in the audit log, so a request under impersonation carries its own justification."
-        datetime impersonationExpiresAt "When the borrowed access lapses. A session outlives its impersonation window: past this the claims are ignored and the operator is themselves again, with nothing ended."
+        datetime impersonationExpiresAt "When the borrowed access lapses. A session outlives its impersonation window: past this the claims are ignored and the operator is themselves again, with nothing ended. The expiry sweep reads it through a partial index (20261126190001_session_impersonation_expiry_index), raw SQL since Prisma cannot express one."
         datetime lastSeenAt "When this session was last used, for the idle timeout an organization may set (GAC-10, specs/identity/org-session-lifetime.feature).  A COLUMN OF OUR OWN rather than `updatedAt`, because better-auth rolls a live session's expiry once per `updateAge` - a day - so `updatedAt` is activity to the nearest day and cannot tell an idle hour from an idle minute. Written only for sessions whose owner belongs to an organization that has set a window, and then at most once per quarter-window, so a deployment where nobody has turned this on writes it never.  NULL on every session minted before the column and on every session under no window at all. A null READS AS `updatedAt`, which better-auth keeps rolled to within a day of the last use. That fallback is conservative in the direction that matters - `updatedAt` is never earlier than the real last use, so it can only ever judge a session MORE active than it was, never less - and it is what lets a window turned on today end the sessions that have been idle since February instead of waiting a day for a stamp they have never had."
         datetime createdAt
         datetime updatedAt
@@ -487,6 +487,8 @@ erDiagram
         string departmentId "Department assignment for spend attribution (the people lens). Single-valued, org-scoped, accounting-only (never gates access). Plain column ref (relationMode=#quot;prisma#quot;); the service validates the id belongs to this org. See departments.feature."
         boolean billingOnly "A Billing-only member (ADR-205): role EXTERNAL, the Billing grant, no team and no seat. Any role change clears it. See billing-only-invite.feature."
         datetime disabledAt "Set when an admin disables this membership to stay within the licensed seat count. The person loses access to this organization only, keeps their role, department and everything they did, and frees their seat. Reversible: re-enabling restores access if a seat is available. Seat counting excludes disabled memberships. See seat-reconciliation.feature."
+        int roleVersion "Moved by one on every role write. A role change waiting on a seat payment keeps the version it was asked at and applies only while it still holds, so a later role write always wins. See role-change-seat.feature."
+        string lastRoleChangeId "The paid role change the newest role write applied, written with the version bump; null after a direct role write. A retry that finds the version moved by its own change settles it applied. See role-change-seat.feature."
         string pendingSsoGrantId "Stable grant intent for an unfinished automatic SSO admission. Cleared after the authoritative grant is observed; never inferred from missing access."
         string membershipStamp "A new generation for each membership lifetime. Stamped USER grant facts must match the current active membership before they can be projected; removing and rejoining therefore cannot revive a delayed old attach."
         datetime fullSeatSince "When this membership started holding the full seat it holds now; null means createdAt. Anchors the 30-day seat hold (specs/licensing/seat-rotation.feature)."
@@ -510,7 +512,8 @@ erDiagram
         string userId "Null when only the address is known (a sign-in the identity provider refused)."
         string name
         string status "OPEN | APPROVED | DECLINED"
-        string source "pending | lite | idp_refused: how the person was left when the request opened."
+        string source "pending | lite | idp_refused | requested: how the person was left when the request opened, or `requested` when a Lite Member pressed Request access."
+        string reason "What a member who pressed Request access was trying to do; null for arrivals."
         boolean idpRefused "The identity provider also refused this person's sign-in."
         string idpKind "okta | entra | google | onelogin | jumpcloud | ping | auth0 | oidc | saml"
         datetime salesNotifiedAt "When sales were told about this request; reset when it reopens."
@@ -603,6 +606,8 @@ erDiagram
         string[] connectServicesDisabled "LangWatch-hosted services this organization has switched OFF, named the way its license names them (#quot;instant_evals#quot;). A service the license is entitled to is on unless it is listed here, so a customer who bought hosted judging gets it without finding a settings page first, and an administrator who switched one off keeps it off across license changes (ADR-139, section 2). A license that names no service reaches nothing, whatever this column holds."
         datetime instantEvalsEnabledAt "When a member of this organization switched Instant Evals on from the search bar, which is the organization's consent to have judged text sent to the judge's provider. Null until then: a self-serve organization is never opted in on its behalf, and an enterprise one is switched on by an operator through the release flag after asking, never here."
         string instantEvalsEnabledByUserId "The member who switched them on, so the audit trail names a person and not just a moment."
+        datetime piiRedactionModelAcceptedAt "When an organization admin accepted the PII Redaction Model's price, the organization's consent to be billed for it on LangWatch Cloud (ADR-201 decision 15). Null until then: Strict stays on the rule-based detector, unbilled, and billing counts no PII redaction spend from before it."
+        string piiRedactionModelAcceptedByUserId "The admin who accepted it, so the record names a person."
         datetime connectLastSyncAt "When the last license sync succeeded."
         string connectLastSyncError "The code of the failure the last sync ended on, cleared on the next success. Settings, Connect renders the copy for it."
     }
@@ -1027,6 +1032,15 @@ erDiagram
         int position "The member's drag order among their own stars in the project."
         datetime createdAt
     }
+    DashboardSidebarOrder {
+        string id PK
+        string userId UK
+        string organizationId UK
+        string homeProduct UK "The product whose sidebar section this orders: llm-ops, me, gateway or governance."
+        string[] dashboardIds "Board ids in the member's order; a board not named lists after them, by name."
+        datetime createdAt
+        datetime updatedAt
+    }
     DashboardsV2 {
         string id PK
         string projectId "The project that owns the board; only there can it be edited."
@@ -1036,6 +1050,7 @@ erDiagram
         dashboardscope scope "Who sees it. Only the author changes it; a board with no author stays PROJECT."
         string organizationId "The owning project's organization, stamped when the board is first set to ORGANIZATION; null before."
         string homeProduct "The product whose sidebar lists it: llm-ops, me, gateway or governance (ADR-002, decision 8). Every board made before homes existed is llm-ops."
+        string myDashboardOfUserId "The member whose own My dashboard this is, whatever it is named; null on every other board. Rows made before the column are filled by dashboard:mark-my-dashboards."
         json excludedOrigins "Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200, 2026-10-28); dropped in a later migration, once no serving release reads it."
         datetime createdAt
         datetime updatedAt
@@ -1329,6 +1344,7 @@ erDiagram
         json extraHeaders
         json customModels
         json customEmbeddingsModels
+        json lastListedModelIds
         json deploymentMapping
         int rateLimitRpm
         int rateLimitTpm
@@ -1639,6 +1655,12 @@ erDiagram
         datetime recordedAt
         datetime updatedAt
     }
+    TracePlanLimitRefusal {
+        string projectId PK
+        datetime day PK
+        int refusals
+        datetime updatedAt
+    }
     RetentionPolicy {
         string id PK
         string organizationId
@@ -1658,6 +1680,7 @@ erDiagram
         float appliedAt
         float raisedAt
         float shortenedAt
+        json shortenedAtByCategory "Per category, the latest change that kept fewer days; null on rows folded before it existed."
         float createdAt
         float updatedAt
         float occurredAt
@@ -2879,6 +2902,15 @@ erDiagram
         datetime createdAt
         datetime updatedAt
     }
+    StoredObjectOwner {
+        string tenantId PK
+        string objectId PK
+        string ownerKind PK
+        string ownerId PK
+        datetime retainUntil
+        datetime createdAt
+        datetime updatedAt
+    }
     DiscoveredPerson {
         string id PK
         string organizationId UK
@@ -3089,6 +3121,15 @@ erDiagram
         datetime deliveredAt
         string licenseId "The `licenseId` inside the delivered licence."
     }
+    BlockedSeatChange {
+        string id PK
+        string organizationId
+        string userId
+        json attempt "What was tried: { kind: #quot;role_change#quot;, memberName, role } or { kind: #quot;seat_purchase#quot;, seats }."
+        int seats "The seats the change needs beyond the plan's current ones."
+        datetime createdAt
+        datetime notifiedAt "When the admin was emailed; null while the change still waits."
+    }
     InstanceIdentity {
         string id PK "Fixed, so this table holds one row. A second insert loses the race on the primary key and re-reads the winner's id."
         string instanceId UK "A random UUID. Carries nothing about the customer."
@@ -3184,6 +3225,79 @@ erDiagram
         string lastAppliedEventId "The last sso event applied: the row's idempotency guard and its version."
         datetime updatedAt
     }
+    StaffAccessRequester {
+        string id PK
+        string ownerUserId
+        string name
+        string lookupId UK
+        string hashedSecret
+        datetime expiresAt
+        datetime revokedAt
+        datetime lastUsedAt
+        datetime createdAt
+    }
+    StaffAccessChallenge {
+        string id PK
+        string userId
+        string purpose
+        string challenge
+        datetime expiresAt
+        datetime usedAt
+        datetime createdAt
+    }
+    StaffAccessRequest {
+        string id PK
+        string requesterId
+        string ownerUserId
+        string[] scopes
+        string[] functions "The ops functions the approval named; the passkey signed this list."
+        string organizationId
+        string organizationName
+        string counterpartOrganizationId "A copy side's other organization, signed with the approval (staff-access module ADR-002)."
+        string counterpartOrganizationName
+        string[] copyGrant "What a copy target may create, fixed when asked; shown, signed and enforced as stored."
+        string reason
+        string codeChallenge
+        string machine
+        string requestIp
+        string status
+        datetime expiresAt
+        datetime approvedAt
+        boolean spendApproved
+        string approvalCredentialId
+        string approvalSignature
+        string signedHash
+        datetime redeemedAt
+        string pinnedIp
+        string apiKeyId UK
+        string hashedOpsToken
+        string opsTokenLookupId UK
+        datetime accessExpiresAt
+        datetime revokedAt
+        string revokedByUserId
+        string revokeCause
+        datetime endAuditedAt
+        datetime createdAt
+    }
+    StaffAccessEvent {
+        string id PK
+        string requestId
+        datetime at
+        string method
+        string path
+        string operation
+        string functionName "The ops function called, its input as JSON, and how many rows it answered."
+        string functionInput
+        int rowCount
+        string[] permissions
+        string organizationId
+        string projectId
+        int status
+        string errorCode
+        int durationMs
+        string ipAddress
+        string userAgent
+    }
     DigestCohortOrganization {
         string organizationId PK
         string enrolledBy
@@ -3192,7 +3306,7 @@ erDiagram
     DigestSubscription {
         string userId PK
         datetime unsubscribedAt
-        string unsubscribedFromSendId "The send whose unsubscribe link or one-click header the person used."
+        string unsubscribedFromSendId "The send whose unsubscribe link or one-click header the person used; the Profile switch writes `settings` here."
         datetime updatedAt
     }
     DigestProjectWeek {
@@ -3200,7 +3314,7 @@ erDiagram
         string projectId
         string organizationId
         string isoWeek
-        json state "The fold state: counts, sums, a fixed-bucket latency histogram, capped model and evaluator maps."
+        json state "The fold state: evaluator and scenario outcome counts only; trace numbers are read from analytics."
         datetime occurredAt
         string lastEventId
         datetime acceptedAt
@@ -3235,5 +3349,18 @@ erDiagram
         boolean armed
         string lastPlannedWeek
         datetime updatedAt
+    }
+    StaffAccessCopyLedger {
+        string id PK
+        string requestId
+        string sourceOrganizationId
+        string targetOrganizationId UK
+        string kind UK
+        string sourceId UK
+        string targetId "Null while the source is reserved and its target is not made yet."
+        string sourceProjectId
+        string targetProjectId
+        string incomplete "Why the made target is short of its source, e.g. a prompt missing later versions."
+        datetime createdAt
     }
 ```

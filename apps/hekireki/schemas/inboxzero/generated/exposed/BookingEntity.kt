@@ -28,6 +28,7 @@ class BookingEntity(
     var cancelTokenHash by BookingTable.cancelTokenHash
     var cancellationReason by BookingTable.cancellationReason
     var idempotencyToken by BookingTable.idempotencyToken
+    var rescheduleClaimedAt by BookingTable.rescheduleClaimedAt
     var bookingLinkId by BookingTable.bookingLinkId
     var bookingLink by BookingLinkEntity referencedOn BookingTable.bookingLinkId
     var emailAccountId by BookingTable.emailAccountId

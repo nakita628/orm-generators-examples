@@ -13,6 +13,10 @@ export type OAuthClientKind = 'PREREGISTERED' | 'CIMD' | 'DCR'
 
 export type OrganizationAccessTokenType = 'USER' | 'SYSTEM'
 
+export type McpConfirmationMode = 'ASK' | 'SKIP'
+
+export type McpClientBlockScope = 'CONNECTION' | 'ORGANIZATION_CLIENT'
+
 export type OrgMemberRole = 'ADMIN' | 'MEMBER'
 
 export type ApiKeyIssuer = 'USER' | 'SYSTEM'
@@ -32,7 +36,7 @@ export type OidcSigningKeyStatus = 'STAGED' | 'ACTIVE' | 'RETIRED'
 /** Each purpose is a separate key set with its own issuer, rotation and publication. */
 export type OidcSigningKeyPurpose = 'EXTERNAL_OIDC' | 'INTERNAL_RUN'
 
-export type TaskTriggerSource = 'STANDARD' | 'SCHEDULED' | 'AGENT' | 'WEBHOOK'
+export type TaskTriggerSource = 'STANDARD' | 'SCHEDULED' | 'AGENT' | 'WEBHOOK' | 'BUFFERED'
 
 export type TaskExecutionMode = 'STANDARD' | 'SANDBOX'
 
@@ -246,6 +250,10 @@ export interface User {
    * piggybacks on the User fetch that requireUser already does.
    */
   nextSessionEnd: Timestamp | null
+  /** Sessions issued before this are ended, except the one that set it. */
+  sessionsValidAfter: Timestamp | null
+  /** Issue times of sessions that were signed out. */
+  revokedSessions: Generated<ColumnType<Date[], (Date | string)[], (Date | string)[]>>
   invitationCodeId: string | null
 }
 
@@ -391,6 +399,8 @@ export interface Organization {
   realtimeRateLimiterConfig: unknown
   batchRateLimitConfig: unknown
   batchQueueConcurrencyConfig: unknown
+  /** Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults. */
+  bufferRateLimitConfig: unknown
   /** Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults. */
   webhookLimitsConfig: unknown
   featureFlags: unknown
@@ -417,6 +427,44 @@ export interface Organization {
   /** Dashboard actions that need an MFA check within the step-up window (see MfaStepUpAction in the webapp). */
   mfaStepUpActions: Generated<string[]>
   mfaStepUpWindowMinutes: Generated<number>
+}
+
+/** Per-organization choice of whether a remote MCP write tool asks for confirmation. No row means ASK. */
+export interface McpToolPolicy {
+  id: string
+  organizationId: string
+  toolName: string
+  mode: McpConfirmationMode
+  updatedById: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+}
+
+/** Per-organization switches for remote MCP access. No row means everything is allowed. */
+export interface McpOrganizationPolicy {
+  id: string
+  organizationId: string
+  allowMcp: Generated<boolean>
+  allowConnections: Generated<boolean>
+  allowPersonalTokens: Generated<boolean>
+  updatedById: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+}
+
+/**
+ * An OAuth client blocked from an organization's MCP access, for one member or for everyone.
+ * scopeKey is the userId for CONNECTION and "*" for ORGANIZATION_CLIENT (a CHECK enforces it).
+ */
+export interface McpClientBlock {
+  id: string
+  organizationId: string
+  scope: McpClientBlockScope
+  userId: string | null
+  oauthClientId: string
+  scopeKey: string
+  blockedById: string | null
+  createdAt: Generated<Timestamp>
 }
 
 export interface OrgMember {
@@ -497,6 +545,13 @@ export interface RuntimeEnvironment {
   updatedAt: Timestamp
   /** Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT */
   builtInEnvironmentVariableOverrides: unknown
+  /**
+   * The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+   * T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+   * threshold (the higher of the environment's and its task's) moves to the current deployment
+   * the next time it's used. Read on every session append, through the authenticated environment.
+   */
+  skewProtectionThresholds: unknown
   tunnelId: string | null
   currentSessionId: string | null
 }
@@ -982,6 +1037,11 @@ export interface SessionRun {
    */
   reason: string
   triggeredAt: Generated<Timestamp>
+  /**
+   * Set when this run continues a reply the previous run handed over mid-turn:
+   * `{ afterSteps, messageId?, thresholdVersion? }`.
+   */
+  handover: unknown
 }
 
 export interface TaskRun {
@@ -1695,6 +1755,20 @@ export interface WorkerDeployment {
   updatedAt: Timestamp
 }
 
+/** The image of a machine from defineMachine() that a deployment built, and its microVM template */
+export interface WorkerDeploymentMachine {
+  id: string
+  deploymentId: string
+  /** The id given to defineMachine(), e.g. "coding-box" */
+  machineId: string
+  /** Pinned by digest */
+  imageReference: string
+  /** Key of the microVM template prebuilt from this image, set when the builder succeeds */
+  templateKey: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+}
+
 export interface WorkerDeploymentPromotion {
   id: string
   /** This is the promotion label, e.g. "current" */
@@ -1748,6 +1822,29 @@ export interface TaskScheduleInstance {
   lastScheduledTimestamp: Timestamp | null
   /** @deprecated stop writing 2026-04-30; engine derives from cron + now(). Drop in follow-up. */
   nextScheduledTimestamp: Timestamp | null
+}
+
+/**
+ * One row per change to a skew protection threshold (the environment's, or one task's): set,
+ * moved or cleared. Written in the same transaction as the change. Read by the Deployments
+ * History popover.
+ */
+export interface SkewProtectionThresholdChange {
+  id: string
+  environmentId: string
+  /** The task whose threshold changed. Null for the environment's threshold. */
+  taskIdentifier: string | null
+  /** "set" | "cleared" | "cleared-by-rollback" */
+  kind: string
+  /** The threshold version the row is about (for a clear, the version that was cleared). */
+  version: string
+  /** The current deployment's version when the change was made. */
+  currentVersion: string | null
+  /** "dashboard" | "api" | "rollback" | "migrated" */
+  source: string
+  userId: string | null
+  apiKeyName: string | null
+  createdAt: Generated<Timestamp>
 }
 
 export interface RuntimeEnvironmentSession {
@@ -2333,6 +2430,9 @@ export interface DB {
   OAuthRefreshToken: OAuthRefreshToken
   OrganizationAccessToken: OrganizationAccessToken
   Organization: Organization
+  McpToolPolicy: McpToolPolicy
+  McpOrganizationPolicy: McpOrganizationPolicy
+  McpClientBlock: McpClientBlock
   OrgMember: OrgMember
   OrgMemberInvite: OrgMemberInvite
   RuntimeEnvironment: RuntimeEnvironment
@@ -2386,9 +2486,11 @@ export interface DB {
   Checkpoint: Checkpoint
   CheckpointRestoreEvent: CheckpointRestoreEvent
   WorkerDeployment: WorkerDeployment
+  WorkerDeploymentMachine: WorkerDeploymentMachine
   WorkerDeploymentPromotion: WorkerDeploymentPromotion
   TaskSchedule: TaskSchedule
   TaskScheduleInstance: TaskScheduleInstance
+  SkewProtectionThresholdChange: SkewProtectionThresholdChange
   RuntimeEnvironmentSession: RuntimeEnvironmentSession
   ProjectAlertChannel: ProjectAlertChannel
   ProjectAlert: ProjectAlert

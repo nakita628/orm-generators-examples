@@ -29,6 +29,13 @@ object TeamTable : IdTable<String>("\"Team\"") {
             onUpdate = ReferenceOption.CASCADE,
             fkName = "\"Team_organizationId_fkey\"",
         )
+
+    /**
+     * Whether the team's Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the
+     * limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and
+     * reaches no dashboard, rather than silently widening to every dashboard (fail closed).
+     */
+    val dashboardLimited = bool("dashboardLimited").default(false)
     override val primaryKey = PrimaryKey(id, name = "\"Team_pkey\"")
 
     init {

@@ -140,6 +140,11 @@ public partial class PlunkContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
                 .HasColumnName("emailVerified");
+            entity.Property(e => e.TermsAcceptedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("termsAcceptedAt");
+            entity.Property(e => e.TermsVersion).HasColumnName("termsVersion");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")

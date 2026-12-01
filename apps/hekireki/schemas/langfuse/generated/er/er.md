@@ -211,6 +211,7 @@ erDiagram
         boolean aiFeaturesEnabled
         boolean aiTelemetryEnabled
         boolean accessAuditLogEnabled
+        boolean publicSharingDisabled
         string[] featureFlagOrgDefaults
         string sfdcOrgId
     }
@@ -281,6 +282,7 @@ erDiagram
         string baseURL
         string extraHeaders
         string[] extraHeaderKeys
+        string externalId
         datetime createdAt
         datetime updatedAt
     }
@@ -319,8 +321,11 @@ erDiagram
         string name UK
         gatewayguardrailtype type
         gatewayguardrailaction action
+        gatewayguardrailscope scope
         json config
         string encryptedCredential
+        string externalId
+        string redactionLabel
         string createdBy FK
         datetime createdAt
         datetime updatedAt

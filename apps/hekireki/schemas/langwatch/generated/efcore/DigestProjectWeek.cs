@@ -18,7 +18,7 @@ public partial class DigestProjectWeek
     public string IsoWeek { get; set; } = null!;
 
     /// <summary>
-    /// The fold state: counts, sums, a fixed-bucket latency histogram, capped model and evaluator maps.
+    /// The fold state: evaluator and scenario outcome counts only; trace numbers are read from analytics.
     /// </summary>
     public string State { get; set; } = null!;
 

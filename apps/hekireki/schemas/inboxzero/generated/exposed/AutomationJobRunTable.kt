@@ -15,6 +15,7 @@ object AutomationJobRunTable : IdTable<String>("\"AutomationJobRun\"") {
         )
     val scheduledFor = pgTimestamp("scheduledFor", 3)
     val processedAt = pgTimestamp("processedAt", 3).nullable()
+    val attempts = integer("attempts").default(0)
     val outboundMessage = text("outboundMessage").nullable()
     val providerMessageId = text("providerMessageId").nullable()
     val error = text("error").nullable()

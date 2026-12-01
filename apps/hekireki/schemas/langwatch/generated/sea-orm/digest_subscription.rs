@@ -15,7 +15,8 @@ pub struct Model {
         column_type = "custom(\"timestamp(3)\")"
     )]
     pub unsubscribed_at: Option<DateTime>,
-    /// The send whose unsubscribe link or one-click header the person used.
+    /// The send whose unsubscribe link or one-click header the person used; the Profile switch writes
+    /// `settings` here.
     #[sea_orm(column_name = "unsubscribedFromSendId", column_type = "Text")]
     pub unsubscribed_from_send_id: Option<String>,
     #[sea_orm(column_name = "updatedAt", column_type = "custom(\"timestamp(3)\")")]

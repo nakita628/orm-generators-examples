@@ -286,6 +286,19 @@ public partial class Organization
     public string? InstantEvalsEnabledByUserId { get; set; }
 
     /// <summary>
+    /// When an organization admin accepted the PII Redaction Model's price, the
+    /// organization's consent to be billed for it on LangWatch Cloud (ADR-201
+    /// decision 15). Null until then: Strict stays on the rule-based detector,
+    /// unbilled, and billing counts no PII redaction spend from before it.
+    /// </summary>
+    public DateTime? PiiRedactionModelAcceptedAt { get; set; }
+
+    /// <summary>
+    /// The admin who accepted it, so the record names a person.
+    /// </summary>
+    public string? PiiRedactionModelAcceptedByUserId { get; set; }
+
+    /// <summary>
     /// When the last license sync succeeded.
     /// </summary>
     public DateTime? ConnectLastSyncAt { get; set; }

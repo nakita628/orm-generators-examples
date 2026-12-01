@@ -33,6 +33,8 @@ class DashboardEntity(
     var createdBy by DashboardTable.createdBy
     val widgets by DashboardWidgetEntity referrersOn DashboardWidgetTable.dashboardId
     var filters by DashboardTable.filters
+    val pages by DashboardPageEntity referrersOn DashboardPageTable.dashboardId
+    val teamLimits by TeamDashboardEntity referrersOn TeamDashboardTable.dashboardId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

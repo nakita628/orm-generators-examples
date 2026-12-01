@@ -51,6 +51,13 @@ export const organizationAccessTokenTypeEnum = pgEnum('OrganizationAccessTokenTy
   'SYSTEM',
 ])
 
+export const mcpConfirmationModeEnum = pgEnum('McpConfirmationMode', ['ASK', 'SKIP'])
+
+export const mcpClientBlockScopeEnum = pgEnum('McpClientBlockScope', [
+  'CONNECTION',
+  'ORGANIZATION_CLIENT',
+])
+
 export const orgMemberRoleEnum = pgEnum('OrgMemberRole', ['ADMIN', 'MEMBER'])
 
 export const apiKeyIssuerEnum = pgEnum('ApiKeyIssuer', ['USER', 'SYSTEM'])
@@ -96,6 +103,7 @@ export const taskTriggerSourceEnum = pgEnum('TaskTriggerSource', [
   'SCHEDULED',
   'AGENT',
   'WEBHOOK',
+  'BUFFERED',
 ])
 
 export const taskExecutionModeEnum = pgEnum('TaskExecutionMode', ['STANDARD', 'SANDBOX'])
@@ -407,6 +415,10 @@ export const user = pgTable(
      * piggybacks on the User fetch that requireUser already does.
      */
     nextSessionEnd: timestamp('nextSessionEnd', { precision: 3 }),
+    /** Sessions issued before this are ended, except the one that set it. */
+    sessionsValidAfter: timestamp('sessionsValidAfter', { precision: 3 }),
+    /** Issue times of sessions that were signed out. */
+    revokedSessions: timestamp('revokedSessions', { precision: 3 }).array().default([]),
     invitationCodeId: text('invitationCodeId'),
   },
   (table) => [
@@ -724,6 +736,8 @@ export const organization = pgTable(
     realtimeRateLimiterConfig: jsonb('realtimeRateLimiterConfig'),
     batchRateLimitConfig: jsonb('batchRateLimitConfig'),
     batchQueueConcurrencyConfig: jsonb('batchQueueConcurrencyConfig'),
+    /** Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults. */
+    bufferRateLimitConfig: jsonb('bufferRateLimitConfig'),
     /** Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults. */
     webhookLimitsConfig: jsonb('webhookLimitsConfig'),
     featureFlags: jsonb('featureFlags'),
@@ -752,6 +766,145 @@ export const organization = pgTable(
     mfaStepUpWindowMinutes: integer('mfaStepUpWindowMinutes').notNull().default(5),
   },
   (table) => [uniqueIndex('Organization_slug_key').on(table.slug)],
+)
+
+/** Per-organization choice of whether a remote MCP write tool asks for confirmation. No row means ASK. */
+export const mcpToolPolicy = pgTable(
+  'McpToolPolicy',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    organizationId: text('organizationId').notNull(),
+    toolName: text('toolName').notNull(),
+    mode: mcpConfirmationModeEnum('mode').notNull(),
+    updatedById: text('updatedById'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    index('McpToolPolicy_updatedById_idx').on(table.updatedById),
+    uniqueIndex('McpToolPolicy_organizationId_toolName_key').on(
+      table.organizationId,
+      table.toolName,
+    ),
+    foreignKey({
+      name: 'McpToolPolicy_organizationId_fkey',
+      columns: [table.organizationId],
+      foreignColumns: [organization.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'McpToolPolicy_updatedById_fkey',
+      columns: [table.updatedById],
+      foreignColumns: [user.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+  ],
+)
+
+/** Per-organization switches for remote MCP access. No row means everything is allowed. */
+export const mcpOrganizationPolicy = pgTable(
+  'McpOrganizationPolicy',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    organizationId: text('organizationId').notNull(),
+    allowMcp: boolean('allowMcp').notNull().default(true),
+    allowConnections: boolean('allowConnections').notNull().default(true),
+    allowPersonalTokens: boolean('allowPersonalTokens').notNull().default(true),
+    updatedById: text('updatedById'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('McpOrganizationPolicy_organizationId_key').on(table.organizationId),
+    index('McpOrganizationPolicy_updatedById_idx').on(table.updatedById),
+    foreignKey({
+      name: 'McpOrganizationPolicy_organizationId_fkey',
+      columns: [table.organizationId],
+      foreignColumns: [organization.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'McpOrganizationPolicy_updatedById_fkey',
+      columns: [table.updatedById],
+      foreignColumns: [user.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * An OAuth client blocked from an organization's MCP access, for one member or for everyone.
+ * scopeKey is the userId for CONNECTION and "*" for ORGANIZATION_CLIENT (a CHECK enforces it).
+ */
+export const mcpClientBlock = pgTable(
+  'McpClientBlock',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    organizationId: text('organizationId').notNull(),
+    scope: mcpClientBlockScopeEnum('scope').notNull(),
+    userId: text('userId'),
+    oauthClientId: text('oauthClientId').notNull(),
+    scopeKey: text('scopeKey').notNull(),
+    blockedById: text('blockedById'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    index('McpClientBlock_userId_idx').on(table.userId),
+    index('McpClientBlock_oauthClientId_idx').on(table.oauthClientId),
+    index('McpClientBlock_blockedById_idx').on(table.blockedById),
+    uniqueIndex('McpClientBlock_organizationId_oauthClientId_scopeKey_key').on(
+      table.organizationId,
+      table.oauthClientId,
+      table.scopeKey,
+    ),
+    foreignKey({
+      name: 'McpClientBlock_organizationId_fkey',
+      columns: [table.organizationId],
+      foreignColumns: [organization.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'McpClientBlock_userId_fkey',
+      columns: [table.userId],
+      foreignColumns: [user.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'McpClientBlock_oauthClientId_fkey',
+      columns: [table.oauthClientId],
+      foreignColumns: [oAuthClient.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'McpClientBlock_blockedById_fkey',
+      columns: [table.blockedById],
+      foreignColumns: [user.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+  ],
 )
 
 export const orgMember = pgTable(
@@ -899,6 +1052,13 @@ export const runtimeEnvironment = pgTable(
     updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
     /** Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT */
     builtInEnvironmentVariableOverrides: jsonb('builtInEnvironmentVariableOverrides'),
+    /**
+     * The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+     * T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+     * threshold (the higher of the environment's and its task's) moves to the current deployment
+     * the next time it's used. Read on every session append, through the authenticated environment.
+     */
+    skewProtectionThresholds: jsonb('skewProtectionThresholds'),
     tunnelId: text('tunnelId'),
     currentSessionId: text('currentSessionId'),
   },
@@ -1918,6 +2078,10 @@ export const session = pgTable(
     uniqueIndex('Session_friendlyId_key').on(table.friendlyId),
     index('Session_expiresAt_idx').on(table.expiresAt),
     index('Session_currentRunId_idx').on(table.currentRunId),
+    index('Session_runtimeEnvironmentId_taskIdentifier_idx').on(
+      table.runtimeEnvironmentId,
+      table.taskIdentifier,
+    ),
     uniqueIndex('Session_runtimeEnvironmentId_externalId_key').on(
       table.runtimeEnvironmentId,
       table.externalId,
@@ -1951,6 +2115,11 @@ export const sessionRun = pgTable(
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
       .$defaultFn(utcNow),
+    /**
+     * Set when this run continues a reply the previous run handed over mid-turn:
+     * `{ afterSteps, messageId?, thresholdVersion? }`.
+     */
+    handover: jsonb('handover'),
   },
   (table) => [
     uniqueIndex('SessionRun_runId_key').on(table.runId),
@@ -3602,6 +3771,41 @@ export const workerDeployment = pgTable(
   ],
 )
 
+/** The image of a machine from defineMachine() that a deployment built, and its microVM template */
+export const workerDeploymentMachine = pgTable(
+  'WorkerDeploymentMachine',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    deploymentId: text('deploymentId').notNull(),
+    /** The id given to defineMachine(), e.g. "coding-box" */
+    machineId: text('machineId').notNull(),
+    /** Pinned by digest */
+    imageReference: text('imageReference').notNull(),
+    /** Key of the microVM template prebuilt from this image, set when the builder succeeds */
+    templateKey: text('templateKey'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('WorkerDeploymentMachine_deploymentId_machineId_key').on(
+      table.deploymentId,
+      table.machineId,
+    ),
+    foreignKey({
+      name: 'WorkerDeploymentMachine_deploymentId_fkey',
+      columns: [table.deploymentId],
+      foreignColumns: [workerDeployment.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
 export const workerDeploymentPromotion = pgTable(
   'WorkerDeploymentPromotion',
   {
@@ -3742,6 +3946,50 @@ export const taskScheduleInstance = pgTable(
       name: 'TaskScheduleInstance_projectId_fkey',
       columns: [table.projectId],
       foreignColumns: [project.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * One row per change to a skew protection threshold (the environment's, or one task's): set,
+ * moved or cleared. Written in the same transaction as the change. Read by the Deployments
+ * History popover.
+ */
+export const skewProtectionThresholdChange = pgTable(
+  'SkewProtectionThresholdChange',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    environmentId: text('environmentId').notNull(),
+    /** The task whose threshold changed. Null for the environment's threshold. */
+    taskIdentifier: text('taskIdentifier'),
+    /** "set" | "cleared" | "cleared-by-rollback" */
+    kind: text('kind').notNull(),
+    /** The threshold version the row is about (for a clear, the version that was cleared). */
+    version: text('version').notNull(),
+    /** The current deployment's version when the change was made. */
+    currentVersion: text('currentVersion'),
+    /** "dashboard" | "api" | "rollback" | "migrated" */
+    source: text('source').notNull(),
+    userId: text('userId'),
+    apiKeyName: text('apiKeyName'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    index('SkewProtectionThresholdChange_environmentId_createdAt_idx').on(
+      table.environmentId,
+      table.createdAt.desc().nullsFirst(),
+    ),
+    foreignKey({
+      name: 'SkewProtectionThresholdChange_environmentId_fkey',
+      columns: [table.environmentId],
+      foreignColumns: [runtimeEnvironment.id],
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
@@ -5182,6 +5430,9 @@ export const relations = defineRelations(
     oAuthRefreshToken,
     organizationAccessToken,
     organization,
+    mcpToolPolicy,
+    mcpOrganizationPolicy,
+    mcpClientBlock,
     orgMember,
     orgMemberInvite,
     runtimeEnvironment,
@@ -5235,9 +5486,11 @@ export const relations = defineRelations(
     checkpoint,
     checkpointRestoreEvent,
     workerDeployment,
+    workerDeploymentMachine,
     workerDeploymentPromotion,
     taskSchedule,
     taskScheduleInstance,
+    skewProtectionThresholdChange,
     runtimeEnvironmentSession,
     projectAlertChannel,
     projectAlert,
@@ -5299,6 +5552,10 @@ export const relations = defineRelations(
       platformNotifications: r.many.platformNotification(),
       platformNotificationInteractions: r.many.platformNotificationInteraction(),
       environmentVariableIgnores: r.many.environmentVariableIgnore(),
+      mcpToolPolicies: r.many.mcpToolPolicy(),
+      mcpPoliciesUpdated: r.many.mcpOrganizationPolicy(),
+      mcpClientBlocks: r.many.mcpClientBlock({ alias: 'McpClientBlockUser' }),
+      mcpClientBlocksMade: r.many.mcpClientBlock({ alias: 'McpClientBlockBlockedBy' }),
     },
     mfaBackupCode: {
       user: r.one.user({ from: r.mfaBackupCode.userId, to: r.user.id, optional: false }),
@@ -5327,6 +5584,7 @@ export const relations = defineRelations(
       authorizationCodes: r.many.authorizationCode(),
       personalAccessTokens: r.many.personalAccessToken(),
       refreshTokens: r.many.oAuthRefreshToken(),
+      mcpClientBlocks: r.many.mcpClientBlock(),
     },
     oAuthRefreshToken: {
       personalAccessToken: r.one.personalAccessToken({
@@ -5363,6 +5621,50 @@ export const relations = defineRelations(
       platformNotifications: r.many.platformNotification(),
       errorGroupStates: r.many.errorGroupState(),
       supportAccessRequests: r.many.supportAccessRequest(),
+      mcpToolPolicies: r.many.mcpToolPolicy(),
+      mcpPolicy: r.one.mcpOrganizationPolicy({
+        from: r.organization.id,
+        to: r.mcpOrganizationPolicy.organizationId,
+      }),
+      mcpClientBlocks: r.many.mcpClientBlock(),
+    },
+    mcpToolPolicy: {
+      organization: r.one.organization({
+        from: r.mcpToolPolicy.organizationId,
+        to: r.organization.id,
+        optional: false,
+      }),
+      updatedBy: r.one.user({ from: r.mcpToolPolicy.updatedById, to: r.user.id }),
+    },
+    mcpOrganizationPolicy: {
+      organization: r.one.organization({
+        from: r.mcpOrganizationPolicy.organizationId,
+        to: r.organization.id,
+        optional: false,
+      }),
+      updatedBy: r.one.user({ from: r.mcpOrganizationPolicy.updatedById, to: r.user.id }),
+    },
+    mcpClientBlock: {
+      organization: r.one.organization({
+        from: r.mcpClientBlock.organizationId,
+        to: r.organization.id,
+        optional: false,
+      }),
+      user: r.one.user({
+        from: r.mcpClientBlock.userId,
+        to: r.user.id,
+        alias: 'McpClientBlockUser',
+      }),
+      oauthClient: r.one.oAuthClient({
+        from: r.mcpClientBlock.oauthClientId,
+        to: r.oAuthClient.id,
+        optional: false,
+      }),
+      blockedBy: r.one.user({
+        from: r.mcpClientBlock.blockedById,
+        to: r.user.id,
+        alias: 'McpClientBlockBlockedBy',
+      }),
     },
     orgMember: {
       organization: r.one.organization({
@@ -5404,6 +5706,7 @@ export const relations = defineRelations(
         optional: false,
       }),
       orgMember: r.one.orgMember({ from: r.runtimeEnvironment.orgMemberId, to: r.orgMember.id }),
+      skewProtectionThresholdChanges: r.many.skewProtectionThresholdChange(),
       backgroundWorkers: r.many.backgroundWorker(),
       backgroundWorkerTasks: r.many.backgroundWorkerTask(),
       taskRuns: r.many.taskRun(),
@@ -6060,9 +6363,17 @@ export const relations = defineRelations(
       }),
       triggeredBy: r.one.user({ from: r.workerDeployment.triggeredById, to: r.user.id }),
       promotions: r.many.workerDeploymentPromotion(),
+      machines: r.many.workerDeploymentMachine(),
       alerts: r.many.projectAlert(),
       workerInstance: r.many.workerInstance(),
       integrationDeployments: r.many.integrationDeployment(),
+    },
+    workerDeploymentMachine: {
+      deployment: r.one.workerDeployment({
+        from: r.workerDeploymentMachine.deploymentId,
+        to: r.workerDeployment.id,
+        optional: false,
+      }),
     },
     workerDeploymentPromotion: {
       deployment: r.one.workerDeployment({
@@ -6094,6 +6405,13 @@ export const relations = defineRelations(
       project: r.one.project({
         from: r.taskScheduleInstance.projectId,
         to: r.project.id,
+        optional: false,
+      }),
+    },
+    skewProtectionThresholdChange: {
+      environment: r.one.runtimeEnvironment({
+        from: r.skewProtectionThresholdChange.environmentId,
+        to: r.runtimeEnvironment.id,
         optional: false,
       }),
     },

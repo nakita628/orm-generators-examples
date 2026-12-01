@@ -60,6 +60,13 @@ Enum CreationMethod {
   CLI
 }
 
+Enum AutomationRunStatus {
+  QUEUED
+  SENT
+  SKIPPED
+  FAILED
+}
+
 Enum ShortLinkPreference {
   ASK
   YES
@@ -364,6 +371,7 @@ Table Integration {
   customerId String
   rootInternalId String
   additionalSettings String [default: '[]']
+  scopes String
 
   indexes {
     (organizationId, internalId) [unique]
@@ -412,6 +420,7 @@ Table Post {
   parentPostId String
   releaseId String
   releaseURL String
+  automationId String
   settings String
   image String
   submittedForOrderId String
@@ -500,6 +509,58 @@ Table Plugs {
 
   indexes {
     (plugFunction, integrationId) [unique]
+  }
+}
+
+Table Automation {
+  id String [pk]
+  organizationId String [not null]
+  name String [not null]
+  platform String [not null]
+  data String [not null]
+  channels String[] [not null]
+  activated Boolean [default: true, not null]
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+  deletedAt DateTime
+}
+
+Table AutomationRun {
+  id String [pk]
+  organizationId String [not null]
+  automationId String [not null]
+  integrationId String [not null]
+  platform String [not null]
+  accountId String [not null]
+  postId String
+  releaseId String [not null]
+  eventId String [not null]
+  senderId String [not null]
+  senderName String
+  text String [not null]
+  status AutomationRunStatus [default: 'QUEUED', not null]
+  reason String
+  replyId String
+  messageId String
+  recipientId String
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+
+  indexes {
+    (integrationId, eventId) [unique]
+    (automationId, releaseId, senderId) [unique]
+  }
+}
+
+Table AutomationOptOut {
+  id String [pk]
+  platform String [not null]
+  accountId String [not null]
+  senderId String [not null]
+  createdAt DateTime [default: `now()`, not null]
+
+  indexes {
+    (platform, accountId, senderId) [unique]
   }
 }
 
@@ -1540,6 +1601,12 @@ Ref Messages_groupId_fk: Messages.groupId > MessagesGroup.id
 Ref Plugs_integrationId_fk: Plugs.integrationId > Integration.id
 
 Ref Plugs_organizationId_fk: Plugs.organizationId > Organization.id
+
+Ref Automation_organizationId_fk: Automation.organizationId > Organization.id
+
+Ref AutomationRun_automationId_fk: AutomationRun.automationId > Automation.id
+
+Ref AutomationRun_organizationId_fk: AutomationRun.organizationId > Organization.id
 
 Ref ExisingPlugData_integrationId_fk: ExisingPlugData.integrationId > Integration.id
 

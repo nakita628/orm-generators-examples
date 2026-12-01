@@ -16,6 +16,7 @@ object PrismaSchema {
             "CREATE TYPE \"Role\" AS ENUM ('SUPERADMIN', 'ADMIN', 'USER')",
             "CREATE TYPE \"APPROVED_SUBMIT_FOR_ORDER\" AS ENUM ('NO', 'WAITING_CONFIRMATION', 'YES')",
             "CREATE TYPE \"CreationMethod\" AS ENUM ('UNKNOWN', 'WEB', 'MCP', 'API', 'AUTOPOST', 'CLI')",
+            "CREATE TYPE \"AutomationRunStatus\" AS ENUM ('QUEUED', 'SENT', 'SKIPPED', 'FAILED')",
             "CREATE TYPE \"ShortLinkPreference\" AS ENUM ('ASK', 'YES', 'NO')",
             "CREATE TYPE \"AnnouncementColor\" AS ENUM ('INFO', 'WARNING', 'ERROR')",
         )
@@ -51,6 +52,9 @@ object PrismaSchema {
             OrderItemsTable,
             MessagesTable,
             PlugsTable,
+            AutomationTable,
+            AutomationRunTable,
+            AutomationOptOutTable,
             ExisingPlugDataTable,
             PopularPostsTable,
             IntegrationsWebhooksTable,

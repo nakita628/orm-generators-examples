@@ -16,6 +16,9 @@ class RetentionApplyStatusEntity(
     var appliedAt by RetentionApplyStatusTable.appliedAt
     var raisedAt by RetentionApplyStatusTable.raisedAt
     var shortenedAt by RetentionApplyStatusTable.shortenedAt
+
+    /** Per category, the latest change that kept fewer days; null on rows folded before it existed. */
+    var shortenedAtByCategory by RetentionApplyStatusTable.shortenedAtByCategory
     var createdAt by RetentionApplyStatusTable.createdAt
     var updatedAt by RetentionApplyStatusTable.updatedAt
     var occurredAt by RetentionApplyStatusTable.occurredAt

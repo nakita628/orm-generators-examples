@@ -8,4 +8,6 @@ pub enum MobilePushPlatform {
     Android,
     #[sea_orm(string_value = "ios")]
     Ios,
+    #[sea_orm(string_value = "macos")]
+    Macos,
 }

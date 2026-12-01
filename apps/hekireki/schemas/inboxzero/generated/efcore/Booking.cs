@@ -40,6 +40,8 @@ public partial class Booking
 
     public string? IdempotencyToken { get; set; }
 
+    public DateTime? RescheduleClaimedAt { get; set; }
+
     public string BookingLinkId { get; set; } = null!;
 
     public virtual BookingLink BookingLink { get; set; } = null!;

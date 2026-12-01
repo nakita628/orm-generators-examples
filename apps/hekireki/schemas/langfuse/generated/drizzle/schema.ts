@@ -93,12 +93,27 @@ export const gatewaySpendLimitAlertTypeEnum = pgEnum('GatewaySpendLimitAlertType
   'EXCEEDED',
 ])
 
-export const gatewayGuardrailTypeEnum = pgEnum('GatewayGuardrailType', ['REGEX', 'BEDROCK'])
+export const gatewayGuardrailTypeEnum = pgEnum('GatewayGuardrailType', [
+  'REGEX',
+  'BEDROCK',
+  'OPENAI_MODERATION',
+  'LAKERA',
+  'DECISION_MODEL',
+])
 
 export const gatewayGuardrailActionEnum = pgEnum('GatewayGuardrailAction', [
   'BLOCK',
   'LOG',
   'REDACT',
+  'ENFORCE',
+])
+
+export const gatewayGuardrailScopeEnum = pgEnum('GatewayGuardrailScope', [
+  'LAST_TURN',
+  'ENTIRE_INPUT',
+  'OUTPUT',
+  'LAST_TURN_AND_OUTPUT',
+  'ENTIRE_INPUT_AND_OUTPUT',
 ])
 
 export const gatewayGuardrailAssignmentScopeEnum = pgEnum('GatewayGuardrailAssignmentScope', [
@@ -235,6 +250,7 @@ export const dashboardWidgetViewsEnum = pgEnum('DashboardWidgetViews', [
   'SCORES_NUMERIC',
   'SCORES_CATEGORICAL',
   'SCORES_BOOLEAN',
+  'BILLABLE_UNITS',
 ])
 
 export const dashboardWidgetChartTypeEnum = pgEnum('DashboardWidgetChartType', [
@@ -283,6 +299,7 @@ export const monitorViewEnum = pgEnum('MonitorView', [
   'SCORES_NUMERIC',
   'SCORES_CATEGORICAL',
   'SCORES_BOOLEAN',
+  'BILLABLE_UNITS',
 ])
 
 export const monitorSeverityEnum = pgEnum('MonitorSeverity', [
@@ -425,6 +442,7 @@ export const organizations = pgTable('organizations', {
   aiFeaturesEnabled: boolean('ai_features_enabled').notNull().default(false),
   aiTelemetryEnabled: boolean('ai_telemetry_enabled').notNull().default(true),
   accessAuditLogEnabled: boolean('access_audit_log_enabled').notNull().default(false),
+  publicSharingDisabled: boolean('public_sharing_disabled').notNull().default(false),
   featureFlagOrgDefaults: text('feature_flag_org_defaults').array().default([]),
   sfdcOrgId: text('sfdc_org_id'),
 })
@@ -668,6 +686,7 @@ export const gatewayAiConnections = pgTable(
     baseURL: text('base_url'),
     extraHeaders: text('extra_headers'),
     extraHeaderKeys: text('extra_header_keys').array().default([]),
+    externalId: text('external_id'),
     createdAt: timestamp('created_at', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -834,8 +853,11 @@ export const gatewayGuardrails = pgTable(
     name: text('name').notNull(),
     type: gatewayGuardrailTypeEnum('type').notNull().default('REGEX'),
     action: gatewayGuardrailActionEnum('action').notNull(),
+    scope: gatewayGuardrailScopeEnum('scope').notNull().default('LAST_TURN'),
     config: jsonb('config').notNull().default({}),
     encryptedCredential: text('encrypted_credentials'),
+    externalId: text('external_id'),
+    redactionLabel: text('redaction_label'),
     createdBy: text('created_by'),
     createdAt: timestamp('created_at', { precision: 3 })
       .notNull()

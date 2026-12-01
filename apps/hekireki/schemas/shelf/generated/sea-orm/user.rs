@@ -166,6 +166,8 @@ pub enum Relation {
     AssetImports,
     #[sea_orm(has_many = "super::audit_assignment::Entity")]
     AuditAssignments,
+    #[sea_orm(has_many = "super::problem_report::Entity")]
+    ProblemReports,
     #[sea_orm(has_many = "super::audit_asset::Entity")]
     AuditAssetsScanned,
     #[sea_orm(has_many = "super::audit_scan::Entity")]
@@ -353,6 +355,12 @@ impl Related<super::asset_import::Entity> for Entity {
 impl Related<super::audit_assignment::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::AuditAssignments.def()
+    }
+}
+
+impl Related<super::problem_report::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ProblemReports.def()
     }
 }
 

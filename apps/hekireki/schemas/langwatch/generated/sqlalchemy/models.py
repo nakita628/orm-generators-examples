@@ -1,9 +1,9 @@
-from sqlalchemy import ARRAY, BigInteger, Dialect, Enum, ForeignKey, ForeignKeyConstraint, Index, Integer, MetaData, Numeric, Sequence, String, Text, TypeDecorator, text
+from sqlalchemy import ARRAY, BigInteger, Date, Dialect, Enum, ForeignKey, ForeignKeyConstraint, Index, Integer, MetaData, Numeric, Sequence, String, Text, TypeDecorator, text
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from typing import Any, Optional
 from decimal import Decimal as DecimalType
-from datetime import datetime, timezone
+from datetime import datetime, date, timezone
 import cuid  # type: ignore[import-untyped, unused-ignore]
 import nanoid
 
@@ -162,7 +162,9 @@ class Session(Base):
     impersonation_expires_at: Mapped[Optional[datetime]] = mapped_column("impersonationExpiresAt")
     """When the borrowed access lapses. A session outlives its impersonation
     window: past this the claims are ignored and the operator is themselves
-    again, with nothing ended.
+    again, with nothing ended. The expiry sweep reads it through a partial
+    index (20261126190001_session_impersonation_expiry_index), raw SQL since
+    Prisma cannot express one.
     """
     last_seen_at: Mapped[Optional[datetime]] = mapped_column("lastSeenAt")
     """When this session was last used, for the idle timeout an organization
@@ -1102,6 +1104,16 @@ class OrganizationUser(Base):
     Seat counting excludes disabled memberships. See
     seat-reconciliation.feature.
     """
+    role_version: Mapped[int] = mapped_column("roleVersion", default=0, server_default=text("0"))
+    """Moved by one on every role write. A role change waiting on a seat payment keeps the
+    version it was asked at and applies only while it still holds, so a later role
+    write always wins. See role-change-seat.feature.
+    """
+    last_role_change_id: Mapped[Optional[str]] = mapped_column("lastRoleChangeId")
+    """The paid role change the newest role write applied, written with the version bump; null
+    after a direct role write. A retry that finds the version moved by its own change
+    settles it applied. See role-change-seat.feature.
+    """
     pending_sso_grant_id: Mapped[Optional[str]] = mapped_column("pendingSsoGrantId")
     """Stable grant intent for an unfinished automatic SSO admission.
     Cleared after the authoritative grant is observed; never inferred from missing access.
@@ -1173,7 +1185,11 @@ class SeatRequest(Base):
     status: Mapped[str]
     """OPEN | APPROVED | DECLINED"""
     source: Mapped[str]
-    """pending | lite | idp_refused: how the person was left when the request opened."""
+    """pending | lite | idp_refused | requested: how the person was left when the request opened,
+    or `requested` when a Lite Member pressed Request access.
+    """
+    reason: Mapped[Optional[str]]
+    """What a member who pressed Request access was trying to do; null for arrivals."""
     idp_refused: Mapped[bool] = mapped_column("idpRefused", default=False, server_default=text("false"))
     """The identity provider also refused this person's sign-in."""
     idp_kind: Mapped[Optional[str]] = mapped_column("idpKind")
@@ -1444,6 +1460,14 @@ class Organization(Base):
     """The member who switched them on, so the audit trail names a person and
     not just a moment.
     """
+    pii_redaction_model_accepted_at: Mapped[Optional[datetime]] = mapped_column("piiRedactionModelAcceptedAt")
+    """When an organization admin accepted the PII Redaction Model's price, the
+    organization's consent to be billed for it on LangWatch Cloud (ADR-201
+    decision 15). Null until then: Strict stays on the rule-based detector,
+    unbilled, and billing counts no PII redaction spend from before it.
+    """
+    pii_redaction_model_accepted_by_user_id: Mapped[Optional[str]] = mapped_column("piiRedactionModelAcceptedByUserId")
+    """The admin who accepted it, so the record names a person."""
     connect_last_sync_at: Mapped[Optional[datetime]] = mapped_column("connectLastSyncAt")
     """When the last license sync succeeded."""
     connect_last_sync_error: Mapped[Optional[str]] = mapped_column("connectLastSyncError")
@@ -2607,6 +2631,25 @@ class DashboardFavourite(Base):
         Index("DashboardFavourite_userId_projectId_templateId_key", "userId", "projectId", "templateId", unique=True),
     )
 
+class DashboardSidebarOrder(Base):
+    """One member's own order of a product sidebar's Dashboards section in one organization."""
+
+    __tablename__ = "DashboardSidebarOrder"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: nanoid.generate())
+    user_id: Mapped[str] = mapped_column("userId")
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    home_product: Mapped[str] = mapped_column("homeProduct")
+    """The product whose sidebar section this orders: llm-ops, me, gateway or governance."""
+    dashboard_ids: Mapped[list[str]] = mapped_column("dashboardIds", ARRAY(Text), nullable=True)
+    """Board ids in the member's order; a board not named lists after them, by name."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("DashboardSidebarOrder_userId_organizationId_homeProduct_key", "userId", "organizationId", "homeProduct", unique=True),
+    )
+
 class DashboardsV2(Base):
     """A Dashboards v2 board, apart from the Analytics Reports boards in Dashboard. Boards
     made before the split were copied here with their ids, so stars and insight
@@ -2632,6 +2675,10 @@ class DashboardsV2(Base):
     home_product: Mapped[str] = mapped_column("homeProduct", default="llm-ops", server_default=text("'llm-ops'"))
     """The product whose sidebar lists it: llm-ops, me, gateway or governance (ADR-002,
     decision 8). Every board made before homes existed is llm-ops.
+    """
+    my_dashboard_of_user_id: Mapped[Optional[str]] = mapped_column("myDashboardOfUserId")
+    """The member whose own My dashboard this is, whatever it is named; null on every other
+    board. Rows made before the column are filled by dashboard:mark-my-dashboards.
     """
     excluded_origins: Mapped[Optional[dict[str, Any]]] = mapped_column("excludedOrigins", JSONB(none_as_null=True))
     """Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
@@ -3257,6 +3304,7 @@ class ModelProvider(Base):
     extra_headers: Mapped[Optional[dict[str, Any]]] = mapped_column("extraHeaders", JSONB(none_as_null=True))
     custom_models: Mapped[Optional[dict[str, Any]]] = mapped_column("customModels", JSONB(none_as_null=True))
     custom_embeddings_models: Mapped[Optional[dict[str, Any]]] = mapped_column("customEmbeddingsModels", JSONB(none_as_null=True))
+    last_listed_model_ids: Mapped[Optional[dict[str, Any]]] = mapped_column("lastListedModelIds", JSONB(none_as_null=True))
     deployment_mapping: Mapped[Optional[dict[str, Any]]] = mapped_column("deploymentMapping", JSONB(none_as_null=True))
     rate_limit_rpm: Mapped[Optional[int]] = mapped_column("rateLimitRpm")
     rate_limit_tpm: Mapped[Optional[int]] = mapped_column("rateLimitTpm")
@@ -3935,6 +3983,16 @@ class TraceIngestSourceBilling(Base):
     recorded_at: Mapped[datetime] = mapped_column("recordedAt")
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
 
+class TracePlanLimitRefusal(Base):
+    """Ingestion batches refused for the plan limit, one row per project and UTC day, owned by trace."""
+
+    __tablename__ = "TracePlanLimitRefusal"
+
+    project_id: Mapped[str] = mapped_column("projectId", primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    refusals: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
 class RetentionPolicy(Base):
     __tablename__ = "RetentionPolicy"
 
@@ -3964,6 +4022,8 @@ class RetentionApplyStatus(Base):
     applied_at: Mapped[Optional[float]] = mapped_column("appliedAt")
     raised_at: Mapped[Optional[float]] = mapped_column("raisedAt")
     shortened_at: Mapped[Optional[float]] = mapped_column("shortenedAt")
+    shortened_at_by_category: Mapped[Optional[dict[str, Any]]] = mapped_column("shortenedAtByCategory", JSONB(none_as_null=True))
+    """Per category, the latest change that kept fewer days; null on rows folded before it existed."""
     created_at: Mapped[float] = mapped_column("createdAt")
     updated_at: Mapped[float] = mapped_column("updatedAt")
     occurred_at: Mapped[float] = mapped_column("occurredAt")
@@ -6598,6 +6658,23 @@ class StoredObject(Base):
         Index("StoredObject_tenantId_status_id_idx", "tenantId", "status", "id"),
         Index("StoredObject_ownerKind_ownerId_status_idx", "ownerKind", "ownerId", "status"),
         Index("StoredObject_status_expiresAt_idx", "status", "expiresAt"),
+        Index("StoredObject_tenantId_purpose_sha256_idx", "tenantId", "purpose", "sha256"),
+    )
+
+class StoredObjectOwner(Base):
+    __tablename__ = "StoredObjectOwner"
+
+    tenant_id: Mapped[str] = mapped_column("tenantId", primary_key=True)
+    object_id: Mapped[str] = mapped_column("objectId", primary_key=True)
+    owner_kind: Mapped[str] = mapped_column("ownerKind", primary_key=True)
+    owner_id: Mapped[str] = mapped_column("ownerId", primary_key=True)
+    retain_until: Mapped[Optional[datetime]] = mapped_column("retainUntil")
+    created_at: Mapped[datetime] = mapped_column("createdAt")
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("StoredObjectOwner_retainUntil_idx", "retainUntil"),
+        Index("StoredObjectOwner_tenantId_objectId_idx", "tenantId", "objectId"),
     )
 
 class DiscoveredPerson(Base):
@@ -7156,6 +7233,28 @@ class LicenseRenewalClaim(Base):
     license_id: Mapped[Optional[str]] = mapped_column("licenseId")
     """The `licenseId` inside the delivered licence."""
 
+class BlockedSeatChange(Base):
+    """A seat change billing refused because the organization held two live subscriptions,
+    kept until the admin who tried is told once that billing works again.
+    """
+
+    __tablename__ = "BlockedSeatChange"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: nanoid.generate())
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    user_id: Mapped[str] = mapped_column("userId")
+    attempt: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    """What was tried: { kind: "role_change", memberName, role } or { kind: "seat_purchase", seats }."""
+    seats: Mapped[int]
+    """The seats the change needs beyond the plan's current ones."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    notified_at: Mapped[Optional[datetime]] = mapped_column("notifiedAt")
+    """When the admin was emailed; null while the change still waits."""
+
+    __table_args__ = (
+        Index("BlockedSeatChange_organizationId_idx", "organizationId"),
+    )
+
 class InstanceIdentity(Base):
     """The identity this install presents to LangWatch (ADR-139, section 2).
 
@@ -7426,6 +7525,122 @@ class SignInProviderMount(Base):
     """The last sso event applied: the row's idempotency guard and its version."""
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
 
+class StaffAccessRequester(Base):
+    """An operator's enrolled coding agent (ADR-202, staff-access module). Its key `lwsr_<lookupId>_<secret>`
+    can only create, poll, redeem and end its own staff access requests; the secret is stored as its SHA-256 hash.
+    """
+
+    __tablename__ = "StaffAccessRequester"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    owner_user_id: Mapped[str] = mapped_column("ownerUserId")
+    name: Mapped[str]
+    lookup_id: Mapped[str] = mapped_column("lookupId")
+    hashed_secret: Mapped[str] = mapped_column("hashedSecret")
+    expires_at: Mapped[datetime] = mapped_column("expiresAt")
+    revoked_at: Mapped[Optional[datetime]] = mapped_column("revokedAt")
+    last_used_at: Mapped[Optional[datetime]] = mapped_column("lastUsedAt")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("StaffAccessRequester_lookupId_key", "lookupId", unique=True),
+        Index("StaffAccessRequester_ownerUserId_idx", "ownerUserId"),
+    )
+
+class StaffAccessChallenge(Base):
+    """A single-use WebAuthn challenge staff access issued to one person, for one purpose."""
+
+    __tablename__ = "StaffAccessChallenge"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column("userId")
+    purpose: Mapped[str]
+    challenge: Mapped[str]
+    expires_at: Mapped[datetime] = mapped_column("expiresAt")
+    used_at: Mapped[Optional[datetime]] = mapped_column("usedAt")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("StaffAccessChallenge_userId_purpose_idx", "userId", "purpose"),
+    )
+
+class StaffAccessRequest(Base):
+    """One staff access request and, once redeemed, the one-hour session it became."""
+
+    __tablename__ = "StaffAccessRequest"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    requester_id: Mapped[str] = mapped_column("requesterId")
+    owner_user_id: Mapped[str] = mapped_column("ownerUserId")
+    scopes: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True)
+    functions: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """The ops functions the approval named; the passkey signed this list."""
+    organization_id: Mapped[Optional[str]] = mapped_column("organizationId")
+    organization_name: Mapped[Optional[str]] = mapped_column("organizationName")
+    counterpart_organization_id: Mapped[Optional[str]] = mapped_column("counterpartOrganizationId")
+    """A copy side's other organization, signed with the approval (staff-access module ADR-002)."""
+    counterpart_organization_name: Mapped[Optional[str]] = mapped_column("counterpartOrganizationName")
+    copy_grant: Mapped[list[str]] = mapped_column("copyGrant", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """What a copy target may create, fixed when asked; shown, signed and enforced as stored."""
+    reason: Mapped[str]
+    code_challenge: Mapped[str] = mapped_column("codeChallenge")
+    machine: Mapped[str]
+    request_ip: Mapped[Optional[str]] = mapped_column("requestIp")
+    status: Mapped[str]
+    expires_at: Mapped[datetime] = mapped_column("expiresAt")
+    approved_at: Mapped[Optional[datetime]] = mapped_column("approvedAt")
+    spend_approved: Mapped[bool] = mapped_column("spendApproved", default=False, server_default=text("false"))
+    approval_credential_id: Mapped[Optional[str]] = mapped_column("approvalCredentialId")
+    approval_signature: Mapped[Optional[str]] = mapped_column("approvalSignature")
+    signed_hash: Mapped[Optional[str]] = mapped_column("signedHash")
+    redeemed_at: Mapped[Optional[datetime]] = mapped_column("redeemedAt")
+    pinned_ip: Mapped[Optional[str]] = mapped_column("pinnedIp")
+    api_key_id: Mapped[Optional[str]] = mapped_column("apiKeyId")
+    hashed_ops_token: Mapped[Optional[str]] = mapped_column("hashedOpsToken")
+    ops_token_lookup_id: Mapped[Optional[str]] = mapped_column("opsTokenLookupId")
+    access_expires_at: Mapped[Optional[datetime]] = mapped_column("accessExpiresAt")
+    revoked_at: Mapped[Optional[datetime]] = mapped_column("revokedAt")
+    revoked_by_user_id: Mapped[Optional[str]] = mapped_column("revokedByUserId")
+    revoke_cause: Mapped[Optional[str]] = mapped_column("revokeCause")
+    end_audited_at: Mapped[Optional[datetime]] = mapped_column("endAuditedAt")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("StaffAccessRequest_apiKeyId_key", "apiKeyId", unique=True),
+        Index("StaffAccessRequest_opsTokenLookupId_key", "opsTokenLookupId", unique=True),
+        Index("StaffAccessRequest_requesterId_createdAt_idx", "requesterId", "createdAt"),
+        Index("StaffAccessRequest_status_accessExpiresAt_idx", "status", "accessExpiresAt"),
+        Index("StaffAccessRequest_createdAt_idx", "createdAt"),
+    )
+
+class StaffAccessEvent(Base):
+    """The trail: one row per call a staff session made, written before its handler ran."""
+
+    __tablename__ = "StaffAccessEvent"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    request_id: Mapped[str] = mapped_column("requestId")
+    at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    method: Mapped[str]
+    path: Mapped[str]
+    operation: Mapped[str]
+    function_name: Mapped[Optional[str]] = mapped_column("functionName")
+    """The ops function called, its input as JSON, and how many rows it answered."""
+    function_input: Mapped[Optional[str]] = mapped_column("functionInput")
+    row_count: Mapped[Optional[int]] = mapped_column("rowCount")
+    permissions: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True)
+    organization_id: Mapped[Optional[str]] = mapped_column("organizationId")
+    project_id: Mapped[Optional[str]] = mapped_column("projectId")
+    status: Mapped[Optional[int]]
+    error_code: Mapped[Optional[str]] = mapped_column("errorCode")
+    duration_ms: Mapped[Optional[int]] = mapped_column("durationMs")
+    ip_address: Mapped[Optional[str]] = mapped_column("ipAddress")
+    user_agent: Mapped[Optional[str]] = mapped_column("userAgent")
+
+    __table_args__ = (
+        Index("StaffAccessEvent_requestId_at_idx", "requestId", "at"),
+    )
+
 class DigestCohortOrganization(Base):
     """An organization enrolled in the weekly digest. No row: not enrolled, so nothing sends."""
 
@@ -7443,7 +7658,9 @@ class DigestSubscription(Base):
     user_id: Mapped[str] = mapped_column("userId", primary_key=True)
     unsubscribed_at: Mapped[Optional[datetime]] = mapped_column("unsubscribedAt")
     unsubscribed_from_send_id: Mapped[Optional[str]] = mapped_column("unsubscribedFromSendId")
-    """The send whose unsubscribe link or one-click header the person used."""
+    """The send whose unsubscribe link or one-click header the person used; the Profile switch writes
+    `settings` here.
+    """
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
 
 class DigestProjectWeek(Base):
@@ -7456,7 +7673,7 @@ class DigestProjectWeek(Base):
     organization_id: Mapped[str] = mapped_column("organizationId")
     iso_week: Mapped[str] = mapped_column("isoWeek")
     state: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    """The fold state: counts, sums, a fixed-bucket latency histogram, capped model and evaluator maps."""
+    """The fold state: evaluator and scenario outcome counts only; trace numbers are read from analytics."""
     occurred_at: Mapped[datetime] = mapped_column("occurredAt")
     last_event_id: Mapped[str] = mapped_column("lastEventId")
     accepted_at: Mapped[datetime] = mapped_column("acceptedAt")
@@ -7494,7 +7711,9 @@ class DigestUserWeek(Base):
     )
 
 class DigestSend(Base):
-    """One person's digest for one ISO week, accepted by our own mailer. The id is `userId:isoWeek`."""
+    """One person's digest for one organisation for one ISO week, accepted by our own mailer. The id is
+    `{userId}:{organizationId}:{isoWeek}`.
+    """
 
     __tablename__ = "DigestSend"
 
@@ -7519,3 +7738,29 @@ class DigestSettings(Base):
     armed: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     last_planned_week: Mapped[Optional[str]] = mapped_column("lastPlannedWeek")
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+class StaffAccessCopyLedger(Base):
+    """The organization copy ledger (staff-access module ADR-002): which source object a copy made
+    which target object from, so a rerun into the same organization adds only what is new.
+    """
+
+    __tablename__ = "StaffAccessCopyLedger"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    request_id: Mapped[str] = mapped_column("requestId")
+    source_organization_id: Mapped[str] = mapped_column("sourceOrganizationId")
+    target_organization_id: Mapped[str] = mapped_column("targetOrganizationId")
+    kind: Mapped[str]
+    source_id: Mapped[str] = mapped_column("sourceId")
+    target_id: Mapped[Optional[str]] = mapped_column("targetId")
+    """Null while the source is reserved and its target is not made yet."""
+    source_project_id: Mapped[str] = mapped_column("sourceProjectId")
+    target_project_id: Mapped[Optional[str]] = mapped_column("targetProjectId")
+    incomplete: Mapped[Optional[str]]
+    """Why the made target is short of its source, e.g. a prompt missing later versions."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("StaffAccessCopyLedger_pair_idx", "sourceOrganizationId", "targetOrganizationId"),
+        Index("StaffAccessCopyLedger_targetOrganizationId_kind_sourceId_key", "targetOrganizationId", "kind", "sourceId", unique=True),
+    )

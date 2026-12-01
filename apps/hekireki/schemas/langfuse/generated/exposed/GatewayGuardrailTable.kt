@@ -23,8 +23,14 @@ object GatewayGuardrailTable : IdTable<String>("gateway_guardrails") {
             GatewayGuardrailType.REGEX,
         )
     val action = pgEnum("action", "\"GatewayGuardrailAction\"", GatewayGuardrailAction.entries, GatewayGuardrailAction::dbName)
+    val scope =
+        pgEnum("scope", "\"GatewayGuardrailScope\"", GatewayGuardrailScope.entries, GatewayGuardrailScope::dbName).default(
+            GatewayGuardrailScope.LAST_TURN,
+        )
     val config = jsonb<String>("config", { it }, { it }).default("{}")
     val encryptedCredential = text("encrypted_credentials").nullable()
+    val externalId = text("external_id").nullable()
+    val redactionLabel = text("redaction_label").nullable()
     val createdBy =
         optReference(
             "created_by",

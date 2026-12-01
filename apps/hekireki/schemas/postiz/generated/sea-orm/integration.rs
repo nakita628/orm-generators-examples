@@ -68,6 +68,8 @@ pub struct Model {
         default_value = "[]"
     )]
     pub additional_settings: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub scopes: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

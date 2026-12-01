@@ -30,6 +30,20 @@ class TeamEntity(
     val teamUsers by TeamUserEntity referrersOn TeamUserTable.teamId
     val workspaceTeams by WorkspaceTeamEntity referrersOn WorkspaceTeamTable.teamId
 
+    /**
+     * The dashboards this team's Dashboard Viewers are limited to (ENG-7469). None means every dashboard
+     * of the team's workspaces. A limit only narrows the team's own workspace grant (D5).
+     */
+    val dashboardLimits by TeamDashboardEntity referrersOn TeamDashboardTable.teamId
+
+    /**
+     * Whether the team's Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the
+     * limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and
+     * reaches no dashboard, rather than silently widening to every dashboard (fail closed).
+     */
+    var dashboardLimited by TeamTable.dashboardLimited
+    val pageLimits by DashboardPageTeamEntity referrersOn DashboardPageTeamTable.teamId
+
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {
             if (!isWritten(TeamTable.updatedAt)) {

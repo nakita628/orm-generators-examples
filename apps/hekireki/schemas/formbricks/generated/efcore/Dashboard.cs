@@ -38,4 +38,8 @@ public partial class Dashboard
     public virtual ICollection<DashboardWidget> Widgets { get; set; } = new List<DashboardWidget>();
 
     public string Filters { get; set; } = "[]";
+
+    public virtual ICollection<DashboardPage> Pages { get; set; } = new List<DashboardPage>();
+
+    public virtual ICollection<TeamDashboard> TeamLimits { get; set; } = new List<TeamDashboard>();
 }

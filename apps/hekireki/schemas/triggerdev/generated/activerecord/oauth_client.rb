@@ -17,4 +17,5 @@ class OAuthClient < ApplicationRecord
                                     dependent: :restrict_with_error
   has_many :refresh_tokens, class_name: "OAuthRefreshToken", foreign_key: "oauthClientId", inverse_of: :oauth_client,
                             dependent: :destroy
+  has_many :mcp_client_blocks, foreign_key: "oauthClientId", inverse_of: :oauth_client, dependent: :destroy
 end

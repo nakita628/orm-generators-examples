@@ -11,7 +11,8 @@ defmodule Shelf.Note do
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           user: Shelf.User.t() | nil,
-          asset: Shelf.Asset.t() | nil
+          asset: Shelf.Asset.t() | nil,
+          problem_report: Shelf.ProblemReport.t() | nil
         }
 
   schema "Note" do
@@ -22,6 +23,7 @@ defmodule Shelf.Note do
     field(:asset_id, :string, source: :assetId)
     belongs_to(:user, Shelf.User, foreign_key: :user_id, define_field: false, type: :string)
     belongs_to(:asset, Shelf.Asset, foreign_key: :asset_id, define_field: false, type: :string)
+    has_one(:problem_report, Shelf.ProblemReport, foreign_key: :note_id, references: :id)
     timestamps(inserted_at_source: :createdAt, updated_at_source: :updatedAt)
   end
 end

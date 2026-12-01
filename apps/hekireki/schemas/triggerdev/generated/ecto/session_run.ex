@@ -17,6 +17,7 @@ defmodule Trigger.SessionRun do
           run_id: String.t(),
           reason: String.t(),
           triggered_at: DateTime.t(),
+          handover: map() | list() | String.t() | number() | boolean() | nil,
           session: Trigger.Session.t() | nil
         }
 
@@ -28,6 +29,9 @@ defmodule Trigger.SessionRun do
     # Plain string for forward-compat with future trigger reasons.
     field(:reason, :string)
     field(:triggered_at, Trigger.PrismaDateTime, autogenerate: true, source: :triggeredAt)
+    # Set when this run continues a reply the previous run handed over mid-turn:
+    # `{ afterSteps, messageId?, thresholdVersion? }`.
+    field(:handover, Trigger.PrismaJson)
     field(:session_id, :string, source: :sessionId)
     belongs_to(:session, Trigger.Session, foreign_key: :session_id, define_field: false, type: :string)
   end

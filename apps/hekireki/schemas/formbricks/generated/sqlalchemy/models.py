@@ -997,6 +997,7 @@ class Organization(Base):
     retention_runs: Mapped[list["RetentionRun"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     retention_notices: Mapped[list["RetentionNotice"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     mcp_grants: Mapped[list["McpGrantOrganization"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
+    member_attribute_keys: Mapped[list["MemberAttributeKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     billing: Mapped[Optional["OrganizationBilling"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
 
 class OrganizationBilling(Base):
@@ -1052,6 +1053,85 @@ class Membership(Base):
 
     organization: Mapped["Organization"] = relationship(back_populates="memberships")
     user: Mapped["User"] = relationship(back_populates="memberships")
+    attribute_values: Mapped[list["MemberAttributeValue"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="membership")
+
+class MemberAttributeKey(Base):
+    """A Member attribute key (ENG-7468): one entry of an organization-wide list that Owners and Managers
+    define, such as Country. Dashboard Viewer access matches a Feedback Record field against a viewer's
+    values for a key. The built-in Email attribute is never stored: it is read from the login email.
+
+    @property key - The identifier used in Dashboard Viewer access and CSV columns. Never changes.
+    @property label - The name shown as a column and field label
+    """
+
+    __tablename__ = "MemberAttributeKey"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+    organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="CASCADE", onupdate="CASCADE", name="MemberAttributeKey_organizationId_fkey"))
+    key: Mapped[str]
+    label: Mapped[str]
+    description: Mapped[Optional[str]]
+
+    __table_args__ = (
+        Index("MemberAttributeKey_organizationId_created_at_idx", "organizationId", "created_at"),
+        Index("MemberAttributeKey_organizationId_key_key", "organizationId", "key", unique=True),
+    )
+
+    organization: Mapped["Organization"] = relationship(back_populates="member_attribute_keys")
+    values: Mapped[list["MemberAttributeValue"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="attribute_key")
+    invite_values: Mapped[list["InviteAttributeValue"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="attribute_key")
+    dashboard_viewer_access: Mapped[list["FeedbackDirectoryViewerCondition"]] = relationship(passive_deletes="all", back_populates="attribute_key")
+
+class MemberAttributeValue(Base):
+    """One value of one Member attribute for one membership. A member holds several values for a key as
+    several rows ("Sweden", "Norway"). Deleted with the membership or the key.
+
+    @property value - Stored as entered (trimmed). Matching ignores case and surrounding spaces.
+    @property normalizedValue - `lower(trim(value))`, unique per member and key, so "sweden" next to
+    "Sweden" is one value
+    """
+
+    __tablename__ = "MemberAttributeValue"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    attribute_key_id: Mapped[str] = mapped_column("attributeKeyId", ForeignKey("MemberAttributeKey.id", ondelete="CASCADE", onupdate="CASCADE", name="MemberAttributeValue_attributeKeyId_fkey"))
+    user_id: Mapped[str] = mapped_column("userId")
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    value: Mapped[str]
+    normalized_value: Mapped[str] = mapped_column("normalizedValue")
+
+    __table_args__ = (
+        Index("MemberAttributeValue_userId_organizationId_idx", "userId", "organizationId"),
+        Index("MemberAttributeValue_attributeKeyId_normalizedValue_idx", "attributeKeyId", "normalizedValue"),
+        Index("MemberAttributeValue_attributeKeyId_userId_normalizedValue_key", "attributeKeyId", "userId", "normalizedValue", unique=True),
+        ForeignKeyConstraint(["userId", "organizationId"], ["Membership.userId", "Membership.organizationId"], ondelete="CASCADE", onupdate="CASCADE", name="MemberAttributeValue_userId_organizationId_fkey"),
+    )
+
+    attribute_key: Mapped["MemberAttributeKey"] = relationship(back_populates="values")
+    membership: Mapped["Membership"] = relationship(back_populates="attribute_values")
+
+class InviteAttributeValue(Base):
+    """Member attribute values an invite carries. Copied onto the membership when the person accepts."""
+
+    __tablename__ = "InviteAttributeValue"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    invite_id: Mapped[str] = mapped_column("inviteId", ForeignKey("Invite.id", ondelete="CASCADE", onupdate="CASCADE", name="InviteAttributeValue_inviteId_fkey"))
+    attribute_key_id: Mapped[str] = mapped_column("attributeKeyId", ForeignKey("MemberAttributeKey.id", ondelete="CASCADE", onupdate="CASCADE", name="InviteAttributeValue_attributeKeyId_fkey"))
+    value: Mapped[str]
+    normalized_value: Mapped[str] = mapped_column("normalizedValue")
+
+    __table_args__ = (
+        Index("InviteAttributeValue_attributeKeyId_idx", "attributeKeyId"),
+        Index("InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key", "inviteId", "attributeKeyId", "normalizedValue", unique=True),
+    )
+
+    invite: Mapped["Invite"] = relationship(back_populates="attribute_values")
+    attribute_key: Mapped["MemberAttributeKey"] = relationship(back_populates="invite_values")
 
 class Invite(Base):
     """Represents pending invitations to join an organization.
@@ -1090,6 +1170,7 @@ class Invite(Base):
     organization: Mapped["Organization"] = relationship(back_populates="invites")
     creator: Mapped["User"] = relationship(foreign_keys=[creator_id], back_populates="invites_created")
     acceptor: Mapped[Optional["User"]] = relationship(foreign_keys=[acceptor_id], back_populates="invites_accepted")
+    attribute_values: Mapped[list["InviteAttributeValue"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="invite")
 
 class ApiKey(Base):
     """Represents enhanced API authentication keys with organization-level ownership.
@@ -1699,6 +1780,20 @@ class User(Base):
     two_factor: Mapped[Optional["TwoFactor"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     password_reset_token: Mapped[Optional["PasswordResetToken"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
 
+class InstanceSetup(Base):
+    """Singleton row recording that the instance's initial setup has happened (ENG-7313).
+
+    "Fresh instance" used to be derived from `user.count() === 0`, which re-arms the unauthenticated
+    administrator sign-up whenever the last user deletes their account. Once this row exists the
+    instance is never fresh again, whatever the user count. The fixed `id` is what keeps it a
+    singleton: a second insert collides on the primary key.
+    """
+
+    __tablename__ = "InstanceSetup"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default="instance", server_default=text("'instance'"))
+    completed_at: Mapped[datetime] = mapped_column("completedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
 class Segment(Base):
     """Defines a segment of contacts based on attributes.
     Used for targeting surveys to specific user groups.
@@ -1887,6 +1982,11 @@ class Team(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
     name: Mapped[str]
     organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="CASCADE", onupdate="CASCADE", name="Team_organizationId_fkey"))
+    dashboard_limited: Mapped[bool] = mapped_column("dashboardLimited", default=False, server_default=text("false"))
+    """Whether the team's Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the
+    limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and
+    reaches no dashboard, rather than silently widening to every dashboard (fail closed).
+    """
 
     __table_args__ = (
         Index("Team_organizationId_name_key", "organizationId", "name", unique=True),
@@ -1895,6 +1995,30 @@ class Team(Base):
     organization: Mapped["Organization"] = relationship(back_populates="teams")
     team_users: Mapped[list["TeamUser"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="team")
     workspace_teams: Mapped[list["WorkspaceTeam"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="team")
+    dashboard_limits: Mapped[list["TeamDashboard"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="team")
+    """The dashboards this team's Dashboard Viewers are limited to (ENG-7469). None means every dashboard
+    of the team's workspaces. A limit only narrows the team's own workspace grant (D5).
+    """
+    page_limits: Mapped[list["DashboardPageTeam"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="team")
+
+class TeamDashboard(Base):
+    """One dashboard a team's Dashboard Viewers are limited to. Only dashboards of the team's workspaces
+    count: a row whose dashboard's workspace no longer grants the team is ignored by SpiceDB (ADR-0060)
+    and removed when that grant is removed.
+    """
+
+    __tablename__ = "TeamDashboard"
+
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    team_id: Mapped[str] = mapped_column("teamId", ForeignKey("Team.id", ondelete="CASCADE", onupdate="CASCADE", name="TeamDashboard_teamId_fkey"), primary_key=True)
+    dashboard_id: Mapped[str] = mapped_column("dashboardId", ForeignKey("Dashboard.id", ondelete="CASCADE", onupdate="CASCADE", name="TeamDashboard_dashboardId_fkey"), primary_key=True)
+
+    __table_args__ = (
+        Index("TeamDashboard_dashboardId_idx", "dashboardId"),
+    )
+
+    team: Mapped["Team"] = relationship(back_populates="dashboard_limits")
+    dashboard: Mapped["Dashboard"] = relationship(back_populates="team_limits")
 
 class TeamUser(Base):
     """Links users to teams with specific roles.
@@ -2040,16 +2164,64 @@ class Dashboard(Base):
     workspace: Mapped["Workspace"] = relationship(back_populates="dashboards")
     creator: Mapped[Optional["User"]] = relationship(back_populates="dashboards")
     widgets: Mapped[list["DashboardWidget"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="dashboard")
+    pages: Mapped[list["DashboardPage"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="dashboard")
+    team_limits: Mapped[list["TeamDashboard"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="dashboard")
+
+class DashboardPage(Base):
+    """A Dashboard page (ENG-7467): a tab of a dashboard. Every dashboard has at least one. A page can be
+    limited to selected teams; with no limit it is open to everyone who can open its dashboard. Limits
+    bind Dashboard Viewers only and are enforced in SpiceDB (ADR-0060).
+
+    @property order - Sort key of the tab, ascending
+    @property teamLimited - Whether the page is limited to its `teamLimits` teams. Stays true when the
+    page is limited to no team, as when its last limited team is deleted: such a
+    page is open to no Dashboard Viewer, never reopened to all of them.
+    """
+
+    __tablename__ = "DashboardPage"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+    dashboard_id: Mapped[str] = mapped_column("dashboardId", ForeignKey("Dashboard.id", ondelete="CASCADE", onupdate="CASCADE", name="DashboardPage_dashboardId_fkey"))
+    name: Mapped[str]
+    order: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    team_limited: Mapped[bool] = mapped_column("teamLimited", default=False, server_default=text("false"))
+
+    __table_args__ = (
+        Index("DashboardPage_dashboardId_order_idx", "dashboardId", "order"),
+    )
+
+    dashboard: Mapped["Dashboard"] = relationship(back_populates="pages")
+    widgets: Mapped[list["DashboardWidget"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="page")
+    team_limits: Mapped[list["DashboardPageTeam"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="page")
+
+class DashboardPageTeam(Base):
+    """One team a Dashboard page is limited to."""
+
+    __tablename__ = "DashboardPageTeam"
+
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    page_id: Mapped[str] = mapped_column("pageId", ForeignKey("DashboardPage.id", ondelete="CASCADE", onupdate="CASCADE", name="DashboardPageTeam_pageId_fkey"), primary_key=True)
+    team_id: Mapped[str] = mapped_column("teamId", ForeignKey("Team.id", ondelete="CASCADE", onupdate="CASCADE", name="DashboardPageTeam_teamId_fkey"), primary_key=True)
+
+    __table_args__ = (
+        Index("DashboardPageTeam_teamId_idx", "teamId"),
+    )
+
+    page: Mapped["DashboardPage"] = relationship(back_populates="team_limits")
+    team: Mapped["Team"] = relationship(back_populates="page_limits")
 
 class DashboardWidget(Base):
-    """Represents a chart widget on a dashboard.
-    Widgets are positioned using a grid layout system.
+    """A Widget: one block on one Dashboard page — a chart's placement, or a layout block (image, text,
+    separator). Widgets are positioned on the page's 12-column grid.
 
-    @property id - Unique identifier for the widget
-    @property dashboard - The dashboard this widget belongs to
-    @property chart - The chart displayed in this widget (chart name is used for display)
+    @property kind - What the widget shows. Only `chart` widgets reference a chart.
+    @property chart - The chart a `chart` widget shows. A chart sits on a page at most once, but can sit
+    on several pages of one dashboard.
+    @property content - [DashboardWidgetContent] An image or text widget's own content; null otherwise
     @property layout - Grid layout configuration (x, y, width, height)
-    @property order - Display order within the dashboard
+    @property order - Display order within the page
     """
 
     __tablename__ = "DashboardWidget"
@@ -2058,18 +2230,24 @@ class DashboardWidget(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
     dashboard_id: Mapped[str] = mapped_column("dashboardId", ForeignKey("Dashboard.id", ondelete="CASCADE", onupdate="CASCADE", name="DashboardWidget_dashboardId_fkey"))
-    chart_id: Mapped[str] = mapped_column("chartId", ForeignKey("Chart.id", ondelete="CASCADE", onupdate="CASCADE", name="DashboardWidget_chartId_fkey"))
-    layout: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: {"x": 0, "y": 0, "w": 4, "h": 3}, server_default=text("'{\"x\":0,\"y\":0,\"w\":4,\"h\":3}'"))
+    page_id: Mapped[str] = mapped_column("pageId", ForeignKey("DashboardPage.id", ondelete="CASCADE", onupdate="CASCADE", name="DashboardWidget_pageId_fkey"))
+    kind: Mapped[str] = mapped_column(Enum("chart", "image", "text", "separator", name="DashboardWidgetKind"), default="chart", server_default=text("'chart'"))
+    chart_id: Mapped[Optional[str]] = mapped_column("chartId", ForeignKey("Chart.id", ondelete="CASCADE", onupdate="CASCADE", name="DashboardWidget_chartId_fkey"))
+    content: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    """[DashboardWidgetContent]"""
+    layout: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: {"x": 0, "y": 0, "w": 4, "h": 12}, server_default=text("'{\"x\":0,\"y\":0,\"w\":4,\"h\":12}'"))
     """[WidgetLayout] - Grid layout: { x, y, w, h }"""
     order: Mapped[int] = mapped_column(default=0, server_default=text("0"))
 
     __table_args__ = (
         Index("DashboardWidget_dashboardId_order_idx", "dashboardId", "order"),
-        Index("DashboardWidget_dashboardId_chartId_key", "dashboardId", "chartId", unique=True),
+        Index("DashboardWidget_chartId_idx", "chartId"),
+        Index("DashboardWidget_pageId_chartId_key", "pageId", "chartId", unique=True),
     )
 
     dashboard: Mapped["Dashboard"] = relationship(back_populates="widgets")
-    chart: Mapped["Chart"] = relationship(back_populates="widgets")
+    page: Mapped["DashboardPage"] = relationship(back_populates="widgets")
+    chart: Mapped[Optional["Chart"]] = relationship(back_populates="widgets")
 
 class DeletionCleanup(Base):
     """Work left over after a delete commits (ENG-3612, ENG-3614: deleted means deleted): Hub records and
@@ -2287,6 +2465,8 @@ class FeedbackDirectory(Base):
     name: Mapped[str]
     is_archived: Mapped[bool] = mapped_column("isArchived", default=False, server_default=text("false"))
     organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="CASCADE", onupdate="CASCADE", name="FeedbackDirectory_organizationId_fkey"))
+    viewer_access_join: Mapped[str] = mapped_column("viewerAccessJoin", Enum("all", "any", name="DashboardViewerAccessJoin"), default="all", server_default=text("'all'"))
+    """How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any")."""
 
     __table_args__ = (
         Index("FeedbackDirectory_organizationId_name_key", "organizationId", "name", unique=True),
@@ -2296,6 +2476,34 @@ class FeedbackDirectory(Base):
     workspaces: Mapped[list["FeedbackDirectoryWorkspace"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="feedback_directory")
     feedback_sources: Mapped[list["FeedbackSource"]] = relationship(cascade="all, delete", passive_deletes=True, overlaps="feedback_directory_workspace,feedback_sources", back_populates="feedback_directory")
     charts: Mapped[list["Chart"]] = relationship(passive_deletes="all", back_populates="feedback_directory")
+    viewer_access_conditions: Mapped[list["FeedbackDirectoryViewerCondition"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="feedback_directory")
+    """Dashboard Viewer access (ENG-7476, ADR-0061): with no conditions, Dashboard Viewers see every record."""
+
+class FeedbackDirectoryViewerCondition(Base):
+    """One condition of a Feedback Dataset's Dashboard Viewer access: the record field `field` equals one of
+    the viewer's values for the Member attribute (ADR-0061). `field` names a string field of the Feedback
+    Record itself or an embedded-data key. A key in use cannot be deleted (`onDelete: Restrict`).
+
+    @property field - A Feedback Record string field id, or `ed:<key>` for an embedded-data key
+    @property attributeKey - The Member attribute matched against; null means the built-in Email
+    """
+
+    __tablename__ = "FeedbackDirectoryViewerCondition"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    feedback_directory_id: Mapped[str] = mapped_column("feedbackDirectoryId", ForeignKey("FeedbackDirectory.id", ondelete="CASCADE", onupdate="CASCADE", name="FeedbackDirectoryViewerCondition_feedbackDirectoryId_fkey"))
+    field: Mapped[str]
+    attribute_key_id: Mapped[Optional[str]] = mapped_column("attributeKeyId", ForeignKey("MemberAttributeKey.id", ondelete="RESTRICT", onupdate="CASCADE", name="FeedbackDirectoryViewerCondition_attributeKeyId_fkey"))
+    order: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+
+    __table_args__ = (
+        Index("FeedbackDirectoryViewerCondition_feedbackDirectoryId_order_idx", "feedbackDirectoryId", "order"),
+        Index("FeedbackDirectoryViewerCondition_attributeKeyId_idx", "attributeKeyId"),
+    )
+
+    feedback_directory: Mapped["FeedbackDirectory"] = relationship(back_populates="viewer_access_conditions")
+    attribute_key: Mapped[Optional["MemberAttributeKey"]] = relationship(back_populates="dashboard_viewer_access")
 
 class FeedbackDirectoryWorkspace(Base):
     """Links feedback directories to workspaces (workspaces).

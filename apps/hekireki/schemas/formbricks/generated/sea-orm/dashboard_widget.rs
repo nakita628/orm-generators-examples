@@ -1,16 +1,18 @@
+use super::dashboard_widget_kind::DashboardWidgetKind;
 use chrono::SubsecRound;
 use sea_orm::entity::prelude::*;
 use sea_orm::Set;
 use serde::{Deserialize, Serialize};
 
-/// Represents a chart widget on a dashboard.
-/// Widgets are positioned using a grid layout system.
+/// A Widget: one block on one Dashboard page — a chart's placement, or a layout block (image, text,
+/// separator). Widgets are positioned on the page's 12-column grid.
 ///
-/// @property id - Unique identifier for the widget
-/// @property dashboard - The dashboard this widget belongs to
-/// @property chart - The chart displayed in this widget (chart name is used for display)
+/// @property kind - What the widget shows. Only `chart` widgets reference a chart.
+/// @property chart - The chart a `chart` widget shows. A chart sits on a page at most once, but can sit
+/// on several pages of one dashboard.
+/// @property content - [DashboardWidgetContent] An image or text widget's own content; null otherwise
 /// @property layout - Grid layout configuration (x, y, width, height)
-/// @property order - Display order within the dashboard
+/// @property order - Display order within the page
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "DashboardWidget")]
 pub struct Model {
@@ -26,12 +28,19 @@ pub struct Model {
     pub updated_at: DateTime,
     #[sea_orm(column_name = "dashboardId", column_type = "Text")]
     pub dashboard_id: String,
+    #[sea_orm(column_name = "pageId", column_type = "Text")]
+    pub page_id: String,
+    #[sea_orm(default_value = "chart")]
+    pub kind: DashboardWidgetKind,
     #[sea_orm(column_name = "chartId", column_type = "Text")]
-    pub chart_id: String,
+    pub chart_id: Option<String>,
+    /// [DashboardWidgetContent]
+    #[sea_orm(column_type = "JsonBinary")]
+    pub content: Option<Json>,
     /// [WidgetLayout] - Grid layout: { x, y, w, h }
     #[sea_orm(
         column_type = "JsonBinary",
-        default_value = "{\"x\":0,\"y\":0,\"w\":4,\"h\":3}"
+        default_value = "{\"x\":0,\"y\":0,\"w\":4,\"h\":12}"
     )]
     pub layout: Json,
     #[sea_orm(default_value = 0)]
@@ -49,6 +58,14 @@ pub enum Relation {
     )]
     Dashboard,
     #[sea_orm(
+        belongs_to = "super::dashboard_page::Entity",
+        from = "Column::PageId",
+        to = "super::dashboard_page::Column::Id",
+        on_delete = "Cascade",
+        fk_name = "DashboardWidget_pageId_fkey"
+    )]
+    Page,
+    #[sea_orm(
         belongs_to = "super::chart::Entity",
         from = "Column::ChartId",
         to = "super::chart::Column::Id",
@@ -61,6 +78,12 @@ pub enum Relation {
 impl Related<super::dashboard::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Dashboard.def()
+    }
+}
+
+impl Related<super::dashboard_page::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Page.def()
     }
 }
 

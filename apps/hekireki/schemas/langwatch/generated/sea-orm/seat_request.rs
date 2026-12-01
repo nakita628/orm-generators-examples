@@ -24,9 +24,13 @@ pub struct Model {
     /// OPEN | APPROVED | DECLINED
     #[sea_orm(column_type = "Text")]
     pub status: String,
-    /// pending | lite | idp_refused: how the person was left when the request opened.
+    /// pending | lite | idp_refused | requested: how the person was left when the request opened,
+    /// or `requested` when a Lite Member pressed Request access.
     #[sea_orm(column_type = "Text")]
     pub source: String,
+    /// What a member who pressed Request access was trying to do; null for arrivals.
+    #[sea_orm(column_type = "Text")]
+    pub reason: Option<String>,
     /// The identity provider also refused this person's sign-in.
     #[sea_orm(column_name = "idpRefused", default_value = false)]
     pub idp_refused: bool,

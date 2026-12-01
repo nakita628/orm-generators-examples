@@ -40,6 +40,8 @@ pub enum ActivityAction {
     AssetUnarchived,
     #[sea_orm(string_value = "ASSET_DELETED")]
     AssetDeleted,
+    #[sea_orm(string_value = "ASSET_PROBLEM_REPORTED")]
+    AssetProblemReported,
     #[sea_orm(string_value = "CUSTODY_ASSIGNED")]
     CustodyAssigned,
     #[sea_orm(string_value = "CUSTODY_RELEASED")]

@@ -710,7 +710,9 @@ class Session(models.Model):
     impersonation_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="impersonationExpiresAt")
     """When the borrowed access lapses. A session outlives its impersonation
     window: past this the claims are ignored and the operator is themselves
-    again, with nothing ended.
+    again, with nothing ended. The expiry sweep reads it through a partial
+    index (20261126190001_session_impersonation_expiry_index), raw SQL since
+    Prisma cannot express one.
     """
     last_seen_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastSeenAt")
     """When this session was last used, for the idle timeout an organization
@@ -1626,6 +1628,16 @@ class OrganizationUser(models.Model):
     Seat counting excludes disabled memberships. See
     seat-reconciliation.feature.
     """
+    role_version = models.IntegerField(db_column="roleVersion", default=0)
+    """Moved by one on every role write. A role change waiting on a seat payment keeps the
+    version it was asked at and applies only while it still holds, so a later role
+    write always wins. See role-change-seat.feature.
+    """
+    last_role_change_id = models.TextField(null=True, db_column="lastRoleChangeId")
+    """The paid role change the newest role write applied, written with the version bump; null
+    after a direct role write. A retry that finds the version moved by its own change
+    settles it applied. See role-change-seat.feature.
+    """
     pending_sso_grant_id = models.TextField(null=True, db_column="pendingSsoGrantId")
     """Stable grant intent for an unfinished automatic SSO admission.
     Cleared after the authoritative grant is observed; never inferred from missing access.
@@ -1699,7 +1711,11 @@ class SeatRequest(models.Model):
     status = models.TextField()
     """OPEN | APPROVED | DECLINED"""
     source = models.TextField()
-    """pending | lite | idp_refused: how the person was left when the request opened."""
+    """pending | lite | idp_refused | requested: how the person was left when the request opened,
+    or `requested` when a Lite Member pressed Request access.
+    """
+    reason = models.TextField(null=True)
+    """What a member who pressed Request access was trying to do; null for arrivals."""
     idp_refused = models.BooleanField(db_column="idpRefused", default=False)
     """The identity provider also refused this person's sign-in."""
     idp_kind = models.TextField(null=True, db_column="idpKind")
@@ -1971,6 +1987,14 @@ class Organization(models.Model):
     """The member who switched them on, so the audit trail names a person and
     not just a moment.
     """
+    pii_redaction_model_accepted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="piiRedactionModelAcceptedAt")
+    """When an organization admin accepted the PII Redaction Model's price, the
+    organization's consent to be billed for it on LangWatch Cloud (ADR-201
+    decision 15). Null until then: Strict stays on the rule-based detector,
+    unbilled, and billing counts no PII redaction spend from before it.
+    """
+    pii_redaction_model_accepted_by_user_id = models.TextField(null=True, db_column="piiRedactionModelAcceptedByUserId")
+    """The admin who accepted it, so the record names a person."""
     connect_last_sync_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="connectLastSyncAt")
     """When the last license sync succeeded."""
     connect_last_sync_error = models.TextField(null=True, db_column="connectLastSyncError")
@@ -3087,6 +3111,27 @@ class DashboardFavourite(models.Model):
         ]
 
 
+class DashboardSidebarOrder(models.Model):
+    """One member's own order of a product sidebar's Dashboards section in one organization."""
+
+    id = models.TextField(primary_key=True, default=nanoid_str)
+    user_id = models.TextField(db_column="userId")
+    organization_id = models.TextField(db_column="organizationId")
+    home_product = models.TextField(db_column="homeProduct")
+    """The product whose sidebar section this orders: llm-ops, me, gateway or governance."""
+    dashboard_ids = ArrayField(models.TextField(), db_column="dashboardIds")
+    """Board ids in the member's order; a board not named lists after them, by name."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "DashboardSidebarOrder"
+        constraints = [
+            models.UniqueConstraint(fields=["user_id", "organization_id", "home_product"], name="DashboardSidebarOrder_userId_organizationId_homeProduct_key"),
+        ]
+
+
 class DashboardsV2(models.Model):
     """A Dashboards v2 board, apart from the Analytics Reports boards in Dashboard. Boards
     made before the split were copied here with their ids, so stars and insight
@@ -3110,6 +3155,10 @@ class DashboardsV2(models.Model):
     home_product = models.TextField(db_column="homeProduct", default="llm-ops")
     """The product whose sidebar lists it: llm-ops, me, gateway or governance (ADR-002,
     decision 8). Every board made before homes existed is llm-ops.
+    """
+    my_dashboard_of_user_id = models.TextField(null=True, db_column="myDashboardOfUserId")
+    """The member whose own My dashboard this is, whatever it is named; null on every other
+    board. Rows made before the column are filled by dashboard:mark-my-dashboards.
     """
     excluded_origins = models.JSONField(null=True, db_column="excludedOrigins")
     """Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
@@ -3742,6 +3791,7 @@ class ModelProvider(models.Model):
     extra_headers = models.JSONField(null=True, db_column="extraHeaders")
     custom_models = models.JSONField(null=True, db_column="customModels")
     custom_embeddings_models = models.JSONField(null=True, db_column="customEmbeddingsModels")
+    last_listed_model_ids = models.JSONField(null=True, db_column="lastListedModelIds")
     deployment_mapping = models.JSONField(null=True, db_column="deploymentMapping")
     rate_limit_rpm = models.IntegerField(null=True, db_column="rateLimitRpm")
     rate_limit_tpm = models.IntegerField(null=True, db_column="rateLimitTpm")
@@ -4446,6 +4496,20 @@ class TraceIngestSourceBilling(models.Model):
         db_table = "TraceIngestSourceBilling"
 
 
+class TracePlanLimitRefusal(models.Model):
+    """Ingestion batches refused for the plan limit, one row per project and UTC day, owned by trace."""
+
+    pk = models.CompositePrimaryKey("project_id", "day")
+    project_id = models.TextField(db_column="projectId")
+    day = models.DateField()
+    refusals = models.IntegerField(default=0)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "TracePlanLimitRefusal"
+
+
 class RetentionPolicy(models.Model):
     id = models.TextField(primary_key=True, default=nanoid_str)
     organization_id = models.TextField(db_column="organizationId")
@@ -4477,6 +4541,8 @@ class RetentionApplyStatus(models.Model):
     applied_at = models.FloatField(null=True, db_column="appliedAt")
     raised_at = models.FloatField(null=True, db_column="raisedAt")
     shortened_at = models.FloatField(null=True, db_column="shortenedAt")
+    shortened_at_by_category = models.JSONField(null=True, db_column="shortenedAtByCategory")
+    """Per category, the latest change that kept fewer days; null on rows folded before it existed."""
     created_at = models.FloatField(db_column="createdAt")
     updated_at = models.FloatField(db_column="updatedAt")
     occurred_at = models.FloatField(db_column="occurredAt")
@@ -7178,6 +7244,26 @@ class StoredObject(models.Model):
             models.Index(fields=["tenant_id", "status", "id"]),
             models.Index(fields=["owner_kind", "owner_id", "status"]),
             models.Index(fields=["status", "expires_at"]),
+            models.Index(fields=["tenant_id", "purpose", "sha256"]),
+        ]
+
+
+class StoredObjectOwner(models.Model):
+    pk = models.CompositePrimaryKey("tenant_id", "object_id", "owner_kind", "owner_id")
+    tenant_id = models.TextField(db_column="tenantId")
+    object_id = models.TextField(db_column="objectId")
+    owner_kind = models.TextField(db_column="ownerKind")
+    owner_id = models.TextField(db_column="ownerId")
+    retain_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="retainUntil")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "StoredObjectOwner"
+        indexes = [
+            models.Index(fields=["retain_until"]),
+            models.Index(fields=["tenant_id", "object_id"]),
         ]
 
 
@@ -7793,6 +7879,29 @@ class LicenseRenewalClaim(models.Model):
         db_table = "LicenseRenewalClaim"
 
 
+class BlockedSeatChange(models.Model):
+    """A seat change billing refused because the organization held two live subscriptions,
+    kept until the admin who tried is told once that billing works again.
+    """
+
+    id = models.TextField(primary_key=True, default=nanoid_str)
+    organization_id = models.TextField(db_column="organizationId")
+    user_id = models.TextField(db_column="userId")
+    attempt = models.JSONField()
+    """What was tried: { kind: "role_change", memberName, role } or { kind: "seat_purchase", seats }."""
+    seats = models.IntegerField()
+    """The seats the change needs beyond the plan's current ones."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    notified_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="notifiedAt")
+    """When the admin was emailed; null while the change still waits."""
+
+    class Meta:
+        db_table = "BlockedSeatChange"
+        indexes = [
+            models.Index(fields=["organization_id"]),
+        ]
+
+
 class InstanceIdentity(models.Model):
     """The identity this install presents to LangWatch (ADR-139, section 2).
 
@@ -8072,6 +8181,123 @@ class SignInProviderMount(models.Model):
         db_table = "SignInProviderMount"
 
 
+class StaffAccessRequester(models.Model):
+    """An operator's enrolled coding agent (ADR-202, staff-access module). Its key `lwsr_<lookupId>_<secret>`
+    can only create, poll, redeem and end its own staff access requests; the secret is stored as its SHA-256 hash.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    owner_user_id = models.TextField(db_column="ownerUserId")
+    name = models.TextField()
+    lookup_id = models.TextField(unique=True, db_column="lookupId")
+    hashed_secret = models.TextField(db_column="hashedSecret")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    revoked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="revokedAt")
+    last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "StaffAccessRequester"
+        indexes = [
+            models.Index(fields=["owner_user_id"]),
+        ]
+
+
+class StaffAccessChallenge(models.Model):
+    """A single-use WebAuthn challenge staff access issued to one person, for one purpose."""
+
+    id = models.TextField(primary_key=True, default=None)
+    user_id = models.TextField(db_column="userId")
+    purpose = models.TextField()
+    challenge = models.TextField()
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="usedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "StaffAccessChallenge"
+        indexes = [
+            models.Index(fields=["user_id", "purpose"]),
+        ]
+
+
+class StaffAccessRequest(models.Model):
+    """One staff access request and, once redeemed, the one-hour session it became."""
+
+    id = models.TextField(primary_key=True, default=None)
+    requester_id = models.TextField(db_column="requesterId")
+    owner_user_id = models.TextField(db_column="ownerUserId")
+    scopes = ArrayField(models.TextField())
+    functions = ArrayField(models.TextField(), default=list)
+    """The ops functions the approval named; the passkey signed this list."""
+    organization_id = models.TextField(null=True, db_column="organizationId")
+    organization_name = models.TextField(null=True, db_column="organizationName")
+    counterpart_organization_id = models.TextField(null=True, db_column="counterpartOrganizationId")
+    """A copy side's other organization, signed with the approval (staff-access module ADR-002)."""
+    counterpart_organization_name = models.TextField(null=True, db_column="counterpartOrganizationName")
+    copy_grant = ArrayField(models.TextField(), db_column="copyGrant", default=list)
+    """What a copy target may create, fixed when asked; shown, signed and enforced as stored."""
+    reason = models.TextField()
+    code_challenge = models.TextField(db_column="codeChallenge")
+    machine = models.TextField()
+    request_ip = models.TextField(null=True, db_column="requestIp")
+    status = models.TextField()
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    approved_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="approvedAt")
+    spend_approved = models.BooleanField(db_column="spendApproved", default=False)
+    approval_credential_id = models.TextField(null=True, db_column="approvalCredentialId")
+    approval_signature = models.TextField(null=True, db_column="approvalSignature")
+    signed_hash = models.TextField(null=True, db_column="signedHash")
+    redeemed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="redeemedAt")
+    pinned_ip = models.TextField(null=True, db_column="pinnedIp")
+    api_key_id = models.TextField(null=True, unique=True, db_column="apiKeyId")
+    hashed_ops_token = models.TextField(null=True, db_column="hashedOpsToken")
+    ops_token_lookup_id = models.TextField(null=True, unique=True, db_column="opsTokenLookupId")
+    access_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="accessExpiresAt")
+    revoked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="revokedAt")
+    revoked_by_user_id = models.TextField(null=True, db_column="revokedByUserId")
+    revoke_cause = models.TextField(null=True, db_column="revokeCause")
+    end_audited_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="endAuditedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "StaffAccessRequest"
+        indexes = [
+            models.Index(fields=["requester_id", "created_at"]),
+            models.Index(fields=["status", "access_expires_at"]),
+            models.Index(fields=["created_at"]),
+        ]
+
+
+class StaffAccessEvent(models.Model):
+    """The trail: one row per call a staff session made, written before its handler ran."""
+
+    id = models.TextField(primary_key=True, default=None)
+    request_id = models.TextField(db_column="requestId")
+    at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    method = models.TextField()
+    path = models.TextField()
+    operation = models.TextField()
+    function_name = models.TextField(null=True, db_column="functionName")
+    """The ops function called, its input as JSON, and how many rows it answered."""
+    function_input = models.TextField(null=True, db_column="functionInput")
+    row_count = models.IntegerField(null=True, db_column="rowCount")
+    permissions = ArrayField(models.TextField())
+    organization_id = models.TextField(null=True, db_column="organizationId")
+    project_id = models.TextField(null=True, db_column="projectId")
+    status = models.IntegerField(null=True)
+    error_code = models.TextField(null=True, db_column="errorCode")
+    duration_ms = models.IntegerField(null=True, db_column="durationMs")
+    ip_address = models.TextField(null=True, db_column="ipAddress")
+    user_agent = models.TextField(null=True, db_column="userAgent")
+
+    class Meta:
+        db_table = "StaffAccessEvent"
+        indexes = [
+            models.Index(fields=["request_id", "at"]),
+        ]
+
+
 class DigestCohortOrganization(models.Model):
     """An organization enrolled in the weekly digest. No row: not enrolled, so nothing sends."""
 
@@ -8089,7 +8315,9 @@ class DigestSubscription(models.Model):
     user_id = models.TextField(primary_key=True, db_column="userId", default=None)
     unsubscribed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="unsubscribedAt")
     unsubscribed_from_send_id = models.TextField(null=True, db_column="unsubscribedFromSendId")
-    """The send whose unsubscribe link or one-click header the person used."""
+    """The send whose unsubscribe link or one-click header the person used; the Profile switch writes
+    `settings` here.
+    """
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -8105,7 +8333,7 @@ class DigestProjectWeek(models.Model):
     organization_id = models.TextField(db_column="organizationId")
     iso_week = models.TextField(db_column="isoWeek")
     state = models.JSONField()
-    """The fold state: counts, sums, a fixed-bucket latency histogram, capped model and evaluator maps."""
+    """The fold state: evaluator and scenario outcome counts only; trace numbers are read from analytics."""
     occurred_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="occurredAt")
     last_event_id = models.TextField(db_column="lastEventId")
     accepted_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="acceptedAt")
@@ -8147,7 +8375,9 @@ class DigestUserWeek(models.Model):
 
 
 class DigestSend(models.Model):
-    """One person's digest for one ISO week, accepted by our own mailer. The id is `userId:isoWeek`."""
+    """One person's digest for one organisation for one ISO week, accepted by our own mailer. The id is
+    `{userId}:{organizationId}:{isoWeek}`.
+    """
 
     id = models.TextField(primary_key=True, default=None)
     user_id = models.TextField(db_column="userId")
@@ -8175,3 +8405,32 @@ class DigestSettings(models.Model):
 
     class Meta:
         db_table = "DigestSettings"
+
+
+class StaffAccessCopyLedger(models.Model):
+    """The organization copy ledger (staff-access module ADR-002): which source object a copy made
+    which target object from, so a rerun into the same organization adds only what is new.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    request_id = models.TextField(db_column="requestId")
+    source_organization_id = models.TextField(db_column="sourceOrganizationId")
+    target_organization_id = models.TextField(db_column="targetOrganizationId")
+    kind = models.TextField()
+    source_id = models.TextField(db_column="sourceId")
+    target_id = models.TextField(null=True, db_column="targetId")
+    """Null while the source is reserved and its target is not made yet."""
+    source_project_id = models.TextField(db_column="sourceProjectId")
+    target_project_id = models.TextField(null=True, db_column="targetProjectId")
+    incomplete = models.TextField(null=True)
+    """Why the made target is short of its source, e.g. a prompt missing later versions."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "StaffAccessCopyLedger"
+        constraints = [
+            models.UniqueConstraint(fields=["target_organization_id", "kind", "source_id"], name="StaffAccessCopyLedger_targetOrganizationId_kind_sourceId_key"),
+        ]
+        indexes = [
+            models.Index(fields=["source_organization_id", "target_organization_id"], name="StaffAccessCopyLedger_pair_idx"),
+        ]

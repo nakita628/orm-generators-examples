@@ -12,14 +12,16 @@ import (
 )
 
 type User struct {
-	ID            string       `gorm:"column:id;primaryKey" json:"id"`
-	Email         string       `gorm:"column:email;uniqueIndex:users_email_key;not null" json:"email"`
-	Password      *string      `gorm:"column:password" json:"password"`
-	Type          string       `gorm:"column:type;not null" json:"type"`
-	EmailVerified bool         `gorm:"column:emailVerified;default:false;not null" json:"emailVerified"`
-	CreatedAt     DateTime     `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt     DateTime     `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
-	Memberships   []Membership `gorm:"foreignKey:UserID;constraint:memberships_userId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	ID              string       `gorm:"column:id;primaryKey" json:"id"`
+	Email           string       `gorm:"column:email;uniqueIndex:users_email_key;not null" json:"email"`
+	Password        *string      `gorm:"column:password" json:"password"`
+	Type            string       `gorm:"column:type;not null" json:"type"`
+	EmailVerified   bool         `gorm:"column:emailVerified;default:false;not null" json:"emailVerified"`
+	TermsAcceptedAt *DateTime    `gorm:"column:termsAcceptedAt;type:timestamp(3)" json:"termsAcceptedAt"`
+	TermsVersion    *string      `gorm:"column:termsVersion" json:"termsVersion"`
+	CreatedAt       DateTime     `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt       DateTime     `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	Memberships     []Membership `gorm:"foreignKey:UserID;constraint:memberships_userId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 }
 
 func (User) TableName() string {

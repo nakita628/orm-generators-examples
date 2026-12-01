@@ -102,6 +102,11 @@
 #   operator through the release flag after asking, never here.
 # instantEvalsEnabledByUserId:: The member who switched them on, so the audit trail names a person and
 #   not just a moment.
+# piiRedactionModelAcceptedAt:: When an organization admin accepted the PII Redaction Model's price, the
+#   organization's consent to be billed for it on LangWatch Cloud (ADR-201
+#   decision 15). Null until then: Strict stays on the rule-based detector,
+#   unbilled, and billing counts no PII redaction spend from before it.
+# piiRedactionModelAcceptedByUserId:: The admin who accepted it, so the record names a person.
 # connectLastSyncAt:: When the last license sync succeeded.
 # connectLastSyncError:: The code of the failure the last sync ended on, cleared on the next
 #   success. Settings, Connect renders the copy for it.

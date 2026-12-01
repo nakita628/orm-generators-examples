@@ -22,6 +22,9 @@ pub struct Model {
     pub raised_at: Option<f64>,
     #[sea_orm(column_name = "shortenedAt")]
     pub shortened_at: Option<f64>,
+    /// Per category, the latest change that kept fewer days; null on rows folded before it existed.
+    #[sea_orm(column_name = "shortenedAtByCategory", column_type = "JsonBinary")]
+    pub shortened_at_by_category: Option<Json>,
     #[sea_orm(column_name = "createdAt")]
     pub created_at: f64,
     #[sea_orm(column_name = "updatedAt")]

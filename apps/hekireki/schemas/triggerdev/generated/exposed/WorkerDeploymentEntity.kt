@@ -72,6 +72,7 @@ class WorkerDeploymentEntity(
     var createdAt by WorkerDeploymentTable.createdAt
     var updatedAt by WorkerDeploymentTable.updatedAt
     val promotions by WorkerDeploymentPromotionEntity referrersOn WorkerDeploymentPromotionTable.deploymentId
+    val machines by WorkerDeploymentMachineEntity referrersOn WorkerDeploymentMachineTable.deploymentId
     val alerts by ProjectAlertEntity optionalReferrersOn ProjectAlertTable.workerDeploymentId
     val workerInstance by WorkerInstanceEntity optionalReferrersOn WorkerInstanceTable.deploymentId
     val integrationDeployments by IntegrationDeploymentEntity optionalReferrersOn IntegrationDeploymentTable.deploymentId

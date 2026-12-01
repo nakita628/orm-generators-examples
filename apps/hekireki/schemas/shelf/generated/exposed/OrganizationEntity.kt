@@ -69,6 +69,7 @@ class OrganizationEntity(
     val roleChangeLogs by RoleChangeLogEntity referrersOn RoleChangeLogTable.organizationId
     val teamMemberNotes by TeamMemberNoteEntity referrersOn TeamMemberNoteTable.organizationId
     val activityEvents by ActivityEventEntity referrersOn ActivityEventTable.organizationId
+    val problemReports by ProblemReportEntity referrersOn ProblemReportTable.organizationId
     var hasSequentialIdsMigrated by OrganizationTable.hasSequentialIdsMigrated
     var qrIdDisplayPreference by OrganizationTable.qrIdDisplayPreference
     var showShelfBranding by OrganizationTable.showShelfBranding

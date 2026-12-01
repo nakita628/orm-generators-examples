@@ -26,6 +26,8 @@ CREATE TYPE "APPROVED_SUBMIT_FOR_ORDER" AS ENUM ('NO', 'WAITING_CONFIRMATION', '
 
 CREATE TYPE "CreationMethod" AS ENUM ('UNKNOWN', 'WEB', 'MCP', 'API', 'AUTOPOST', 'CLI');
 
+CREATE TYPE "AutomationRunStatus" AS ENUM ('QUEUED', 'SENT', 'SKIPPED', 'FAILED');
+
 CREATE TYPE "ShortLinkPreference" AS ENUM ('ASK', 'YES', 'NO');
 
 CREATE TYPE "AnnouncementColor" AS ENUM ('INFO', 'WARNING', 'ERROR');
@@ -331,6 +333,7 @@ CREATE TABLE "Integration" (
     "customerId" TEXT,
     "rootInternalId" TEXT,
     "additionalSettings" TEXT DEFAULT '[]',
+    "scopes" TEXT,
 
     CONSTRAINT "Integration_pkey" PRIMARY KEY ("id")
 );
@@ -381,6 +384,7 @@ CREATE TABLE "Post" (
     "parentPostId" TEXT,
     "releaseId" TEXT,
     "releaseURL" TEXT,
+    "automationId" TEXT,
     "settings" TEXT,
     "image" TEXT,
     "submittedForOrderId" TEXT,
@@ -478,6 +482,55 @@ CREATE TABLE "Plugs" (
     "activated" BOOLEAN NOT NULL DEFAULT true,
 
     CONSTRAINT "Plugs_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "Automation" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "platform" TEXT NOT NULL,
+    "data" TEXT NOT NULL,
+    "channels" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "activated" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "Automation_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "AutomationRun" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "automationId" TEXT NOT NULL,
+    "integrationId" TEXT NOT NULL,
+    "platform" TEXT NOT NULL,
+    "accountId" TEXT NOT NULL,
+    "postId" TEXT,
+    "releaseId" TEXT NOT NULL,
+    "eventId" TEXT NOT NULL,
+    "senderId" TEXT NOT NULL,
+    "senderName" TEXT,
+    "text" TEXT NOT NULL,
+    "status" "AutomationRunStatus" NOT NULL DEFAULT 'QUEUED',
+    "reason" TEXT,
+    "replyId" TEXT,
+    "messageId" TEXT,
+    "recipientId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "AutomationRun_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "AutomationOptOut" (
+    "id" TEXT NOT NULL,
+    "platform" TEXT NOT NULL,
+    "accountId" TEXT NOT NULL,
+    "senderId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "AutomationOptOut_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "ExisingPlugData" (
@@ -1638,6 +1691,8 @@ CREATE INDEX "Subscription_deletedAt_idx" ON "Subscription"("deletedAt");
 
 CREATE UNIQUE INDEX "Customer_orgId_name_deletedAt_key" ON "Customer"("orgId", "name", "deletedAt");
 
+CREATE INDEX "Integration_internalId_idx" ON "Integration"("internalId");
+
 CREATE INDEX "Integration_rootInternalId_idx" ON "Integration"("rootInternalId");
 
 CREATE INDEX "Integration_organizationId_idx" ON "Integration"("organizationId");
@@ -1708,6 +1763,8 @@ CREATE INDEX "Post_createdAt_idx" ON "Post"("createdAt");
 
 CREATE INDEX "Post_integrationId_idx" ON "Post"("integrationId");
 
+CREATE INDEX "Post_releaseId_idx" ON "Post"("releaseId");
+
 CREATE INDEX "Notifications_createdAt_idx" ON "Notifications"("createdAt");
 
 CREATE INDEX "Notifications_organizationId_idx" ON "Notifications"("organizationId");
@@ -1745,6 +1802,32 @@ CREATE INDEX "Messages_deletedAt_idx" ON "Messages"("deletedAt");
 CREATE INDEX "Plugs_organizationId_idx" ON "Plugs"("organizationId");
 
 CREATE UNIQUE INDEX "Plugs_plugFunction_integrationId_key" ON "Plugs"("plugFunction", "integrationId");
+
+CREATE INDEX "Automation_organizationId_idx" ON "Automation"("organizationId");
+
+CREATE INDEX "Automation_deletedAt_idx" ON "Automation"("deletedAt");
+
+CREATE INDEX "AutomationRun_organizationId_status_createdAt_idx" ON "AutomationRun"("organizationId", "status", "createdAt");
+
+CREATE INDEX "AutomationRun_organizationId_senderId_createdAt_idx" ON "AutomationRun"("organizationId", "senderId", "createdAt");
+
+CREATE INDEX "AutomationRun_integrationId_status_createdAt_idx" ON "AutomationRun"("integrationId", "status", "createdAt");
+
+CREATE INDEX "AutomationRun_automationId_senderId_createdAt_idx" ON "AutomationRun"("automationId", "senderId", "createdAt");
+
+CREATE INDEX "AutomationRun_platform_accountId_senderId_idx" ON "AutomationRun"("platform", "accountId", "senderId");
+
+CREATE INDEX "AutomationRun_platform_accountId_recipientId_idx" ON "AutomationRun"("platform", "accountId", "recipientId");
+
+CREATE INDEX "AutomationRun_postId_idx" ON "AutomationRun"("postId");
+
+CREATE INDEX "AutomationRun_createdAt_idx" ON "AutomationRun"("createdAt");
+
+CREATE UNIQUE INDEX "AutomationRun_integrationId_eventId_key" ON "AutomationRun"("integrationId", "eventId");
+
+CREATE UNIQUE INDEX "AutomationRun_automationId_releaseId_senderId_key" ON "AutomationRun"("automationId", "releaseId", "senderId");
+
+CREATE UNIQUE INDEX "AutomationOptOut_platform_accountId_senderId_key" ON "AutomationOptOut"("platform", "accountId", "senderId");
 
 CREATE UNIQUE INDEX "ExisingPlugData_integrationId_methodName_value_key" ON "ExisingPlugData"("integrationId", "methodName", "value");
 
@@ -2036,6 +2119,12 @@ ALTER TABLE "Plugs" ADD CONSTRAINT "Plugs_integrationId_fkey" FOREIGN KEY ("inte
 
 ALTER TABLE "Plugs" ADD CONSTRAINT "Plugs_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+ALTER TABLE "Automation" ADD CONSTRAINT "Automation_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "AutomationRun" ADD CONSTRAINT "AutomationRun_automationId_fkey" FOREIGN KEY ("automationId") REFERENCES "Automation"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "AutomationRun" ADD CONSTRAINT "AutomationRun_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
 ALTER TABLE "ExisingPlugData" ADD CONSTRAINT "ExisingPlugData_integrationId_fkey" FOREIGN KEY ("integrationId") REFERENCES "Integration"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "IntegrationsWebhooks" ADD CONSTRAINT "IntegrationsWebhooks_integrationId_fkey" FOREIGN KEY ("integrationId") REFERENCES "Integration"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -2103,6 +2192,9 @@ ALTER TABLE "OAuthSelfHostedAuthorization" ADD CONSTRAINT "OAuthSelfHostedAuthor
 | [OrderItems](#model-OrderItems)                                               | `OrderItems`                        |             |
 | [Messages](#model-Messages)                                                   | `Messages`                          |             |
 | [Plugs](#model-Plugs)                                                         | `Plugs`                             |             |
+| [Automation](#model-Automation)                                               | `Automation`                        |             |
+| [AutomationRun](#model-AutomationRun)                                         | `AutomationRun`                     |             |
+| [AutomationOptOut](#model-AutomationOptOut)                                   | `AutomationOptOut`                  |             |
 | [ExisingPlugData](#model-ExisingPlugData)                                     | `ExisingPlugData`                   |             |
 | [PopularPosts](#model-PopularPosts)                                           | `PopularPosts`                      |             |
 | [IntegrationsWebhooks](#model-IntegrationsWebhooks)                           | `IntegrationsWebhooks`              |             |
@@ -2170,6 +2262,7 @@ ALTER TABLE "OAuthSelfHostedAuthorization" ADD CONSTRAINT "OAuthSelfHostedAuthor
 | [Role](#enum-Role)                                           | `Role`                      |             |
 | [APPROVED_SUBMIT_FOR_ORDER](#enum-APPROVED_SUBMIT_FOR_ORDER) | `APPROVED_SUBMIT_FOR_ORDER` |             |
 | [CreationMethod](#enum-CreationMethod)                       | `CreationMethod`            |             |
+| [AutomationRunStatus](#enum-AutomationRunStatus)             | `AutomationRunStatus`       |             |
 | [ShortLinkPreference](#enum-ShortLinkPreference)             | `ShortLinkPreference`       |             |
 | [AnnouncementColor](#enum-AnnouncementColor)                 | `AnnouncementColor`         |             |
 
@@ -2222,6 +2315,8 @@ ALTER TABLE "OAuthSelfHostedAuthorization" ADD CONSTRAINT "OAuthSelfHostedAuthor
 - `id` ← [Notifications.organizationId](#model-Notifications) (one-to-many)
 - `id` ← [MessagesGroup.buyerOrganizationId](#model-MessagesGroup) (one-to-many)
 - `id` ← [Plugs.organizationId](#model-Plugs) (one-to-many)
+- `id` ← [Automation.organizationId](#model-Automation) (one-to-many)
+- `id` ← [AutomationRun.organizationId](#model-AutomationRun) (one-to-many)
 - `id` ← [Webhooks.organizationId](#model-Webhooks) (one-to-many)
 - `id` ← [AutoPost.organizationId](#model-AutoPost) (one-to-many)
 - `id` ← [Sets.organizationId](#model-Sets) (one-to-many)
@@ -2331,6 +2426,8 @@ await prisma.organization.findMany({
     buyerOrganization: true,
     notifications: true,
     plugs: true,
+    automations: true,
+    automationRuns: true,
     post: true,
     submittedPost: true,
     sets: true,
@@ -2527,7 +2624,8 @@ SELECT
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 FROM
   "public"."Integration"
 WHERE
@@ -2607,6 +2705,53 @@ OFFSET
 -- params: ["<id of the rows above>","0"]
 
 SELECT
+  "public"."Automation"."id",
+  "public"."Automation"."organizationId",
+  "public"."Automation"."name",
+  "public"."Automation"."platform",
+  "public"."Automation"."data",
+  "public"."Automation"."channels",
+  "public"."Automation"."activated",
+  "public"."Automation"."createdAt",
+  "public"."Automation"."updatedAt",
+  "public"."Automation"."deletedAt"
+FROM
+  "public"."Automation"
+WHERE
+  "public"."Automation"."organizationId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."AutomationRun"."id",
+  "public"."AutomationRun"."organizationId",
+  "public"."AutomationRun"."automationId",
+  "public"."AutomationRun"."integrationId",
+  "public"."AutomationRun"."platform",
+  "public"."AutomationRun"."accountId",
+  "public"."AutomationRun"."postId",
+  "public"."AutomationRun"."releaseId",
+  "public"."AutomationRun"."eventId",
+  "public"."AutomationRun"."senderId",
+  "public"."AutomationRun"."senderName",
+  "public"."AutomationRun"."text",
+  "public"."AutomationRun"."status"::text,
+  "public"."AutomationRun"."reason",
+  "public"."AutomationRun"."replyId",
+  "public"."AutomationRun"."messageId",
+  "public"."AutomationRun"."recipientId",
+  "public"."AutomationRun"."createdAt",
+  "public"."AutomationRun"."updatedAt"
+FROM
+  "public"."AutomationRun"
+WHERE
+  "public"."AutomationRun"."organizationId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
   "public"."Post"."id",
   "public"."Post"."state"::text,
   "public"."Post"."publishDate",
@@ -2621,6 +2766,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -2656,6 +2802,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -3389,6 +3536,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -8216,7 +8364,8 @@ SELECT
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 FROM
   "public"."Integration"
 WHERE
@@ -8357,9 +8506,11 @@ RETURNING
 | `customerId`            | `String`   | NULL → [Customer.id](#model-Customer)             |                                                      |             |
 | `rootInternalId`        | `String`   | NULL                                              |                                                      |             |
 | `additionalSettings`    | `String`   | NULL                                              | `"[]"`                                               |             |
+| `scopes`                | `String`   | NULL                                              |                                                      |             |
 
 #### Indexes
 
+- `@@index([internalId])`
 - `@@index([rootInternalId])`
 - `@@index([organizationId])`
 - `@@index([providerIdentifier])`
@@ -8412,9 +8563,12 @@ CREATE TABLE "Integration" (
     "customerId" TEXT,
     "rootInternalId" TEXT,
     "additionalSettings" TEXT DEFAULT '[]',
+    "scopes" TEXT,
 
     CONSTRAINT "Integration_pkey" PRIMARY KEY ("id")
 );
+
+CREATE INDEX "Integration_internalId_idx" ON "Integration"("internalId");
 
 CREATE INDEX "Integration_rootInternalId_idx" ON "Integration"("rootInternalId");
 
@@ -8476,7 +8630,8 @@ SELECT
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 FROM
   "public"."Integration"
 WHERE
@@ -8549,7 +8704,8 @@ SELECT
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 FROM
   "public"."Integration"
 WHERE
@@ -8662,6 +8818,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -8713,7 +8870,8 @@ SELECT
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 FROM
   "public"."Integration"
 WHERE
@@ -8801,7 +8959,8 @@ RETURNING
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 -- params: ["<cuid(1)>","example","example","example","example","example","example",false,"<now()>","<now()>",false,false,"[{\"time\":120}, {\"time\":400}, {\"time\":700}]","[]"]
 ```
 
@@ -8844,7 +9003,8 @@ RETURNING
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -8884,7 +9044,8 @@ RETURNING
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 -- params: ["example"]
 ```
 
@@ -9362,6 +9523,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -9628,6 +9790,7 @@ RETURNING
 | `parentPostId`               | `String`                                                       | NULL → [Post.id](#model-Post)                     |              |             |
 | `releaseId`                  | `String`                                                       | NULL                                              |              |             |
 | `releaseURL`                 | `String`                                                       | NULL                                              |              |             |
+| `automationId`               | `String`                                                       | NULL                                              |              |             |
 | `settings`                   | `String`                                                       | NULL                                              |              |             |
 | `image`                      | `String`                                                       | NULL                                              |              |             |
 | `submittedForOrderId`        | `String`                                                       | NULL → [Orders.id](#model-Orders)                 |              |             |
@@ -9657,6 +9820,7 @@ RETURNING
 - `@@index([lastMessageId])`
 - `@@index([createdAt])`
 - `@@index([integrationId])`
+- `@@index([releaseId])`
 
 #### References
 
@@ -9693,6 +9857,7 @@ CREATE TABLE "Post" (
     "parentPostId" TEXT,
     "releaseId" TEXT,
     "releaseURL" TEXT,
+    "automationId" TEXT,
     "settings" TEXT,
     "image" TEXT,
     "submittedForOrderId" TEXT,
@@ -9737,6 +9902,8 @@ CREATE INDEX "Post_createdAt_idx" ON "Post"("createdAt");
 
 CREATE INDEX "Post_integrationId_idx" ON "Post"("integrationId");
 
+CREATE INDEX "Post_releaseId_idx" ON "Post"("releaseId");
+
 ALTER TABLE "Post" ADD CONSTRAINT "Post_integrationId_fkey" FOREIGN KEY ("integrationId") REFERENCES "Integration"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "Post" ADD CONSTRAINT "Post_lastMessageId_fkey" FOREIGN KEY ("lastMessageId") REFERENCES "Messages"("id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -9775,6 +9942,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -9855,6 +10023,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -9955,7 +10124,8 @@ SELECT
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 FROM
   "public"."Integration"
 WHERE
@@ -10017,6 +10187,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -10052,6 +10223,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -10146,6 +10318,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -10232,6 +10405,7 @@ RETURNING
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -10278,6 +10452,7 @@ RETURNING
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -10321,6 +10496,7 @@ RETURNING
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -11121,6 +11297,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -11583,6 +11760,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -11868,7 +12046,8 @@ SELECT
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 FROM
   "public"."Integration"
 WHERE
@@ -12159,6 +12338,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -12430,7 +12610,8 @@ SELECT
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 FROM
   "public"."Integration"
 WHERE
@@ -12574,6 +12755,931 @@ RETURNING
 
 </details>
 
+<a id="model-Automation"></a>
+
+### Automation
+
+![Automation and the models it relates to](tables/Automation.svg)
+
+| Field            | Type       | Constraints                                       | Default      | Description |
+| ---------------- | ---------- | ------------------------------------------------- | ------------ | ----------- |
+| `id`             | `String`   | PK NOT NULL                                       | `uuid(4)`    |             |
+| `organizationId` | `String`   | NOT NULL → [Organization.id](#model-Organization) |              |             |
+| `name`           | `String`   | NOT NULL                                          |              |             |
+| `platform`       | `String`   | NOT NULL                                          |              |             |
+| `data`           | `String`   | NOT NULL                                          |              |             |
+| `channels`       | `String[]` | NOT NULL                                          | `[]`         |             |
+| `activated`      | `Boolean`  | NOT NULL                                          | `true`       |             |
+| `createdAt`      | `DateTime` | NOT NULL                                          | `now()`      |             |
+| `updatedAt`      | `DateTime` | NOT NULL                                          | `@updatedAt` |             |
+| `deletedAt`      | `DateTime` | NULL                                              |              |             |
+
+#### Indexes
+
+- `@@index([organizationId])`
+- `@@index([deletedAt])`
+
+#### References
+
+- `organizationId` → [Organization.id](#model-Organization) (many-to-one)
+
+#### Referenced by
+
+- `id` ← [AutomationRun.automationId](#model-AutomationRun) (one-to-many)
+
+#### Definition
+
+```sql
+CREATE TABLE "Automation" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "platform" TEXT NOT NULL,
+    "data" TEXT NOT NULL,
+    "channels" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "activated" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "Automation_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "Automation_organizationId_idx" ON "Automation"("organizationId");
+
+CREATE INDEX "Automation_deletedAt_idx" ON "Automation"("deletedAt");
+
+ALTER TABLE "Automation" ADD CONSTRAINT "Automation_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.automation.findMany();
+```
+
+```sql
+SELECT
+  "public"."Automation"."id",
+  "public"."Automation"."organizationId",
+  "public"."Automation"."name",
+  "public"."Automation"."platform",
+  "public"."Automation"."data",
+  "public"."Automation"."channels",
+  "public"."Automation"."activated",
+  "public"."Automation"."createdAt",
+  "public"."Automation"."updatedAt",
+  "public"."Automation"."deletedAt"
+FROM
+  "public"."Automation"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.automation.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."Automation"."id"
+    FROM
+      "public"."Automation"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.automation.findMany({ include: { organization: true, runs: true } });
+```
+
+```sql
+SELECT
+  "public"."Automation"."id",
+  "public"."Automation"."organizationId",
+  "public"."Automation"."name",
+  "public"."Automation"."platform",
+  "public"."Automation"."data",
+  "public"."Automation"."channels",
+  "public"."Automation"."activated",
+  "public"."Automation"."createdAt",
+  "public"."Automation"."updatedAt",
+  "public"."Automation"."deletedAt"
+FROM
+  "public"."Automation"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Organization"."id",
+  "public"."Organization"."name",
+  "public"."Organization"."description",
+  "public"."Organization"."apiKey",
+  "public"."Organization"."paymentId",
+  "public"."Organization"."streakSince",
+  "public"."Organization"."createdAt",
+  "public"."Organization"."updatedAt",
+  "public"."Organization"."deletedAt",
+  "public"."Organization"."allowTrial",
+  "public"."Organization"."isTrailing",
+  "public"."Organization"."shortlink"::text
+FROM
+  "public"."Organization"
+WHERE
+  "public"."Organization"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organizationId of the rows above>","0"]
+
+SELECT
+  "public"."AutomationRun"."id",
+  "public"."AutomationRun"."organizationId",
+  "public"."AutomationRun"."automationId",
+  "public"."AutomationRun"."integrationId",
+  "public"."AutomationRun"."platform",
+  "public"."AutomationRun"."accountId",
+  "public"."AutomationRun"."postId",
+  "public"."AutomationRun"."releaseId",
+  "public"."AutomationRun"."eventId",
+  "public"."AutomationRun"."senderId",
+  "public"."AutomationRun"."senderName",
+  "public"."AutomationRun"."text",
+  "public"."AutomationRun"."status"::text,
+  "public"."AutomationRun"."reason",
+  "public"."AutomationRun"."replyId",
+  "public"."AutomationRun"."messageId",
+  "public"."AutomationRun"."recipientId",
+  "public"."AutomationRun"."createdAt",
+  "public"."AutomationRun"."updatedAt"
+FROM
+  "public"."AutomationRun"
+WHERE
+  "public"."AutomationRun"."automationId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.automation.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."Automation"."id",
+  "public"."Automation"."organizationId",
+  "public"."Automation"."name",
+  "public"."Automation"."platform",
+  "public"."Automation"."data",
+  "public"."Automation"."channels",
+  "public"."Automation"."activated",
+  "public"."Automation"."createdAt",
+  "public"."Automation"."updatedAt",
+  "public"."Automation"."deletedAt"
+FROM
+  "public"."Automation"
+WHERE
+  (
+    "public"."Automation"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.automation.create({
+  data: { organizationId: "example", name: "example", platform: "example", data: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."Automation" (
+    "id",
+    "organizationId",
+    "name",
+    "platform",
+    "data",
+    "channels",
+    "activated",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING
+  "public"."Automation"."id",
+  "public"."Automation"."organizationId",
+  "public"."Automation"."name",
+  "public"."Automation"."platform",
+  "public"."Automation"."data",
+  "public"."Automation"."channels",
+  "public"."Automation"."activated",
+  "public"."Automation"."createdAt",
+  "public"."Automation"."updatedAt",
+  "public"."Automation"."deletedAt"
+-- params: ["<uuid(4)>","example","example","example","example",[],true,"<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.automation.update({ where: { id: "example" }, data: { name: "example" } });
+```
+
+```sql
+UPDATE "public"."Automation"
+SET
+  "name" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."Automation"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."Automation"."id",
+  "public"."Automation"."organizationId",
+  "public"."Automation"."name",
+  "public"."Automation"."platform",
+  "public"."Automation"."data",
+  "public"."Automation"."channels",
+  "public"."Automation"."activated",
+  "public"."Automation"."createdAt",
+  "public"."Automation"."updatedAt",
+  "public"."Automation"."deletedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.automation.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."Automation"
+WHERE
+  (
+    "public"."Automation"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."Automation"."id",
+  "public"."Automation"."organizationId",
+  "public"."Automation"."name",
+  "public"."Automation"."platform",
+  "public"."Automation"."data",
+  "public"."Automation"."channels",
+  "public"."Automation"."activated",
+  "public"."Automation"."createdAt",
+  "public"."Automation"."updatedAt",
+  "public"."Automation"."deletedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-AutomationRun"></a>
+
+### AutomationRun
+
+![AutomationRun and the models it relates to](tables/AutomationRun.svg)
+
+| Field            | Type                                               | Constraints                                       | Default      | Description |
+| ---------------- | -------------------------------------------------- | ------------------------------------------------- | ------------ | ----------- |
+| `id`             | `String`                                           | PK NOT NULL                                       | `uuid(4)`    |             |
+| `organizationId` | `String`                                           | NOT NULL → [Organization.id](#model-Organization) |              |             |
+| `automationId`   | `String`                                           | NOT NULL → [Automation.id](#model-Automation)     |              |             |
+| `integrationId`  | `String`                                           | NOT NULL                                          |              |             |
+| `platform`       | `String`                                           | NOT NULL                                          |              |             |
+| `accountId`      | `String`                                           | NOT NULL                                          |              |             |
+| `postId`         | `String`                                           | NULL                                              |              |             |
+| `releaseId`      | `String`                                           | NOT NULL                                          |              |             |
+| `eventId`        | `String`                                           | NOT NULL                                          |              |             |
+| `senderId`       | `String`                                           | NOT NULL                                          |              |             |
+| `senderName`     | `String`                                           | NULL                                              |              |             |
+| `text`           | `String`                                           | NOT NULL                                          |              |             |
+| `status`         | [`AutomationRunStatus`](#enum-AutomationRunStatus) | NOT NULL                                          | `QUEUED`     |             |
+| `reason`         | `String`                                           | NULL                                              |              |             |
+| `replyId`        | `String`                                           | NULL                                              |              |             |
+| `messageId`      | `String`                                           | NULL                                              |              |             |
+| `recipientId`    | `String`                                           | NULL                                              |              |             |
+| `createdAt`      | `DateTime`                                         | NOT NULL                                          | `now()`      |             |
+| `updatedAt`      | `DateTime`                                         | NOT NULL                                          | `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([organizationId, status, createdAt])`
+- `@@index([organizationId, senderId, createdAt])`
+- `@@index([integrationId, status, createdAt])`
+- `@@index([automationId, senderId, createdAt])`
+- `@@index([platform, accountId, senderId])`
+- `@@index([platform, accountId, recipientId])`
+- `@@index([postId])`
+- `@@index([createdAt])`
+- `@@unique([integrationId, eventId])`
+- `@@unique([automationId, releaseId, senderId])`
+
+#### References
+
+- `automationId` → [Automation.id](#model-Automation) (many-to-one)
+- `organizationId` → [Organization.id](#model-Organization) (many-to-one)
+
+#### Definition
+
+```sql
+CREATE TABLE "AutomationRun" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "automationId" TEXT NOT NULL,
+    "integrationId" TEXT NOT NULL,
+    "platform" TEXT NOT NULL,
+    "accountId" TEXT NOT NULL,
+    "postId" TEXT,
+    "releaseId" TEXT NOT NULL,
+    "eventId" TEXT NOT NULL,
+    "senderId" TEXT NOT NULL,
+    "senderName" TEXT,
+    "text" TEXT NOT NULL,
+    "status" "AutomationRunStatus" NOT NULL DEFAULT 'QUEUED',
+    "reason" TEXT,
+    "replyId" TEXT,
+    "messageId" TEXT,
+    "recipientId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "AutomationRun_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "AutomationRun_organizationId_status_createdAt_idx" ON "AutomationRun"("organizationId", "status", "createdAt");
+
+CREATE INDEX "AutomationRun_organizationId_senderId_createdAt_idx" ON "AutomationRun"("organizationId", "senderId", "createdAt");
+
+CREATE INDEX "AutomationRun_integrationId_status_createdAt_idx" ON "AutomationRun"("integrationId", "status", "createdAt");
+
+CREATE INDEX "AutomationRun_automationId_senderId_createdAt_idx" ON "AutomationRun"("automationId", "senderId", "createdAt");
+
+CREATE INDEX "AutomationRun_platform_accountId_senderId_idx" ON "AutomationRun"("platform", "accountId", "senderId");
+
+CREATE INDEX "AutomationRun_platform_accountId_recipientId_idx" ON "AutomationRun"("platform", "accountId", "recipientId");
+
+CREATE INDEX "AutomationRun_postId_idx" ON "AutomationRun"("postId");
+
+CREATE INDEX "AutomationRun_createdAt_idx" ON "AutomationRun"("createdAt");
+
+CREATE UNIQUE INDEX "AutomationRun_integrationId_eventId_key" ON "AutomationRun"("integrationId", "eventId");
+
+CREATE UNIQUE INDEX "AutomationRun_automationId_releaseId_senderId_key" ON "AutomationRun"("automationId", "releaseId", "senderId");
+
+ALTER TABLE "AutomationRun" ADD CONSTRAINT "AutomationRun_automationId_fkey" FOREIGN KEY ("automationId") REFERENCES "Automation"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "AutomationRun" ADD CONSTRAINT "AutomationRun_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.automationRun.findMany();
+```
+
+```sql
+SELECT
+  "public"."AutomationRun"."id",
+  "public"."AutomationRun"."organizationId",
+  "public"."AutomationRun"."automationId",
+  "public"."AutomationRun"."integrationId",
+  "public"."AutomationRun"."platform",
+  "public"."AutomationRun"."accountId",
+  "public"."AutomationRun"."postId",
+  "public"."AutomationRun"."releaseId",
+  "public"."AutomationRun"."eventId",
+  "public"."AutomationRun"."senderId",
+  "public"."AutomationRun"."senderName",
+  "public"."AutomationRun"."text",
+  "public"."AutomationRun"."status"::text,
+  "public"."AutomationRun"."reason",
+  "public"."AutomationRun"."replyId",
+  "public"."AutomationRun"."messageId",
+  "public"."AutomationRun"."recipientId",
+  "public"."AutomationRun"."createdAt",
+  "public"."AutomationRun"."updatedAt"
+FROM
+  "public"."AutomationRun"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.automationRun.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."AutomationRun"."id"
+    FROM
+      "public"."AutomationRun"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.automationRun.findMany({ include: { automation: true, organization: true } });
+```
+
+```sql
+SELECT
+  "public"."AutomationRun"."id",
+  "public"."AutomationRun"."organizationId",
+  "public"."AutomationRun"."automationId",
+  "public"."AutomationRun"."integrationId",
+  "public"."AutomationRun"."platform",
+  "public"."AutomationRun"."accountId",
+  "public"."AutomationRun"."postId",
+  "public"."AutomationRun"."releaseId",
+  "public"."AutomationRun"."eventId",
+  "public"."AutomationRun"."senderId",
+  "public"."AutomationRun"."senderName",
+  "public"."AutomationRun"."text",
+  "public"."AutomationRun"."status"::text,
+  "public"."AutomationRun"."reason",
+  "public"."AutomationRun"."replyId",
+  "public"."AutomationRun"."messageId",
+  "public"."AutomationRun"."recipientId",
+  "public"."AutomationRun"."createdAt",
+  "public"."AutomationRun"."updatedAt"
+FROM
+  "public"."AutomationRun"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Automation"."id",
+  "public"."Automation"."organizationId",
+  "public"."Automation"."name",
+  "public"."Automation"."platform",
+  "public"."Automation"."data",
+  "public"."Automation"."channels",
+  "public"."Automation"."activated",
+  "public"."Automation"."createdAt",
+  "public"."Automation"."updatedAt",
+  "public"."Automation"."deletedAt"
+FROM
+  "public"."Automation"
+WHERE
+  "public"."Automation"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<automationId of the rows above>","0"]
+
+SELECT
+  "public"."Organization"."id",
+  "public"."Organization"."name",
+  "public"."Organization"."description",
+  "public"."Organization"."apiKey",
+  "public"."Organization"."paymentId",
+  "public"."Organization"."streakSince",
+  "public"."Organization"."createdAt",
+  "public"."Organization"."updatedAt",
+  "public"."Organization"."deletedAt",
+  "public"."Organization"."allowTrial",
+  "public"."Organization"."isTrailing",
+  "public"."Organization"."shortlink"::text
+FROM
+  "public"."Organization"
+WHERE
+  "public"."Organization"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organizationId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.automationRun.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."AutomationRun"."id",
+  "public"."AutomationRun"."organizationId",
+  "public"."AutomationRun"."automationId",
+  "public"."AutomationRun"."integrationId",
+  "public"."AutomationRun"."platform",
+  "public"."AutomationRun"."accountId",
+  "public"."AutomationRun"."postId",
+  "public"."AutomationRun"."releaseId",
+  "public"."AutomationRun"."eventId",
+  "public"."AutomationRun"."senderId",
+  "public"."AutomationRun"."senderName",
+  "public"."AutomationRun"."text",
+  "public"."AutomationRun"."status"::text,
+  "public"."AutomationRun"."reason",
+  "public"."AutomationRun"."replyId",
+  "public"."AutomationRun"."messageId",
+  "public"."AutomationRun"."recipientId",
+  "public"."AutomationRun"."createdAt",
+  "public"."AutomationRun"."updatedAt"
+FROM
+  "public"."AutomationRun"
+WHERE
+  (
+    "public"."AutomationRun"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.automationRun.create({
+  data: {
+    organizationId: "example",
+    automationId: "example",
+    integrationId: "example",
+    platform: "example",
+    accountId: "example",
+    releaseId: "example",
+    eventId: "example",
+    senderId: "example",
+    text: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."AutomationRun" (
+    "id",
+    "organizationId",
+    "automationId",
+    "integrationId",
+    "platform",
+    "accountId",
+    "releaseId",
+    "eventId",
+    "senderId",
+    "text",
+    "status",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    CAST($11::text AS "public"."AutomationRunStatus"),
+    $12,
+    $13
+  )
+RETURNING
+  "public"."AutomationRun"."id",
+  "public"."AutomationRun"."organizationId",
+  "public"."AutomationRun"."automationId",
+  "public"."AutomationRun"."integrationId",
+  "public"."AutomationRun"."platform",
+  "public"."AutomationRun"."accountId",
+  "public"."AutomationRun"."postId",
+  "public"."AutomationRun"."releaseId",
+  "public"."AutomationRun"."eventId",
+  "public"."AutomationRun"."senderId",
+  "public"."AutomationRun"."senderName",
+  "public"."AutomationRun"."text",
+  "public"."AutomationRun"."status"::text,
+  "public"."AutomationRun"."reason",
+  "public"."AutomationRun"."replyId",
+  "public"."AutomationRun"."messageId",
+  "public"."AutomationRun"."recipientId",
+  "public"."AutomationRun"."createdAt",
+  "public"."AutomationRun"."updatedAt"
+-- params: ["<uuid(4)>","example","example","example","example","example","example","example","example","example","QUEUED","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.automationRun.update({ where: { id: "example" }, data: { integrationId: "example" } });
+```
+
+```sql
+UPDATE "public"."AutomationRun"
+SET
+  "integrationId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."AutomationRun"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."AutomationRun"."id",
+  "public"."AutomationRun"."organizationId",
+  "public"."AutomationRun"."automationId",
+  "public"."AutomationRun"."integrationId",
+  "public"."AutomationRun"."platform",
+  "public"."AutomationRun"."accountId",
+  "public"."AutomationRun"."postId",
+  "public"."AutomationRun"."releaseId",
+  "public"."AutomationRun"."eventId",
+  "public"."AutomationRun"."senderId",
+  "public"."AutomationRun"."senderName",
+  "public"."AutomationRun"."text",
+  "public"."AutomationRun"."status"::text,
+  "public"."AutomationRun"."reason",
+  "public"."AutomationRun"."replyId",
+  "public"."AutomationRun"."messageId",
+  "public"."AutomationRun"."recipientId",
+  "public"."AutomationRun"."createdAt",
+  "public"."AutomationRun"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.automationRun.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."AutomationRun"
+WHERE
+  (
+    "public"."AutomationRun"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."AutomationRun"."id",
+  "public"."AutomationRun"."organizationId",
+  "public"."AutomationRun"."automationId",
+  "public"."AutomationRun"."integrationId",
+  "public"."AutomationRun"."platform",
+  "public"."AutomationRun"."accountId",
+  "public"."AutomationRun"."postId",
+  "public"."AutomationRun"."releaseId",
+  "public"."AutomationRun"."eventId",
+  "public"."AutomationRun"."senderId",
+  "public"."AutomationRun"."senderName",
+  "public"."AutomationRun"."text",
+  "public"."AutomationRun"."status"::text,
+  "public"."AutomationRun"."reason",
+  "public"."AutomationRun"."replyId",
+  "public"."AutomationRun"."messageId",
+  "public"."AutomationRun"."recipientId",
+  "public"."AutomationRun"."createdAt",
+  "public"."AutomationRun"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-AutomationOptOut"></a>
+
+### AutomationOptOut
+
+| Field       | Type       | Constraints | Default   | Description |
+| ----------- | ---------- | ----------- | --------- | ----------- |
+| `id`        | `String`   | PK NOT NULL | `uuid(4)` |             |
+| `platform`  | `String`   | NOT NULL    |           |             |
+| `accountId` | `String`   | NOT NULL    |           |             |
+| `senderId`  | `String`   | NOT NULL    |           |             |
+| `createdAt` | `DateTime` | NOT NULL    | `now()`   |             |
+
+#### Indexes
+
+- `@@unique([platform, accountId, senderId])`
+
+#### Definition
+
+```sql
+CREATE TABLE "AutomationOptOut" (
+    "id" TEXT NOT NULL,
+    "platform" TEXT NOT NULL,
+    "accountId" TEXT NOT NULL,
+    "senderId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "AutomationOptOut_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "AutomationOptOut_platform_accountId_senderId_key" ON "AutomationOptOut"("platform", "accountId", "senderId");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.automationOptOut.findMany();
+```
+
+```sql
+SELECT
+  "public"."AutomationOptOut"."id",
+  "public"."AutomationOptOut"."platform",
+  "public"."AutomationOptOut"."accountId",
+  "public"."AutomationOptOut"."senderId",
+  "public"."AutomationOptOut"."createdAt"
+FROM
+  "public"."AutomationOptOut"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.automationOptOut.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."AutomationOptOut"."id"
+    FROM
+      "public"."AutomationOptOut"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.automationOptOut.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."AutomationOptOut"."id",
+  "public"."AutomationOptOut"."platform",
+  "public"."AutomationOptOut"."accountId",
+  "public"."AutomationOptOut"."senderId",
+  "public"."AutomationOptOut"."createdAt"
+FROM
+  "public"."AutomationOptOut"
+WHERE
+  (
+    "public"."AutomationOptOut"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.automationOptOut.create({
+  data: { platform: "example", accountId: "example", senderId: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."AutomationOptOut" (
+    "id",
+    "platform",
+    "accountId",
+    "senderId",
+    "createdAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5)
+RETURNING
+  "public"."AutomationOptOut"."id",
+  "public"."AutomationOptOut"."platform",
+  "public"."AutomationOptOut"."accountId",
+  "public"."AutomationOptOut"."senderId",
+  "public"."AutomationOptOut"."createdAt"
+-- params: ["<uuid(4)>","example","example","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.automationOptOut.update({ where: { id: "example" }, data: { platform: "example" } });
+```
+
+```sql
+UPDATE "public"."AutomationOptOut"
+SET
+  "platform" = $1
+WHERE
+  (
+    "public"."AutomationOptOut"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."AutomationOptOut"."id",
+  "public"."AutomationOptOut"."platform",
+  "public"."AutomationOptOut"."accountId",
+  "public"."AutomationOptOut"."senderId",
+  "public"."AutomationOptOut"."createdAt"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.automationOptOut.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."AutomationOptOut"
+WHERE
+  (
+    "public"."AutomationOptOut"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."AutomationOptOut"."id",
+  "public"."AutomationOptOut"."platform",
+  "public"."AutomationOptOut"."accountId",
+  "public"."AutomationOptOut"."senderId",
+  "public"."AutomationOptOut"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-ExisingPlugData"></a>
 
 ### ExisingPlugData
@@ -12702,7 +13808,8 @@ SELECT
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 FROM
   "public"."Integration"
 WHERE
@@ -13130,7 +14237,8 @@ SELECT
   "public"."Integration"."customInstanceDetails",
   "public"."Integration"."customerId",
   "public"."Integration"."rootInternalId",
-  "public"."Integration"."additionalSettings"
+  "public"."Integration"."additionalSettings",
+  "public"."Integration"."scopes"
 FROM
   "public"."Integration"
 WHERE
@@ -14540,6 +15648,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
   "public"."Post"."submittedForOrderId",
@@ -27315,6 +28424,21 @@ CREATE TYPE "APPROVED_SUBMIT_FOR_ORDER" AS ENUM ('NO', 'WAITING_CONFIRMATION', '
 
 ```sql
 CREATE TYPE "CreationMethod" AS ENUM ('UNKNOWN', 'WEB', 'MCP', 'API', 'AUTOPOST', 'CLI');
+```
+
+<a id="enum-AutomationRunStatus"></a>
+
+### AutomationRunStatus
+
+- `QUEUED`
+- `SENT`
+- `SKIPPED`
+- `FAILED`
+
+#### Definition
+
+```sql
+CREATE TYPE "AutomationRunStatus" AS ENUM ('QUEUED', 'SENT', 'SKIPPED', 'FAILED');
 ```
 
 <a id="enum-ShortLinkPreference"></a>

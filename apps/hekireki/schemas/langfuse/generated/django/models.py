@@ -241,12 +241,24 @@ class GatewaySpendLimitAlertType(models.TextChoices):
 class GatewayGuardrailType(models.TextChoices):
     REGEX = "REGEX"
     BEDROCK = "BEDROCK"
+    OPENAI_MODERATION = "OPENAI_MODERATION"
+    LAKERA = "LAKERA"
+    DECISION_MODEL = "DECISION_MODEL"
 
 
 class GatewayGuardrailAction(models.TextChoices):
     BLOCK = "BLOCK"
     LOG = "LOG"
     REDACT = "REDACT"
+    ENFORCE = "ENFORCE"
+
+
+class GatewayGuardrailScope(models.TextChoices):
+    LAST_TURN = "LAST_TURN"
+    ENTIRE_INPUT = "ENTIRE_INPUT"
+    OUTPUT = "OUTPUT"
+    LAST_TURN_AND_OUTPUT = "LAST_TURN_AND_OUTPUT"
+    ENTIRE_INPUT_AND_OUTPUT = "ENTIRE_INPUT_AND_OUTPUT"
 
 
 class GatewayGuardrailAssignmentScope(models.TextChoices):
@@ -412,6 +424,7 @@ class DashboardWidgetViews(models.TextChoices):
     SCORES_NUMERIC = "SCORES_NUMERIC"
     SCORES_CATEGORICAL = "SCORES_CATEGORICAL"
     SCORES_BOOLEAN = "SCORES_BOOLEAN"
+    BILLABLE_UNITS = "BILLABLE_UNITS"
 
 
 class DashboardWidgetChartType(models.TextChoices):
@@ -469,6 +482,7 @@ class MonitorView(models.TextChoices):
     SCORES_NUMERIC = "SCORES_NUMERIC"
     SCORES_CATEGORICAL = "SCORES_CATEGORICAL"
     SCORES_BOOLEAN = "SCORES_BOOLEAN"
+    BILLABLE_UNITS = "BILLABLE_UNITS"
 
 
 class MonitorSeverity(models.TextChoices):
@@ -575,6 +589,7 @@ class Organization(models.Model):
     ai_features_enabled = models.BooleanField(default=False)
     ai_telemetry_enabled = models.BooleanField(default=True)
     access_audit_log_enabled = models.BooleanField(default=False)
+    public_sharing_disabled = models.BooleanField(default=False)
     feature_flag_org_defaults = ArrayField(models.TextField(), default=list)
     sfdc_org_id = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -692,6 +707,7 @@ class GatewayAiConnection(models.Model):
     base_url = models.TextField(null=True)
     extra_headers = models.TextField(null=True)
     extra_header_keys = ArrayField(models.TextField(), default=list)
+    external_id = models.TextField(null=True)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
@@ -768,8 +784,11 @@ class GatewayGuardrail(models.Model):
     name = models.TextField()
     type = models.TextField(choices=GatewayGuardrailType.choices, default=GatewayGuardrailType.REGEX)
     action = models.TextField(choices=GatewayGuardrailAction.choices)
+    scope = models.TextField(choices=GatewayGuardrailScope.choices, default=GatewayGuardrailScope.LAST_TURN)
     config = models.JSONField(default=dict)
     encrypted_credential = models.TextField(null=True, db_column="encrypted_credentials")
+    external_id = models.TextField(null=True)
+    redaction_label = models.TextField(null=True)
     created_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="gateway_guardrails_created", db_column="created_by", null=True, db_index=False)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)

@@ -24,9 +24,11 @@ CREATE TYPE "GatewaySpendLimitInterval" AS ENUM ('DAILY', 'WEEKLY', 'MONTHLY', '
 
 CREATE TYPE "GatewaySpendLimitAlertType" AS ENUM ('WARNING', 'EXCEEDED');
 
-CREATE TYPE "GatewayGuardrailType" AS ENUM ('REGEX', 'BEDROCK');
+CREATE TYPE "GatewayGuardrailType" AS ENUM ('REGEX', 'BEDROCK', 'OPENAI_MODERATION', 'LAKERA', 'DECISION_MODEL');
 
-CREATE TYPE "GatewayGuardrailAction" AS ENUM ('BLOCK', 'LOG', 'REDACT');
+CREATE TYPE "GatewayGuardrailAction" AS ENUM ('BLOCK', 'LOG', 'REDACT', 'ENFORCE');
+
+CREATE TYPE "GatewayGuardrailScope" AS ENUM ('LAST_TURN', 'ENTIRE_INPUT', 'OUTPUT', 'LAST_TURN_AND_OUTPUT', 'ENTIRE_INPUT_AND_OUTPUT');
 
 CREATE TYPE "GatewayGuardrailAssignmentScope" AS ENUM ('ORGANIZATION', 'API_KEY', 'USER');
 
@@ -80,7 +82,7 @@ CREATE TYPE "AnalyticsIntegrationExportSource" AS ENUM ('TRACES_OBSERVATIONS', '
 
 CREATE TYPE "MediaAssociationOrigin" AS ENUM ('UNKNOWN', 'CLIENT_UPLOAD', 'INGESTION_MEDIA_EXTRACTION', 'INGESTION_FIELD_OVERFLOW');
 
-CREATE TYPE "DashboardWidgetViews" AS ENUM ('TRACES', 'OBSERVATIONS', 'SCORES_NUMERIC', 'SCORES_CATEGORICAL', 'SCORES_BOOLEAN');
+CREATE TYPE "DashboardWidgetViews" AS ENUM ('TRACES', 'OBSERVATIONS', 'SCORES_NUMERIC', 'SCORES_CATEGORICAL', 'SCORES_BOOLEAN', 'BILLABLE_UNITS');
 
 CREATE TYPE "DashboardWidgetChartType" AS ENUM ('LINE_TIME_SERIES', 'AREA_TIME_SERIES', 'BAR_TIME_SERIES', 'HORIZONTAL_BAR', 'VERTICAL_BAR', 'PIE', 'NUMBER', 'HISTOGRAM', 'PIVOT_TABLE');
 
@@ -96,7 +98,7 @@ CREATE TYPE "ActionExecutionStatus" AS ENUM ('COMPLETED', 'ERROR', 'PENDING', 'C
 
 CREATE TYPE "MonitorThresholdOperator" AS ENUM ('GT', 'GTE', 'LT', 'LTE', 'EQ', 'NEQ');
 
-CREATE TYPE "MonitorView" AS ENUM ('OBSERVATIONS', 'SCORES_NUMERIC', 'SCORES_CATEGORICAL', 'SCORES_BOOLEAN');
+CREATE TYPE "MonitorView" AS ENUM ('OBSERVATIONS', 'SCORES_NUMERIC', 'SCORES_CATEGORICAL', 'SCORES_BOOLEAN', 'BILLABLE_UNITS');
 
 CREATE TYPE "MonitorSeverity" AS ENUM ('PAUSED', 'UNKNOWN', 'NO_DATA', 'OK', 'WARNING', 'ALERT');
 
@@ -172,6 +174,7 @@ CREATE TABLE "organizations" (
     "ai_features_enabled" BOOLEAN NOT NULL DEFAULT false,
     "ai_telemetry_enabled" BOOLEAN NOT NULL DEFAULT true,
     "access_audit_log_enabled" BOOLEAN NOT NULL DEFAULT false,
+    "public_sharing_disabled" BOOLEAN NOT NULL DEFAULT false,
     "feature_flag_org_defaults" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "sfdc_org_id" TEXT,
 
@@ -261,6 +264,7 @@ CREATE TABLE "gateway_ai_connections" (
     "base_url" TEXT,
     "extra_headers" TEXT,
     "extra_header_keys" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "external_id" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -311,8 +315,11 @@ CREATE TABLE "gateway_guardrails" (
     "name" TEXT NOT NULL,
     "type" "GatewayGuardrailType" NOT NULL DEFAULT 'REGEX',
     "action" "GatewayGuardrailAction" NOT NULL,
+    "scope" "GatewayGuardrailScope" NOT NULL DEFAULT 'LAST_TURN',
     "config" JSONB NOT NULL DEFAULT '{}',
     "encrypted_credentials" TEXT,
+    "external_id" TEXT,
+    "redaction_label" TEXT,
     "created_by" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -2282,6 +2289,7 @@ ALTER TABLE "topic_clustering_runs" ADD CONSTRAINT "topic_clustering_runs_facet_
 | [GatewaySpendLimitAlertType](#enum-GatewaySpendLimitAlertType)                       | `GatewaySpendLimitAlertType`            |             |
 | [GatewayGuardrailType](#enum-GatewayGuardrailType)                                   | `GatewayGuardrailType`                  |             |
 | [GatewayGuardrailAction](#enum-GatewayGuardrailAction)                               | `GatewayGuardrailAction`                |             |
+| [GatewayGuardrailScope](#enum-GatewayGuardrailScope)                                 | `GatewayGuardrailScope`                 |             |
 | [GatewayGuardrailAssignmentScope](#enum-GatewayGuardrailAssignmentScope)             | `GatewayGuardrailAssignmentScope`       |             |
 | [InAppAgentConversationVisibilityScope](#enum-InAppAgentConversationVisibilityScope) | `InAppAgentConversationVisibilityScope` |             |
 | [Role](#enum-Role)                                                                   | `Role`                                  |             |
@@ -3540,8 +3548,11 @@ SELECT
   "public"."gateway_guardrails"."name",
   "public"."gateway_guardrails"."type"::text,
   "public"."gateway_guardrails"."action"::text,
+  "public"."gateway_guardrails"."scope"::text,
   "public"."gateway_guardrails"."config",
   "public"."gateway_guardrails"."encrypted_credentials",
+  "public"."gateway_guardrails"."external_id",
+  "public"."gateway_guardrails"."redaction_label",
   "public"."gateway_guardrails"."created_by",
   "public"."gateway_guardrails"."created_at",
   "public"."gateway_guardrails"."updated_at"
@@ -4203,6 +4214,7 @@ Table `organizations`.
 | `aiFeaturesEnabled` (`ai_features_enabled`)                                  | `Boolean`  | NOT NULL    | `false`              |             |
 | `aiTelemetryEnabled` (`ai_telemetry_enabled`)                                | `Boolean`  | NOT NULL    | `true`               |             |
 | `accessAuditLogEnabled` (`access_audit_log_enabled`)                         | `Boolean`  | NOT NULL    | `false`              |             |
+| `publicSharingDisabled` (`public_sharing_disabled`)                          | `Boolean`  | NOT NULL    | `false`              |             |
 | `featureFlagOrgDefaults` (`feature_flag_org_defaults`)                       | `String[]` | NOT NULL    | `[]`                 |             |
 | `sfdcOrgId` (`sfdc_org_id`)                                                  | `String`   | NULL        |                      |             |
 
@@ -4241,6 +4253,7 @@ CREATE TABLE "organizations" (
     "ai_features_enabled" BOOLEAN NOT NULL DEFAULT false,
     "ai_telemetry_enabled" BOOLEAN NOT NULL DEFAULT true,
     "access_audit_log_enabled" BOOLEAN NOT NULL DEFAULT false,
+    "public_sharing_disabled" BOOLEAN NOT NULL DEFAULT false,
     "feature_flag_org_defaults" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "sfdc_org_id" TEXT,
 
@@ -4272,6 +4285,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -4345,6 +4359,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -4510,6 +4525,7 @@ SELECT
   "public"."gateway_ai_connections"."base_url",
   "public"."gateway_ai_connections"."extra_headers",
   "public"."gateway_ai_connections"."extra_header_keys",
+  "public"."gateway_ai_connections"."external_id",
   "public"."gateway_ai_connections"."created_at",
   "public"."gateway_ai_connections"."updated_at"
 FROM
@@ -4547,8 +4563,11 @@ SELECT
   "public"."gateway_guardrails"."name",
   "public"."gateway_guardrails"."type"::text,
   "public"."gateway_guardrails"."action"::text,
+  "public"."gateway_guardrails"."scope"::text,
   "public"."gateway_guardrails"."config",
   "public"."gateway_guardrails"."encrypted_credentials",
+  "public"."gateway_guardrails"."external_id",
+  "public"."gateway_guardrails"."redaction_label",
   "public"."gateway_guardrails"."created_by",
   "public"."gateway_guardrails"."created_at",
   "public"."gateway_guardrails"."updated_at"
@@ -4669,6 +4688,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -4702,10 +4722,11 @@ INSERT INTO
     "ai_features_enabled",
     "ai_telemetry_enabled",
     "access_audit_log_enabled",
+    "public_sharing_disabled",
     "feature_flag_org_defaults"
   )
 VALUES
-  ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING
   "public"."organizations"."id",
   "public"."organizations"."name",
@@ -4720,9 +4741,10 @@ RETURNING
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
--- params: ["<cuid(1)>","example","<now()>","<now()>","<now()>",false,true,false,[]]
+-- params: ["<cuid(1)>","example","<now()>","<now()>","<now()>",false,true,false,false,[]]
 ```
 
 **update**: Update a row
@@ -4755,6 +4777,7 @@ RETURNING
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
@@ -4787,6 +4810,7 @@ RETURNING
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 -- params: ["example"]
@@ -5104,6 +5128,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -6675,6 +6700,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -7246,6 +7272,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -7584,6 +7611,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -7747,6 +7775,7 @@ Table `gateway_ai_connections`.
 | `baseURL` (`base_url`)                          | `String`                                                   | NULL                                              |                      |             |
 | `extraHeaders` (`extra_headers`)                | `String`                                                   | NULL                                              |                      |             |
 | `extraHeaderKeys` (`extra_header_keys`)         | `String[]`                                                 | NOT NULL                                          | `[]`                 |             |
+| `externalId` (`external_id`)                    | `String`                                                   | NULL                                              |                      |             |
 | `createdAt` (`created_at`)                      | `DateTime`                                                 | NOT NULL                                          | `now()`              |             |
 | `updatedAt` (`updated_at`)                      | `DateTime`                                                 | NOT NULL                                          | `now()` `@updatedAt` |             |
 
@@ -7778,6 +7807,7 @@ CREATE TABLE "gateway_ai_connections" (
     "base_url" TEXT,
     "extra_headers" TEXT,
     "extra_header_keys" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "external_id" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -7818,6 +7848,7 @@ SELECT
   "public"."gateway_ai_connections"."base_url",
   "public"."gateway_ai_connections"."extra_headers",
   "public"."gateway_ai_connections"."extra_header_keys",
+  "public"."gateway_ai_connections"."external_id",
   "public"."gateway_ai_connections"."created_at",
   "public"."gateway_ai_connections"."updated_at"
 FROM
@@ -7874,6 +7905,7 @@ SELECT
   "public"."gateway_ai_connections"."base_url",
   "public"."gateway_ai_connections"."extra_headers",
   "public"."gateway_ai_connections"."extra_header_keys",
+  "public"."gateway_ai_connections"."external_id",
   "public"."gateway_ai_connections"."created_at",
   "public"."gateway_ai_connections"."updated_at"
 FROM
@@ -7898,6 +7930,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -7931,6 +7964,7 @@ SELECT
   "public"."gateway_ai_connections"."base_url",
   "public"."gateway_ai_connections"."extra_headers",
   "public"."gateway_ai_connections"."extra_header_keys",
+  "public"."gateway_ai_connections"."external_id",
   "public"."gateway_ai_connections"."created_at",
   "public"."gateway_ai_connections"."updated_at"
 FROM
@@ -8005,6 +8039,7 @@ RETURNING
   "public"."gateway_ai_connections"."base_url",
   "public"."gateway_ai_connections"."extra_headers",
   "public"."gateway_ai_connections"."extra_header_keys",
+  "public"."gateway_ai_connections"."external_id",
   "public"."gateway_ai_connections"."created_at",
   "public"."gateway_ai_connections"."updated_at"
 -- params: ["<cuid(1)>","example","example","openai","example","example","enabled","[]",[],"<now()>","<now()>"]
@@ -8041,6 +8076,7 @@ RETURNING
   "public"."gateway_ai_connections"."base_url",
   "public"."gateway_ai_connections"."extra_headers",
   "public"."gateway_ai_connections"."extra_header_keys",
+  "public"."gateway_ai_connections"."external_id",
   "public"."gateway_ai_connections"."created_at",
   "public"."gateway_ai_connections"."updated_at"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
@@ -8074,6 +8110,7 @@ RETURNING
   "public"."gateway_ai_connections"."base_url",
   "public"."gateway_ai_connections"."extra_headers",
   "public"."gateway_ai_connections"."extra_header_keys",
+  "public"."gateway_ai_connections"."external_id",
   "public"."gateway_ai_connections"."created_at",
   "public"."gateway_ai_connections"."updated_at"
 -- params: ["example"]
@@ -8471,6 +8508,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -9015,8 +9053,11 @@ Table `gateway_guardrails`.
 | `name`                                          | `String`                                                 | NOT NULL                                          |                      |             |
 | `type`                                          | [`GatewayGuardrailType`](#enum-GatewayGuardrailType)     | NOT NULL                                          | `REGEX`              |             |
 | `action`                                        | [`GatewayGuardrailAction`](#enum-GatewayGuardrailAction) | NOT NULL                                          |                      |             |
+| `scope`                                         | [`GatewayGuardrailScope`](#enum-GatewayGuardrailScope)   | NOT NULL                                          | `LAST_TURN`          |             |
 | `config`                                        | `Json` `@db.JsonB`                                       | NOT NULL                                          | `"{}"`               |             |
 | `encryptedCredential` (`encrypted_credentials`) | `String`                                                 | NULL                                              |                      |             |
+| `externalId` (`external_id`)                    | `String`                                                 | NULL                                              |                      |             |
+| `redactionLabel` (`redaction_label`)            | `String`                                                 | NULL                                              |                      |             |
 | `createdBy` (`created_by`)                      | `String`                                                 | NULL → [User.id](#model-User)                     |                      |             |
 | `createdAt` (`created_at`)                      | `DateTime`                                               | NOT NULL                                          | `now()`              |             |
 | `updatedAt` (`updated_at`)                      | `DateTime`                                               | NOT NULL                                          | `now()` `@updatedAt` |             |
@@ -9043,8 +9084,11 @@ CREATE TABLE "gateway_guardrails" (
     "name" TEXT NOT NULL,
     "type" "GatewayGuardrailType" NOT NULL DEFAULT 'REGEX',
     "action" "GatewayGuardrailAction" NOT NULL,
+    "scope" "GatewayGuardrailScope" NOT NULL DEFAULT 'LAST_TURN',
     "config" JSONB NOT NULL DEFAULT '{}',
     "encrypted_credentials" TEXT,
+    "external_id" TEXT,
+    "redaction_label" TEXT,
     "created_by" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -9075,8 +9119,11 @@ SELECT
   "public"."gateway_guardrails"."name",
   "public"."gateway_guardrails"."type"::text,
   "public"."gateway_guardrails"."action"::text,
+  "public"."gateway_guardrails"."scope"::text,
   "public"."gateway_guardrails"."config",
   "public"."gateway_guardrails"."encrypted_credentials",
+  "public"."gateway_guardrails"."external_id",
+  "public"."gateway_guardrails"."redaction_label",
   "public"."gateway_guardrails"."created_by",
   "public"."gateway_guardrails"."created_at",
   "public"."gateway_guardrails"."updated_at"
@@ -9127,8 +9174,11 @@ SELECT
   "public"."gateway_guardrails"."name",
   "public"."gateway_guardrails"."type"::text,
   "public"."gateway_guardrails"."action"::text,
+  "public"."gateway_guardrails"."scope"::text,
   "public"."gateway_guardrails"."config",
   "public"."gateway_guardrails"."encrypted_credentials",
+  "public"."gateway_guardrails"."external_id",
+  "public"."gateway_guardrails"."redaction_label",
   "public"."gateway_guardrails"."created_by",
   "public"."gateway_guardrails"."created_at",
   "public"."gateway_guardrails"."updated_at"
@@ -9154,6 +9204,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -9216,8 +9267,11 @@ SELECT
   "public"."gateway_guardrails"."name",
   "public"."gateway_guardrails"."type"::text,
   "public"."gateway_guardrails"."action"::text,
+  "public"."gateway_guardrails"."scope"::text,
   "public"."gateway_guardrails"."config",
   "public"."gateway_guardrails"."encrypted_credentials",
+  "public"."gateway_guardrails"."external_id",
+  "public"."gateway_guardrails"."redaction_label",
   "public"."gateway_guardrails"."created_by",
   "public"."gateway_guardrails"."created_at",
   "public"."gateway_guardrails"."updated_at"
@@ -9251,6 +9305,7 @@ INSERT INTO
     "name",
     "type",
     "action",
+    "scope",
     "config",
     "created_at",
     "updated_at"
@@ -9262,9 +9317,10 @@ VALUES
     $3,
     CAST($4::text AS "public"."GatewayGuardrailType"),
     CAST($5::text AS "public"."GatewayGuardrailAction"),
-    $6,
+    CAST($6::text AS "public"."GatewayGuardrailScope"),
     $7,
-    $8
+    $8,
+    $9
   )
 RETURNING
   "public"."gateway_guardrails"."id",
@@ -9272,12 +9328,15 @@ RETURNING
   "public"."gateway_guardrails"."name",
   "public"."gateway_guardrails"."type"::text,
   "public"."gateway_guardrails"."action"::text,
+  "public"."gateway_guardrails"."scope"::text,
   "public"."gateway_guardrails"."config",
   "public"."gateway_guardrails"."encrypted_credentials",
+  "public"."gateway_guardrails"."external_id",
+  "public"."gateway_guardrails"."redaction_label",
   "public"."gateway_guardrails"."created_by",
   "public"."gateway_guardrails"."created_at",
   "public"."gateway_guardrails"."updated_at"
--- params: ["<cuid(1)>","example","example","REGEX","BLOCK","{}","<now()>","<now()>"]
+-- params: ["<cuid(1)>","example","example","REGEX","BLOCK","LAST_TURN","{}","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -9302,8 +9361,11 @@ RETURNING
   "public"."gateway_guardrails"."name",
   "public"."gateway_guardrails"."type"::text,
   "public"."gateway_guardrails"."action"::text,
+  "public"."gateway_guardrails"."scope"::text,
   "public"."gateway_guardrails"."config",
   "public"."gateway_guardrails"."encrypted_credentials",
+  "public"."gateway_guardrails"."external_id",
+  "public"."gateway_guardrails"."redaction_label",
   "public"."gateway_guardrails"."created_by",
   "public"."gateway_guardrails"."created_at",
   "public"."gateway_guardrails"."updated_at"
@@ -9329,8 +9391,11 @@ RETURNING
   "public"."gateway_guardrails"."name",
   "public"."gateway_guardrails"."type"::text,
   "public"."gateway_guardrails"."action"::text,
+  "public"."gateway_guardrails"."scope"::text,
   "public"."gateway_guardrails"."config",
   "public"."gateway_guardrails"."encrypted_credentials",
+  "public"."gateway_guardrails"."external_id",
+  "public"."gateway_guardrails"."redaction_label",
   "public"."gateway_guardrails"."created_by",
   "public"."gateway_guardrails"."created_at",
   "public"."gateway_guardrails"."updated_at"
@@ -9481,8 +9546,11 @@ SELECT
   "public"."gateway_guardrails"."name",
   "public"."gateway_guardrails"."type"::text,
   "public"."gateway_guardrails"."action"::text,
+  "public"."gateway_guardrails"."scope"::text,
   "public"."gateway_guardrails"."config",
   "public"."gateway_guardrails"."encrypted_credentials",
+  "public"."gateway_guardrails"."external_id",
+  "public"."gateway_guardrails"."redaction_label",
   "public"."gateway_guardrails"."created_by",
   "public"."gateway_guardrails"."created_at",
   "public"."gateway_guardrails"."updated_at"
@@ -9508,6 +9576,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -11629,6 +11698,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -12038,6 +12108,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -12682,6 +12753,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -18618,6 +18690,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -23844,6 +23917,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -32666,6 +32740,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -32943,6 +33018,7 @@ SELECT
   "public"."organizations"."ai_features_enabled",
   "public"."organizations"."ai_telemetry_enabled",
   "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
   "public"."organizations"."feature_flag_org_defaults",
   "public"."organizations"."sfdc_org_id"
 FROM
@@ -33543,11 +33619,14 @@ CREATE TYPE "GatewaySpendLimitAlertType" AS ENUM ('WARNING', 'EXCEEDED');
 
 - `REGEX`
 - `BEDROCK`
+- `OPENAI_MODERATION`
+- `LAKERA`
+- `DECISION_MODEL`
 
 #### Definition
 
 ```sql
-CREATE TYPE "GatewayGuardrailType" AS ENUM ('REGEX', 'BEDROCK');
+CREATE TYPE "GatewayGuardrailType" AS ENUM ('REGEX', 'BEDROCK', 'OPENAI_MODERATION', 'LAKERA', 'DECISION_MODEL');
 ```
 
 <a id="enum-GatewayGuardrailAction"></a>
@@ -33557,11 +33636,28 @@ CREATE TYPE "GatewayGuardrailType" AS ENUM ('REGEX', 'BEDROCK');
 - `BLOCK`
 - `LOG`
 - `REDACT`
+- `ENFORCE`
 
 #### Definition
 
 ```sql
-CREATE TYPE "GatewayGuardrailAction" AS ENUM ('BLOCK', 'LOG', 'REDACT');
+CREATE TYPE "GatewayGuardrailAction" AS ENUM ('BLOCK', 'LOG', 'REDACT', 'ENFORCE');
+```
+
+<a id="enum-GatewayGuardrailScope"></a>
+
+### GatewayGuardrailScope
+
+- `LAST_TURN`
+- `ENTIRE_INPUT`
+- `OUTPUT`
+- `LAST_TURN_AND_OUTPUT`
+- `ENTIRE_INPUT_AND_OUTPUT`
+
+#### Definition
+
+```sql
+CREATE TYPE "GatewayGuardrailScope" AS ENUM ('LAST_TURN', 'ENTIRE_INPUT', 'OUTPUT', 'LAST_TURN_AND_OUTPUT', 'ENTIRE_INPUT_AND_OUTPUT');
 ```
 
 <a id="enum-GatewayGuardrailAssignmentScope"></a>
@@ -33946,11 +34042,12 @@ CREATE TYPE "MediaAssociationOrigin" AS ENUM ('UNKNOWN', 'CLIENT_UPLOAD', 'INGES
 - `SCORES_NUMERIC`
 - `SCORES_CATEGORICAL`
 - `SCORES_BOOLEAN`
+- `BILLABLE_UNITS`
 
 #### Definition
 
 ```sql
-CREATE TYPE "DashboardWidgetViews" AS ENUM ('TRACES', 'OBSERVATIONS', 'SCORES_NUMERIC', 'SCORES_CATEGORICAL', 'SCORES_BOOLEAN');
+CREATE TYPE "DashboardWidgetViews" AS ENUM ('TRACES', 'OBSERVATIONS', 'SCORES_NUMERIC', 'SCORES_CATEGORICAL', 'SCORES_BOOLEAN', 'BILLABLE_UNITS');
 ```
 
 <a id="enum-DashboardWidgetChartType"></a>
@@ -34067,11 +34164,12 @@ CREATE TYPE "MonitorThresholdOperator" AS ENUM ('GT', 'GTE', 'LT', 'LTE', 'EQ', 
 - `SCORES_NUMERIC`
 - `SCORES_CATEGORICAL`
 - `SCORES_BOOLEAN`
+- `BILLABLE_UNITS`
 
 #### Definition
 
 ```sql
-CREATE TYPE "MonitorView" AS ENUM ('OBSERVATIONS', 'SCORES_NUMERIC', 'SCORES_CATEGORICAL', 'SCORES_BOOLEAN');
+CREATE TYPE "MonitorView" AS ENUM ('OBSERVATIONS', 'SCORES_NUMERIC', 'SCORES_CATEGORICAL', 'SCORES_BOOLEAN', 'BILLABLE_UNITS');
 ```
 
 <a id="enum-MonitorSeverity"></a>

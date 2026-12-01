@@ -691,6 +691,10 @@ public partial class InboxZeroContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("watchEmailsExpirationDate");
+            entity.Property(e => e.SnoozeMutationLeaseUntil)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("snoozeMutationLeaseUntil");
             entity.Property(e => e.WatchEmailsSubscriptionId).HasColumnName("watchEmailsSubscriptionId");
             entity.Property(e => e.WatchEmailsSubscriptionHistory)
                 .HasColumnType("jsonb")
@@ -2167,6 +2171,41 @@ public partial class InboxZeroContext : DbContext
                 .HasDefaultValue(SnoozedThreadStatus.Pending)
                 .HasColumnName("status");
             entity.Property(e => e.ClientMutationId).HasColumnName("clientMutationId");
+            entity.Property(e => e.ClientMutationPayloadHash).HasColumnName("clientMutationPayloadHash");
+            entity.Property(e => e.ArchiveStarted)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("archiveStarted");
+            entity.Property(e => e.ArchiveClaimedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("archiveClaimedAt");
+            entity.Property(e => e.PendingArchiveMessageId).HasColumnName("pendingArchiveMessageId");
+            entity.Property(e => e.PendingArchiveDispatchedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("pendingArchiveDispatchedAt");
+            entity.Property(e => e.ArchiveFolderId).HasColumnName("archiveFolderId");
+            entity.Property(e => e.InboxFolderId).HasColumnName("inboxFolderId");
+            entity.Property(e => e.RestoreMessageIds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("restoreMessageIds");
+            entity.Property(e => e.TargetOutcomes)
+                .HasColumnType("jsonb")
+                .HasColumnName("targetOutcomes");
+            entity.Property(e => e.PendingRollbackMessageIds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("pendingRollbackMessageIds");
+            entity.Property(e => e.RollbackDispatchedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("rollbackDispatchedAt");
+            entity.Property(e => e.RollbackArchiveObservedIds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("rollbackArchiveObservedIds");
             entity.Property(e => e.EmailAccountId).HasColumnName("emailAccountId");
 
             entity.HasOne(d => d.EmailAccount).WithMany(p => p.SnoozedThreads)
@@ -3764,6 +3803,10 @@ public partial class InboxZeroContext : DbContext
             entity.Property(e => e.CancelTokenHash).HasColumnName("cancelTokenHash");
             entity.Property(e => e.CancellationReason).HasColumnName("cancellationReason");
             entity.Property(e => e.IdempotencyToken).HasColumnName("idempotencyToken");
+            entity.Property(e => e.RescheduleClaimedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("rescheduleClaimedAt");
             entity.Property(e => e.BookingLinkId).HasColumnName("bookingLinkId");
             entity.Property(e => e.EmailAccountId).HasColumnName("emailAccountId");
 
@@ -4162,6 +4205,10 @@ public partial class InboxZeroContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("processedAt");
+            entity.Property(e => e.Attempts)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("attempts");
             entity.Property(e => e.OutboundMessage).HasColumnName("outboundMessage");
             entity.Property(e => e.ProviderMessageId).HasColumnName("providerMessageId");
             entity.Property(e => e.Error).HasColumnName("error");

@@ -3,6 +3,7 @@ import {
   bigint,
   bigserial,
   boolean,
+  customType,
   doublePrecision,
   foreignKey,
   index,
@@ -21,6 +22,12 @@ import {
 import { defineRelations, sql } from 'drizzle-orm'
 import { nanoid } from 'nanoid'
 import cuid from 'cuid'
+
+const utcDate = customType<{ data: Date; driverData: string }>({
+  dataType: () => 'date',
+  toDriver: (value) => value.toISOString().slice(0, 10),
+  fromDriver: (value) => new Date(value),
+})
 
 const utcNow = (() => {
   let now: Date | undefined
@@ -555,7 +562,9 @@ export const session = pgTable(
     /**
      * When the borrowed access lapses. A session outlives its impersonation
      * window: past this the claims are ignored and the operator is themselves
-     * again, with nothing ended.
+     * again, with nothing ended. The expiry sweep reads it through a partial
+     * index (20261126190001_session_impersonation_expiry_index), raw SQL since
+     * Prisma cannot express one.
      */
     impersonationExpiresAt: timestamp('impersonationExpiresAt', { precision: 3 }),
     /**
@@ -1657,6 +1666,18 @@ export const organizationUser = pgTable(
      */
     disabledAt: timestamp('disabledAt', { precision: 3 }),
     /**
+     * Moved by one on every role write. A role change waiting on a seat payment keeps the
+     * version it was asked at and applies only while it still holds, so a later role
+     * write always wins. See role-change-seat.feature.
+     */
+    roleVersion: integer('roleVersion').notNull().default(0),
+    /**
+     * The paid role change the newest role write applied, written with the version bump; null
+     * after a direct role write. A retry that finds the version moved by its own change
+     * settles it applied. See role-change-seat.feature.
+     */
+    lastRoleChangeId: text('lastRoleChangeId'),
+    /**
      * Stable grant intent for an unfinished automatic SSO admission.
      * Cleared after the authoritative grant is observed; never inferred from missing access.
      */
@@ -1749,8 +1770,13 @@ export const seatRequest = pgTable(
     name: text('name'),
     /** OPEN | APPROVED | DECLINED */
     status: text('status').notNull(),
-    /** pending | lite | idp_refused: how the person was left when the request opened. */
+    /**
+     * pending | lite | idp_refused | requested: how the person was left when the request opened,
+     * or `requested` when a Lite Member pressed Request access.
+     */
     source: text('source').notNull(),
+    /** What a member who pressed Request access was trying to do; null for arrivals. */
+    reason: text('reason'),
     /** The identity provider also refused this person's sign-in. */
     idpRefused: boolean('idpRefused').notNull().default(false),
     /** okta | entra | google | onelogin | jumpcloud | ping | auth0 | oidc | saml */
@@ -2090,6 +2116,15 @@ export const organization = pgTable(
      * not just a moment.
      */
     instantEvalsEnabledByUserId: text('instantEvalsEnabledByUserId'),
+    /**
+     * When an organization admin accepted the PII Redaction Model's price, the
+     * organization's consent to be billed for it on LangWatch Cloud (ADR-201
+     * decision 15). Null until then: Strict stays on the rule-based detector,
+     * unbilled, and billing counts no PII redaction spend from before it.
+     */
+    piiRedactionModelAcceptedAt: timestamp('piiRedactionModelAcceptedAt', { precision: 3 }),
+    /** The admin who accepted it, so the record names a person. */
+    piiRedactionModelAcceptedByUserId: text('piiRedactionModelAcceptedByUserId'),
     /** When the last license sync succeeded. */
     connectLastSyncAt: timestamp('connectLastSyncAt', { precision: 3 }),
     /**
@@ -3570,6 +3605,38 @@ export const dashboardFavourite = pgTable(
   ],
 )
 
+/** One member's own order of a product sidebar's Dashboards section in one organization. */
+export const dashboardSidebarOrder = pgTable(
+  'DashboardSidebarOrder',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    userId: text('userId').notNull(),
+    organizationId: text('organizationId').notNull(),
+    /** The product whose sidebar section this orders: llm-ops, me, gateway or governance. */
+    homeProduct: text('homeProduct').notNull(),
+    /** Board ids in the member's order; a board not named lists after them, by name. */
+    dashboardIds: text('dashboardIds').array(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('DashboardSidebarOrder_userId_organizationId_homeProduct_key').on(
+      table.userId,
+      table.organizationId,
+      table.homeProduct,
+    ),
+  ],
+)
+
 /**
  * A Dashboards v2 board, apart from the Analytics Reports boards in Dashboard. Boards
  * made before the split were copied here with their ids, so stars and insight
@@ -3600,6 +3667,11 @@ export const dashboardsV2 = pgTable(
      * decision 8). Every board made before homes existed is llm-ops.
      */
     homeProduct: text('homeProduct').notNull().default('llm-ops'),
+    /**
+     * The member whose own My dashboard this is, whatever it is named; null on every other
+     * board. Rows made before the column are filled by dashboard:mark-my-dashboards.
+     */
+    myDashboardOfUserId: text('myDashboardOfUserId'),
     /**
      * Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
      * 2026-10-28); dropped in a later migration, once no serving release reads it.
@@ -4515,6 +4587,7 @@ export const modelProvider = pgTable(
     extraHeaders: jsonb('extraHeaders'),
     customModels: jsonb('customModels'),
     customEmbeddingsModels: jsonb('customEmbeddingsModels'),
+    lastListedModelIds: jsonb('lastListedModelIds'),
     deploymentMapping: jsonb('deploymentMapping'),
     rateLimitRpm: integer('rateLimitRpm'),
     rateLimitTpm: integer('rateLimitTpm'),
@@ -5647,6 +5720,20 @@ export const traceIngestSourceBilling = pgTable(
   ],
 )
 
+/** Ingestion batches refused for the plan limit, one row per project and UTC day, owned by trace. */
+export const tracePlanLimitRefusal = pgTable(
+  'TracePlanLimitRefusal',
+  {
+    projectId: text('projectId').notNull(),
+    day: utcDate('day').notNull(),
+    refusals: integer('refusals').notNull().default(0),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    primaryKey({ name: 'TracePlanLimitRefusal_pkey', columns: [table.projectId, table.day] }),
+  ],
+)
+
 export const retentionPolicy = pgTable(
   'RetentionPolicy',
   {
@@ -5690,6 +5777,8 @@ export const retentionApplyStatus = pgTable(
     appliedAt: doublePrecision('appliedAt'),
     raisedAt: doublePrecision('raisedAt'),
     shortenedAt: doublePrecision('shortenedAt'),
+    /** Per category, the latest change that kept fewer days; null on rows folded before it existed. */
+    shortenedAtByCategory: jsonb('shortenedAtByCategory'),
     createdAt: doublePrecision('createdAt').notNull(),
     updatedAt: doublePrecision('updatedAt').notNull(),
     occurredAt: doublePrecision('occurredAt').notNull(),
@@ -9453,6 +9542,36 @@ export const storedObject = pgTable(
       table.status,
     ),
     index('StoredObject_status_expiresAt_idx').on(table.status, table.expiresAt),
+    index('StoredObject_tenantId_purpose_sha256_idx').on(
+      table.tenantId,
+      table.purpose,
+      table.sha256,
+    ),
+  ],
+)
+
+export const storedObjectOwner = pgTable(
+  'StoredObjectOwner',
+  {
+    tenantId: text('tenantId').notNull(),
+    objectId: text('objectId').notNull(),
+    ownerKind: text('ownerKind').notNull(),
+    ownerId: text('ownerId').notNull(),
+    retainUntil: timestamp('retainUntil', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 }).notNull(),
+    updatedAt: timestamp('updatedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    primaryKey({
+      name: 'StoredObjectOwner_pkey',
+      columns: [table.tenantId, table.objectId, table.ownerKind, table.ownerId],
+    }),
+    index('StoredObjectOwner_retainUntil_idx').on(table.retainUntil),
+    index('StoredObjectOwner_tenantId_objectId_idx').on(table.tenantId, table.objectId),
   ],
 )
 
@@ -10184,6 +10303,32 @@ export const licenseRenewalClaim = pgTable('LicenseRenewalClaim', {
 })
 
 /**
+ * A seat change billing refused because the organization held two live subscriptions,
+ * kept until the admin who tried is told once that billing works again.
+ */
+export const blockedSeatChange = pgTable(
+  'BlockedSeatChange',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    organizationId: text('organizationId').notNull(),
+    userId: text('userId').notNull(),
+    /** What was tried: { kind: "role_change", memberName, role } or { kind: "seat_purchase", seats }. */
+    attempt: jsonb('attempt').notNull(),
+    /** The seats the change needs beyond the plan's current ones. */
+    seats: integer('seats').notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    /** When the admin was emailed; null while the change still waits. */
+    notifiedAt: timestamp('notifiedAt', { precision: 3 }),
+  },
+  (table) => [index('BlockedSeatChange_organizationId_idx').on(table.organizationId)],
+)
+
+/**
  * The identity this install presents to LangWatch (ADR-139, section 2).
  *
  * Exactly one row, minted on first use and never rewritten. It survives
@@ -10510,6 +10655,131 @@ export const signInProviderMount = pgTable('SignInProviderMount', {
     .$onUpdate(utcNow),
 })
 
+/**
+ * An operator's enrolled coding agent (ADR-202, staff-access module). Its key `lwsr_<lookupId>_<secret>`
+ * can only create, poll, redeem and end its own staff access requests; the secret is stored as its SHA-256 hash.
+ */
+export const staffAccessRequester = pgTable(
+  'StaffAccessRequester',
+  {
+    id: text('id').primaryKey(),
+    ownerUserId: text('ownerUserId').notNull(),
+    name: text('name').notNull(),
+    lookupId: text('lookupId').notNull(),
+    hashedSecret: text('hashedSecret').notNull(),
+    expiresAt: timestamp('expiresAt', { precision: 3 }).notNull(),
+    revokedAt: timestamp('revokedAt', { precision: 3 }),
+    lastUsedAt: timestamp('lastUsedAt', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    uniqueIndex('StaffAccessRequester_lookupId_key').on(table.lookupId),
+    index('StaffAccessRequester_ownerUserId_idx').on(table.ownerUserId),
+  ],
+)
+
+/** A single-use WebAuthn challenge staff access issued to one person, for one purpose. */
+export const staffAccessChallenge = pgTable(
+  'StaffAccessChallenge',
+  {
+    id: text('id').primaryKey(),
+    userId: text('userId').notNull(),
+    purpose: text('purpose').notNull(),
+    challenge: text('challenge').notNull(),
+    expiresAt: timestamp('expiresAt', { precision: 3 }).notNull(),
+    usedAt: timestamp('usedAt', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [index('StaffAccessChallenge_userId_purpose_idx').on(table.userId, table.purpose)],
+)
+
+/** One staff access request and, once redeemed, the one-hour session it became. */
+export const staffAccessRequest = pgTable(
+  'StaffAccessRequest',
+  {
+    id: text('id').primaryKey(),
+    requesterId: text('requesterId').notNull(),
+    ownerUserId: text('ownerUserId').notNull(),
+    scopes: text('scopes').array(),
+    /** The ops functions the approval named; the passkey signed this list. */
+    functions: text('functions').array().default([]),
+    organizationId: text('organizationId'),
+    organizationName: text('organizationName'),
+    /** A copy side's other organization, signed with the approval (staff-access module ADR-002). */
+    counterpartOrganizationId: text('counterpartOrganizationId'),
+    counterpartOrganizationName: text('counterpartOrganizationName'),
+    /** What a copy target may create, fixed when asked; shown, signed and enforced as stored. */
+    copyGrant: text('copyGrant').array().default([]),
+    reason: text('reason').notNull(),
+    codeChallenge: text('codeChallenge').notNull(),
+    machine: text('machine').notNull(),
+    requestIp: text('requestIp'),
+    status: text('status').notNull(),
+    expiresAt: timestamp('expiresAt', { precision: 3 }).notNull(),
+    approvedAt: timestamp('approvedAt', { precision: 3 }),
+    spendApproved: boolean('spendApproved').notNull().default(false),
+    approvalCredentialId: text('approvalCredentialId'),
+    approvalSignature: text('approvalSignature'),
+    signedHash: text('signedHash'),
+    redeemedAt: timestamp('redeemedAt', { precision: 3 }),
+    pinnedIp: text('pinnedIp'),
+    apiKeyId: text('apiKeyId'),
+    hashedOpsToken: text('hashedOpsToken'),
+    opsTokenLookupId: text('opsTokenLookupId'),
+    accessExpiresAt: timestamp('accessExpiresAt', { precision: 3 }),
+    revokedAt: timestamp('revokedAt', { precision: 3 }),
+    revokedByUserId: text('revokedByUserId'),
+    revokeCause: text('revokeCause'),
+    endAuditedAt: timestamp('endAuditedAt', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    uniqueIndex('StaffAccessRequest_apiKeyId_key').on(table.apiKeyId),
+    uniqueIndex('StaffAccessRequest_opsTokenLookupId_key').on(table.opsTokenLookupId),
+    index('StaffAccessRequest_requesterId_createdAt_idx').on(table.requesterId, table.createdAt),
+    index('StaffAccessRequest_status_accessExpiresAt_idx').on(table.status, table.accessExpiresAt),
+    index('StaffAccessRequest_createdAt_idx').on(table.createdAt),
+  ],
+)
+
+/** The trail: one row per call a staff session made, written before its handler ran. */
+export const staffAccessEvent = pgTable(
+  'StaffAccessEvent',
+  {
+    id: text('id').primaryKey(),
+    requestId: text('requestId').notNull(),
+    at: timestamp('at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    method: text('method').notNull(),
+    path: text('path').notNull(),
+    operation: text('operation').notNull(),
+    /** The ops function called, its input as JSON, and how many rows it answered. */
+    functionName: text('functionName'),
+    functionInput: text('functionInput'),
+    rowCount: integer('rowCount'),
+    permissions: text('permissions').array(),
+    organizationId: text('organizationId'),
+    projectId: text('projectId'),
+    status: integer('status'),
+    errorCode: text('errorCode'),
+    durationMs: integer('durationMs'),
+    ipAddress: text('ipAddress'),
+    userAgent: text('userAgent'),
+  },
+  (table) => [index('StaffAccessEvent_requestId_at_idx').on(table.requestId, table.at)],
+)
+
 /** An organization enrolled in the weekly digest. No row: not enrolled, so nothing sends. */
 export const digestCohortOrganization = pgTable('DigestCohortOrganization', {
   organizationId: text('organizationId').primaryKey(),
@@ -10524,7 +10794,10 @@ export const digestCohortOrganization = pgTable('DigestCohortOrganization', {
 export const digestSubscription = pgTable('DigestSubscription', {
   userId: text('userId').primaryKey(),
   unsubscribedAt: timestamp('unsubscribedAt', { precision: 3 }),
-  /** The send whose unsubscribe link or one-click header the person used. */
+  /**
+   * The send whose unsubscribe link or one-click header the person used; the Profile switch writes
+   * `settings` here.
+   */
   unsubscribedFromSendId: text('unsubscribedFromSendId'),
   updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
 })
@@ -10537,7 +10810,7 @@ export const digestProjectWeek = pgTable(
     projectId: text('projectId').notNull(),
     organizationId: text('organizationId').notNull(),
     isoWeek: text('isoWeek').notNull(),
-    /** The fold state: counts, sums, a fixed-bucket latency histogram, capped model and evaluator maps. */
+    /** The fold state: evaluator and scenario outcome counts only; trace numbers are read from analytics. */
     state: jsonb('state').notNull(),
     occurredAt: timestamp('occurredAt', { precision: 3 }).notNull(),
     lastEventId: text('lastEventId').notNull(),
@@ -10576,7 +10849,10 @@ export const digestUserWeek = pgTable(
   ],
 )
 
-/** One person's digest for one ISO week, accepted by our own mailer. The id is `userId:isoWeek`. */
+/**
+ * One person's digest for one organisation for one ISO week, accepted by our own mailer. The id is
+ * `{userId}:{organizationId}:{isoWeek}`.
+ */
 export const digestSend = pgTable(
   'DigestSend',
   {
@@ -10601,6 +10877,43 @@ export const digestSettings = pgTable('DigestSettings', {
   lastPlannedWeek: text('lastPlannedWeek'),
   updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
 })
+
+/**
+ * The organization copy ledger (staff-access module ADR-002): which source object a copy made
+ * which target object from, so a rerun into the same organization adds only what is new.
+ */
+export const staffAccessCopyLedger = pgTable(
+  'StaffAccessCopyLedger',
+  {
+    id: text('id').primaryKey(),
+    requestId: text('requestId').notNull(),
+    sourceOrganizationId: text('sourceOrganizationId').notNull(),
+    targetOrganizationId: text('targetOrganizationId').notNull(),
+    kind: text('kind').notNull(),
+    sourceId: text('sourceId').notNull(),
+    /** Null while the source is reserved and its target is not made yet. */
+    targetId: text('targetId'),
+    sourceProjectId: text('sourceProjectId').notNull(),
+    targetProjectId: text('targetProjectId'),
+    /** Why the made target is short of its source, e.g. a prompt missing later versions. */
+    incomplete: text('incomplete'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    index('StaffAccessCopyLedger_pair_idx').on(
+      table.sourceOrganizationId,
+      table.targetOrganizationId,
+    ),
+    uniqueIndex('StaffAccessCopyLedger_targetOrganizationId_kind_sourceId_key').on(
+      table.targetOrganizationId,
+      table.kind,
+      table.sourceId,
+    ),
+  ],
+)
 
 export const relations = defineRelations(
   {
@@ -10667,6 +10980,7 @@ export const relations = defineRelations(
     datasetVersionRun,
     dashboard,
     dashboardFavourite,
+    dashboardSidebarOrder,
     dashboardsV2,
     dashboardWidget,
     insightProjection,
@@ -10709,6 +11023,7 @@ export const relations = defineRelations(
     pinnedTrace,
     traceEditOverlay,
     traceIngestSourceBilling,
+    tracePlanLimitRefusal,
     retentionPolicy,
     retentionApplyStatus,
     dataPrivacyPolicy,
@@ -10804,6 +11119,7 @@ export const relations = defineRelations(
     systemMigrationTenantState,
     systemMigrationEnrollment,
     storedObject,
+    storedObjectOwner,
     discoveredPerson,
     discoveredAgent,
     discoveredAgentListing,
@@ -10824,6 +11140,7 @@ export const relations = defineRelations(
     connectedSeatChange,
     connectedStatement,
     licenseRenewalClaim,
+    blockedSeatChange,
     instanceIdentity,
     selfHostedInstance,
     selfHostedInstanceDiagnostic,
@@ -10832,12 +11149,17 @@ export const relations = defineRelations(
     webPushSubscription,
     webPushVapidKey,
     signInProviderMount,
+    staffAccessRequester,
+    staffAccessChallenge,
+    staffAccessRequest,
+    staffAccessEvent,
     digestCohortOrganization,
     digestSubscription,
     digestProjectWeek,
     digestUserWeek,
     digestSend,
     digestSettings,
+    staffAccessCopyLedger,
   },
   (r) => ({
     account: { user: r.one.user({ from: r.account.userId, to: r.user.id, optional: false }) },

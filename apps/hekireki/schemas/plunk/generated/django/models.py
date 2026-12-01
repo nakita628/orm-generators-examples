@@ -213,6 +213,8 @@ class User(models.Model):
     password = models.TextField(null=True)
     type = models.TextField(choices=AuthMethod.choices)
     email_verified = models.BooleanField(db_column="emailVerified", default=False)
+    terms_accepted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="termsAcceptedAt")
+    terms_version = models.TextField(null=True, db_column="termsVersion")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()

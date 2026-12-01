@@ -66,6 +66,12 @@ class UserEntity(
      * piggybacks on the User fetch that requireUser already does.
      */
     var nextSessionEnd by UserTable.nextSessionEnd
+
+    /** Sessions issued before this are ended, except the one that set it. */
+    var sessionsValidAfter by UserTable.sessionsValidAfter
+
+    /** Issue times of sessions that were signed out. */
+    var revokedSessions by UserTable.revokedSessions
     var invitationCode by InvitationCodeEntity optionalReferencedOn UserTable.invitationCodeId
     var invitationCodeId by UserTable.invitationCodeId
     val personalAccessTokens by PersonalAccessTokenEntity referrersOn PersonalAccessTokenTable.userId
@@ -82,6 +88,10 @@ class UserEntity(
     val platformNotifications by PlatformNotificationEntity optionalReferrersOn PlatformNotificationTable.userId
     val platformNotificationInteractions by PlatformNotificationInteractionEntity referrersOn PlatformNotificationInteractionTable.userId
     val environmentVariableIgnores by EnvironmentVariableIgnoreEntity optionalReferrersOn EnvironmentVariableIgnoreTable.createdById
+    val mcpToolPolicies by McpToolPolicyEntity optionalReferrersOn McpToolPolicyTable.updatedById
+    val mcpPoliciesUpdated by McpOrganizationPolicyEntity optionalReferrersOn McpOrganizationPolicyTable.updatedById
+    val mcpClientBlocks by McpClientBlockEntity optionalReferrersOn McpClientBlockTable.userId
+    val mcpClientBlocksMade by McpClientBlockEntity optionalReferrersOn McpClientBlockTable.blockedById
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

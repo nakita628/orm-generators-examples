@@ -26,6 +26,7 @@ class GatewayAiConnectionEntity(
     var baseURL by GatewayAiConnectionTable.baseURL
     var extraHeaders by GatewayAiConnectionTable.extraHeaders
     var extraHeaderKeys by GatewayAiConnectionTable.extraHeaderKeys
+    var externalId by GatewayAiConnectionTable.externalId
     var createdAt by GatewayAiConnectionTable.createdAt
     var updatedAt by GatewayAiConnectionTable.updatedAt
 

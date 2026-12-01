@@ -148,6 +148,8 @@ pub enum Relation {
     TriggeredBy,
     #[sea_orm(has_many = "super::worker_deployment_promotion::Entity")]
     Promotions,
+    #[sea_orm(has_many = "super::worker_deployment_machine::Entity")]
+    Machines,
     #[sea_orm(has_many = "super::project_alert::Entity")]
     Alerts,
     #[sea_orm(has_many = "super::worker_instance::Entity")]
@@ -183,6 +185,12 @@ impl Related<super::user::Entity> for Entity {
 impl Related<super::worker_deployment_promotion::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Promotions.def()
+    }
+}
+
+impl Related<super::worker_deployment_machine::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Machines.def()
     }
 }
 

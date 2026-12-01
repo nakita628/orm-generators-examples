@@ -131,6 +131,8 @@ pub enum Relation {
     Barcodes,
     #[sea_orm(has_many = "super::report_found::Entity")]
     Reports,
+    #[sea_orm(has_many = "super::problem_report::Entity")]
+    ProblemReports,
     #[sea_orm(has_many = "super::asset_custom_field_value::Entity")]
     CustomFields,
     #[sea_orm(has_many = "super::booking_asset::Entity")]
@@ -202,6 +204,12 @@ impl Related<super::qr::Entity> for Entity {
 impl Related<super::report_found::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Reports.def()
+    }
+}
+
+impl Related<super::problem_report::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ProblemReports.def()
     }
 }
 

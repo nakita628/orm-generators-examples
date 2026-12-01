@@ -26,6 +26,8 @@ pub struct Model {
     pub custom_models: Option<Json>,
     #[sea_orm(column_name = "customEmbeddingsModels", column_type = "JsonBinary")]
     pub custom_embeddings_models: Option<Json>,
+    #[sea_orm(column_name = "lastListedModelIds", column_type = "JsonBinary")]
+    pub last_listed_model_ids: Option<Json>,
     #[sea_orm(column_name = "deploymentMapping", column_type = "JsonBinary")]
     pub deployment_mapping: Option<Json>,
     #[sea_orm(column_name = "rateLimitRpm")]

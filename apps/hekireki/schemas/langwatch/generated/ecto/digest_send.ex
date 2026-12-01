@@ -1,6 +1,7 @@
 defmodule LangWatch.DigestSend do
   @moduledoc """
-  One person's digest for one ISO week, accepted by our own mailer. The id is `userId:isoWeek`.
+  One person's digest for one organisation for one ISO week, accepted by our own mailer. The id is
+  `{userId}:{organizationId}:{isoWeek}`.
   """
 
   use Ecto.Schema

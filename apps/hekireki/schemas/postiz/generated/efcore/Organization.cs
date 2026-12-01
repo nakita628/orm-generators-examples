@@ -55,6 +55,10 @@ public partial class Organization
 
     public virtual ICollection<Plugs> Plugs { get; set; } = new List<Plugs>();
 
+    public virtual ICollection<Automation> Automations { get; set; } = new List<Automation>();
+
+    public virtual ICollection<AutomationRun> AutomationRuns { get; set; } = new List<AutomationRun>();
+
     public virtual ICollection<Post> Post { get; set; } = new List<Post>();
 
     public virtual ICollection<Post> SubmittedPost { get; set; } = new List<Post>();

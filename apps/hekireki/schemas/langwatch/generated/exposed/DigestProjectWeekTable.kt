@@ -10,7 +10,7 @@ object DigestProjectWeekTable : IdTable<String>("\"DigestProjectWeek\"") {
     val organizationId = text("organizationId")
     val isoWeek = text("isoWeek")
 
-    /** The fold state: counts, sums, a fixed-bucket latency histogram, capped model and evaluator maps. */
+    /** The fold state: evaluator and scenario outcome counts only; trace numbers are read from analytics. */
     val state = jsonb<String>("state", { it }, { it })
     val occurredAt = pgTimestamp("occurredAt", 3)
     val lastEventId = text("lastEventId")

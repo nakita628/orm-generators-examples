@@ -5,6 +5,7 @@ import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import org.jetbrains.exposed.v1.json.jsonb
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 object UserTable : IdTable<String>("\"User\"") {
@@ -68,6 +69,13 @@ object UserTable : IdTable<String>("\"User\"") {
      * piggybacks on the User fetch that requireUser already does.
      */
     val nextSessionEnd = pgTimestamp("nextSessionEnd", 3).nullable()
+
+    /** Sessions issued before this are ended, except the one that set it. */
+    val sessionsValidAfter = pgTimestamp("sessionsValidAfter", 3).nullable()
+
+    /** Issue times of sessions that were signed out. */
+    val revokedSessions =
+        pgList("revokedSessions", PgTimestampColumnType(3), LocalDateTime::class.java).nullable().databaseDefault("'{}'") { emptyList() }
     val invitationCodeId =
         optReference(
             "invitationCodeId",

@@ -49,9 +49,21 @@ export type GatewaySpendLimitInterval = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'TOTAL'
 
 export type GatewaySpendLimitAlertType = 'WARNING' | 'EXCEEDED'
 
-export type GatewayGuardrailType = 'REGEX' | 'BEDROCK'
+export type GatewayGuardrailType =
+  | 'REGEX'
+  | 'BEDROCK'
+  | 'OPENAI_MODERATION'
+  | 'LAKERA'
+  | 'DECISION_MODEL'
 
-export type GatewayGuardrailAction = 'BLOCK' | 'LOG' | 'REDACT'
+export type GatewayGuardrailAction = 'BLOCK' | 'LOG' | 'REDACT' | 'ENFORCE'
+
+export type GatewayGuardrailScope =
+  | 'LAST_TURN'
+  | 'ENTIRE_INPUT'
+  | 'OUTPUT'
+  | 'LAST_TURN_AND_OUTPUT'
+  | 'ENTIRE_INPUT_AND_OUTPUT'
 
 export type GatewayGuardrailAssignmentScope = 'ORGANIZATION' | 'API_KEY' | 'USER'
 
@@ -130,6 +142,7 @@ export type DashboardWidgetViews =
   | 'SCORES_NUMERIC'
   | 'SCORES_CATEGORICAL'
   | 'SCORES_BOOLEAN'
+  | 'BILLABLE_UNITS'
 
 export type DashboardWidgetChartType =
   | 'LINE_TIME_SERIES'
@@ -159,6 +172,7 @@ export type MonitorView =
   | 'SCORES_NUMERIC'
   | 'SCORES_CATEGORICAL'
   | 'SCORES_BOOLEAN'
+  | 'BILLABLE_UNITS'
 
 export type MonitorSeverity = 'PAUSED' | 'UNKNOWN' | 'NO_DATA' | 'OK' | 'WARNING' | 'ALERT'
 
@@ -228,6 +242,7 @@ export interface Organization {
   ai_features_enabled: Generated<boolean>
   ai_telemetry_enabled: Generated<boolean>
   access_audit_log_enabled: Generated<boolean>
+  public_sharing_disabled: Generated<boolean>
   feature_flag_org_defaults: Generated<string[]>
   sfdc_org_id: string | null
 }
@@ -303,6 +318,7 @@ export interface GatewayAiConnection {
   base_url: string | null
   extra_headers: string | null
   extra_header_keys: Generated<string[]>
+  external_id: string | null
   created_at: Generated<Timestamp>
   updated_at: Generated<Timestamp>
 }
@@ -346,8 +362,11 @@ export interface GatewayGuardrail {
   name: string
   type: Generated<GatewayGuardrailType>
   action: GatewayGuardrailAction
+  scope: Generated<GatewayGuardrailScope>
   config: Generated<unknown>
   encrypted_credentials: string | null
+  external_id: string | null
+  redaction_label: string | null
   created_by: string | null
   created_at: Generated<Timestamp>
   updated_at: Generated<Timestamp>

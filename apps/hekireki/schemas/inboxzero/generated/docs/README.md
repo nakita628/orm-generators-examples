@@ -24,7 +24,7 @@ CREATE TYPE "MeetingProcessingStatus" AS ENUM ('PENDING', 'PROCESSING', 'COMPLET
 
 CREATE TYPE "McpAuthType" AS ENUM ('OAUTH', 'API_TOKEN', 'NONE');
 
-CREATE TYPE "MobilePushPlatform" AS ENUM ('android', 'ios');
+CREATE TYPE "MobilePushPlatform" AS ENUM ('android', 'ios', 'macos');
 
 CREATE TYPE "MobilePushTokenType" AS ENUM ('expo', 'apns', 'fcm');
 
@@ -208,6 +208,7 @@ CREATE TABLE "EmailAccount" (
     "includeSentWithSignature" BOOLEAN NOT NULL DEFAULT true,
     "sentMessageOpenTrackingEnabled" BOOLEAN NOT NULL DEFAULT true,
     "watchEmailsExpirationDate" TIMESTAMP(3),
+    "snoozeMutationLeaseUntil" TIMESTAMP(3),
     "watchEmailsSubscriptionId" TEXT,
     "watchEmailsSubscriptionHistory" JSONB,
     "lastSyncedHistoryId" TEXT,
@@ -742,6 +743,18 @@ CREATE TABLE "SnoozedThread" (
     "scheduledFor" TIMESTAMP(3) NOT NULL,
     "status" "SnoozedThreadStatus" NOT NULL DEFAULT 'PENDING',
     "clientMutationId" TEXT,
+    "clientMutationPayloadHash" TEXT,
+    "archiveStarted" BOOLEAN NOT NULL DEFAULT false,
+    "archiveClaimedAt" TIMESTAMP(3),
+    "pendingArchiveMessageId" TEXT,
+    "pendingArchiveDispatchedAt" TIMESTAMP(3),
+    "archiveFolderId" TEXT,
+    "inboxFolderId" TEXT,
+    "restoreMessageIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "targetOutcomes" JSONB,
+    "pendingRollbackMessageIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "rollbackDispatchedAt" TIMESTAMP(3),
+    "rollbackArchiveObservedIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "emailAccountId" TEXT NOT NULL,
 
     CONSTRAINT "SnoozedThread_pkey" PRIMARY KEY ("id")
@@ -1276,6 +1289,7 @@ CREATE TABLE "Booking" (
     "cancelTokenHash" TEXT NOT NULL,
     "cancellationReason" TEXT,
     "idempotencyToken" TEXT,
+    "rescheduleClaimedAt" TIMESTAMP(3),
     "bookingLinkId" TEXT NOT NULL,
     "emailAccountId" TEXT NOT NULL,
 
@@ -1407,6 +1421,7 @@ CREATE TABLE "AutomationJobRun" (
     "status" "AutomationJobRunStatus" NOT NULL DEFAULT 'PENDING',
     "scheduledFor" TIMESTAMP(3) NOT NULL,
     "processedAt" TIMESTAMP(3),
+    "attempts" INTEGER NOT NULL DEFAULT 0,
     "outboundMessage" TEXT,
     "providerMessageId" TEXT,
     "error" TEXT,
@@ -3176,6 +3191,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -4264,6 +4280,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -4857,6 +4874,7 @@ RETURNING
 | `includeSentWithSignature`            | `Boolean`                                            | NOT NULL                                       | `true`       |                                                                                                                                             |
 | `sentMessageOpenTrackingEnabled`      | `Boolean`                                            | NOT NULL                                       | `true`       |                                                                                                                                             |
 | `watchEmailsExpirationDate`           | `DateTime`                                           | NULL                                           |              |                                                                                                                                             |
+| `snoozeMutationLeaseUntil`            | `DateTime`                                           | NULL                                           |              |                                                                                                                                             |
 | `watchEmailsSubscriptionId`           | `String`                                             | NULL                                           |              |                                                                                                                                             |
 | `watchEmailsSubscriptionHistory`      | `Json`                                               | NULL                                           |              |                                                                                                                                             |
 | `lastSyncedHistoryId`                 | `String`                                             | NULL                                           |              |                                                                                                                                             |
@@ -4989,6 +5007,7 @@ CREATE TABLE "EmailAccount" (
     "includeSentWithSignature" BOOLEAN NOT NULL DEFAULT true,
     "sentMessageOpenTrackingEnabled" BOOLEAN NOT NULL DEFAULT true,
     "watchEmailsExpirationDate" TIMESTAMP(3),
+    "snoozeMutationLeaseUntil" TIMESTAMP(3),
     "watchEmailsSubscriptionId" TEXT,
     "watchEmailsSubscriptionHistory" JSONB,
     "lastSyncedHistoryId" TEXT,
@@ -5087,6 +5106,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -5243,6 +5263,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -5808,6 +5829,18 @@ SELECT
   "public"."SnoozedThread"."scheduledFor",
   "public"."SnoozedThread"."status"::text,
   "public"."SnoozedThread"."clientMutationId",
+  "public"."SnoozedThread"."clientMutationPayloadHash",
+  "public"."SnoozedThread"."archiveStarted",
+  "public"."SnoozedThread"."archiveClaimedAt",
+  "public"."SnoozedThread"."pendingArchiveMessageId",
+  "public"."SnoozedThread"."pendingArchiveDispatchedAt",
+  "public"."SnoozedThread"."archiveFolderId",
+  "public"."SnoozedThread"."inboxFolderId",
+  "public"."SnoozedThread"."restoreMessageIds",
+  "public"."SnoozedThread"."targetOutcomes",
+  "public"."SnoozedThread"."pendingRollbackMessageIds",
+  "public"."SnoozedThread"."rollbackDispatchedAt",
+  "public"."SnoozedThread"."rollbackArchiveObservedIds",
   "public"."SnoozedThread"."emailAccountId"
 FROM
   "public"."SnoozedThread"
@@ -6060,6 +6093,7 @@ SELECT
   "public"."Booking"."cancelTokenHash",
   "public"."Booking"."cancellationReason",
   "public"."Booking"."idempotencyToken",
+  "public"."Booking"."rescheduleClaimedAt",
   "public"."Booking"."bookingLinkId",
   "public"."Booking"."emailAccountId"
 FROM
@@ -6354,6 +6388,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -6518,6 +6553,7 @@ RETURNING
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -6602,6 +6638,7 @@ RETURNING
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -6683,6 +6720,7 @@ RETURNING
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -6885,6 +6923,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -8523,6 +8562,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -10114,6 +10154,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -10680,6 +10721,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -11000,6 +11042,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -11677,6 +11720,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -13127,6 +13171,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -13591,6 +13636,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -14194,6 +14240,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -15054,6 +15101,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -16250,6 +16298,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -16529,15 +16578,27 @@ RETURNING
 
 ![SnoozedThread and the models it relates to](tables/SnoozedThread.svg)
 
-| Field              | Type                                               | Constraints                                       | Default      | Description |
-| ------------------ | -------------------------------------------------- | ------------------------------------------------- | ------------ | ----------- |
-| `id`               | `String`                                           | PK NOT NULL                                       | `cuid(1)`    |             |
-| `updatedAt`        | `DateTime`                                         | NOT NULL                                          | `@updatedAt` |             |
-| `threadId`         | `String`                                           | NOT NULL                                          |              |             |
-| `scheduledFor`     | `DateTime`                                         | NOT NULL                                          |              |             |
-| `status`           | [`SnoozedThreadStatus`](#enum-SnoozedThreadStatus) | NOT NULL                                          | `PENDING`    |             |
-| `clientMutationId` | `String`                                           | NULL                                              |              |             |
-| `emailAccountId`   | `String`                                           | NOT NULL → [EmailAccount.id](#model-EmailAccount) |              |             |
+| Field                        | Type                                               | Constraints                                       | Default      | Description |
+| ---------------------------- | -------------------------------------------------- | ------------------------------------------------- | ------------ | ----------- |
+| `id`                         | `String`                                           | PK NOT NULL                                       | `cuid(1)`    |             |
+| `updatedAt`                  | `DateTime`                                         | NOT NULL                                          | `@updatedAt` |             |
+| `threadId`                   | `String`                                           | NOT NULL                                          |              |             |
+| `scheduledFor`               | `DateTime`                                         | NOT NULL                                          |              |             |
+| `status`                     | [`SnoozedThreadStatus`](#enum-SnoozedThreadStatus) | NOT NULL                                          | `PENDING`    |             |
+| `clientMutationId`           | `String`                                           | NULL                                              |              |             |
+| `clientMutationPayloadHash`  | `String`                                           | NULL                                              |              |             |
+| `archiveStarted`             | `Boolean`                                          | NOT NULL                                          | `false`      |             |
+| `archiveClaimedAt`           | `DateTime`                                         | NULL                                              |              |             |
+| `pendingArchiveMessageId`    | `String`                                           | NULL                                              |              |             |
+| `pendingArchiveDispatchedAt` | `DateTime`                                         | NULL                                              |              |             |
+| `archiveFolderId`            | `String`                                           | NULL                                              |              |             |
+| `inboxFolderId`              | `String`                                           | NULL                                              |              |             |
+| `restoreMessageIds`          | `String[]`                                         | NOT NULL                                          | `[]`         |             |
+| `targetOutcomes`             | `Json`                                             | NULL                                              |              |             |
+| `pendingRollbackMessageIds`  | `String[]`                                         | NOT NULL                                          | `[]`         |             |
+| `rollbackDispatchedAt`       | `DateTime`                                         | NULL                                              |              |             |
+| `rollbackArchiveObservedIds` | `String[]`                                         | NOT NULL                                          | `[]`         |             |
+| `emailAccountId`             | `String`                                           | NOT NULL → [EmailAccount.id](#model-EmailAccount) |              |             |
 
 #### Indexes
 
@@ -16559,6 +16620,18 @@ CREATE TABLE "SnoozedThread" (
     "scheduledFor" TIMESTAMP(3) NOT NULL,
     "status" "SnoozedThreadStatus" NOT NULL DEFAULT 'PENDING',
     "clientMutationId" TEXT,
+    "clientMutationPayloadHash" TEXT,
+    "archiveStarted" BOOLEAN NOT NULL DEFAULT false,
+    "archiveClaimedAt" TIMESTAMP(3),
+    "pendingArchiveMessageId" TEXT,
+    "pendingArchiveDispatchedAt" TIMESTAMP(3),
+    "archiveFolderId" TEXT,
+    "inboxFolderId" TEXT,
+    "restoreMessageIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "targetOutcomes" JSONB,
+    "pendingRollbackMessageIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "rollbackDispatchedAt" TIMESTAMP(3),
+    "rollbackArchiveObservedIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "emailAccountId" TEXT NOT NULL,
 
     CONSTRAINT "SnoozedThread_pkey" PRIMARY KEY ("id")
@@ -16590,6 +16663,18 @@ SELECT
   "public"."SnoozedThread"."scheduledFor",
   "public"."SnoozedThread"."status"::text,
   "public"."SnoozedThread"."clientMutationId",
+  "public"."SnoozedThread"."clientMutationPayloadHash",
+  "public"."SnoozedThread"."archiveStarted",
+  "public"."SnoozedThread"."archiveClaimedAt",
+  "public"."SnoozedThread"."pendingArchiveMessageId",
+  "public"."SnoozedThread"."pendingArchiveDispatchedAt",
+  "public"."SnoozedThread"."archiveFolderId",
+  "public"."SnoozedThread"."inboxFolderId",
+  "public"."SnoozedThread"."restoreMessageIds",
+  "public"."SnoozedThread"."targetOutcomes",
+  "public"."SnoozedThread"."pendingRollbackMessageIds",
+  "public"."SnoozedThread"."rollbackDispatchedAt",
+  "public"."SnoozedThread"."rollbackArchiveObservedIds",
   "public"."SnoozedThread"."emailAccountId"
 FROM
   "public"."SnoozedThread"
@@ -16637,6 +16722,18 @@ SELECT
   "public"."SnoozedThread"."scheduledFor",
   "public"."SnoozedThread"."status"::text,
   "public"."SnoozedThread"."clientMutationId",
+  "public"."SnoozedThread"."clientMutationPayloadHash",
+  "public"."SnoozedThread"."archiveStarted",
+  "public"."SnoozedThread"."archiveClaimedAt",
+  "public"."SnoozedThread"."pendingArchiveMessageId",
+  "public"."SnoozedThread"."pendingArchiveDispatchedAt",
+  "public"."SnoozedThread"."archiveFolderId",
+  "public"."SnoozedThread"."inboxFolderId",
+  "public"."SnoozedThread"."restoreMessageIds",
+  "public"."SnoozedThread"."targetOutcomes",
+  "public"."SnoozedThread"."pendingRollbackMessageIds",
+  "public"."SnoozedThread"."rollbackDispatchedAt",
+  "public"."SnoozedThread"."rollbackArchiveObservedIds",
   "public"."SnoozedThread"."emailAccountId"
 FROM
   "public"."SnoozedThread"
@@ -16663,6 +16760,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -16734,6 +16832,18 @@ SELECT
   "public"."SnoozedThread"."scheduledFor",
   "public"."SnoozedThread"."status"::text,
   "public"."SnoozedThread"."clientMutationId",
+  "public"."SnoozedThread"."clientMutationPayloadHash",
+  "public"."SnoozedThread"."archiveStarted",
+  "public"."SnoozedThread"."archiveClaimedAt",
+  "public"."SnoozedThread"."pendingArchiveMessageId",
+  "public"."SnoozedThread"."pendingArchiveDispatchedAt",
+  "public"."SnoozedThread"."archiveFolderId",
+  "public"."SnoozedThread"."inboxFolderId",
+  "public"."SnoozedThread"."restoreMessageIds",
+  "public"."SnoozedThread"."targetOutcomes",
+  "public"."SnoozedThread"."pendingRollbackMessageIds",
+  "public"."SnoozedThread"."rollbackDispatchedAt",
+  "public"."SnoozedThread"."rollbackArchiveObservedIds",
   "public"."SnoozedThread"."emailAccountId"
 FROM
   "public"."SnoozedThread"
@@ -16769,6 +16879,10 @@ INSERT INTO
     "threadId",
     "scheduledFor",
     "status",
+    "archiveStarted",
+    "restoreMessageIds",
+    "pendingRollbackMessageIds",
+    "rollbackArchiveObservedIds",
     "emailAccountId"
   )
 VALUES
@@ -16778,7 +16892,11 @@ VALUES
     $3,
     $4,
     CAST($5::text AS "public"."SnoozedThreadStatus"),
-    $6
+    $6,
+    $7,
+    $8,
+    $9,
+    $10
   )
 RETURNING
   "public"."SnoozedThread"."id",
@@ -16787,8 +16905,20 @@ RETURNING
   "public"."SnoozedThread"."scheduledFor",
   "public"."SnoozedThread"."status"::text,
   "public"."SnoozedThread"."clientMutationId",
+  "public"."SnoozedThread"."clientMutationPayloadHash",
+  "public"."SnoozedThread"."archiveStarted",
+  "public"."SnoozedThread"."archiveClaimedAt",
+  "public"."SnoozedThread"."pendingArchiveMessageId",
+  "public"."SnoozedThread"."pendingArchiveDispatchedAt",
+  "public"."SnoozedThread"."archiveFolderId",
+  "public"."SnoozedThread"."inboxFolderId",
+  "public"."SnoozedThread"."restoreMessageIds",
+  "public"."SnoozedThread"."targetOutcomes",
+  "public"."SnoozedThread"."pendingRollbackMessageIds",
+  "public"."SnoozedThread"."rollbackDispatchedAt",
+  "public"."SnoozedThread"."rollbackArchiveObservedIds",
   "public"."SnoozedThread"."emailAccountId"
--- params: ["<cuid(1)>","<now()>","example","2026-01-01T00:00:00.000Z","PENDING","example"]
+-- params: ["<cuid(1)>","<now()>","example","2026-01-01T00:00:00.000Z","PENDING",false,[],[],[],"example"]
 ```
 
 **update**: Update a row
@@ -16814,6 +16944,18 @@ RETURNING
   "public"."SnoozedThread"."scheduledFor",
   "public"."SnoozedThread"."status"::text,
   "public"."SnoozedThread"."clientMutationId",
+  "public"."SnoozedThread"."clientMutationPayloadHash",
+  "public"."SnoozedThread"."archiveStarted",
+  "public"."SnoozedThread"."archiveClaimedAt",
+  "public"."SnoozedThread"."pendingArchiveMessageId",
+  "public"."SnoozedThread"."pendingArchiveDispatchedAt",
+  "public"."SnoozedThread"."archiveFolderId",
+  "public"."SnoozedThread"."inboxFolderId",
+  "public"."SnoozedThread"."restoreMessageIds",
+  "public"."SnoozedThread"."targetOutcomes",
+  "public"."SnoozedThread"."pendingRollbackMessageIds",
+  "public"."SnoozedThread"."rollbackDispatchedAt",
+  "public"."SnoozedThread"."rollbackArchiveObservedIds",
   "public"."SnoozedThread"."emailAccountId"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
@@ -16838,6 +16980,18 @@ RETURNING
   "public"."SnoozedThread"."scheduledFor",
   "public"."SnoozedThread"."status"::text,
   "public"."SnoozedThread"."clientMutationId",
+  "public"."SnoozedThread"."clientMutationPayloadHash",
+  "public"."SnoozedThread"."archiveStarted",
+  "public"."SnoozedThread"."archiveClaimedAt",
+  "public"."SnoozedThread"."pendingArchiveMessageId",
+  "public"."SnoozedThread"."pendingArchiveDispatchedAt",
+  "public"."SnoozedThread"."archiveFolderId",
+  "public"."SnoozedThread"."inboxFolderId",
+  "public"."SnoozedThread"."restoreMessageIds",
+  "public"."SnoozedThread"."targetOutcomes",
+  "public"."SnoozedThread"."pendingRollbackMessageIds",
+  "public"."SnoozedThread"."rollbackDispatchedAt",
+  "public"."SnoozedThread"."rollbackArchiveObservedIds",
   "public"."SnoozedThread"."emailAccountId"
 -- params: ["example"]
 ```
@@ -17041,6 +17195,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -17432,6 +17587,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -17775,6 +17931,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -18145,6 +18302,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -18770,6 +18928,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -19109,6 +19268,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -19483,6 +19643,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -19833,6 +19994,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -20211,6 +20373,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -20600,6 +20763,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -20968,6 +21132,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -21350,6 +21515,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -21730,6 +21896,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -22152,6 +22319,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -22755,6 +22923,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -23057,6 +23226,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -23356,6 +23526,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -23677,6 +23848,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -24353,6 +24525,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -24677,6 +24850,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -25854,6 +26028,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -26931,6 +27106,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -27247,6 +27423,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -27954,6 +28131,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -28066,6 +28244,7 @@ SELECT
   "public"."Booking"."cancelTokenHash",
   "public"."Booking"."cancellationReason",
   "public"."Booking"."idempotencyToken",
+  "public"."Booking"."rescheduleClaimedAt",
   "public"."Booking"."bookingLinkId",
   "public"."Booking"."emailAccountId"
 FROM
@@ -28404,6 +28583,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -28896,6 +29076,7 @@ RETURNING
 | `cancelTokenHash`      | `String`                               | NOT NULL                                          |                          |             |
 | `cancellationReason`   | `String`                               | NULL                                              |                          |             |
 | `idempotencyToken`     | `String`                               | NULL                                              |                          |             |
+| `rescheduleClaimedAt`  | `DateTime`                             | NULL                                              |                          |             |
 | `bookingLinkId`        | `String`                               | NOT NULL → [BookingLink.id](#model-BookingLink)   |                          |             |
 | `emailAccountId`       | `String`                               | NOT NULL → [EmailAccount.id](#model-EmailAccount) |                          |             |
 
@@ -28931,6 +29112,7 @@ CREATE TABLE "Booking" (
     "cancelTokenHash" TEXT NOT NULL,
     "cancellationReason" TEXT,
     "idempotencyToken" TEXT,
+    "rescheduleClaimedAt" TIMESTAMP(3),
     "bookingLinkId" TEXT NOT NULL,
     "emailAccountId" TEXT NOT NULL,
 
@@ -28976,6 +29158,7 @@ SELECT
   "public"."Booking"."cancelTokenHash",
   "public"."Booking"."cancellationReason",
   "public"."Booking"."idempotencyToken",
+  "public"."Booking"."rescheduleClaimedAt",
   "public"."Booking"."bookingLinkId",
   "public"."Booking"."emailAccountId"
 FROM
@@ -29035,6 +29218,7 @@ SELECT
   "public"."Booking"."cancelTokenHash",
   "public"."Booking"."cancellationReason",
   "public"."Booking"."idempotencyToken",
+  "public"."Booking"."rescheduleClaimedAt",
   "public"."Booking"."bookingLinkId",
   "public"."Booking"."emailAccountId"
 FROM
@@ -29087,6 +29271,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -29169,6 +29354,7 @@ SELECT
   "public"."Booking"."cancelTokenHash",
   "public"."Booking"."cancellationReason",
   "public"."Booking"."idempotencyToken",
+  "public"."Booking"."rescheduleClaimedAt",
   "public"."Booking"."bookingLinkId",
   "public"."Booking"."emailAccountId"
 FROM
@@ -29248,6 +29434,7 @@ RETURNING
   "public"."Booking"."cancelTokenHash",
   "public"."Booking"."cancellationReason",
   "public"."Booking"."idempotencyToken",
+  "public"."Booking"."rescheduleClaimedAt",
   "public"."Booking"."bookingLinkId",
   "public"."Booking"."emailAccountId"
 -- params: ["<cuid(1)>","<now()>","<now()>","example","example","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z","PENDING_PROVIDER_EVENT","example","example","example"]
@@ -29290,6 +29477,7 @@ RETURNING
   "public"."Booking"."cancelTokenHash",
   "public"."Booking"."cancellationReason",
   "public"."Booking"."idempotencyToken",
+  "public"."Booking"."rescheduleClaimedAt",
   "public"."Booking"."bookingLinkId",
   "public"."Booking"."emailAccountId"
 -- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
@@ -29326,6 +29514,7 @@ RETURNING
   "public"."Booking"."cancelTokenHash",
   "public"."Booking"."cancellationReason",
   "public"."Booking"."idempotencyToken",
+  "public"."Booking"."rescheduleClaimedAt",
   "public"."Booking"."bookingLinkId",
   "public"."Booking"."emailAccountId"
 -- params: ["example"]
@@ -29474,6 +29663,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -30084,6 +30274,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -30571,6 +30762,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -30994,6 +31186,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -31761,6 +31954,7 @@ SELECT
   "public"."AutomationJobRun"."status"::text,
   "public"."AutomationJobRun"."scheduledFor",
   "public"."AutomationJobRun"."processedAt",
+  "public"."AutomationJobRun"."attempts",
   "public"."AutomationJobRun"."outboundMessage",
   "public"."AutomationJobRun"."providerMessageId",
   "public"."AutomationJobRun"."error",
@@ -31924,6 +32118,7 @@ RETURNING
 | `status`            | [`AutomationJobRunStatus`](#enum-AutomationJobRunStatus) | NOT NULL                                            | `PENDING` |             |
 | `scheduledFor`      | `DateTime`                                               | NOT NULL                                            |           |             |
 | `processedAt`       | `DateTime`                                               | NULL                                                |           |             |
+| `attempts`          | `Int`                                                    | NOT NULL                                            | `0`       |             |
 | `outboundMessage`   | `String` `@db.Text`                                      | NULL                                                |           |             |
 | `providerMessageId` | `String`                                                 | NULL                                                |           |             |
 | `error`             | `String` `@db.Text`                                      | NULL                                                |           |             |
@@ -31948,6 +32143,7 @@ CREATE TABLE "AutomationJobRun" (
     "status" "AutomationJobRunStatus" NOT NULL DEFAULT 'PENDING',
     "scheduledFor" TIMESTAMP(3) NOT NULL,
     "processedAt" TIMESTAMP(3),
+    "attempts" INTEGER NOT NULL DEFAULT 0,
     "outboundMessage" TEXT,
     "providerMessageId" TEXT,
     "error" TEXT,
@@ -31981,6 +32177,7 @@ SELECT
   "public"."AutomationJobRun"."status"::text,
   "public"."AutomationJobRun"."scheduledFor",
   "public"."AutomationJobRun"."processedAt",
+  "public"."AutomationJobRun"."attempts",
   "public"."AutomationJobRun"."outboundMessage",
   "public"."AutomationJobRun"."providerMessageId",
   "public"."AutomationJobRun"."error",
@@ -32030,6 +32227,7 @@ SELECT
   "public"."AutomationJobRun"."status"::text,
   "public"."AutomationJobRun"."scheduledFor",
   "public"."AutomationJobRun"."processedAt",
+  "public"."AutomationJobRun"."attempts",
   "public"."AutomationJobRun"."outboundMessage",
   "public"."AutomationJobRun"."providerMessageId",
   "public"."AutomationJobRun"."error",
@@ -32075,6 +32273,7 @@ SELECT
   "public"."AutomationJobRun"."status"::text,
   "public"."AutomationJobRun"."scheduledFor",
   "public"."AutomationJobRun"."processedAt",
+  "public"."AutomationJobRun"."attempts",
   "public"."AutomationJobRun"."outboundMessage",
   "public"."AutomationJobRun"."providerMessageId",
   "public"."AutomationJobRun"."error",
@@ -32108,6 +32307,7 @@ INSERT INTO
     "createdAt",
     "status",
     "scheduledFor",
+    "attempts",
     "automationJobId"
   )
 VALUES
@@ -32116,7 +32316,8 @@ VALUES
     $2,
     CAST($3::text AS "public"."AutomationJobRunStatus"),
     $4,
-    $5
+    $5,
+    $6
   )
 RETURNING
   "public"."AutomationJobRun"."id",
@@ -32124,11 +32325,12 @@ RETURNING
   "public"."AutomationJobRun"."status"::text,
   "public"."AutomationJobRun"."scheduledFor",
   "public"."AutomationJobRun"."processedAt",
+  "public"."AutomationJobRun"."attempts",
   "public"."AutomationJobRun"."outboundMessage",
   "public"."AutomationJobRun"."providerMessageId",
   "public"."AutomationJobRun"."error",
   "public"."AutomationJobRun"."automationJobId"
--- params: ["<cuid(1)>","<now()>","PENDING","2026-01-01T00:00:00.000Z","example"]
+-- params: ["<cuid(1)>","<now()>","PENDING","2026-01-01T00:00:00.000Z","0","example"]
 ```
 
 **update**: Update a row
@@ -32155,6 +32357,7 @@ RETURNING
   "public"."AutomationJobRun"."status"::text,
   "public"."AutomationJobRun"."scheduledFor",
   "public"."AutomationJobRun"."processedAt",
+  "public"."AutomationJobRun"."attempts",
   "public"."AutomationJobRun"."outboundMessage",
   "public"."AutomationJobRun"."providerMessageId",
   "public"."AutomationJobRun"."error",
@@ -32181,6 +32384,7 @@ RETURNING
   "public"."AutomationJobRun"."status"::text,
   "public"."AutomationJobRun"."scheduledFor",
   "public"."AutomationJobRun"."processedAt",
+  "public"."AutomationJobRun"."attempts",
   "public"."AutomationJobRun"."outboundMessage",
   "public"."AutomationJobRun"."providerMessageId",
   "public"."AutomationJobRun"."error",
@@ -32352,6 +32556,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -32768,6 +32973,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -33187,6 +33393,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -34631,6 +34838,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -35020,6 +35228,7 @@ SELECT
   "public"."EmailAccount"."includeSentWithSignature",
   "public"."EmailAccount"."sentMessageOpenTrackingEnabled",
   "public"."EmailAccount"."watchEmailsExpirationDate",
+  "public"."EmailAccount"."snoozeMutationLeaseUntil",
   "public"."EmailAccount"."watchEmailsSubscriptionId",
   "public"."EmailAccount"."watchEmailsSubscriptionHistory",
   "public"."EmailAccount"."lastSyncedHistoryId",
@@ -42770,11 +42979,12 @@ CREATE TYPE "McpAuthType" AS ENUM ('OAUTH', 'API_TOKEN', 'NONE');
 
 - `ANDROID` (`android`)
 - `IOS` (`ios`)
+- `MACOS` (`macos`)
 
 #### Definition
 
 ```sql
-CREATE TYPE "MobilePushPlatform" AS ENUM ('android', 'ios');
+CREATE TYPE "MobilePushPlatform" AS ENUM ('android', 'ios', 'macos');
 ```
 
 <a id="enum-MobilePushTokenType"></a>

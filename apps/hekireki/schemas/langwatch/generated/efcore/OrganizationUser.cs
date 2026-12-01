@@ -45,6 +45,20 @@ public partial class OrganizationUser
     public DateTime? DisabledAt { get; set; }
 
     /// <summary>
+    /// Moved by one on every role write. A role change waiting on a seat payment keeps the
+    /// version it was asked at and applies only while it still holds, so a later role
+    /// write always wins. See role-change-seat.feature.
+    /// </summary>
+    public int RoleVersion { get; set; } = 0;
+
+    /// <summary>
+    /// The paid role change the newest role write applied, written with the version bump; null
+    /// after a direct role write. A retry that finds the version moved by its own change
+    /// settles it applied. See role-change-seat.feature.
+    /// </summary>
+    public string? LastRoleChangeId { get; set; }
+
+    /// <summary>
     /// Stable grant intent for an unfinished automatic SSO admission.
     /// Cleared after the authoritative grant is observed; never inferred from missing access.
     /// </summary>

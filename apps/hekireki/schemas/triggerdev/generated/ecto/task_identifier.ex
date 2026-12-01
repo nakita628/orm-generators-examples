@@ -18,7 +18,7 @@ defmodule Trigger.TaskIdentifier do
   schema "TaskIdentifier" do
     field(:id, :string, primary_key: true)
     field(:slug, :string)
-    field(:current_trigger_source, Ecto.Enum, values: [:STANDARD, :SCHEDULED, :AGENT, :WEBHOOK], default: :STANDARD, source: :currentTriggerSource)
+    field(:current_trigger_source, Ecto.Enum, values: [:STANDARD, :SCHEDULED, :AGENT, :WEBHOOK, :BUFFERED], default: :STANDARD, source: :currentTriggerSource)
     field(:first_seen_at, Trigger.PrismaDateTime, autogenerate: true, source: :firstSeenAt)
     field(:last_seen_at, Trigger.PrismaDateTime, autogenerate: true, source: :lastSeenAt)
     field(:is_in_latest_deployment, :boolean, default: true, source: :isInLatestDeployment)

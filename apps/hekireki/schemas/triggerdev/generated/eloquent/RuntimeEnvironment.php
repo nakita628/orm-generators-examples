@@ -18,6 +18,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property \Carbon\CarbonInterface|null $archivedAt When set API calls will fail
  * @property string $shortcode A memorable code for the environment
  * @property mixed $builtInEnvironmentVariableOverrides Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT
+ * @property mixed $skewProtectionThresholds The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+ * T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+ * threshold (the higher of the environment's and its task's) moves to the current deployment
+ * the next time it's used. Read on every session append, through the authenticated environment.
  */
 class RuntimeEnvironment extends Model
 {
@@ -60,6 +64,7 @@ class RuntimeEnvironment extends Model
         'projectId',
         'orgMemberId',
         'builtInEnvironmentVariableOverrides',
+        'skewProtectionThresholds',
         'tunnelId',
         'currentSessionId',
     ];
@@ -90,6 +95,7 @@ class RuntimeEnvironment extends Model
         'pauseSource' => EnvironmentPauseSource::class,
         'autoEnableInternalSources' => 'boolean',
         'builtInEnvironmentVariableOverrides' => 'array',
+        'skewProtectionThresholds' => 'array',
     ];
 
     public function parentEnvironment(): BelongsTo
@@ -135,6 +141,11 @@ class RuntimeEnvironment extends Model
     public function childEnvironments(): HasMany
     {
         return $this->hasMany(RuntimeEnvironment::class, 'parentEnvironmentId');
+    }
+
+    public function skewProtectionThresholdChanges(): HasMany
+    {
+        return $this->hasMany(SkewProtectionThresholdChange::class, 'environmentId');
     }
 
     public function backgroundWorkers(): HasMany

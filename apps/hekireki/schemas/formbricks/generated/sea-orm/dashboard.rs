@@ -56,6 +56,10 @@ pub enum Relation {
     Creator,
     #[sea_orm(has_many = "super::dashboard_widget::Entity")]
     Widgets,
+    #[sea_orm(has_many = "super::dashboard_page::Entity")]
+    Pages,
+    #[sea_orm(has_many = "super::team_dashboard::Entity")]
+    TeamLimits,
 }
 
 impl Related<super::workspace::Entity> for Entity {
@@ -73,6 +77,18 @@ impl Related<super::user::Entity> for Entity {
 impl Related<super::dashboard_widget::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Widgets.def()
+    }
+}
+
+impl Related<super::dashboard_page::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Pages.def()
+    }
+}
+
+impl Related<super::team_dashboard::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::TeamLimits.def()
     }
 }
 

@@ -4,6 +4,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,6 +38,8 @@ type Organization struct {
 	BuyerOrganization   []MessagesGroup      `gorm:"foreignKey:BuyerOrganizationID;constraint:MessagesGroup_buyerOrganizationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	Notifications       []Notifications      `gorm:"foreignKey:OrganizationID;constraint:Notifications_organizationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	Plugs               []Plugs              `gorm:"foreignKey:OrganizationID;constraint:Plugs_organizationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	Automations         []Automation         `gorm:"foreignKey:OrganizationID;constraint:Automation_organizationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	AutomationRuns      []AutomationRun      `gorm:"foreignKey:OrganizationID;constraint:AutomationRun_organizationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	Post                []Post               `gorm:"foreignKey:OrganizationID;constraint:Post_organizationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	SubmittedPost       []Post               `gorm:"foreignKey:SubmittedForOrganizationID;constraint:Post_submittedForOrganizationId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	Sets                []Sets               `gorm:"foreignKey:OrganizationID;constraint:Sets_organizationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
@@ -760,7 +763,7 @@ func (*Customer) BeforeUpdate(tx *gorm.DB) error {
 
 type Integration struct {
 	ID                    string                 `gorm:"column:id;primaryKey" json:"id"`
-	InternalID            string                 `gorm:"column:internalId;uniqueIndex:Integration_organizationId_internalId_key,priority:2;not null" json:"internalId"`
+	InternalID            string                 `gorm:"column:internalId;uniqueIndex:Integration_organizationId_internalId_key,priority:2;index:Integration_internalId_idx;not null" json:"internalId"`
 	OrganizationID        string                 `gorm:"column:organizationId;uniqueIndex:Integration_organizationId_internalId_key,priority:1;index:Integration_organizationId_idx;not null" json:"organizationId"`
 	Name                  string                 `gorm:"column:name;not null" json:"name"`
 	CustomName            *string                `gorm:"column:customName" json:"customName"`
@@ -782,6 +785,7 @@ type Integration struct {
 	CustomerID            *string                `gorm:"column:customerId;index:Integration_customerId_idx" json:"customerId"`
 	RootInternalID        *string                `gorm:"column:rootInternalId;index:Integration_rootInternalId_idx" json:"rootInternalId"`
 	AdditionalSettings    *string                `gorm:"column:additionalSettings;default:'[]'" json:"additionalSettings"`
+	Scopes                *string                `gorm:"column:scopes" json:"scopes"`
 	Customer              *Customer              `gorm:"belongsTo"`
 	Organization          *Organization          `gorm:"belongsTo"`
 	ExisingPlugData       []ExisingPlugData      `gorm:"foreignKey:IntegrationID;constraint:ExisingPlugData_integrationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
@@ -915,8 +919,9 @@ type Post struct {
 	Title                      *string          `gorm:"column:title" json:"title"`
 	Description                *string          `gorm:"column:description" json:"description"`
 	ParentPostID               *string          `gorm:"column:parentPostId;index:Post_publishDate_state_deletedAt_parentPostId_integrationId_idx,priority:4;index:Post_parentPostId_idx" json:"parentPostId"`
-	ReleaseID                  *string          `gorm:"column:releaseId" json:"releaseId"`
+	ReleaseID                  *string          `gorm:"column:releaseId;index:Post_releaseId_idx" json:"releaseId"`
 	ReleaseURL                 *string          `gorm:"column:releaseURL" json:"releaseURL"`
+	AutomationID               *string          `gorm:"column:automationId" json:"automationId"`
 	Settings                   *string          `gorm:"column:settings" json:"settings"`
 	Image                      *string          `gorm:"column:image" json:"image"`
 	SubmittedForOrderID        *string          `gorm:"column:submittedForOrderId;index:Post_submittedForOrderId_idx" json:"submittedForOrderId"`
@@ -1206,6 +1211,120 @@ func (Plugs) TableName() string {
 func (m *Plugs) BeforeCreate(_ *gorm.DB) error {
 	if m.ID == "" {
 		m.ID = uuid.NewString()
+	}
+	return nil
+}
+
+type Automation struct {
+	ID             string             `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID string             `gorm:"column:organizationId;index:Automation_organizationId_idx;not null" json:"organizationId"`
+	Name           string             `gorm:"column:name;not null" json:"name"`
+	Platform       string             `gorm:"column:platform;not null" json:"platform"`
+	Data           string             `gorm:"column:data;not null" json:"data"`
+	Channels       ScalarList[string] `gorm:"column:channels;type:text[]" json:"channels"`
+	Activated      *bool              `gorm:"column:activated;default:true;not null" json:"activated"`
+	CreatedAt      DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt      DateTime           `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	DeletedAt      *DateTime          `gorm:"column:deletedAt;index:Automation_deletedAt_idx;type:timestamp(3)" json:"deletedAt"`
+	Organization   *Organization      `gorm:"belongsTo"`
+	Runs           []AutomationRun    `gorm:"foreignKey:AutomationID;constraint:AutomationRun_automationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+}
+
+func (Automation) TableName() string {
+	return "Automation"
+}
+
+func (m *Automation) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*Automation) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type AutomationRun struct {
+	ID             string        `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID string        `gorm:"column:organizationId;index:AutomationRun_organizationId_status_createdAt_idx,priority:1;index:AutomationRun_organizationId_senderId_createdAt_idx,priority:1;not null" json:"organizationId"`
+	AutomationID   string        `gorm:"column:automationId;uniqueIndex:AutomationRun_automationId_releaseId_senderId_key,priority:1;index:AutomationRun_automationId_senderId_createdAt_idx,priority:1;not null" json:"automationId"`
+	IntegrationID  string        `gorm:"column:integrationId;uniqueIndex:AutomationRun_integrationId_eventId_key,priority:1;index:AutomationRun_integrationId_status_createdAt_idx,priority:1;not null" json:"integrationId"`
+	Platform       string        `gorm:"column:platform;index:AutomationRun_platform_accountId_senderId_idx,priority:1;index:AutomationRun_platform_accountId_recipientId_idx,priority:1;not null" json:"platform"`
+	AccountID      string        `gorm:"column:accountId;index:AutomationRun_platform_accountId_senderId_idx,priority:2;index:AutomationRun_platform_accountId_recipientId_idx,priority:2;not null" json:"accountId"`
+	PostID         *string       `gorm:"column:postId;index:AutomationRun_postId_idx" json:"postId"`
+	ReleaseID      string        `gorm:"column:releaseId;uniqueIndex:AutomationRun_automationId_releaseId_senderId_key,priority:2;not null" json:"releaseId"`
+	EventID        string        `gorm:"column:eventId;uniqueIndex:AutomationRun_integrationId_eventId_key,priority:2;not null" json:"eventId"`
+	SenderID       string        `gorm:"column:senderId;uniqueIndex:AutomationRun_automationId_releaseId_senderId_key,priority:3;index:AutomationRun_organizationId_senderId_createdAt_idx,priority:2;index:AutomationRun_automationId_senderId_createdAt_idx,priority:2;index:AutomationRun_platform_accountId_senderId_idx,priority:3;not null" json:"senderId"`
+	SenderName     *string       `gorm:"column:senderName" json:"senderName"`
+	Text           string        `gorm:"column:text;not null" json:"text"`
+	Status         string        `gorm:"column:status;index:AutomationRun_organizationId_status_createdAt_idx,priority:2;index:AutomationRun_integrationId_status_createdAt_idx,priority:2;default:'QUEUED';not null" json:"status"`
+	Reason         *string       `gorm:"column:reason" json:"reason"`
+	ReplyID        *string       `gorm:"column:replyId" json:"replyId"`
+	MessageID      *string       `gorm:"column:messageId" json:"messageId"`
+	RecipientID    *string       `gorm:"column:recipientId;index:AutomationRun_platform_accountId_recipientId_idx,priority:3" json:"recipientId"`
+	CreatedAt      DateTime      `gorm:"column:createdAt;index:AutomationRun_organizationId_status_createdAt_idx,priority:3;index:AutomationRun_organizationId_senderId_createdAt_idx,priority:3;index:AutomationRun_integrationId_status_createdAt_idx,priority:3;index:AutomationRun_automationId_senderId_createdAt_idx,priority:3;index:AutomationRun_createdAt_idx;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt      DateTime      `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	Automation     *Automation   `gorm:"belongsTo"`
+	Organization   *Organization `gorm:"belongsTo"`
+}
+
+func (AutomationRun) TableName() string {
+	return "AutomationRun"
+}
+
+func (m *AutomationRun) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*AutomationRun) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type AutomationOptOut struct {
+	ID        string   `gorm:"column:id;primaryKey" json:"id"`
+	Platform  string   `gorm:"column:platform;uniqueIndex:AutomationOptOut_platform_accountId_senderId_key,priority:1;not null" json:"platform"`
+	AccountID string   `gorm:"column:accountId;uniqueIndex:AutomationOptOut_platform_accountId_senderId_key,priority:2;not null" json:"accountId"`
+	SenderID  string   `gorm:"column:senderId;uniqueIndex:AutomationOptOut_platform_accountId_senderId_key,priority:3;not null" json:"senderId"`
+	CreatedAt DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+}
+
+func (AutomationOptOut) TableName() string {
+	return "AutomationOptOut"
+}
+
+func (m *AutomationOptOut) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
 	}
 	return nil
 }
@@ -3024,4 +3143,129 @@ func readPrismaTime(src any) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("a DateTime column held %q", value)
 	}
 	return time.Time{}, fmt.Errorf("a DateTime column held %T", src)
+}
+
+type ScalarList[T string | int | int64 | float64 | bool] []T
+
+func (list ScalarList[T]) Value() (driver.Value, error) {
+	items := make([]string, len(list))
+	for i, item := range list {
+		switch value := any(item).(type) {
+		case string:
+			items[i] = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(value) + `"`
+		case int:
+			items[i] = strconv.FormatInt(int64(value), 10)
+		case int64:
+			items[i] = strconv.FormatInt(value, 10)
+		case float64:
+			items[i] = strings.NewReplacer("+Inf", "Infinity", "-Inf", "-Infinity").Replace(strconv.FormatFloat(value, 'g', -1, 64))
+		case bool:
+			items[i] = strconv.FormatBool(value)
+		}
+	}
+	return "{" + strings.Join(items, ",") + "}", nil
+}
+
+func (list *ScalarList[T]) Scan(src any) error {
+	var text string
+	switch value := src.(type) {
+	case nil:
+		*list = ScalarList[T]{}
+		return nil
+	case []byte:
+		text = string(value)
+	case string:
+		text = value
+	default:
+		return fmt.Errorf("an array column held %T", src)
+	}
+	items, err := arrayItems(text)
+	if err != nil {
+		return err
+	}
+	read := make(ScalarList[T], len(items))
+	for i, item := range items {
+		var value any
+		var parseErr error
+		switch any(read[i]).(type) {
+		case string:
+			value = item
+		case int:
+			value, parseErr = strconv.Atoi(item)
+		case int64:
+			value, parseErr = strconv.ParseInt(item, 10, 64)
+		case float64:
+			value, parseErr = strconv.ParseFloat(item, 64)
+		case bool:
+			switch item {
+			case "t", "true":
+				value = true
+			case "f", "false":
+				value = false
+			default:
+				parseErr = fmt.Errorf("%q is not a boolean", item)
+			}
+		}
+		if parseErr != nil {
+			return fmt.Errorf("an array column held %q: %w", text, parseErr)
+		}
+		read[i] = value.(T)
+	}
+	*list = read
+	return nil
+}
+
+// arrayItems splits the text form of a one-dimensional PostgreSQL array into its elements,
+// unquoted. A NULL element (an unquoted NULL) is an error: a Prisma list holds none, and the
+// string "NULL" is written quoted.
+func arrayItems(text string) ([]string, error) {
+	// An array whose lower bound is not 1 is printed with its bounds first: [0:1]={x,a}.
+	if strings.HasPrefix(text, "[") {
+		if eq := strings.Index(text, "="); eq >= 0 {
+			text = text[eq+1:]
+		}
+	}
+	if len(text) < 2 || text[0] != '{' || text[len(text)-1] != '}' {
+		return nil, fmt.Errorf("an array column held %q", text)
+	}
+	body := text[1 : len(text)-1]
+	items := []string{}
+	if body == "" {
+		return items, nil
+	}
+	var item strings.Builder
+	quoted, escaped, wasQuoted := false, false, false
+	end := func() error {
+		if !wasQuoted && item.String() == "NULL" {
+			return fmt.Errorf("an array column held a NULL element: %q", text)
+		}
+		items = append(items, item.String())
+		item.Reset()
+		wasQuoted = false
+		return nil
+	}
+	// Every delimiter is ASCII, so the text is walked byte by byte and any other byte kept as it is.
+	for i := 0; i < len(body); i++ {
+		r := body[i]
+		switch {
+		case escaped:
+			item.WriteByte(r)
+			escaped = false
+		case r == '\\':
+			escaped = true
+		case r == '"':
+			quoted = !quoted
+			wasQuoted = true
+		case r == ',' && !quoted:
+			if err := end(); err != nil {
+				return nil, err
+			}
+		default:
+			item.WriteByte(r)
+		}
+	}
+	if err := end(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

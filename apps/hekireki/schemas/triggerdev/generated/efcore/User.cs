@@ -95,6 +95,16 @@ public partial class User
     /// </summary>
     public DateTime? NextSessionEnd { get; set; }
 
+    /// <summary>
+    /// Sessions issued before this are ended, except the one that set it.
+    /// </summary>
+    public DateTime? SessionsValidAfter { get; set; }
+
+    /// <summary>
+    /// Issue times of sessions that were signed out.
+    /// </summary>
+    public List<DateTime>? RevokedSessions { get; set; } = new List<DateTime>();
+
     public virtual InvitationCode? InvitationCode { get; set; }
 
     public string? InvitationCodeId { get; set; }
@@ -126,4 +136,12 @@ public partial class User
     public virtual ICollection<PlatformNotificationInteraction> PlatformNotificationInteractions { get; set; } = new List<PlatformNotificationInteraction>();
 
     public virtual ICollection<EnvironmentVariableIgnore> EnvironmentVariableIgnores { get; set; } = new List<EnvironmentVariableIgnore>();
+
+    public virtual ICollection<McpToolPolicy> McpToolPolicies { get; set; } = new List<McpToolPolicy>();
+
+    public virtual ICollection<McpOrganizationPolicy> McpPoliciesUpdated { get; set; } = new List<McpOrganizationPolicy>();
+
+    public virtual ICollection<McpClientBlock> McpClientBlocks { get; set; } = new List<McpClientBlock>();
+
+    public virtual ICollection<McpClientBlock> McpClientBlocksMade { get; set; } = new List<McpClientBlock>();
 }

@@ -84,7 +84,7 @@ CREATE TYPE "RoleChangeSource" AS ENUM ('MANUAL', 'SSO');
 
 CREATE TYPE "ActivityEntity" AS ENUM ('ASSET', 'BOOKING', 'AUDIT', 'KIT', 'LOCATION', 'TEAM_MEMBER', 'CUSTODY', 'USER', 'ORGANIZATION');
 
-CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_DELETED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
+CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_DELETED', 'ASSET_PROBLEM_REPORTED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
 
 CREATE TABLE "Image" (
     "id" TEXT NOT NULL,
@@ -377,6 +377,19 @@ CREATE TABLE "ReportFound" (
     "kitId" TEXT,
 
     CONSTRAINT "ReportFound_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "ProblemReport" (
+    "id" TEXT NOT NULL,
+    "content" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "assetId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "reporterId" TEXT,
+    "noteId" TEXT NOT NULL,
+
+    CONSTRAINT "ProblemReport_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "Scan" (
@@ -1317,6 +1330,14 @@ CREATE INDEX "ReportFound_assetId_idx" ON "ReportFound"("assetId");
 
 CREATE INDEX "ReportFound_kitId_idx" ON "ReportFound"("kitId");
 
+CREATE UNIQUE INDEX "ProblemReport_noteId_key" ON "ProblemReport"("noteId");
+
+CREATE INDEX "ProblemReport_assetId_idx" ON "ProblemReport"("assetId");
+
+CREATE INDEX "ProblemReport_organizationId_idx" ON "ProblemReport"("organizationId");
+
+CREATE INDEX "ProblemReport_reporterId_idx" ON "ProblemReport"("reporterId");
+
 CREATE INDEX "Scan_qrId_idx" ON "Scan"("qrId");
 
 CREATE INDEX "Scan_userId_idx" ON "Scan"("userId");
@@ -1703,6 +1724,14 @@ ALTER TABLE "ReportFound" ADD CONSTRAINT "ReportFound_assetId_fkey" FOREIGN KEY 
 
 ALTER TABLE "ReportFound" ADD CONSTRAINT "ReportFound_kitId_fkey" FOREIGN KEY ("kitId") REFERENCES "Kit"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_assetId_fkey" FOREIGN KEY ("assetId") REFERENCES "Asset"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_reporterId_fkey" FOREIGN KEY ("reporterId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_noteId_fkey" FOREIGN KEY ("noteId") REFERENCES "Note"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "Scan" ADD CONSTRAINT "Scan_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "Scan" ADD CONSTRAINT "Scan_qrId_fkey" FOREIGN KEY ("qrId") REFERENCES "Qr"("id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -1965,6 +1994,7 @@ ALTER TABLE "_AssetReminderToTeamMember" ADD CONSTRAINT "_AssetReminderToTeamMem
 | [Barcode](#model-Barcode)                                           | `Barcode`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [PrintBatch](#model-PrintBatch)                                     | `PrintBatch`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [ReportFound](#model-ReportFound)                                   | `ReportFound`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [ProblemReport](#model-ProblemReport)                               | `ProblemReport`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [Scan](#model-Scan)                                                 | `Scan`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [Location](#model-Location)                                         | `Location`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [Role](#model-Role)                                                 | `Role`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -2508,6 +2538,7 @@ RETURNING
 - `id` ← [BookingNote.userId](#model-BookingNote) (one-to-many, on delete SetNull, on update Cascade)
 - `id` ← [LocationNote.userId](#model-LocationNote) (one-to-many, on delete SetNull, on update Cascade)
 - `id` ← [Qr.userId](#model-Qr) (one-to-many, on delete SetNull, on update Cascade)
+- `id` ← [ProblemReport.reporterId](#model-ProblemReport) (one-to-many, on delete SetNull, on update Cascade)
 - `id` ← [Scan.userId](#model-Scan) (one-to-many, on delete SetNull)
 - `id` ← [Location.userId](#model-Location) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [TeamMember.userId](#model-TeamMember) (one-to-many, on delete SetNull, on update Cascade)
@@ -2705,6 +2736,7 @@ await prisma.user.findMany({
     auditsCreated: true,
     assetImports: true,
     auditAssignments: true,
+    problemReports: true,
     auditAssetsScanned: true,
     auditScans: true,
     auditImagesUploaded: true,
@@ -3429,6 +3461,23 @@ FROM
   "public"."AuditAssignment"
 WHERE
   "public"."AuditAssignment"."userId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."ProblemReport"."id",
+  "public"."ProblemReport"."content",
+  "public"."ProblemReport"."createdAt",
+  "public"."ProblemReport"."updatedAt",
+  "public"."ProblemReport"."assetId",
+  "public"."ProblemReport"."organizationId",
+  "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."noteId"
+FROM
+  "public"."ProblemReport"
+WHERE
+  "public"."ProblemReport"."reporterId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -4695,6 +4744,7 @@ RETURNING
 - `id` ← [Qr.assetId](#model-Qr) (one-to-many, on delete SetNull)
 - `id` ← [Barcode.assetId](#model-Barcode) (one-to-many, on delete SetNull)
 - `id` ← [ReportFound.assetId](#model-ReportFound) (one-to-many, on delete Cascade, on update Cascade)
+- `id` ← [ProblemReport.assetId](#model-ProblemReport) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [Scan.assetId](#model-Scan) (one-to-many, on delete SetNull)
 - `id` ← [Custody.assetId](#model-Custody) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [AssetCustomFieldValue.assetId](#model-AssetCustomFieldValue) (one-to-many, on delete Cascade, on update Cascade)
@@ -4864,6 +4914,7 @@ await prisma.asset.findMany({
     qrCodes: true,
     barcodes: true,
     reports: true,
+    problemReports: true,
     tags: true,
     customFields: true,
     bookingAssets: true,
@@ -5104,6 +5155,23 @@ FROM
   "public"."ReportFound"
 WHERE
   "public"."ReportFound"."assetId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."ProblemReport"."id",
+  "public"."ProblemReport"."content",
+  "public"."ProblemReport"."createdAt",
+  "public"."ProblemReport"."updatedAt",
+  "public"."ProblemReport"."assetId",
+  "public"."ProblemReport"."organizationId",
+  "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."noteId"
+FROM
+  "public"."ProblemReport"
+WHERE
+  "public"."ProblemReport"."assetId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -8109,6 +8177,10 @@ RETURNING
 - `userId` → [User.id](#model-User) (many-to-one, on delete SetNull, on update Cascade)
 - `assetId` → [Asset.id](#model-Asset) (many-to-one, on delete Cascade, on update Cascade)
 
+#### Referenced by
+
+- `id` ← [ProblemReport.noteId](#model-ProblemReport) (one-to-one, on delete Cascade, on update Cascade)
+
 #### Definition
 
 ```sql
@@ -8186,7 +8258,7 @@ FROM
 **findMany**: Every row with its relations
 
 ```ts
-await prisma.note.findMany({ include: { user: true, asset: true } });
+await prisma.note.findMany({ include: { user: true, asset: true, problemReport: true } });
 ```
 
 ```sql
@@ -8274,6 +8346,23 @@ WHERE
 OFFSET
   $2
 -- params: ["<assetId of the rows above>","0"]
+
+SELECT
+  "public"."ProblemReport"."id",
+  "public"."ProblemReport"."content",
+  "public"."ProblemReport"."createdAt",
+  "public"."ProblemReport"."updatedAt",
+  "public"."ProblemReport"."assetId",
+  "public"."ProblemReport"."organizationId",
+  "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."noteId"
+FROM
+  "public"."ProblemReport"
+WHERE
+  "public"."ProblemReport"."noteId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -10383,6 +10472,386 @@ RETURNING
   "public"."ReportFound"."updatedAt",
   "public"."ReportFound"."assetId",
   "public"."ReportFound"."kitId"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-ProblemReport"></a>
+
+### ProblemReport
+
+![ProblemReport and the models it relates to](tables/ProblemReport.svg)
+
+| Field            | Type       | Constraints                                       | Default      | Description |
+| ---------------- | ---------- | ------------------------------------------------- | ------------ | ----------- |
+| `id`             | `String`   | PK NOT NULL                                       | `cuid(1)`    |             |
+| `content`        | `String`   | NOT NULL                                          |              |             |
+| `createdAt`      | `DateTime` | NOT NULL                                          | `now()`      |             |
+| `updatedAt`      | `DateTime` | NOT NULL                                          | `@updatedAt` |             |
+| `assetId`        | `String`   | NOT NULL → [Asset.id](#model-Asset)               |              |             |
+| `organizationId` | `String`   | NOT NULL → [Organization.id](#model-Organization) |              |             |
+| `reporterId`     | `String`   | NULL → [User.id](#model-User)                     |              |             |
+| `noteId`         | `String`   | UNIQUE NOT NULL → [Note.id](#model-Note)          |              |             |
+
+#### Indexes
+
+- `@@index([assetId])`
+- `@@index([organizationId])`
+- `@@index([reporterId])`
+
+#### References
+
+- `assetId` → [Asset.id](#model-Asset) (many-to-one, on delete Cascade, on update Cascade)
+- `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade, on update Cascade)
+- `reporterId` → [User.id](#model-User) (many-to-one, on delete SetNull, on update Cascade)
+- `noteId` → [Note.id](#model-Note) (one-to-one, on delete Cascade, on update Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "ProblemReport" (
+    "id" TEXT NOT NULL,
+    "content" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "assetId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "reporterId" TEXT,
+    "noteId" TEXT NOT NULL,
+
+    CONSTRAINT "ProblemReport_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "ProblemReport_noteId_key" ON "ProblemReport"("noteId");
+
+CREATE INDEX "ProblemReport_assetId_idx" ON "ProblemReport"("assetId");
+
+CREATE INDEX "ProblemReport_organizationId_idx" ON "ProblemReport"("organizationId");
+
+CREATE INDEX "ProblemReport_reporterId_idx" ON "ProblemReport"("reporterId");
+
+ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_assetId_fkey" FOREIGN KEY ("assetId") REFERENCES "Asset"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_reporterId_fkey" FOREIGN KEY ("reporterId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_noteId_fkey" FOREIGN KEY ("noteId") REFERENCES "Note"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.problemReport.findMany();
+```
+
+```sql
+SELECT
+  "public"."ProblemReport"."id",
+  "public"."ProblemReport"."content",
+  "public"."ProblemReport"."createdAt",
+  "public"."ProblemReport"."updatedAt",
+  "public"."ProblemReport"."assetId",
+  "public"."ProblemReport"."organizationId",
+  "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."noteId"
+FROM
+  "public"."ProblemReport"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.problemReport.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."ProblemReport"."id"
+    FROM
+      "public"."ProblemReport"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.problemReport.findMany({
+  include: { asset: true, organization: true, reporter: true, note: true },
+});
+```
+
+```sql
+SELECT
+  "public"."ProblemReport"."id",
+  "public"."ProblemReport"."content",
+  "public"."ProblemReport"."createdAt",
+  "public"."ProblemReport"."updatedAt",
+  "public"."ProblemReport"."assetId",
+  "public"."ProblemReport"."organizationId",
+  "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."noteId"
+FROM
+  "public"."ProblemReport"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Asset"."id",
+  "public"."Asset"."title",
+  "public"."Asset"."description",
+  "public"."Asset"."mainImage",
+  "public"."Asset"."thumbnailImage",
+  "public"."Asset"."mainImageExpiration",
+  "public"."Asset"."status"::text,
+  "public"."Asset"."value",
+  "public"."Asset"."availableToBook",
+  "public"."Asset"."sequentialId",
+  "public"."Asset"."archivedAt",
+  "public"."Asset"."type"::text,
+  "public"."Asset"."assetModelId",
+  "public"."Asset"."quantity",
+  "public"."Asset"."minQuantity",
+  "public"."Asset"."consumptionType"::text,
+  "public"."Asset"."unitOfMeasure",
+  "public"."Asset"."lowStockNotifiedAt",
+  "public"."Asset"."stockLedgerStartedAt",
+  "public"."Asset"."createdAt",
+  "public"."Asset"."updatedAt",
+  "public"."Asset"."userId",
+  "public"."Asset"."organizationId",
+  "public"."Asset"."categoryId",
+  "public"."Asset"."preferredBarcodeId"
+FROM
+  "public"."Asset"
+WHERE
+  "public"."Asset"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<assetId of the rows above>","0"]
+
+SELECT
+  "public"."Organization"."id",
+  "public"."Organization"."name",
+  "public"."Organization"."type"::text,
+  "public"."Organization"."userId",
+  "public"."Organization"."currency"::text,
+  "public"."Organization"."imageId",
+  "public"."Organization"."enabledSso",
+  "public"."Organization"."ssoDetailsId",
+  "public"."Organization"."selfServiceCanSeeCustody",
+  "public"."Organization"."selfServiceCanSeeBookings",
+  "public"."Organization"."baseUserCanSeeCustody",
+  "public"."Organization"."baseUserCanSeeBookings",
+  "public"."Organization"."managersCanEditAssets",
+  "public"."Organization"."barcodesEnabled",
+  "public"."Organization"."barcodesEnabledAt",
+  "public"."Organization"."usedBarcodeTrial",
+  "public"."Organization"."auditsEnabled",
+  "public"."Organization"."auditsEnabledAt",
+  "public"."Organization"."usedAuditTrial",
+  "public"."Organization"."workspaceDisabled",
+  "public"."Organization"."createdAt",
+  "public"."Organization"."updatedAt",
+  "public"."Organization"."hasSequentialIdsMigrated",
+  "public"."Organization"."qrIdDisplayPreference"::text,
+  "public"."Organization"."showShelfBranding",
+  "public"."Organization"."showQrCodesOnPdfs",
+  "public"."Organization"."customEmailFooter"
+FROM
+  "public"."Organization"
+WHERE
+  "public"."Organization"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organizationId of the rows above>","0"]
+
+SELECT
+  "public"."User"."id",
+  "public"."User"."email",
+  "public"."User"."username",
+  "public"."User"."firstName",
+  "public"."User"."lastName",
+  "public"."User"."displayName",
+  "public"."User"."profilePicture",
+  "public"."User"."usedFreeTrial",
+  "public"."User"."onboarded",
+  "public"."User"."customerId",
+  "public"."User"."sso",
+  "public"."User"."createdWithInvite",
+  "public"."User"."skipSubscriptionCheck",
+  "public"."User"."hasUnpaidInvoice",
+  "public"."User"."warnForNoPaymentMethod",
+  "public"."User"."lastSelectedOrganizationId",
+  "public"."User"."createdAt",
+  "public"."User"."updatedAt",
+  "public"."User"."deletedAt",
+  "public"."User"."lastMobileActiveAt",
+  "public"."User"."dateFormat"::text,
+  "public"."User"."timeFormat"::text,
+  "public"."User"."weekStart"::text,
+  "public"."User"."timeZone",
+  "public"."User"."tierId"::text,
+  "public"."User"."referralSource"
+FROM
+  "public"."User"
+WHERE
+  "public"."User"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<reporterId of the rows above>","0"]
+
+SELECT
+  "public"."Note"."id",
+  "public"."Note"."content",
+  "public"."Note"."type"::text,
+  "public"."Note"."createdAt",
+  "public"."Note"."updatedAt",
+  "public"."Note"."userId",
+  "public"."Note"."assetId"
+FROM
+  "public"."Note"
+WHERE
+  "public"."Note"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<noteId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.problemReport.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."ProblemReport"."id",
+  "public"."ProblemReport"."content",
+  "public"."ProblemReport"."createdAt",
+  "public"."ProblemReport"."updatedAt",
+  "public"."ProblemReport"."assetId",
+  "public"."ProblemReport"."organizationId",
+  "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."noteId"
+FROM
+  "public"."ProblemReport"
+WHERE
+  (
+    "public"."ProblemReport"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.problemReport.create({
+  data: { content: "example", assetId: "example", organizationId: "example", noteId: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."ProblemReport" (
+    "id",
+    "content",
+    "createdAt",
+    "updatedAt",
+    "assetId",
+    "organizationId",
+    "noteId"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7)
+RETURNING
+  "public"."ProblemReport"."id",
+  "public"."ProblemReport"."content",
+  "public"."ProblemReport"."createdAt",
+  "public"."ProblemReport"."updatedAt",
+  "public"."ProblemReport"."assetId",
+  "public"."ProblemReport"."organizationId",
+  "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."noteId"
+-- params: ["<cuid(1)>","example","<now()>","<now()>","example","example","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.problemReport.update({ where: { id: "example" }, data: { content: "example" } });
+```
+
+```sql
+UPDATE "public"."ProblemReport"
+SET
+  "content" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."ProblemReport"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."ProblemReport"."id",
+  "public"."ProblemReport"."content",
+  "public"."ProblemReport"."createdAt",
+  "public"."ProblemReport"."updatedAt",
+  "public"."ProblemReport"."assetId",
+  "public"."ProblemReport"."organizationId",
+  "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."noteId"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.problemReport.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."ProblemReport"
+WHERE
+  (
+    "public"."ProblemReport"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."ProblemReport"."id",
+  "public"."ProblemReport"."content",
+  "public"."ProblemReport"."createdAt",
+  "public"."ProblemReport"."updatedAt",
+  "public"."ProblemReport"."assetId",
+  "public"."ProblemReport"."organizationId",
+  "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."noteId"
 -- params: ["example"]
 ```
 
@@ -12662,6 +13131,7 @@ RETURNING
 - `id` ← [Tag.organizationId](#model-Tag) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [Qr.organizationId](#model-Qr) (one-to-many, on update Cascade)
 - `id` ← [Barcode.organizationId](#model-Barcode) (one-to-many, on delete Cascade, on update Cascade)
+- `id` ← [ProblemReport.organizationId](#model-ProblemReport) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [Scan.organizationId](#model-Scan) (one-to-many, on delete Cascade)
 - `id` ← [Location.organizationId](#model-Location) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [TeamMember.organizationId](#model-TeamMember) (one-to-many, on delete Cascade, on update Cascade)
@@ -12844,6 +13314,7 @@ await prisma.organization.findMany({
     roleChangeLogs: true,
     teamMemberNotes: true,
     activityEvents: true,
+    problemReports: true,
   },
 });
 ```
@@ -13647,6 +14118,23 @@ FROM
   "public"."ActivityEvent"
 WHERE
   "public"."ActivityEvent"."organizationId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."ProblemReport"."id",
+  "public"."ProblemReport"."content",
+  "public"."ProblemReport"."createdAt",
+  "public"."ProblemReport"."updatedAt",
+  "public"."ProblemReport"."assetId",
+  "public"."ProblemReport"."organizationId",
+  "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."noteId"
+FROM
+  "public"."ProblemReport"
+WHERE
+  "public"."ProblemReport"."organizationId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -29299,6 +29787,7 @@ CREATE TYPE "ActivityEntity" AS ENUM ('ASSET', 'BOOKING', 'AUDIT', 'KIT', 'LOCAT
 - `ASSET_ARCHIVED`
 - `ASSET_UNARCHIVED`
 - `ASSET_DELETED`
+- `ASSET_PROBLEM_REPORTED`
 - `CUSTODY_ASSIGNED`
 - `CUSTODY_RELEASED`
 - `BOOKING_CREATED`
@@ -29339,5 +29828,5 @@ CREATE TYPE "ActivityEntity" AS ENUM ('ASSET', 'BOOKING', 'AUDIT', 'KIT', 'LOCAT
 #### Definition
 
 ```sql
-CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_DELETED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
+CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_DELETED', 'ASSET_PROBLEM_REPORTED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
 ```

@@ -12,4 +12,6 @@ pub enum TaskTriggerSource {
     Agent,
     #[sea_orm(string_value = "WEBHOOK")]
     Webhook,
+    #[sea_orm(string_value = "BUFFERED")]
+    Buffered,
 }

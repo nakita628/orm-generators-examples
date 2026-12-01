@@ -41,6 +41,10 @@ erDiagram
     Organization ||--o{ Barcode : "(id) - (organizationId)"
     Asset |o--o{ ReportFound : "(id) - (assetId)"
     Kit |o--o{ ReportFound : "(id) - (kitId)"
+    Asset ||--o{ ProblemReport : "(id) - (assetId)"
+    Organization ||--o{ ProblemReport : "(id) - (organizationId)"
+    User |o--o{ ProblemReport : "(id) - (reporterId)"
+    Note ||--o| ProblemReport : "(id) - (noteId)"
     User |o--o{ Scan : "(id) - (userId)"
     Qr |o--o{ Scan : "(id) - (qrId)"
     Barcode |o--o{ Scan : "(id) - (barcodeId)"
@@ -387,6 +391,16 @@ erDiagram
         datetime updatedAt
         string assetId FK
         string kitId FK
+    }
+    ProblemReport {
+        string id PK
+        string content
+        datetime createdAt
+        datetime updatedAt
+        string assetId FK
+        string organizationId FK
+        string reporterId FK
+        string noteId FK, UK
     }
     Scan {
         string id PK

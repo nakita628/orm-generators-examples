@@ -36,4 +36,14 @@ public partial class FeedbackDirectory
     public virtual ICollection<FeedbackSource> FeedbackSources { get; set; } = new List<FeedbackSource>();
 
     public virtual ICollection<Chart> Charts { get; set; } = new List<Chart>();
+
+    /// <summary>
+    /// How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any").
+    /// </summary>
+    public DashboardViewerAccessJoin ViewerAccessJoin { get; set; } = DashboardViewerAccessJoin.All;
+
+    /// <summary>
+    /// Dashboard Viewer access (ENG-7476, ADR-0061): with no conditions, Dashboard Viewers see every record.
+    /// </summary>
+    public virtual ICollection<FeedbackDirectoryViewerCondition> ViewerAccessConditions { get; set; } = new List<FeedbackDirectoryViewerCondition>();
 }

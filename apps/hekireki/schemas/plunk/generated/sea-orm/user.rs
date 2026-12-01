@@ -19,6 +19,13 @@ pub struct Model {
     #[sea_orm(column_name = "emailVerified", default_value = false)]
     pub email_verified: bool,
     #[sea_orm(
+        column_name = "termsAcceptedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub terms_accepted_at: Option<DateTime>,
+    #[sea_orm(column_name = "termsVersion", column_type = "Text")]
+    pub terms_version: Option<String>,
+    #[sea_orm(
         column_name = "createdAt",
         column_type = "custom(\"timestamp(3)\")",
         default_expr = "Expr::current_timestamp()"

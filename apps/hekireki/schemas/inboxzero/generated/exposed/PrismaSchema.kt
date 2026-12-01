@@ -15,7 +15,7 @@ object PrismaSchema {
             "CREATE TYPE \"MeetingRecordingStatus\" AS ENUM ('PENDING', 'SCHEDULED', 'CANCELLING', 'JOINING', 'IN_WAITING_ROOM', 'IN_CALL', 'RECORDING', 'CALL_ENDED', 'DONE', 'FAILED', 'CANCELLED')",
             "CREATE TYPE \"MeetingProcessingStatus\" AS ENUM ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED')",
             "CREATE TYPE \"McpAuthType\" AS ENUM ('OAUTH', 'API_TOKEN', 'NONE')",
-            "CREATE TYPE \"MobilePushPlatform\" AS ENUM ('android', 'ios')",
+            "CREATE TYPE \"MobilePushPlatform\" AS ENUM ('android', 'ios', 'macos')",
             "CREATE TYPE \"MobilePushTokenType\" AS ENUM ('expo', 'apns', 'fcm')",
             "CREATE TYPE \"ActionType\" AS ENUM ('ARCHIVE', 'LABEL', 'REPLY', 'SEND_EMAIL', 'FORWARD', 'DRAFT_EMAIL', 'DRAFT_MESSAGING_CHANNEL', 'NOTIFY_MESSAGING_CHANNEL', 'MARK_SPAM', 'CALL_WEBHOOK', 'MARK_READ', 'STAR', 'DELETE', 'DIGEST', 'MOVE_FOLDER', 'NOTIFY_SENDER', 'INTEGRATION')",
             "CREATE TYPE \"MessagingMessageStatus\" AS ENUM ('SENT', 'DRAFT_SENT', 'DRAFT_EDITED', 'DISMISSED', 'EXPIRED', 'FAILED')",

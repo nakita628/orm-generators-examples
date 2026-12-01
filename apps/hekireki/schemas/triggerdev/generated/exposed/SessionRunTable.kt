@@ -3,6 +3,7 @@ package triggerdev.models
 import io.github.thibaultmeyer.cuid.CUID
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.IdTable
+import org.jetbrains.exposed.v1.json.jsonb
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -34,6 +35,12 @@ object SessionRunTable : IdTable<String>("\"SessionRun\"") {
      */
     val reason = text("reason")
     val triggeredAt = pgTimestamp("triggeredAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
+
+    /**
+     * Set when this run continues a reply the previous run handed over mid-turn:
+     * `{ afterSteps, messageId?, thresholdVersion? }`.
+     */
+    val handover = jsonb<String>("handover", { it }, { it }).nullable()
     override val primaryKey = PrimaryKey(id, name = "\"SessionRun_pkey\"")
 
     init {

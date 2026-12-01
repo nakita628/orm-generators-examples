@@ -58,6 +58,7 @@ pub mod gateway_guardrail;
 pub mod gateway_guardrail_action;
 pub mod gateway_guardrail_assignment;
 pub mod gateway_guardrail_assignment_scope;
+pub mod gateway_guardrail_scope;
 pub mod gateway_guardrail_type;
 pub mod gateway_ingestion_mode;
 pub mod gateway_provider;

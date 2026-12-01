@@ -41,6 +41,7 @@ class Integration extends Model
         'customerId',
         'rootInternalId',
         'additionalSettings',
+        'scopes',
     ];
 
     protected $attributes = [

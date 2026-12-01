@@ -182,6 +182,7 @@ class McpAuthType(models.TextChoices):
 class MobilePushPlatform(models.TextChoices):
     ANDROID = "android"
     IOS = "ios"
+    MACOS = "macos"
 
 
 class MobilePushTokenType(models.TextChoices):
@@ -614,6 +615,7 @@ class EmailAccount(models.Model):
     include_sent_with_signature = models.BooleanField(db_column="includeSentWithSignature", default=True)
     sent_message_open_tracking_enabled = models.BooleanField(db_column="sentMessageOpenTrackingEnabled", default=True)
     watch_emails_expiration_date = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="watchEmailsExpirationDate")
+    snooze_mutation_lease_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="snoozeMutationLeaseUntil")
     watch_emails_subscription_id = models.TextField(null=True, db_column="watchEmailsSubscriptionId")
     watch_emails_subscription_history = models.JSONField(null=True, db_column="watchEmailsSubscriptionHistory")
     last_synced_history_id = models.TextField(null=True, db_column="lastSyncedHistoryId")
@@ -1340,6 +1342,18 @@ class SnoozedThread(models.Model):
     scheduled_for = UtcDateTimeField(db_column_type="timestamp(3)", db_column="scheduledFor")
     status = models.TextField(choices=SnoozedThreadStatus.choices, default=SnoozedThreadStatus.PENDING)
     client_mutation_id = models.TextField(null=True, db_column="clientMutationId")
+    client_mutation_payload_hash = models.TextField(null=True, db_column="clientMutationPayloadHash")
+    archive_started = models.BooleanField(db_column="archiveStarted", default=False)
+    archive_claimed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="archiveClaimedAt")
+    pending_archive_message_id = models.TextField(null=True, db_column="pendingArchiveMessageId")
+    pending_archive_dispatched_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="pendingArchiveDispatchedAt")
+    archive_folder_id = models.TextField(null=True, db_column="archiveFolderId")
+    inbox_folder_id = models.TextField(null=True, db_column="inboxFolderId")
+    restore_message_ids = ArrayField(models.TextField(), db_column="restoreMessageIds", default=list)
+    target_outcomes = models.JSONField(null=True, db_column="targetOutcomes")
+    pending_rollback_message_ids = ArrayField(models.TextField(), db_column="pendingRollbackMessageIds", default=list)
+    rollback_dispatched_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="rollbackDispatchedAt")
+    rollback_archive_observed_ids = ArrayField(models.TextField(), db_column="rollbackArchiveObservedIds", default=list)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="snoozed_threads", db_column="emailAccountId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2117,6 +2131,7 @@ class Booking(models.Model):
     cancel_token_hash = models.TextField(db_column="cancelTokenHash")
     cancellation_reason = models.TextField(null=True, db_column="cancellationReason")
     idempotency_token = models.TextField(null=True, db_column="idempotencyToken")
+    reschedule_claimed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="rescheduleClaimedAt")
     booking_link = models.ForeignKey("BookingLink", on_delete=models.CASCADE, related_name="bookings", db_column="bookingLinkId", db_index=False)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="bookings", db_column="emailAccountId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -2316,6 +2331,7 @@ class AutomationJobRun(models.Model):
     status = models.TextField(choices=AutomationJobRunStatus.choices, default=AutomationJobRunStatus.PENDING)
     scheduled_for = UtcDateTimeField(db_column_type="timestamp(3)", db_column="scheduledFor")
     processed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="processedAt")
+    attempts = models.IntegerField(default=0)
     outbound_message = models.TextField(null=True, db_column="outboundMessage")
     provider_message_id = models.TextField(null=True, db_column="providerMessageId")
     error = models.TextField(null=True)

@@ -28,8 +28,14 @@ class SeatRequestEntity(
     /** OPEN | APPROVED | DECLINED */
     var status by SeatRequestTable.status
 
-    /** pending | lite | idp_refused: how the person was left when the request opened. */
+    /**
+     * pending | lite | idp_refused | requested: how the person was left when the request opened,
+     * or `requested` when a Lite Member pressed Request access.
+     */
     var source by SeatRequestTable.source1
+
+    /** What a member who pressed Request access was trying to do; null for arrivals. */
+    var reason by SeatRequestTable.reason
 
     /** The identity provider also refused this person's sign-in. */
     var idpRefused by SeatRequestTable.idpRefused

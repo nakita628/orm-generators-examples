@@ -21,4 +21,7 @@ class Dashboard < ApplicationRecord
   belongs_to :creator, class_name: "User", foreign_key: "createdBy", optional: true, inverse_of: :dashboards
   has_many :widgets, class_name: "DashboardWidget", foreign_key: "dashboardId", inverse_of: :dashboard,
                      dependent: :destroy
+  has_many :pages, class_name: "DashboardPage", foreign_key: "dashboardId", inverse_of: :dashboard, dependent: :destroy
+  has_many :team_limits, class_name: "TeamDashboard", foreign_key: "dashboardId", inverse_of: :dashboard,
+                         dependent: :destroy
 end

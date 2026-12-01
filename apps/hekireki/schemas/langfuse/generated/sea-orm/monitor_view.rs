@@ -12,4 +12,6 @@ pub enum MonitorView {
     ScoresCategorical,
     #[sea_orm(string_value = "SCORES_BOOLEAN")]
     ScoresBoolean,
+    #[sea_orm(string_value = "BILLABLE_UNITS")]
+    BillableUnits,
 }

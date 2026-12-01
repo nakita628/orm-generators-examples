@@ -14,6 +14,7 @@ defmodule LangWatch.ModelProvider do
           extra_headers: map() | list() | String.t() | number() | boolean() | nil,
           custom_models: map() | list() | String.t() | number() | boolean() | nil,
           custom_embeddings_models: map() | list() | String.t() | number() | boolean() | nil,
+          last_listed_model_ids: map() | list() | String.t() | number() | boolean() | nil,
           deployment_mapping: map() | list() | String.t() | number() | boolean() | nil,
           rate_limit_rpm: integer() | nil,
           rate_limit_tpm: integer() | nil,
@@ -42,6 +43,7 @@ defmodule LangWatch.ModelProvider do
     field(:extra_headers, LangWatch.PrismaJson, source: :extraHeaders)
     field(:custom_models, LangWatch.PrismaJson, source: :customModels)
     field(:custom_embeddings_models, LangWatch.PrismaJson, source: :customEmbeddingsModels)
+    field(:last_listed_model_ids, LangWatch.PrismaJson, source: :lastListedModelIds)
     field(:deployment_mapping, LangWatch.PrismaJson, source: :deploymentMapping)
     field(:rate_limit_rpm, :integer, source: :rateLimitRpm)
     field(:rate_limit_tpm, :integer, source: :rateLimitTpm)

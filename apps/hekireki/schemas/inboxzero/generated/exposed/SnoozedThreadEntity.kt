@@ -17,6 +17,18 @@ class SnoozedThreadEntity(
     var scheduledFor by SnoozedThreadTable.scheduledFor
     var status by SnoozedThreadTable.status
     var clientMutationId by SnoozedThreadTable.clientMutationId
+    var clientMutationPayloadHash by SnoozedThreadTable.clientMutationPayloadHash
+    var archiveStarted by SnoozedThreadTable.archiveStarted
+    var archiveClaimedAt by SnoozedThreadTable.archiveClaimedAt
+    var pendingArchiveMessageId by SnoozedThreadTable.pendingArchiveMessageId
+    var pendingArchiveDispatchedAt by SnoozedThreadTable.pendingArchiveDispatchedAt
+    var archiveFolderId by SnoozedThreadTable.archiveFolderId
+    var inboxFolderId by SnoozedThreadTable.inboxFolderId
+    var restoreMessageIds by SnoozedThreadTable.restoreMessageIds
+    var targetOutcomes by SnoozedThreadTable.targetOutcomes
+    var pendingRollbackMessageIds by SnoozedThreadTable.pendingRollbackMessageIds
+    var rollbackDispatchedAt by SnoozedThreadTable.rollbackDispatchedAt
+    var rollbackArchiveObservedIds by SnoozedThreadTable.rollbackArchiveObservedIds
     var emailAccountId by SnoozedThreadTable.emailAccountId
     var emailAccount by EmailAccountEntity referencedOn SnoozedThreadTable.emailAccountId
 

@@ -25,6 +25,8 @@ class User extends Model
         'password',
         'type',
         'emailVerified',
+        'termsAcceptedAt',
+        'termsVersion',
     ];
 
     protected $attributes = [
@@ -34,6 +36,7 @@ class User extends Model
     protected $casts = [
         'type' => AuthMethod::class,
         'emailVerified' => 'boolean',
+        'termsAcceptedAt' => 'datetime',
     ];
 
     public function memberships(): HasMany

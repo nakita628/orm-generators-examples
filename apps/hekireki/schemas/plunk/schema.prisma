@@ -1,6 +1,6 @@
 // Plunk: Plunk email platform: projects, contacts, templates, campaigns, workflows and emails.
 //
-// Imported from https://github.com/useplunk/plunk/blob/09ef9486fb43c47240e7598a7eb1c287e14617d7/packages/db/prisma/schema.prisma
+// Imported from https://github.com/useplunk/plunk/blob/693981b33877a3a532bf18390d552d01c5ff6857/packages/db/prisma/schema.prisma
 // (AGPL-3.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -96,6 +96,10 @@ model User {
   password      String?
   type          AuthMethod
   emailVerified Boolean    @default(false)
+
+  // Terms of Service and DPA acceptance at signup, on the hosted service only (TERMS_VERSION in @plunk/shared)
+  termsAcceptedAt DateTime?
+  termsVersion    String?
 
   // Relations
   memberships Membership[]

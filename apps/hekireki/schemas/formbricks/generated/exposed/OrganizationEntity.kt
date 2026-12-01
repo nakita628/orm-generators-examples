@@ -46,6 +46,7 @@ class OrganizationEntity(
     val retentionRuns by RetentionRunEntity referrersOn RetentionRunTable.organizationId
     val retentionNotices by RetentionNoticeEntity referrersOn RetentionNoticeTable.organizationId
     val mcpGrants by McpGrantOrganizationEntity referrersOn McpGrantOrganizationTable.organizationId
+    val memberAttributeKeys by MemberAttributeKeyEntity referrersOn MemberAttributeKeyTable.organizationId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

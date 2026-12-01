@@ -32,9 +32,15 @@ public partial class SeatRequest
     public string Status { get; set; } = null!;
 
     /// <summary>
-    /// pending | lite | idp_refused: how the person was left when the request opened.
+    /// pending | lite | idp_refused | requested: how the person was left when the request opened,
+    /// or `requested` when a Lite Member pressed Request access.
     /// </summary>
     public string Source { get; set; } = null!;
+
+    /// <summary>
+    /// What a member who pressed Request access was trying to do; null for arrivals.
+    /// </summary>
+    public string? Reason { get; set; }
 
     /// <summary>
     /// The identity provider also refused this person's sign-in.

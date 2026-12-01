@@ -35,6 +35,8 @@ class WorkerDeployment < ApplicationRecord
   belongs_to :triggered_by, class_name: "User", foreign_key: "triggeredById", optional: true, inverse_of: :deployments
   has_many :promotions, class_name: "WorkerDeploymentPromotion", foreign_key: "deploymentId", inverse_of: :deployment,
                         dependent: :destroy
+  has_many :machines, class_name: "WorkerDeploymentMachine", foreign_key: "deploymentId", inverse_of: :deployment,
+                      dependent: :destroy
   has_many :alerts, class_name: "ProjectAlert", foreign_key: "workerDeploymentId", inverse_of: :worker_deployment,
                     dependent: :destroy
   has_many :worker_instance, foreign_key: "deploymentId", inverse_of: :deployment, dependent: :nullify

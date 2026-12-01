@@ -17,8 +17,11 @@ class GatewayGuardrailEntity(
     var name by GatewayGuardrailTable.name
     var type by GatewayGuardrailTable.type
     var action by GatewayGuardrailTable.action
+    var scope by GatewayGuardrailTable.scope
     var config by GatewayGuardrailTable.config
     var encryptedCredential by GatewayGuardrailTable.encryptedCredential
+    var externalId by GatewayGuardrailTable.externalId
+    var redactionLabel by GatewayGuardrailTable.redactionLabel
     var createdBy by GatewayGuardrailTable.createdBy
     var createdByUser by UserEntity optionalReferencedOn GatewayGuardrailTable.createdBy
     var createdAt by GatewayGuardrailTable.createdAt

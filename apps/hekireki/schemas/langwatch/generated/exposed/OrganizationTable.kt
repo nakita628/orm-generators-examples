@@ -229,6 +229,17 @@ object OrganizationTable : IdTable<String>("\"Organization\"") {
      */
     val instantEvalsEnabledByUserId = text("instantEvalsEnabledByUserId").nullable()
 
+    /**
+     * When an organization admin accepted the PII Redaction Model's price, the
+     * organization's consent to be billed for it on LangWatch Cloud (ADR-201
+     * decision 15). Null until then: Strict stays on the rule-based detector,
+     * unbilled, and billing counts no PII redaction spend from before it.
+     */
+    val piiRedactionModelAcceptedAt = pgTimestamp("piiRedactionModelAcceptedAt", 3).nullable()
+
+    /** The admin who accepted it, so the record names a person. */
+    val piiRedactionModelAcceptedByUserId = text("piiRedactionModelAcceptedByUserId").nullable()
+
     /** When the last license sync succeeded. */
     val connectLastSyncAt = pgTimestamp("connectLastSyncAt", 3).nullable()
 

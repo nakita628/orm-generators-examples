@@ -68,6 +68,11 @@ public partial class Organization
     public string? BatchQueueConcurrencyConfig { get; set; }
 
     /// <summary>
+    /// Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults.
+    /// </summary>
+    public string? BufferRateLimitConfig { get; set; }
+
+    /// <summary>
     /// Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults.
     /// </summary>
     public string? WebhookLimitsConfig { get; set; }
@@ -125,6 +130,12 @@ public partial class Organization
     public string? SupportAccessModeUpdatedById { get; set; }
 
     public virtual ICollection<SupportAccessRequest> SupportAccessRequests { get; set; } = new List<SupportAccessRequest>();
+
+    public virtual ICollection<McpToolPolicy> McpToolPolicies { get; set; } = new List<McpToolPolicy>();
+
+    public virtual McpOrganizationPolicy? McpPolicy { get; set; }
+
+    public virtual ICollection<McpClientBlock> McpClientBlocks { get; set; } = new List<McpClientBlock>();
 
     /// <summary>
     /// When true, members without MFA are locked out of the dashboard and CLI until they set it up.

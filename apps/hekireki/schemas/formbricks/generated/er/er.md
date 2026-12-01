@@ -40,6 +40,11 @@ erDiagram
     Organization ||--o| OrganizationBilling : "(id) - (organizationId)"
     Organization ||--o{ Membership : "(id) - (organizationId)"
     User ||--o{ Membership : "(id) - (userId)"
+    Organization ||--o{ MemberAttributeKey : "(id) - (organizationId)"
+    MemberAttributeKey ||--o{ MemberAttributeValue : "(id) - (attributeKeyId)"
+    Membership ||--o{ MemberAttributeValue : "(userId) - (userId)"
+    Invite ||--o{ InviteAttributeValue : "(id) - (inviteId)"
+    MemberAttributeKey ||--o{ InviteAttributeValue : "(id) - (attributeKeyId)"
     Organization ||--o{ Invite : "(id) - (organizationId)"
     User ||--o{ Invite : "(id) - (creatorId)"
     User |o--o{ Invite : "(id) - (acceptorId)"
@@ -77,6 +82,8 @@ erDiagram
     Survey ||--o{ SurveyEmbeddedData : "(id) - (surveyId)"
     EmbeddedData ||--o{ SurveyEmbeddedData : "(id) - (embeddedDataId)"
     Organization ||--o{ Team : "(id) - (organizationId)"
+    Team ||--o{ TeamDashboard : "(id) - (teamId)"
+    Dashboard ||--o{ TeamDashboard : "(id) - (dashboardId)"
     Team ||--o{ TeamUser : "(id) - (teamId)"
     User ||--o{ TeamUser : "(id) - (userId)"
     Workspace ||--o{ WorkspaceTeam : "(id) - (workspaceId)"
@@ -87,8 +94,12 @@ erDiagram
     Workspace ||--o{ EmbeddedFieldLabel : "(id) - (workspaceId)"
     Workspace ||--o{ Dashboard : "(id) - (workspaceId)"
     User |o--o{ Dashboard : "(id) - (createdBy)"
+    Dashboard ||--o{ DashboardPage : "(id) - (dashboardId)"
+    DashboardPage ||--o{ DashboardPageTeam : "(id) - (pageId)"
+    Team ||--o{ DashboardPageTeam : "(id) - (teamId)"
     Dashboard ||--o{ DashboardWidget : "(id) - (dashboardId)"
-    Chart ||--o{ DashboardWidget : "(id) - (chartId)"
+    DashboardPage ||--o{ DashboardWidget : "(id) - (pageId)"
+    Chart |o--o{ DashboardWidget : "(id) - (chartId)"
     Survey ||--o{ AttachmentExport : "(id) - (surveyId)"
     Workspace ||--o{ AttachmentExport : "(id) - (workspaceId)"
     User |o--o{ AttachmentExport : "(id) - (requestedById)"
@@ -100,6 +111,8 @@ erDiagram
     Survey ||--o{ FeedbackSourceFormbricksMapping : "(id) - (surveyId)"
     FeedbackSource ||--o{ FeedbackSourceFieldMapping : "(id) - (feedbackSourceId)"
     Organization ||--o{ FeedbackDirectory : "(id) - (organizationId)"
+    FeedbackDirectory ||--o{ FeedbackDirectoryViewerCondition : "(id) - (feedbackDirectoryId)"
+    MemberAttributeKey |o--o{ FeedbackDirectoryViewerCondition : "(id) - (attributeKeyId)"
     FeedbackDirectory ||--o{ FeedbackDirectoryWorkspace : "(id) - (feedbackDirectoryId)"
     Workspace ||--o{ FeedbackDirectoryWorkspace : "(id) - (workspaceId)"
     Organization ||--o{ RetentionPolicy : "(id) - (organizationId)"
@@ -468,6 +481,32 @@ erDiagram
         boolean accepted
         organizationrole role
     }
+    MemberAttributeKey {
+        string id PK
+        datetime createdAt
+        datetime updatedAt
+        string organizationId FK, UK
+        string key UK
+        string label
+        string description
+    }
+    MemberAttributeValue {
+        string id PK
+        datetime createdAt
+        string attributeKeyId FK, UK
+        string userId FK, UK
+        string organizationId FK
+        string value
+        string normalizedValue UK
+    }
+    InviteAttributeValue {
+        string id PK
+        datetime createdAt
+        string inviteId FK, UK
+        string attributeKeyId FK, UK
+        string value
+        string normalizedValue UK
+    }
     Invite {
         string id PK
         string email
@@ -716,6 +755,10 @@ erDiagram
         datetime lastActiveAt "When the user last completed a sign-in (`lastActivePlugin`, after any second factor) or renewed a session (Better Auth `databaseHooks.session.update`), on the database clock and never moved backwards. The members retention clock reads it: sessions are deleted on sign-out and expiry, so their own timestamps can't serve as a record of activity."
         bootstrapadminmarker isBootstrapAdmin UK
     }
+    InstanceSetup {
+        string id PK
+        datetime completedAt
+    }
     Segment {
         string id PK
         datetime createdAt
@@ -768,6 +811,12 @@ erDiagram
         datetime updatedAt
         string name UK
         string organizationId FK, UK
+        boolean dashboardLimited "Whether the team's Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and reaches no dashboard, rather than silently widening to every dashboard (fail closed)."
+    }
+    TeamDashboard {
+        datetime createdAt
+        string teamId PK, FK
+        string dashboardId PK, FK
     }
     TeamUser {
         datetime createdAt
@@ -812,12 +861,29 @@ erDiagram
         string createdBy FK
         json filters
     }
+    DashboardPage {
+        string id PK
+        datetime createdAt
+        datetime updatedAt
+        string dashboardId FK
+        string name
+        int order
+        boolean teamLimited
+    }
+    DashboardPageTeam {
+        datetime createdAt
+        string pageId PK, FK
+        string teamId PK, FK
+    }
     DashboardWidget {
         string id PK
         datetime createdAt
         datetime updatedAt
-        string dashboardId FK, UK
+        string dashboardId FK
+        string pageId FK, UK
+        dashboardwidgetkind kind
         string chartId FK, UK
+        json content "[DashboardWidgetContent]"
         json layout "[WidgetLayout] - Grid layout: { x, y, w, h }"
         int order
     }
@@ -898,6 +964,15 @@ erDiagram
         string name UK
         boolean isArchived
         string organizationId FK, UK
+        dashboardvieweraccessjoin viewerAccessJoin "How the Dashboard Viewer access conditions combine: every one (#quot;all#quot;) or at least one (#quot;any#quot;)."
+    }
+    FeedbackDirectoryViewerCondition {
+        string id PK
+        datetime createdAt
+        string feedbackDirectoryId FK
+        string field
+        string attributeKeyId FK
+        int order
     }
     FeedbackDirectoryWorkspace {
         datetime createdAt

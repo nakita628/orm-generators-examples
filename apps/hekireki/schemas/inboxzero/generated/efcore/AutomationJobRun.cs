@@ -16,6 +16,8 @@ public partial class AutomationJobRun
 
     public DateTime? ProcessedAt { get; set; }
 
+    public int Attempts { get; set; } = 0;
+
     public string? OutboundMessage { get; set; }
 
     public string? ProviderMessageId { get; set; }

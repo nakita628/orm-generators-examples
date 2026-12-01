@@ -14,4 +14,6 @@ pub enum GatewayGuardrailAction {
     Log,
     #[sea_orm(string_value = "REDACT")]
     Redact,
+    #[sea_orm(string_value = "ENFORCE")]
+    Enforce,
 }

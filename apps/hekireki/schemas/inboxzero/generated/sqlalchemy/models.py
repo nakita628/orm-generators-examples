@@ -175,6 +175,7 @@ class EmailAccount(Base):
     include_sent_with_signature: Mapped[bool] = mapped_column("includeSentWithSignature", default=True, server_default=text("true"))
     sent_message_open_tracking_enabled: Mapped[bool] = mapped_column("sentMessageOpenTrackingEnabled", default=True, server_default=text("true"))
     watch_emails_expiration_date: Mapped[Optional[datetime]] = mapped_column("watchEmailsExpirationDate")
+    snooze_mutation_lease_until: Mapped[Optional[datetime]] = mapped_column("snoozeMutationLeaseUntil")
     watch_emails_subscription_id: Mapped[Optional[str]] = mapped_column("watchEmailsSubscriptionId")
     watch_emails_subscription_history: Mapped[Optional[dict[str, Any]]] = mapped_column("watchEmailsSubscriptionHistory", JSONB(none_as_null=True))
     last_synced_history_id: Mapped[Optional[str]] = mapped_column("lastSyncedHistoryId")
@@ -994,6 +995,18 @@ class SnoozedThread(Base):
     scheduled_for: Mapped[datetime] = mapped_column("scheduledFor")
     status: Mapped[str] = mapped_column(Enum("PREPARING", "PENDING", "EXECUTING", "COMPLETED", "CANCELLED", name="SnoozedThreadStatus"), default="PENDING", server_default=text("'PENDING'"))
     client_mutation_id: Mapped[Optional[str]] = mapped_column("clientMutationId")
+    client_mutation_payload_hash: Mapped[Optional[str]] = mapped_column("clientMutationPayloadHash")
+    archive_started: Mapped[bool] = mapped_column("archiveStarted", default=False, server_default=text("false"))
+    archive_claimed_at: Mapped[Optional[datetime]] = mapped_column("archiveClaimedAt")
+    pending_archive_message_id: Mapped[Optional[str]] = mapped_column("pendingArchiveMessageId")
+    pending_archive_dispatched_at: Mapped[Optional[datetime]] = mapped_column("pendingArchiveDispatchedAt")
+    archive_folder_id: Mapped[Optional[str]] = mapped_column("archiveFolderId")
+    inbox_folder_id: Mapped[Optional[str]] = mapped_column("inboxFolderId")
+    restore_message_ids: Mapped[list[str]] = mapped_column("restoreMessageIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    target_outcomes: Mapped[Optional[dict[str, Any]]] = mapped_column("targetOutcomes", JSONB(none_as_null=True))
+    pending_rollback_message_ids: Mapped[list[str]] = mapped_column("pendingRollbackMessageIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    rollback_dispatched_at: Mapped[Optional[datetime]] = mapped_column("rollbackDispatchedAt")
+    rollback_archive_observed_ids: Mapped[list[str]] = mapped_column("rollbackArchiveObservedIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     email_account_id: Mapped[str] = mapped_column("emailAccountId", ForeignKey("EmailAccount.id", ondelete="CASCADE", onupdate="CASCADE", name="SnoozedThread_emailAccountId_fkey"))
 
     __table_args__ = (
@@ -1778,6 +1791,7 @@ class Booking(Base):
     cancel_token_hash: Mapped[str] = mapped_column("cancelTokenHash")
     cancellation_reason: Mapped[Optional[str]] = mapped_column("cancellationReason")
     idempotency_token: Mapped[Optional[str]] = mapped_column("idempotencyToken")
+    reschedule_claimed_at: Mapped[Optional[datetime]] = mapped_column("rescheduleClaimedAt")
     booking_link_id: Mapped[str] = mapped_column("bookingLinkId", ForeignKey("BookingLink.id", ondelete="CASCADE", onupdate="CASCADE", name="Booking_bookingLinkId_fkey"))
     email_account_id: Mapped[str] = mapped_column("emailAccountId", ForeignKey("EmailAccount.id", ondelete="CASCADE", onupdate="CASCADE", name="Booking_emailAccountId_fkey"))
 
@@ -1974,6 +1988,7 @@ class AutomationJobRun(Base):
     status: Mapped[str] = mapped_column(Enum("PENDING", "RUNNING", "SENT", "SKIPPED", "FAILED", name="AutomationJobRunStatus"), default="PENDING", server_default=text("'PENDING'"))
     scheduled_for: Mapped[datetime] = mapped_column("scheduledFor")
     processed_at: Mapped[Optional[datetime]] = mapped_column("processedAt")
+    attempts: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     outbound_message: Mapped[Optional[str]] = mapped_column("outboundMessage")
     provider_message_id: Mapped[Optional[str]] = mapped_column("providerMessageId")
     error: Mapped[Optional[str]]
@@ -2214,7 +2229,7 @@ class MobilePushToken(Base):
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
     token: Mapped[str]
-    platform: Mapped[str] = mapped_column(Enum("android", "ios", name="MobilePushPlatform"))
+    platform: Mapped[str] = mapped_column(Enum("android", "ios", "macos", name="MobilePushPlatform"))
     token_type: Mapped[str] = mapped_column("tokenType", Enum("expo", "apns", "fcm", name="MobilePushTokenType"), default="expo", server_default=text("'expo'"))
     app_version: Mapped[Optional[str]] = mapped_column("appVersion")
     user_id: Mapped[str] = mapped_column("userId", ForeignKey("User.id", ondelete="CASCADE", onupdate="CASCADE", name="MobilePushToken_userId_fkey"))

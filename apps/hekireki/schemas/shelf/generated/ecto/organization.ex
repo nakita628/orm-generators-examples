@@ -64,7 +64,8 @@ defmodule Shelf.Organization do
           scim_external_ids: [Shelf.UserScimExternalId.t()],
           role_change_logs: [Shelf.RoleChangeLog.t()],
           team_member_notes: [Shelf.TeamMemberNote.t()],
-          activity_events: [Shelf.ActivityEvent.t()]
+          activity_events: [Shelf.ActivityEvent.t()],
+          problem_reports: [Shelf.ProblemReport.t()]
         }
 
   schema "Organization" do
@@ -129,6 +130,7 @@ defmodule Shelf.Organization do
     has_many(:role_change_logs, Shelf.RoleChangeLog, foreign_key: :organization_id, references: :id)
     has_many(:team_member_notes, Shelf.TeamMemberNote, foreign_key: :organization_id, references: :id)
     has_many(:activity_events, Shelf.ActivityEvent, foreign_key: :organization_id, references: :id)
+    has_many(:problem_reports, Shelf.ProblemReport, foreign_key: :organization_id, references: :id)
     timestamps(inserted_at_source: :createdAt, updated_at_source: :updatedAt)
   end
 end

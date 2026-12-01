@@ -37,6 +37,8 @@ public partial class GatewayAiConnection
 
     public List<string>? ExtraHeaderKeys { get; set; } = new List<string>();
 
+    public string? ExternalId { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

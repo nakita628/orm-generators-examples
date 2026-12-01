@@ -63,6 +63,8 @@ pub enum Relation {
     RetentionNotices,
     #[sea_orm(has_many = "super::mcp_grant_organization::Entity")]
     McpGrants,
+    #[sea_orm(has_many = "super::member_attribute_key::Entity")]
+    MemberAttributeKeys,
     #[sea_orm(has_one = "super::organization_billing::Entity")]
     Billing,
 }
@@ -130,6 +132,12 @@ impl Related<super::retention_notice::Entity> for Entity {
 impl Related<super::mcp_grant_organization::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::McpGrants.def()
+    }
+}
+
+impl Related<super::member_attribute_key::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::MemberAttributeKeys.def()
     }
 }
 

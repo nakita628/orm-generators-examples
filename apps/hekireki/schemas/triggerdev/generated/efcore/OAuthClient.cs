@@ -36,4 +36,6 @@ public partial class OAuthClient
     public virtual ICollection<PersonalAccessToken> PersonalAccessTokens { get; set; } = new List<PersonalAccessToken>();
 
     public virtual ICollection<OAuthRefreshToken> RefreshTokens { get; set; } = new List<OAuthRefreshToken>();
+
+    public virtual ICollection<McpClientBlock> McpClientBlocks { get; set; } = new List<McpClientBlock>();
 }

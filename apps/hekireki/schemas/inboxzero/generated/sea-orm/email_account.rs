@@ -56,6 +56,11 @@ pub struct Model {
         column_type = "custom(\"timestamp(3)\")"
     )]
     pub watch_emails_expiration_date: Option<DateTime>,
+    #[sea_orm(
+        column_name = "snoozeMutationLeaseUntil",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub snooze_mutation_lease_until: Option<DateTime>,
     #[sea_orm(column_name = "watchEmailsSubscriptionId", column_type = "Text")]
     pub watch_emails_subscription_id: Option<String>,
     #[sea_orm(

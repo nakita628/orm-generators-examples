@@ -19,6 +19,7 @@ defmodule LangWatch.DashboardsV2 do
           scope: atom(),
           organization_id: String.t() | nil,
           home_product: String.t(),
+          my_dashboard_of_user_id: String.t() | nil,
           excluded_origins: map() | list() | String.t() | number() | boolean() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t()
@@ -41,6 +42,9 @@ defmodule LangWatch.DashboardsV2 do
     # The product whose sidebar lists it: llm-ops, me, gateway or governance (ADR-002,
     # decision 8). Every board made before homes existed is llm-ops.
     field(:home_product, :string, default: "llm-ops", source: :homeProduct)
+    # The member whose own My dashboard this is, whatever it is named; null on every other
+    # board. Rows made before the column are filled by dashboard:mark-my-dashboards.
+    field(:my_dashboard_of_user_id, :string, source: :myDashboardOfUserId)
     # Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
     # 2026-10-28); dropped in a later migration, once no serving release reads it.
     field(:excluded_origins, LangWatch.PrismaJson, source: :excludedOrigins)

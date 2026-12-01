@@ -9,7 +9,7 @@ class TaskRunTemplate < ApplicationRecord
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 
-  enum :triggerSource, { standard: "STANDARD", scheduled: "SCHEDULED", agent: "AGENT", webhook: "WEBHOOK" },
+  enum :triggerSource, { standard: "STANDARD", scheduled: "SCHEDULED", agent: "AGENT", webhook: "WEBHOOK", buffered: "BUFFERED" },
        validate: true
 
   validates :taskSlug, presence: true

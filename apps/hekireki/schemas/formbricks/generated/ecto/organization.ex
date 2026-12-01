@@ -38,7 +38,8 @@ defmodule Formbricks.Organization do
           retention_exemptions: [Formbricks.RetentionExemption.t()],
           retention_runs: [Formbricks.RetentionRun.t()],
           retention_notices: [Formbricks.RetentionNotice.t()],
-          mcp_grants: [Formbricks.McpGrantOrganization.t()]
+          mcp_grants: [Formbricks.McpGrantOrganization.t()],
+          member_attribute_keys: [Formbricks.MemberAttributeKey.t()]
         }
 
   schema "Organization" do
@@ -60,6 +61,7 @@ defmodule Formbricks.Organization do
     has_many(:retention_runs, Formbricks.RetentionRun, foreign_key: :organization_id, references: :id)
     has_many(:retention_notices, Formbricks.RetentionNotice, foreign_key: :organization_id, references: :id)
     has_many(:mcp_grants, Formbricks.McpGrantOrganization, foreign_key: :organization_id, references: :id)
+    has_many(:member_attribute_keys, Formbricks.MemberAttributeKey, foreign_key: :organization_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end
 end

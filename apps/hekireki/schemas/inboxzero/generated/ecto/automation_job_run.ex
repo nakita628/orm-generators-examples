@@ -9,6 +9,7 @@ defmodule InboxZero.AutomationJobRun do
           status: atom(),
           scheduled_for: DateTime.t(),
           processed_at: DateTime.t() | nil,
+          attempts: integer(),
           outbound_message: String.t() | nil,
           provider_message_id: String.t() | nil,
           error: String.t() | nil,
@@ -21,6 +22,7 @@ defmodule InboxZero.AutomationJobRun do
     field(:status, Ecto.Enum, values: [:PENDING, :RUNNING, :SENT, :SKIPPED, :FAILED], default: :PENDING)
     field(:scheduled_for, InboxZero.PrismaDateTime, source: :scheduledFor)
     field(:processed_at, InboxZero.PrismaDateTime, source: :processedAt)
+    field(:attempts, :integer, default: 0)
     field(:outbound_message, :string, source: :outboundMessage)
     field(:provider_message_id, :string, source: :providerMessageId)
     field(:error, :string)

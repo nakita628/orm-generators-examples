@@ -52,4 +52,9 @@ class OAuthClient extends Model
     {
         return $this->hasMany(OAuthRefreshToken::class, 'oauthClientId');
     }
+
+    public function mcpClientBlocks(): HasMany
+    {
+        return $this->hasMany(McpClientBlock::class, 'oauthClientId');
+    }
 }

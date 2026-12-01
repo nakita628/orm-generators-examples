@@ -209,6 +209,7 @@ type EmailAccount struct {
 	IncludeSentWithSignature       *bool              `gorm:"column:includeSentWithSignature;default:true;not null" json:"includeSentWithSignature"`
 	SentMessageOpenTrackingEnabled *bool              `gorm:"column:sentMessageOpenTrackingEnabled;default:true;not null" json:"sentMessageOpenTrackingEnabled"`
 	WatchEmailsExpirationDate      *DateTime          `gorm:"column:watchEmailsExpirationDate;type:timestamp(3)" json:"watchEmailsExpirationDate"`
+	SnoozeMutationLeaseUntil       *DateTime          `gorm:"column:snoozeMutationLeaseUntil;type:timestamp(3)" json:"snoozeMutationLeaseUntil"`
 	WatchEmailsSubscriptionID      *string            `gorm:"column:watchEmailsSubscriptionId;index:EmailAccount_watchEmailsSubscriptionId_idx" json:"watchEmailsSubscriptionId"`
 	WatchEmailsSubscriptionHistory datatypes.JSON     `gorm:"column:watchEmailsSubscriptionHistory;index:EmailAccount_watchEmailsSubscriptionHistory_idx,type:gin,expression:\"watchEmailsSubscriptionHistory\" jsonb_path_ops" json:"watchEmailsSubscriptionHistory"`
 	LastSyncedHistoryID            *string            `gorm:"column:lastSyncedHistoryId" json:"lastSyncedHistoryId"`
@@ -1423,14 +1424,26 @@ func (*ScheduledAction) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type SnoozedThread struct {
-	ID               string        `gorm:"column:id;primaryKey" json:"id"`
-	UpdatedAt        DateTime      `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
-	ThreadID         string        `gorm:"column:threadId;index:SnoozedThread_emailAccountId_threadId_status_idx,priority:2;not null" json:"threadId"`
-	ScheduledFor     DateTime      `gorm:"column:scheduledFor;index:SnoozedThread_status_scheduledFor_idx,priority:2;type:timestamp(3);not null" json:"scheduledFor"`
-	Status           string        `gorm:"column:status;index:SnoozedThread_status_scheduledFor_idx,priority:1;index:SnoozedThread_emailAccountId_threadId_status_idx,priority:3;default:'PENDING';not null" json:"status"`
-	ClientMutationID *string       `gorm:"column:clientMutationId;uniqueIndex:SnoozedThread_emailAccountId_clientMutationId_key,priority:2" json:"clientMutationId"`
-	EmailAccountID   string        `gorm:"column:emailAccountId;uniqueIndex:SnoozedThread_emailAccountId_clientMutationId_key,priority:1;index:SnoozedThread_emailAccountId_threadId_status_idx,priority:1;not null" json:"emailAccountId"`
-	EmailAccount     *EmailAccount `gorm:"belongsTo"`
+	ID                         string             `gorm:"column:id;primaryKey" json:"id"`
+	UpdatedAt                  DateTime           `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	ThreadID                   string             `gorm:"column:threadId;index:SnoozedThread_emailAccountId_threadId_status_idx,priority:2;not null" json:"threadId"`
+	ScheduledFor               DateTime           `gorm:"column:scheduledFor;index:SnoozedThread_status_scheduledFor_idx,priority:2;type:timestamp(3);not null" json:"scheduledFor"`
+	Status                     string             `gorm:"column:status;index:SnoozedThread_status_scheduledFor_idx,priority:1;index:SnoozedThread_emailAccountId_threadId_status_idx,priority:3;default:'PENDING';not null" json:"status"`
+	ClientMutationID           *string            `gorm:"column:clientMutationId;uniqueIndex:SnoozedThread_emailAccountId_clientMutationId_key,priority:2" json:"clientMutationId"`
+	ClientMutationPayloadHash  *string            `gorm:"column:clientMutationPayloadHash" json:"clientMutationPayloadHash"`
+	ArchiveStarted             bool               `gorm:"column:archiveStarted;default:false;not null" json:"archiveStarted"`
+	ArchiveClaimedAt           *DateTime          `gorm:"column:archiveClaimedAt;type:timestamp(3)" json:"archiveClaimedAt"`
+	PendingArchiveMessageID    *string            `gorm:"column:pendingArchiveMessageId" json:"pendingArchiveMessageId"`
+	PendingArchiveDispatchedAt *DateTime          `gorm:"column:pendingArchiveDispatchedAt;type:timestamp(3)" json:"pendingArchiveDispatchedAt"`
+	ArchiveFolderID            *string            `gorm:"column:archiveFolderId" json:"archiveFolderId"`
+	InboxFolderID              *string            `gorm:"column:inboxFolderId" json:"inboxFolderId"`
+	RestoreMessageIds          ScalarList[string] `gorm:"column:restoreMessageIds;type:text[]" json:"restoreMessageIds"`
+	TargetOutcomes             datatypes.JSON     `gorm:"column:targetOutcomes" json:"targetOutcomes"`
+	PendingRollbackMessageIds  ScalarList[string] `gorm:"column:pendingRollbackMessageIds;type:text[]" json:"pendingRollbackMessageIds"`
+	RollbackDispatchedAt       *DateTime          `gorm:"column:rollbackDispatchedAt;type:timestamp(3)" json:"rollbackDispatchedAt"`
+	RollbackArchiveObservedIds ScalarList[string] `gorm:"column:rollbackArchiveObservedIds;type:text[]" json:"rollbackArchiveObservedIds"`
+	EmailAccountID             string             `gorm:"column:emailAccountId;uniqueIndex:SnoozedThread_emailAccountId_clientMutationId_key,priority:1;index:SnoozedThread_emailAccountId_threadId_status_idx,priority:1;not null" json:"emailAccountId"`
+	EmailAccount               *EmailAccount      `gorm:"belongsTo"`
 }
 
 func (SnoozedThread) TableName() string {
@@ -2785,6 +2798,7 @@ type Booking struct {
 	CancelTokenHash      string        `gorm:"column:cancelTokenHash;not null" json:"cancelTokenHash"`
 	CancellationReason   *string       `gorm:"column:cancellationReason" json:"cancellationReason"`
 	IdempotencyToken     *string       `gorm:"column:idempotencyToken;uniqueIndex:Booking_bookingLinkId_idempotencyToken_key,priority:2" json:"idempotencyToken"`
+	RescheduleClaimedAt  *DateTime     `gorm:"column:rescheduleClaimedAt;type:timestamp(3)" json:"rescheduleClaimedAt"`
 	BookingLinkID        string        `gorm:"column:bookingLinkId;uniqueIndex:Booking_bookingLinkId_idempotencyToken_key,priority:1;index:Booking_bookingLinkId_startTime_endTime_idx,priority:1;not null" json:"bookingLinkId"`
 	EmailAccountID       string        `gorm:"column:emailAccountId;index:Booking_emailAccountId_idx;not null" json:"emailAccountId"`
 	BookingLink          *BookingLink  `gorm:"belongsTo"`
@@ -3101,6 +3115,7 @@ type AutomationJobRun struct {
 	Status            string         `gorm:"column:status;index:AutomationJobRun_status_createdAt_idx,priority:1;default:'PENDING';not null" json:"status"`
 	ScheduledFor      DateTime       `gorm:"column:scheduledFor;uniqueIndex:AutomationJobRun_automationJobId_scheduledFor_key,priority:2;type:timestamp(3);not null" json:"scheduledFor"`
 	ProcessedAt       *DateTime      `gorm:"column:processedAt;type:timestamp(3)" json:"processedAt"`
+	Attempts          int            `gorm:"column:attempts;size:32;default:0;not null" json:"attempts"`
 	OutboundMessage   *string        `gorm:"column:outboundMessage;type:text" json:"outboundMessage"`
 	ProviderMessageID *string        `gorm:"column:providerMessageId" json:"providerMessageId"`
 	Error             *string        `gorm:"column:error;type:text" json:"error"`

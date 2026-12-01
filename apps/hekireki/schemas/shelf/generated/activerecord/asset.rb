@@ -28,6 +28,7 @@ class Asset < ApplicationRecord
   has_many :qr_codes, class_name: "Qr", foreign_key: "assetId", inverse_of: :asset, dependent: :nullify
   has_many :barcodes, foreign_key: "assetId", inverse_of: :asset, dependent: :nullify
   has_many :reports, class_name: "ReportFound", foreign_key: "assetId", inverse_of: :asset, dependent: :destroy
+  has_many :problem_reports, foreign_key: "assetId", inverse_of: :asset, dependent: :destroy
   has_many :custom_fields, class_name: "AssetCustomFieldValue", foreign_key: "assetId", inverse_of: :asset,
                            dependent: :destroy
   has_many :booking_assets, foreign_key: "assetId", inverse_of: :asset, dependent: :destroy

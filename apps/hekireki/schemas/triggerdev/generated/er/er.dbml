@@ -16,6 +16,16 @@ Enum OrganizationAccessTokenType {
   SYSTEM
 }
 
+Enum McpConfirmationMode {
+  ASK
+  SKIP
+}
+
+Enum McpClientBlockScope {
+  CONNECTION
+  ORGANIZATION_CLIENT
+}
+
 Enum OrgMemberRole {
   ADMIN
   MEMBER
@@ -69,6 +79,7 @@ Enum TaskTriggerSource {
   SCHEDULED
   AGENT
   WEBHOOK
+  BUFFERED
 }
 
 Enum TaskExecutionMode {
@@ -420,6 +431,8 @@ when an admin lowers an org cap. Read on requireUser / getUser; null is
 treated as "no enforced deadline" (legacy sessions from before this
 shipped). Read-on-demand has zero per-request DB cost — the value
 piggybacks on the User fetch that requireUser already does.''']
+  sessionsValidAfter DateTime [note: 'Sessions issued before this are ended, except the one that set it.']
+  revokedSessions DateTime[] [not null, note: 'Issue times of sessions that were signed out.']
   invitationCodeId String
 }
 
@@ -546,6 +559,7 @@ Table Organization {
   realtimeRateLimiterConfig Json
   batchRateLimitConfig Json
   batchQueueConcurrencyConfig Json
+  bufferRateLimitConfig Json [note: 'Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults.']
   webhookLimitsConfig Json [note: 'Webhook limits from the org\'s plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults.']
   featureFlags Json
   maximumProjectCount Int [default: 25, not null]
@@ -563,6 +577,53 @@ when the org\'s plan changes.''']
   mfaRequired Boolean [default: false, not null, note: 'When true, members without MFA are locked out of the dashboard and CLI until they set it up.']
   mfaStepUpActions String[] [not null, note: 'Dashboard actions that need an MFA check within the step-up window (see MfaStepUpAction in the webapp).']
   mfaStepUpWindowMinutes Int [default: 5, not null]
+}
+
+Table McpToolPolicy {
+  id String [pk]
+  organizationId String [not null]
+  toolName String [not null]
+  mode McpConfirmationMode [not null]
+  updatedById String
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+
+  indexes {
+    (organizationId, toolName) [unique]
+  }
+
+  Note: 'Per-organization choice of whether a remote MCP write tool asks for confirmation. No row means ASK.'
+}
+
+Table McpOrganizationPolicy {
+  id String [pk]
+  organizationId String [unique, not null]
+  allowMcp Boolean [default: true, not null]
+  allowConnections Boolean [default: true, not null]
+  allowPersonalTokens Boolean [default: true, not null]
+  updatedById String
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+
+  Note: 'Per-organization switches for remote MCP access. No row means everything is allowed.'
+}
+
+Table McpClientBlock {
+  id String [pk]
+  organizationId String [not null]
+  scope McpClientBlockScope [not null]
+  userId String
+  oauthClientId String [not null]
+  scopeKey String [not null]
+  blockedById String
+  createdAt DateTime [default: `now()`, not null]
+
+  indexes {
+    (organizationId, oauthClientId, scopeKey) [unique]
+  }
+
+  Note: '''An OAuth client blocked from an organization\'s MCP access, for one member or for everyone.
+scopeKey is the userId for CONNECTION and "*" for ORGANIZATION_CLIENT (a CHECK enforces it).'''
 }
 
 Table OrgMember {
@@ -635,6 +696,10 @@ NB: this flag is NOT used for Development branches, instead (type, parentEnviron
   createdAt DateTime [default: `now()`, not null]
   updatedAt DateTime [not null]
   builtInEnvironmentVariableOverrides Json [note: 'Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT']
+  skewProtectionThresholds Json [note: '''The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+threshold (the higher of the environment\'s and its task\'s) moves to the current deployment
+the next time it\'s used. Read on every session append, through the authenticated environment.''']
   tunnelId String
   currentSessionId String
 
@@ -1102,6 +1167,8 @@ Table SessionRun {
   reason String [not null, note: '''One of: "initial" | "continuation" | "upgrade" | "manual".
 Plain string for forward-compat with future trigger reasons.''']
   triggeredAt DateTime [default: `now()`, not null]
+  handover Json [note: '''Set when this run continues a reply the previous run handed over mid-turn:
+`{ afterSteps, messageId?, thresholdVersion? }`.''']
 
   Note: '''Historical record of every run a Session has owned. Append-only —
 rows are inserted on each `ensureRunForSession` claim, never updated.
@@ -1760,6 +1827,22 @@ EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a s
   }
 }
 
+Table WorkerDeploymentMachine {
+  id String [pk]
+  deploymentId String [not null]
+  machineId String [not null, note: 'The id given to defineMachine(), e.g. "coding-box"']
+  imageReference String [not null, note: 'Pinned by digest']
+  templateKey String [note: 'Key of the microVM template prebuilt from this image, set when the builder succeeds']
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+
+  indexes {
+    (deploymentId, machineId) [unique]
+  }
+
+  Note: 'The image of a machine from defineMachine() that a deployment built, and its microVM template'
+}
+
 Table WorkerDeploymentPromotion {
   id String [pk]
   label String [not null, note: 'This is the promotion label, e.g. "current"']
@@ -1817,6 +1900,23 @@ Table TaskScheduleInstance {
   }
 
   Note: 'An instance links a schedule with an environment'
+}
+
+Table SkewProtectionThresholdChange {
+  id String [pk]
+  environmentId String [not null]
+  taskIdentifier String [note: 'The task whose threshold changed. Null for the environment\'s threshold.']
+  kind String [not null, note: '"set" | "cleared" | "cleared-by-rollback"']
+  version String [not null, note: 'The threshold version the row is about (for a clear, the version that was cleared).']
+  currentVersion String [note: 'The current deployment\'s version when the change was made.']
+  source String [not null, note: '"dashboard" | "api" | "rollback" | "migrated"']
+  userId String
+  apiKeyName String
+  createdAt DateTime [default: `now()`, not null]
+
+  Note: '''One row per change to a skew protection threshold (the environment\'s, or one task\'s): set,
+moved or cleared. Written in the same transaction as the change. Read by the Deployments
+History popover.'''
 }
 
 Table RuntimeEnvironmentSession {
@@ -2377,6 +2477,22 @@ Ref OAuthRefreshToken_oauthClientId_fk: OAuthRefreshToken.oauthClientId > OAuthC
 
 Ref OrganizationAccessToken_organizationId_fk: OrganizationAccessToken.organizationId > Organization.id
 
+Ref McpToolPolicy_organizationId_fk: McpToolPolicy.organizationId > Organization.id [delete: cascade, update: cascade]
+
+Ref McpToolPolicy_updatedById_fk: McpToolPolicy.updatedById > User.id [delete: set null, update: cascade]
+
+Ref McpOrganizationPolicy_organizationId_fk: McpOrganizationPolicy.organizationId - Organization.id [delete: cascade, update: cascade]
+
+Ref McpOrganizationPolicy_updatedById_fk: McpOrganizationPolicy.updatedById > User.id [delete: set null, update: cascade]
+
+Ref McpClientBlock_organizationId_fk: McpClientBlock.organizationId > Organization.id [delete: cascade, update: cascade]
+
+Ref McpClientBlock_userId_fk: McpClientBlock.userId > User.id [delete: cascade, update: cascade]
+
+Ref McpClientBlock_oauthClientId_fk: McpClientBlock.oauthClientId > OAuthClient.id [delete: cascade, update: cascade]
+
+Ref McpClientBlock_blockedById_fk: McpClientBlock.blockedById > User.id [delete: set null, update: cascade]
+
 Ref OrgMember_organizationId_fk: OrgMember.organizationId > Organization.id [delete: cascade, update: cascade]
 
 Ref OrgMember_userId_fk: OrgMember.userId > User.id [delete: cascade, update: cascade]
@@ -2589,6 +2705,8 @@ Ref WorkerDeployment_workerId_fk: WorkerDeployment.workerId - BackgroundWorker.i
 
 Ref WorkerDeployment_triggeredById_fk: WorkerDeployment.triggeredById > User.id [delete: set null, update: cascade]
 
+Ref WorkerDeploymentMachine_deploymentId_fk: WorkerDeploymentMachine.deploymentId > WorkerDeployment.id [delete: cascade, update: cascade]
+
 Ref WorkerDeploymentPromotion_deploymentId_fk: WorkerDeploymentPromotion.deploymentId > WorkerDeployment.id [delete: cascade, update: cascade]
 
 Ref WorkerDeploymentPromotion_environmentId_fk: WorkerDeploymentPromotion.environmentId > RuntimeEnvironment.id [delete: cascade, update: cascade]
@@ -2600,6 +2718,8 @@ Ref TaskScheduleInstance_taskScheduleId_fk: TaskScheduleInstance.taskScheduleId 
 Ref TaskScheduleInstance_environmentId_fk: TaskScheduleInstance.environmentId > RuntimeEnvironment.id [delete: cascade, update: cascade]
 
 Ref TaskScheduleInstance_projectId_fk: TaskScheduleInstance.projectId > Project.id [delete: cascade, update: cascade]
+
+Ref SkewProtectionThresholdChange_environmentId_fk: SkewProtectionThresholdChange.environmentId > RuntimeEnvironment.id [delete: cascade, update: cascade]
 
 Ref RuntimeEnvironmentSession_environmentId_fk: RuntimeEnvironmentSession.environmentId > RuntimeEnvironment.id [delete: cascade, update: cascade]
 

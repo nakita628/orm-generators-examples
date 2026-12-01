@@ -4,7 +4,10 @@ import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-/** One person's digest for one ISO week, accepted by our own mailer. The id is `userId:isoWeek`. */
+/**
+ * One person's digest for one organisation for one ISO week, accepted by our own mailer. The id is
+ * `{userId}:{organizationId}:{isoWeek}`.
+ */
 object DigestSendTable : IdTable<String>("\"DigestSend\"") {
     override val id = text("id").entityId()
     val userId = text("userId")

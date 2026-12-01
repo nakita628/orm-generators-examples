@@ -26,6 +26,7 @@ class OAuthClientEntity(
     val authorizationCodes by AuthorizationCodeEntity optionalReferrersOn AuthorizationCodeTable.oauthClientId
     val personalAccessTokens by PersonalAccessTokenEntity optionalReferrersOn PersonalAccessTokenTable.oauthClientId
     val refreshTokens by OAuthRefreshTokenEntity referrersOn OAuthRefreshTokenTable.oauthClientId
+    val mcpClientBlocks by McpClientBlockEntity referrersOn McpClientBlockTable.oauthClientId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

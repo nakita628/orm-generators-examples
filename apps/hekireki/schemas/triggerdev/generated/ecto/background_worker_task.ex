@@ -48,7 +48,7 @@ defmodule Trigger.BackgroundWorkerTask do
     field(:gates, Trigger.PrismaJson)
     field(:max_duration_in_seconds, :integer, source: :maxDurationInSeconds)
     field(:ttl, :string)
-    field(:trigger_source, Ecto.Enum, values: [:STANDARD, :SCHEDULED, :AGENT, :WEBHOOK], default: :STANDARD, source: :triggerSource)
+    field(:trigger_source, Ecto.Enum, values: [:STANDARD, :SCHEDULED, :AGENT, :WEBHOOK, :BUFFERED], default: :STANDARD, source: :triggerSource)
     # Extra task configuration JSON. Shape depends on triggerSource.
     # AGENT: { type: "ai-sdk-chat" }
     field(:config, Trigger.PrismaJson)

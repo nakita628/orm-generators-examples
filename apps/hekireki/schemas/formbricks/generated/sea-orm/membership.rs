@@ -43,6 +43,8 @@ pub enum Relation {
         fk_name = "Membership_userId_fkey"
     )]
     User,
+    #[sea_orm(has_many = "super::member_attribute_value::Entity")]
+    AttributeValues,
 }
 
 impl Related<super::organization::Entity> for Entity {
@@ -54,6 +56,12 @@ impl Related<super::organization::Entity> for Entity {
 impl Related<super::user::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::User.def()
+    }
+}
+
+impl Related<super::member_attribute_value::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::AttributeValues.def()
     }
 }
 

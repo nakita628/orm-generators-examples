@@ -100,6 +100,7 @@ object SessionTable : IdTable<String>("\"Session\"") {
     init {
         index("\"Session_expiresAt_idx\"", false, expiresAt)
         index("\"Session_currentRunId_idx\"", false, currentRunId)
+        index("\"Session_runtimeEnvironmentId_taskIdentifier_idx\"", false, runtimeEnvironmentId, taskIdentifier)
         uniqueIndex("\"Session_runtimeEnvironmentId_externalId_key\"", runtimeEnvironmentId, externalId)
     }
 }

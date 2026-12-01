@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -80,6 +81,12 @@ public partial class PostizContext : DbContext
     public virtual DbSet<Messages> Messages { get; set; }
 
     public virtual DbSet<Plugs> Plugs { get; set; }
+
+    public virtual DbSet<Automation> Automations { get; set; }
+
+    public virtual DbSet<AutomationRun> AutomationRuns { get; set; }
+
+    public virtual DbSet<AutomationOptOut> AutomationOptOuts { get; set; }
 
     public virtual DbSet<ExisingPlugData> ExisingPlugData { get; set; }
 
@@ -202,6 +209,7 @@ public partial class PostizContext : DbContext
         npgsql.MapEnum<Role>("Role");
         npgsql.MapEnum<ApprovedSubmitForOrder>("APPROVED_SUBMIT_FOR_ORDER");
         npgsql.MapEnum<CreationMethod>("CreationMethod");
+        npgsql.MapEnum<AutomationRunStatus>("AutomationRunStatus");
         npgsql.MapEnum<ShortLinkPreference>("ShortLinkPreference");
         npgsql.MapEnum<AnnouncementColor>("AnnouncementColor");
     }
@@ -217,6 +225,7 @@ public partial class PostizContext : DbContext
         dataSource.MapEnum<Role>("Role");
         dataSource.MapEnum<ApprovedSubmitForOrder>("APPROVED_SUBMIT_FOR_ORDER");
         dataSource.MapEnum<CreationMethod>("CreationMethod");
+        dataSource.MapEnum<AutomationRunStatus>("AutomationRunStatus");
         dataSource.MapEnum<ShortLinkPreference>("ShortLinkPreference");
         dataSource.MapEnum<AnnouncementColor>("AnnouncementColor");
     }
@@ -240,6 +249,7 @@ public partial class PostizContext : DbContext
         modelBuilder.HasPostgresEnum<Role>(name: "Role");
         modelBuilder.HasPostgresEnum<ApprovedSubmitForOrder>(name: "APPROVED_SUBMIT_FOR_ORDER");
         modelBuilder.HasPostgresEnum<CreationMethod>(name: "CreationMethod");
+        modelBuilder.HasPostgresEnum<AutomationRunStatus>(name: "AutomationRunStatus");
         modelBuilder.HasPostgresEnum<ShortLinkPreference>(name: "ShortLinkPreference");
         modelBuilder.HasPostgresEnum<AnnouncementColor>(name: "AnnouncementColor");
 
@@ -1038,6 +1048,8 @@ public partial class PostizContext : DbContext
 
             entity.ToTable("Integration");
 
+            entity.HasIndex(e => e.InternalId, "Integration_internalId_idx");
+
             entity.HasIndex(e => e.RootInternalId, "Integration_rootInternalId_idx");
 
             entity.HasIndex(e => e.OrganizationId, "Integration_organizationId_idx");
@@ -1114,6 +1126,7 @@ public partial class PostizContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue("[]")
                 .HasColumnName("additionalSettings");
+            entity.Property(e => e.Scopes).HasColumnName("scopes");
 
             entity.HasOne(d => d.Customer).WithMany(p => p.Integrations)
                 .HasForeignKey(d => d.CustomerId)
@@ -1271,6 +1284,8 @@ public partial class PostizContext : DbContext
 
             entity.HasIndex(e => e.IntegrationId, "Post_integrationId_idx");
 
+            entity.HasIndex(e => e.ReleaseId, "Post_releaseId_idx");
+
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");
@@ -1296,6 +1311,7 @@ public partial class PostizContext : DbContext
             entity.Property(e => e.ParentPostId).HasColumnName("parentPostId");
             entity.Property(e => e.ReleaseId).HasColumnName("releaseId");
             entity.Property(e => e.ReleaseURL).HasColumnName("releaseURL");
+            entity.Property(e => e.AutomationId).HasColumnName("automationId");
             entity.Property(e => e.Settings).HasColumnName("settings");
             entity.Property(e => e.Image).HasColumnName("image");
             entity.Property(e => e.SubmittedForOrderId).HasColumnName("submittedForOrderId");
@@ -1635,6 +1651,144 @@ public partial class PostizContext : DbContext
                 .HasForeignKey(d => d.OrganizationId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("Plugs_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<Automation>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("Automation_pkey");
+
+            entity.ToTable("Automation");
+
+            entity.HasIndex(e => e.OrganizationId, "Automation_organizationId_idx");
+
+            entity.HasIndex(e => e.DeletedAt, "Automation_deletedAt_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<UuidV4StringGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Platform).HasColumnName("platform");
+            entity.Property(e => e.Data).HasColumnName("data");
+            entity.Property(e => e.Channels)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("channels");
+            entity.Property(e => e.Activated)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("activated");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+            entity.Property(e => e.DeletedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("deletedAt");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.Automations)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("Automation_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<AutomationRun>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("AutomationRun_pkey");
+
+            entity.ToTable("AutomationRun");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Status, e.CreatedAt }, "AutomationRun_organizationId_status_createdAt_idx");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.SenderId, e.CreatedAt }, "AutomationRun_organizationId_senderId_createdAt_idx");
+
+            entity.HasIndex(e => new { e.IntegrationId, e.Status, e.CreatedAt }, "AutomationRun_integrationId_status_createdAt_idx");
+
+            entity.HasIndex(e => new { e.AutomationId, e.SenderId, e.CreatedAt }, "AutomationRun_automationId_senderId_createdAt_idx");
+
+            entity.HasIndex(e => new { e.Platform, e.AccountId, e.SenderId }, "AutomationRun_platform_accountId_senderId_idx");
+
+            entity.HasIndex(e => new { e.Platform, e.AccountId, e.RecipientId }, "AutomationRun_platform_accountId_recipientId_idx");
+
+            entity.HasIndex(e => e.PostId, "AutomationRun_postId_idx");
+
+            entity.HasIndex(e => e.CreatedAt, "AutomationRun_createdAt_idx");
+
+            entity.HasIndex(e => new { e.IntegrationId, e.EventId }, "AutomationRun_integrationId_eventId_key").IsUnique();
+
+            entity.HasIndex(e => new { e.AutomationId, e.ReleaseId, e.SenderId }, "AutomationRun_automationId_releaseId_senderId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<UuidV4StringGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.AutomationId).HasColumnName("automationId");
+            entity.Property(e => e.IntegrationId).HasColumnName("integrationId");
+            entity.Property(e => e.Platform).HasColumnName("platform");
+            entity.Property(e => e.AccountId).HasColumnName("accountId");
+            entity.Property(e => e.PostId).HasColumnName("postId");
+            entity.Property(e => e.ReleaseId).HasColumnName("releaseId");
+            entity.Property(e => e.EventId).HasColumnName("eventId");
+            entity.Property(e => e.SenderId).HasColumnName("senderId");
+            entity.Property(e => e.SenderName).HasColumnName("senderName");
+            entity.Property(e => e.Text).HasColumnName("text");
+            entity.Property(e => e.Status)
+                .ValueGeneratedNever()
+                .HasDefaultValue(AutomationRunStatus.Queued)
+                .HasColumnName("status");
+            entity.Property(e => e.Reason).HasColumnName("reason");
+            entity.Property(e => e.ReplyId).HasColumnName("replyId");
+            entity.Property(e => e.MessageId).HasColumnName("messageId");
+            entity.Property(e => e.RecipientId).HasColumnName("recipientId");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+
+            entity.HasOne(d => d.Automation).WithMany(p => p.Runs)
+                .HasForeignKey(d => d.AutomationId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("AutomationRun_automationId_fkey");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.AutomationRuns)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("AutomationRun_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<AutomationOptOut>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("AutomationOptOut_pkey");
+
+            entity.ToTable("AutomationOptOut");
+
+            entity.HasIndex(e => new { e.Platform, e.AccountId, e.SenderId }, "AutomationOptOut_platform_accountId_senderId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<UuidV4StringGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.Platform).HasColumnName("platform");
+            entity.Property(e => e.AccountId).HasColumnName("accountId");
+            entity.Property(e => e.SenderId).HasColumnName("senderId");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
         });
 
         modelBuilder.Entity<ExisingPlugData>(entity =>
@@ -4221,6 +4375,24 @@ public partial class PostizContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<Messages>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Automation>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<AutomationRun>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

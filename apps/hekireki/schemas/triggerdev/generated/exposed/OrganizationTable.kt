@@ -40,6 +40,9 @@ object OrganizationTable : IdTable<String>("\"Organization\"") {
     val batchRateLimitConfig = jsonb<String>("batchRateLimitConfig", { it }, { it }).nullable()
     val batchQueueConcurrencyConfig = jsonb<String>("batchQueueConcurrencyConfig", { it }, { it }).nullable()
 
+    /** Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults. */
+    val bufferRateLimitConfig = jsonb<String>("bufferRateLimitConfig", { it }, { it }).nullable()
+
     /** Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults. */
     val webhookLimitsConfig = jsonb<String>("webhookLimitsConfig", { it }, { it }).nullable()
     val featureFlags = jsonb<String>("featureFlags", { it }, { it }).nullable()

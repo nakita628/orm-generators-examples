@@ -8,4 +8,5 @@ enum TaskTriggerSource: string
     case SCHEDULED = 'SCHEDULED';
     case AGENT = 'AGENT';
     case WEBHOOK = 'WEBHOOK';
+    case BUFFERED = 'BUFFERED';
 }

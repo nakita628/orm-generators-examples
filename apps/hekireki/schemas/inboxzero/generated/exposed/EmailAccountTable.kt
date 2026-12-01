@@ -25,6 +25,7 @@ object EmailAccountTable : IdTable<String>("\"EmailAccount\"") {
     val includeSentWithSignature = bool("includeSentWithSignature").default(true)
     val sentMessageOpenTrackingEnabled = bool("sentMessageOpenTrackingEnabled").default(true)
     val watchEmailsExpirationDate = pgTimestamp("watchEmailsExpirationDate", 3).nullable()
+    val snoozeMutationLeaseUntil = pgTimestamp("snoozeMutationLeaseUntil", 3).nullable()
     val watchEmailsSubscriptionId = text("watchEmailsSubscriptionId").nullable()
     val watchEmailsSubscriptionHistory = jsonb<String>("watchEmailsSubscriptionHistory", { it }, { it }).nullable()
     val lastSyncedHistoryId = text("lastSyncedHistoryId").nullable()

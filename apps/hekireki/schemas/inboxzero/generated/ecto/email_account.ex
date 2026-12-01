@@ -19,6 +19,7 @@ defmodule InboxZero.EmailAccount do
           include_sent_with_signature: boolean(),
           sent_message_open_tracking_enabled: boolean(),
           watch_emails_expiration_date: DateTime.t() | nil,
+          snooze_mutation_lease_until: DateTime.t() | nil,
           watch_emails_subscription_id: String.t() | nil,
           watch_emails_subscription_history: map() | list() | String.t() | number() | boolean() | nil,
           last_synced_history_id: String.t() | nil,
@@ -133,6 +134,7 @@ defmodule InboxZero.EmailAccount do
     field(:include_sent_with_signature, :boolean, default: true, source: :includeSentWithSignature)
     field(:sent_message_open_tracking_enabled, :boolean, default: true, source: :sentMessageOpenTrackingEnabled)
     field(:watch_emails_expiration_date, InboxZero.PrismaDateTime, source: :watchEmailsExpirationDate)
+    field(:snooze_mutation_lease_until, InboxZero.PrismaDateTime, source: :snoozeMutationLeaseUntil)
     field(:watch_emails_subscription_id, :string, source: :watchEmailsSubscriptionId)
     field(:watch_emails_subscription_history, InboxZero.PrismaJson, source: :watchEmailsSubscriptionHistory)
     field(:last_synced_history_id, :string, source: :lastSyncedHistoryId)

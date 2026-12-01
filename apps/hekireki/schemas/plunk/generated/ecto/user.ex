@@ -11,6 +11,8 @@ defmodule Plunk.User do
           password: String.t() | nil,
           type: atom(),
           email_verified: boolean(),
+          terms_accepted_at: DateTime.t() | nil,
+          terms_version: String.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           memberships: [Plunk.Membership.t()]
@@ -21,6 +23,8 @@ defmodule Plunk.User do
     field(:password, :string)
     field(:type, Ecto.Enum, values: [:PASSWORD, :GOOGLE_OAUTH, :GITHUB_OAUTH])
     field(:email_verified, :boolean, default: false, source: :emailVerified)
+    field(:terms_accepted_at, Plunk.PrismaDateTime, source: :termsAcceptedAt)
+    field(:terms_version, :string, source: :termsVersion)
     has_many(:memberships, Plunk.Membership, foreign_key: :user_id)
     timestamps(inserted_at_source: :createdAt, updated_at_source: :updatedAt)
   end

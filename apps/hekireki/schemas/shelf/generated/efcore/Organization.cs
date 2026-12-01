@@ -123,6 +123,8 @@ public partial class Organization
 
     public virtual ICollection<ActivityEvent> ActivityEvents { get; set; } = new List<ActivityEvent>();
 
+    public virtual ICollection<ProblemReport> ProblemReports { get; set; } = new List<ProblemReport>();
+
     public bool HasSequentialIdsMigrated { get; set; } = false;
 
     public QrIdDisplayPreference QrIdDisplayPreference { get; set; } = QrIdDisplayPreference.QrId;

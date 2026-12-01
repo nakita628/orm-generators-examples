@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +40,12 @@ public partial class TriggerContext : DbContext
     public virtual DbSet<OrganizationAccessToken> OrganizationAccessTokens { get; set; }
 
     public virtual DbSet<Organization> Organizations { get; set; }
+
+    public virtual DbSet<McpToolPolicy> McpToolPolicies { get; set; }
+
+    public virtual DbSet<McpOrganizationPolicy> McpOrganizationPolicies { get; set; }
+
+    public virtual DbSet<McpClientBlock> McpClientBlocks { get; set; }
 
     public virtual DbSet<OrgMember> OrgMembers { get; set; }
 
@@ -146,11 +153,15 @@ public partial class TriggerContext : DbContext
 
     public virtual DbSet<WorkerDeployment> WorkerDeployments { get; set; }
 
+    public virtual DbSet<WorkerDeploymentMachine> WorkerDeploymentMachines { get; set; }
+
     public virtual DbSet<WorkerDeploymentPromotion> WorkerDeploymentPromotions { get; set; }
 
     public virtual DbSet<TaskSchedule> TaskSchedules { get; set; }
 
     public virtual DbSet<TaskScheduleInstance> TaskScheduleInstances { get; set; }
+
+    public virtual DbSet<SkewProtectionThresholdChange> SkewProtectionThresholdChanges { get; set; }
 
     public virtual DbSet<RuntimeEnvironmentSession> RuntimeEnvironmentSessions { get; set; }
 
@@ -213,6 +224,8 @@ public partial class TriggerContext : DbContext
         npgsql.MapEnum<AuthenticationMethod>("AuthenticationMethod");
         npgsql.MapEnum<OAuthClientKind>("OAuthClientKind");
         npgsql.MapEnum<OrganizationAccessTokenType>("OrganizationAccessTokenType");
+        npgsql.MapEnum<McpConfirmationMode>("McpConfirmationMode");
+        npgsql.MapEnum<McpClientBlockScope>("McpClientBlockScope");
         npgsql.MapEnum<OrgMemberRole>("OrgMemberRole");
         npgsql.MapEnum<ApiKeyIssuer>("ApiKeyIssuer");
         npgsql.MapEnum<RuntimeEnvironmentType>("RuntimeEnvironmentType");
@@ -278,6 +291,8 @@ public partial class TriggerContext : DbContext
         dataSource.MapEnum<AuthenticationMethod>("AuthenticationMethod");
         dataSource.MapEnum<OAuthClientKind>("OAuthClientKind");
         dataSource.MapEnum<OrganizationAccessTokenType>("OrganizationAccessTokenType");
+        dataSource.MapEnum<McpConfirmationMode>("McpConfirmationMode");
+        dataSource.MapEnum<McpClientBlockScope>("McpClientBlockScope");
         dataSource.MapEnum<OrgMemberRole>("OrgMemberRole");
         dataSource.MapEnum<ApiKeyIssuer>("ApiKeyIssuer");
         dataSource.MapEnum<RuntimeEnvironmentType>("RuntimeEnvironmentType");
@@ -351,6 +366,8 @@ public partial class TriggerContext : DbContext
         modelBuilder.HasPostgresEnum<AuthenticationMethod>(name: "AuthenticationMethod");
         modelBuilder.HasPostgresEnum<OAuthClientKind>(name: "OAuthClientKind");
         modelBuilder.HasPostgresEnum<OrganizationAccessTokenType>(name: "OrganizationAccessTokenType");
+        modelBuilder.HasPostgresEnum<McpConfirmationMode>(name: "McpConfirmationMode");
+        modelBuilder.HasPostgresEnum<McpClientBlockScope>(name: "McpClientBlockScope");
         modelBuilder.HasPostgresEnum<OrgMemberRole>(name: "OrgMemberRole");
         modelBuilder.HasPostgresEnum<ApiKeyIssuer>(name: "ApiKeyIssuer");
         modelBuilder.HasPostgresEnum<RuntimeEnvironmentType>(name: "RuntimeEnvironmentType");
@@ -491,6 +508,16 @@ public partial class TriggerContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("nextSessionEnd");
+            entity.Property(e => e.SessionsValidAfter)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("sessionsValidAfter");
+            entity.Property(e => e.RevokedSessions)
+                .ValueGeneratedNever()
+                .HasDefaultValueSql("'{}'")
+                .HasConversion<UtcClockListConverter, DateTimeListComparer>()
+                .HasColumnType("timestamp(3) without time zone[]")
+                .HasColumnName("revokedSessions");
             entity.Property(e => e.InvitationCodeId).HasColumnName("invitationCodeId");
 
             entity.HasOne(d => d.MfaSecretReference).WithMany(p => p.User)
@@ -894,6 +921,9 @@ public partial class TriggerContext : DbContext
             entity.Property(e => e.BatchQueueConcurrencyConfig)
                 .HasColumnType("jsonb")
                 .HasColumnName("batchQueueConcurrencyConfig");
+            entity.Property(e => e.BufferRateLimitConfig)
+                .HasColumnType("jsonb")
+                .HasColumnName("bufferRateLimitConfig");
             entity.Property(e => e.WebhookLimitsConfig)
                 .HasColumnType("jsonb")
                 .HasColumnName("webhookLimitsConfig");
@@ -927,6 +957,145 @@ public partial class TriggerContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(5)
                 .HasColumnName("mfaStepUpWindowMinutes");
+        });
+
+        modelBuilder.Entity<McpToolPolicy>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("McpToolPolicy_pkey");
+
+            entity.ToTable("McpToolPolicy");
+
+            entity.HasIndex(e => e.UpdatedById, "McpToolPolicy_updatedById_idx");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.ToolName }, "McpToolPolicy_organizationId_toolName_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.ToolName).HasColumnName("toolName");
+            entity.Property(e => e.Mode).HasColumnName("mode");
+            entity.Property(e => e.UpdatedById).HasColumnName("updatedById");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.McpToolPolicies)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("McpToolPolicy_organizationId_fkey");
+
+            entity.HasOne(d => d.UpdatedBy).WithMany(p => p.McpToolPolicies)
+                .HasForeignKey(d => d.UpdatedById)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("McpToolPolicy_updatedById_fkey");
+        });
+
+        modelBuilder.Entity<McpOrganizationPolicy>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("McpOrganizationPolicy_pkey");
+
+            entity.ToTable("McpOrganizationPolicy");
+
+            entity.HasIndex(e => e.OrganizationId, "McpOrganizationPolicy_organizationId_key").IsUnique();
+
+            entity.HasIndex(e => e.UpdatedById, "McpOrganizationPolicy_updatedById_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.AllowMcp)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("allowMcp");
+            entity.Property(e => e.AllowConnections)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("allowConnections");
+            entity.Property(e => e.AllowPersonalTokens)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("allowPersonalTokens");
+            entity.Property(e => e.UpdatedById).HasColumnName("updatedById");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+
+            entity.HasOne(d => d.Organization).WithOne(p => p.McpPolicy)
+                .HasForeignKey<McpOrganizationPolicy>(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("McpOrganizationPolicy_organizationId_fkey");
+
+            entity.HasOne(d => d.UpdatedBy).WithMany(p => p.McpPoliciesUpdated)
+                .HasForeignKey(d => d.UpdatedById)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("McpOrganizationPolicy_updatedById_fkey");
+        });
+
+        modelBuilder.Entity<McpClientBlock>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("McpClientBlock_pkey");
+
+            entity.ToTable("McpClientBlock");
+
+            entity.HasIndex(e => e.UserId, "McpClientBlock_userId_idx");
+
+            entity.HasIndex(e => e.OauthClientId, "McpClientBlock_oauthClientId_idx");
+
+            entity.HasIndex(e => e.BlockedById, "McpClientBlock_blockedById_idx");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.OauthClientId, e.ScopeKey }, "McpClientBlock_organizationId_oauthClientId_scopeKey_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.Scope).HasColumnName("scope");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.OauthClientId).HasColumnName("oauthClientId");
+            entity.Property(e => e.ScopeKey).HasColumnName("scopeKey");
+            entity.Property(e => e.BlockedById).HasColumnName("blockedById");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.McpClientBlocks)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("McpClientBlock_organizationId_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.McpClientBlocks)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("McpClientBlock_userId_fkey");
+
+            entity.HasOne(d => d.OauthClient).WithMany(p => p.McpClientBlocks)
+                .HasForeignKey(d => d.OauthClientId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("McpClientBlock_oauthClientId_fkey");
+
+            entity.HasOne(d => d.BlockedBy).WithMany(p => p.McpClientBlocksMade)
+                .HasForeignKey(d => d.BlockedById)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("McpClientBlock_blockedById_fkey");
         });
 
         modelBuilder.Entity<OrgMember>(entity =>
@@ -1118,6 +1287,9 @@ public partial class TriggerContext : DbContext
             entity.Property(e => e.BuiltInEnvironmentVariableOverrides)
                 .HasColumnType("jsonb")
                 .HasColumnName("builtInEnvironmentVariableOverrides");
+            entity.Property(e => e.SkewProtectionThresholds)
+                .HasColumnType("jsonb")
+                .HasColumnName("skewProtectionThresholds");
             entity.Property(e => e.TunnelId).HasColumnName("tunnelId");
             entity.Property(e => e.CurrentSessionId).HasColumnName("currentSessionId");
 
@@ -2301,6 +2473,8 @@ public partial class TriggerContext : DbContext
 
             entity.HasIndex(e => e.CurrentRunId, "Session_currentRunId_idx");
 
+            entity.HasIndex(e => new { e.RuntimeEnvironmentId, e.TaskIdentifier }, "Session_runtimeEnvironmentId_taskIdentifier_idx");
+
             entity.HasIndex(e => new { e.RuntimeEnvironmentId, e.ExternalId }, "Session_runtimeEnvironmentId_externalId_key").IsUnique();
 
             entity.Property(e => e.Id)
@@ -2380,6 +2554,9 @@ public partial class TriggerContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("triggeredAt");
+            entity.Property(e => e.Handover)
+                .HasColumnType("jsonb")
+                .HasColumnName("handover");
 
             entity.HasOne(d => d.Session).WithMany(p => p.Runs)
                 .HasForeignKey(d => d.SessionId)
@@ -4233,6 +4410,38 @@ public partial class TriggerContext : DbContext
                 .HasConstraintName("WorkerDeployment_triggeredById_fkey");
         });
 
+        modelBuilder.Entity<WorkerDeploymentMachine>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("WorkerDeploymentMachine_pkey");
+
+            entity.ToTable("WorkerDeploymentMachine");
+
+            entity.HasIndex(e => new { e.DeploymentId, e.MachineId }, "WorkerDeploymentMachine_deploymentId_machineId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.DeploymentId).HasColumnName("deploymentId");
+            entity.Property(e => e.MachineId).HasColumnName("machineId");
+            entity.Property(e => e.ImageReference).HasColumnName("imageReference");
+            entity.Property(e => e.TemplateKey).HasColumnName("templateKey");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+
+            entity.HasOne(d => d.Deployment).WithMany(p => p.Machines)
+                .HasForeignKey(d => d.DeploymentId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("WorkerDeploymentMachine_deploymentId_fkey");
+        });
+
         modelBuilder.Entity<WorkerDeploymentPromotion>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("WorkerDeploymentPromotion_pkey");
@@ -4389,6 +4598,38 @@ public partial class TriggerContext : DbContext
                 .HasForeignKey(d => d.ProjectId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("TaskScheduleInstance_projectId_fkey");
+        });
+
+        modelBuilder.Entity<SkewProtectionThresholdChange>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("SkewProtectionThresholdChange_pkey");
+
+            entity.ToTable("SkewProtectionThresholdChange");
+
+            entity.HasIndex(e => new { e.EnvironmentId, e.CreatedAt }, "SkewProtectionThresholdChange_environmentId_createdAt_idx").IsDescending(false, true);
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.EnvironmentId).HasColumnName("environmentId");
+            entity.Property(e => e.TaskIdentifier).HasColumnName("taskIdentifier");
+            entity.Property(e => e.Kind).HasColumnName("kind");
+            entity.Property(e => e.Version).HasColumnName("version");
+            entity.Property(e => e.CurrentVersion).HasColumnName("currentVersion");
+            entity.Property(e => e.Source).HasColumnName("source");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.ApiKeyName).HasColumnName("apiKeyName");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+
+            entity.HasOne(d => d.Environment).WithMany(p => p.SkewProtectionThresholdChanges)
+                .HasForeignKey(d => d.EnvironmentId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("SkewProtectionThresholdChange_environmentId_fkey");
         });
 
         modelBuilder.Entity<RuntimeEnvironmentSession>(entity =>
@@ -5911,6 +6152,24 @@ public partial class TriggerContext : DbContext
             }
         }
 
+        foreach (var entry in ChangeTracker.Entries<McpToolPolicy>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<McpOrganizationPolicy>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
         foreach (var entry in ChangeTracker.Entries<OrgMember>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
@@ -6235,6 +6494,15 @@ public partial class TriggerContext : DbContext
             }
         }
 
+        foreach (var entry in ChangeTracker.Entries<WorkerDeploymentMachine>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
         foreach (var entry in ChangeTracker.Entries<TaskSchedule>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
@@ -6468,10 +6736,26 @@ file sealed class UtcClockConverter : ValueConverter<DateTime, DateTime>
     }
 }
 
+file sealed class UtcClockListConverter : ValueConverter<List<DateTime>, List<DateTime>>
+{
+    public UtcClockListConverter()
+        : base(v => v.Select(d => DateTime.SpecifyKind(d.Kind == DateTimeKind.Local ? d.ToUniversalTime() : d, DateTimeKind.Unspecified)).ToList(), v => v.Select(d => DateTime.SpecifyKind(d, DateTimeKind.Utc)).ToList())
+    {
+    }
+}
+
 file sealed class UtcConverter : ValueConverter<DateTime, DateTime>
 {
     public UtcConverter()
         : base(v => DateTime.SpecifyKind(v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : v, DateTimeKind.Utc), v => v)
+    {
+    }
+}
+
+file sealed class DateTimeListComparer : ValueComparer<List<DateTime>>
+{
+    public DateTimeListComparer()
+        : base((l, r) => l == null ? r == null : r != null && l.SequenceEqual(r), v => v.Aggregate(0, (h, d) => HashCode.Combine(h, d)), v => v.ToList())
     {
     }
 }

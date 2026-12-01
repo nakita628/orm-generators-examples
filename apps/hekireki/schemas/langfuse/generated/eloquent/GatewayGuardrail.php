@@ -21,19 +21,24 @@ class GatewayGuardrail extends \Illuminate\Database\Eloquent\Model
         'name',
         'type',
         'action',
+        'scope',
         'config',
         'encrypted_credentials',
+        'external_id',
+        'redaction_label',
         'created_by',
     ];
 
     protected $attributes = [
         'type' => 'REGEX',
+        'scope' => 'LAST_TURN',
         'config' => '{}',
     ];
 
     protected $casts = [
         'type' => GatewayGuardrailType::class,
         'action' => GatewayGuardrailAction::class,
+        'scope' => GatewayGuardrailScope::class,
         'config' => 'array',
     ];
 

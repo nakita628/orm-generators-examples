@@ -8,6 +8,10 @@
 # archivedAt:: When set API calls will fail
 # shortcode:: A memorable code for the environment
 # builtInEnvironmentVariableOverrides:: Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT
+# skewProtectionThresholds:: The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+#   T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+#   threshold (the higher of the environment's and its task's) moves to the current deployment
+#   the next time it's used. Read on every session append, through the authenticated environment.
 class RuntimeEnvironment < ApplicationRecord
   self.table_name = "RuntimeEnvironment"
   self.inheritance_column = nil
@@ -48,6 +52,8 @@ class RuntimeEnvironment < ApplicationRecord
                              inverse_of: :environment, dependent: :destroy
   has_many :child_environments, class_name: "RuntimeEnvironment", foreign_key: "parentEnvironmentId",
                                 inverse_of: :parent_environment, dependent: :destroy
+  has_many :skew_protection_threshold_changes, foreign_key: "environmentId", inverse_of: :environment,
+                                               dependent: :destroy
   has_many :background_workers, foreign_key: "runtimeEnvironmentId", inverse_of: :runtime_environment,
                                 dependent: :destroy
   has_many :background_worker_tasks, foreign_key: "runtimeEnvironmentId", inverse_of: :runtime_environment,

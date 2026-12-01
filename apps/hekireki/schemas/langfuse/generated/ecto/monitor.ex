@@ -37,7 +37,7 @@ defmodule Langfuse.Monitor do
 
   schema "monitors" do
     field(:id, :string, primary_key: true)
-    field(:view, Ecto.Enum, values: [:OBSERVATIONS, :SCORES_NUMERIC, :SCORES_CATEGORICAL, :SCORES_BOOLEAN])
+    field(:view, Ecto.Enum, values: [:OBSERVATIONS, :SCORES_NUMERIC, :SCORES_CATEGORICAL, :SCORES_BOOLEAN, :BILLABLE_UNITS])
     field(:filters, Langfuse.PrismaJson)
     field(:metric, Langfuse.PrismaJson)
     field(:window_ms, :integer)

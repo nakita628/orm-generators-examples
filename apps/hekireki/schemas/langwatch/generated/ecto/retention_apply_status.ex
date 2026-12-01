@@ -12,6 +12,7 @@ defmodule LangWatch.RetentionApplyStatus do
           applied_at: float() | nil,
           raised_at: float() | nil,
           shortened_at: float() | nil,
+          shortened_at_by_category: map() | list() | String.t() | number() | boolean() | nil,
           created_at: float(),
           updated_at: float(),
           occurred_at: float(),
@@ -29,6 +30,8 @@ defmodule LangWatch.RetentionApplyStatus do
     field(:applied_at, :float, source: :appliedAt)
     field(:raised_at, :float, source: :raisedAt)
     field(:shortened_at, :float, source: :shortenedAt)
+    # Per category, the latest change that kept fewer days; null on rows folded before it existed.
+    field(:shortened_at_by_category, LangWatch.PrismaJson, source: :shortenedAtByCategory)
     field(:created_at, :float, source: :createdAt)
     field(:updated_at, :float, source: :updatedAt)
     field(:occurred_at, :float, source: :occurredAt)

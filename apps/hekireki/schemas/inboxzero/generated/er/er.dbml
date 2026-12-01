@@ -69,6 +69,7 @@ Enum McpAuthType {
 Enum MobilePushPlatform {
   android
   ios
+  macos
 }
 
 Enum MobilePushTokenType {
@@ -483,6 +484,7 @@ Table EmailAccount {
   includeSentWithSignature Boolean [default: true, not null]
   sentMessageOpenTrackingEnabled Boolean [default: true, not null]
   watchEmailsExpirationDate DateTime
+  snoozeMutationLeaseUntil DateTime
   watchEmailsSubscriptionId String
   watchEmailsSubscriptionHistory Json
   lastSyncedHistoryId String
@@ -1025,6 +1027,18 @@ Table SnoozedThread {
   scheduledFor DateTime [not null]
   status SnoozedThreadStatus [default: 'PENDING', not null]
   clientMutationId String
+  clientMutationPayloadHash String
+  archiveStarted Boolean [default: false, not null]
+  archiveClaimedAt DateTime
+  pendingArchiveMessageId String
+  pendingArchiveDispatchedAt DateTime
+  archiveFolderId String
+  inboxFolderId String
+  restoreMessageIds String[] [not null]
+  targetOutcomes Json
+  pendingRollbackMessageIds String[] [not null]
+  rollbackDispatchedAt DateTime
+  rollbackArchiveObservedIds String[] [not null]
   emailAccountId String [not null]
 
   indexes {
@@ -1583,6 +1597,7 @@ Table Booking {
   cancelTokenHash String [not null]
   cancellationReason String
   idempotencyToken String
+  rescheduleClaimedAt DateTime
   bookingLinkId String [not null]
   emailAccountId String [not null]
 
@@ -1725,6 +1740,7 @@ Table AutomationJobRun {
   status AutomationJobRunStatus [default: 'PENDING', not null]
   scheduledFor DateTime [not null]
   processedAt DateTime
+  attempts Int [default: 0, not null]
   outboundMessage String
   providerMessageId String
   error String

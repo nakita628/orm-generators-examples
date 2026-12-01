@@ -14,7 +14,7 @@ pub struct Model {
     pub organization_id: String,
     #[sea_orm(column_name = "isoWeek", column_type = "Text")]
     pub iso_week: String,
-    /// The fold state: counts, sums, a fixed-bucket latency histogram, capped model and evaluator maps.
+    /// The fold state: evaluator and scenario outcome counts only; trace numbers are read from analytics.
     #[sea_orm(column_type = "JsonBinary")]
     pub state: Json,
     #[sea_orm(column_name = "occurredAt", column_type = "custom(\"timestamp(3)\")")]

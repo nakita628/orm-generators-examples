@@ -13,4 +13,5 @@ class Note < ApplicationRecord
 
   belongs_to :user, foreign_key: "userId", optional: true, inverse_of: :notes
   belongs_to :asset, foreign_key: "assetId", inverse_of: :notes
+  has_one :problem_report, foreign_key: "noteId", inverse_of: :note, dependent: :destroy
 end

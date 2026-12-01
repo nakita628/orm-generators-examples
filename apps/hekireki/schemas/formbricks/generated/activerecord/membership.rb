@@ -17,4 +17,6 @@ class Membership < ApplicationRecord
 
   belongs_to :organization, foreign_key: "organizationId", inverse_of: :memberships
   belongs_to :user, foreign_key: "userId", inverse_of: :memberships
+  has_many :attribute_values, class_name: "MemberAttributeValue", foreign_key: [ :userId, :organizationId ],
+                              inverse_of: :membership, dependent: :destroy
 end

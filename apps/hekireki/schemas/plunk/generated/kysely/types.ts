@@ -82,6 +82,8 @@ export interface User {
   password: string | null
   type: AuthMethod
   emailVerified: Generated<boolean>
+  termsAcceptedAt: Timestamp | null
+  termsVersion: string | null
   createdAt: Generated<Timestamp>
   updatedAt: Timestamp
 }

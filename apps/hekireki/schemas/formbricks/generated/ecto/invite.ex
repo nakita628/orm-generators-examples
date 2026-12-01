@@ -31,7 +31,8 @@ defmodule Formbricks.Invite do
           inserted_at: DateTime.t(),
           organization: Formbricks.Organization.t() | nil,
           creator: Formbricks.User.t() | nil,
-          acceptor: Formbricks.User.t() | nil
+          acceptor: Formbricks.User.t() | nil,
+          attribute_values: [Formbricks.InviteAttributeValue.t()]
         }
 
   schema "Invite" do
@@ -46,6 +47,7 @@ defmodule Formbricks.Invite do
     belongs_to(:organization, Formbricks.Organization, foreign_key: :organization_id, define_field: false)
     belongs_to(:creator, Formbricks.User, foreign_key: :creator_id, define_field: false)
     belongs_to(:acceptor, Formbricks.User, foreign_key: :acceptor_id, define_field: false)
+    has_many(:attribute_values, Formbricks.InviteAttributeValue, foreign_key: :invite_id)
     timestamps(inserted_at_source: :createdAt, updated_at: false)
   end
 end

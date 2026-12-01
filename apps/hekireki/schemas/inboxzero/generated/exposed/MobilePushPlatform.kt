@@ -5,4 +5,5 @@ enum class MobilePushPlatform(
 ) {
     ANDROID("android"),
     IOS("ios"),
+    MACOS("macos"),
 }

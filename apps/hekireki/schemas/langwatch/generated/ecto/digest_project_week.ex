@@ -26,7 +26,7 @@ defmodule LangWatch.DigestProjectWeek do
     field(:project_id, :string, source: :projectId)
     field(:organization_id, :string, source: :organizationId)
     field(:iso_week, :string, source: :isoWeek)
-    # The fold state: counts, sums, a fixed-bucket latency histogram, capped model and evaluator maps.
+    # The fold state: evaluator and scenario outcome counts only; trace numbers are read from analytics.
     field(:state, LangWatch.PrismaJson)
     field(:occurred_at, LangWatch.PrismaDateTime, source: :occurredAt)
     field(:last_event_id, :string, source: :lastEventId)

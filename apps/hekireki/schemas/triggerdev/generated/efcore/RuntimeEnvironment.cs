@@ -107,6 +107,16 @@ public partial class RuntimeEnvironment
     /// </summary>
     public string? BuiltInEnvironmentVariableOverrides { get; set; }
 
+    /// <summary>
+    /// The skew protection thresholds: { environment?: T, tasks?: { &lt;task id&gt;: T } } with
+    /// T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+    /// threshold (the higher of the environment's and its task's) moves to the current deployment
+    /// the next time it's used. Read on every session append, through the authenticated environment.
+    /// </summary>
+    public string? SkewProtectionThresholds { get; set; }
+
+    public virtual ICollection<SkewProtectionThresholdChange> SkewProtectionThresholdChanges { get; set; } = new List<SkewProtectionThresholdChange>();
+
     public string? TunnelId { get; set; }
 
     public virtual ICollection<BackgroundWorker> BackgroundWorkers { get; set; } = new List<BackgroundWorker>();

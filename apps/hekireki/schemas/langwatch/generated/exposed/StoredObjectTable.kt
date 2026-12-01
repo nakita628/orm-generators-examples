@@ -35,5 +35,6 @@ object StoredObjectTable : CompositeIdTable("\"StoredObject\"") {
         index("\"StoredObject_tenantId_status_id_idx\"", false, tenantId, status, id1)
         index("\"StoredObject_ownerKind_ownerId_status_idx\"", false, ownerKind, ownerId, status)
         index("\"StoredObject_status_expiresAt_idx\"", false, status, expiresAt)
+        index("\"StoredObject_tenantId_purpose_sha256_idx\"", false, tenantId, purpose, sha256)
     }
 }

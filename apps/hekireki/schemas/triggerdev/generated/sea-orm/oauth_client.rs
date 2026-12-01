@@ -53,6 +53,8 @@ pub enum Relation {
     PersonalAccessTokens,
     #[sea_orm(has_many = "super::oauth_refresh_token::Entity")]
     RefreshTokens,
+    #[sea_orm(has_many = "super::mcp_client_block::Entity")]
+    McpClientBlocks,
 }
 
 impl Related<super::authorization_code::Entity> for Entity {
@@ -70,6 +72,12 @@ impl Related<super::personal_access_token::Entity> for Entity {
 impl Related<super::oauth_refresh_token::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::RefreshTokens.def()
+    }
+}
+
+impl Related<super::mcp_client_block::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::McpClientBlocks.def()
     }
 }
 

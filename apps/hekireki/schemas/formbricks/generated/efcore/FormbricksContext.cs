@@ -82,6 +82,12 @@ public partial class FormbricksContext : DbContext
 
     public virtual DbSet<Membership> Memberships { get; set; }
 
+    public virtual DbSet<MemberAttributeKey> MemberAttributeKeys { get; set; }
+
+    public virtual DbSet<MemberAttributeValue> MemberAttributeValues { get; set; }
+
+    public virtual DbSet<InviteAttributeValue> InviteAttributeValues { get; set; }
+
     public virtual DbSet<Invite> Invites { get; set; }
 
     public virtual DbSet<ApiKey> ApiKeys { get; set; }
@@ -122,6 +128,8 @@ public partial class FormbricksContext : DbContext
 
     public virtual DbSet<User> Users { get; set; }
 
+    public virtual DbSet<InstanceSetup> InstanceSetups { get; set; }
+
     public virtual DbSet<Segment> Segments { get; set; }
 
     public virtual DbSet<Language> Languages { get; set; }
@@ -134,6 +142,8 @@ public partial class FormbricksContext : DbContext
 
     public virtual DbSet<Team> Teams { get; set; }
 
+    public virtual DbSet<TeamDashboard> TeamDashboards { get; set; }
+
     public virtual DbSet<TeamUser> TeamUsers { get; set; }
 
     public virtual DbSet<WorkspaceTeam> WorkspaceTeams { get; set; }
@@ -143,6 +153,10 @@ public partial class FormbricksContext : DbContext
     public virtual DbSet<EmbeddedFieldLabel> EmbeddedFieldLabels { get; set; }
 
     public virtual DbSet<Dashboard> Dashboards { get; set; }
+
+    public virtual DbSet<DashboardPage> DashboardPages { get; set; }
+
+    public virtual DbSet<DashboardPageTeam> DashboardPageTeams { get; set; }
 
     public virtual DbSet<DashboardWidget> DashboardWidgets { get; set; }
 
@@ -157,6 +171,8 @@ public partial class FormbricksContext : DbContext
     public virtual DbSet<FeedbackSourceFieldMapping> FeedbackSourceFieldMappings { get; set; }
 
     public virtual DbSet<FeedbackDirectory> FeedbackDirectories { get; set; }
+
+    public virtual DbSet<FeedbackDirectoryViewerCondition> FeedbackDirectoryViewerConditions { get; set; }
 
     public virtual DbSet<FeedbackDirectoryWorkspace> FeedbackDirectoryWorkspaces { get; set; }
 
@@ -224,6 +240,7 @@ public partial class FormbricksContext : DbContext
         npgsql.MapEnum<TeamUserRole>("TeamUserRole");
         npgsql.MapEnum<WorkspaceTeamPermission>("WorkspaceTeamPermission");
         npgsql.MapEnum<ChartType>("ChartType");
+        npgsql.MapEnum<DashboardWidgetKind>("DashboardWidgetKind");
         npgsql.MapEnum<FeedbackSourceType>("FeedbackSourceType");
         npgsql.MapEnum<FeedbackSourceStatus>("FeedbackSourceStatus");
         npgsql.MapEnum<FeedbackSourceImportMode>("FeedbackSourceImportMode");
@@ -231,6 +248,7 @@ public partial class FormbricksContext : DbContext
         npgsql.MapEnum<HubFieldType>("HubFieldType");
         npgsql.MapEnum<DeletionCleanupKind>("DeletionCleanupKind");
         npgsql.MapEnum<AttachmentExportStatus>("AttachmentExportStatus");
+        npgsql.MapEnum<DashboardViewerAccessJoin>("DashboardViewerAccessJoin");
         npgsql.MapEnum<RetentionEntity>("RetentionEntity");
         npgsql.MapEnum<RetentionSurveyCondition>("RetentionSurveyCondition");
         npgsql.MapEnum<RetentionRunKind>("RetentionRunKind");
@@ -291,6 +309,7 @@ public partial class FormbricksContext : DbContext
         dataSource.MapEnum<TeamUserRole>("TeamUserRole");
         dataSource.MapEnum<WorkspaceTeamPermission>("WorkspaceTeamPermission");
         dataSource.MapEnum<ChartType>("ChartType");
+        dataSource.MapEnum<DashboardWidgetKind>("DashboardWidgetKind");
         dataSource.MapEnum<FeedbackSourceType>("FeedbackSourceType");
         dataSource.MapEnum<FeedbackSourceStatus>("FeedbackSourceStatus");
         dataSource.MapEnum<FeedbackSourceImportMode>("FeedbackSourceImportMode");
@@ -298,6 +317,7 @@ public partial class FormbricksContext : DbContext
         dataSource.MapEnum<HubFieldType>("HubFieldType");
         dataSource.MapEnum<DeletionCleanupKind>("DeletionCleanupKind");
         dataSource.MapEnum<AttachmentExportStatus>("AttachmentExportStatus");
+        dataSource.MapEnum<DashboardViewerAccessJoin>("DashboardViewerAccessJoin");
         dataSource.MapEnum<RetentionEntity>("RetentionEntity");
         dataSource.MapEnum<RetentionSurveyCondition>("RetentionSurveyCondition");
         dataSource.MapEnum<RetentionRunKind>("RetentionRunKind");
@@ -356,6 +376,7 @@ public partial class FormbricksContext : DbContext
         modelBuilder.HasPostgresEnum<TeamUserRole>(name: "TeamUserRole");
         modelBuilder.HasPostgresEnum<WorkspaceTeamPermission>(name: "WorkspaceTeamPermission");
         modelBuilder.HasPostgresEnum<ChartType>(name: "ChartType");
+        modelBuilder.HasPostgresEnum<DashboardWidgetKind>(name: "DashboardWidgetKind");
         modelBuilder.HasPostgresEnum<FeedbackSourceType>(name: "FeedbackSourceType");
         modelBuilder.HasPostgresEnum<FeedbackSourceStatus>(name: "FeedbackSourceStatus");
         modelBuilder.HasPostgresEnum<FeedbackSourceImportMode>(name: "FeedbackSourceImportMode");
@@ -363,6 +384,7 @@ public partial class FormbricksContext : DbContext
         modelBuilder.HasPostgresEnum<HubFieldType>(name: "HubFieldType");
         modelBuilder.HasPostgresEnum<DeletionCleanupKind>(name: "DeletionCleanupKind");
         modelBuilder.HasPostgresEnum<AttachmentExportStatus>(name: "AttachmentExportStatus");
+        modelBuilder.HasPostgresEnum<DashboardViewerAccessJoin>(name: "DashboardViewerAccessJoin");
         modelBuilder.HasPostgresEnum<RetentionEntity>(name: "RetentionEntity");
         modelBuilder.HasPostgresEnum<RetentionSurveyCondition>(name: "RetentionSurveyCondition");
         modelBuilder.HasPostgresEnum<RetentionRunKind>(name: "RetentionRunKind");
@@ -1741,6 +1763,113 @@ public partial class FormbricksContext : DbContext
                 .HasConstraintName("Membership_userId_fkey");
         });
 
+        modelBuilder.Entity<MemberAttributeKey>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("MemberAttributeKey_pkey");
+
+            entity.ToTable("MemberAttributeKey");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.CreatedAt }, "MemberAttributeKey_organizationId_created_at_idx");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Key }, "MemberAttributeKey_organizationId_key_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.Key).HasColumnName("key");
+            entity.Property(e => e.Label).HasColumnName("label");
+            entity.Property(e => e.Description).HasColumnName("description");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.MemberAttributeKeys)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("MemberAttributeKey_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<MemberAttributeValue>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("MemberAttributeValue_pkey");
+
+            entity.ToTable("MemberAttributeValue");
+
+            entity.HasIndex(e => new { e.UserId, e.OrganizationId }, "MemberAttributeValue_userId_organizationId_idx");
+
+            entity.HasIndex(e => new { e.AttributeKeyId, e.NormalizedValue }, "MemberAttributeValue_attributeKeyId_normalizedValue_idx");
+
+            entity.HasIndex(e => new { e.AttributeKeyId, e.UserId, e.NormalizedValue }, "MemberAttributeValue_attributeKeyId_userId_normalizedValue_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.Value).HasColumnName("value");
+            entity.Property(e => e.NormalizedValue).HasColumnName("normalizedValue");
+
+            entity.HasOne(d => d.AttributeKey).WithMany(p => p.Values)
+                .HasForeignKey(d => d.AttributeKeyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("MemberAttributeValue_attributeKeyId_fkey");
+
+            entity.HasOne(d => d.Membership).WithMany(p => p.AttributeValues)
+                .HasForeignKey(d => new { d.UserId, d.OrganizationId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("MemberAttributeValue_userId_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<InviteAttributeValue>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("InviteAttributeValue_pkey");
+
+            entity.ToTable("InviteAttributeValue");
+
+            entity.HasIndex(e => e.AttributeKeyId, "InviteAttributeValue_attributeKeyId_idx");
+
+            entity.HasIndex(e => new { e.InviteId, e.AttributeKeyId, e.NormalizedValue }, "InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.InviteId).HasColumnName("inviteId");
+            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
+            entity.Property(e => e.Value).HasColumnName("value");
+            entity.Property(e => e.NormalizedValue).HasColumnName("normalizedValue");
+
+            entity.HasOne(d => d.Invite).WithMany(p => p.AttributeValues)
+                .HasForeignKey(d => d.InviteId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("InviteAttributeValue_inviteId_fkey");
+
+            entity.HasOne(d => d.AttributeKey).WithMany(p => p.InviteValues)
+                .HasForeignKey(d => d.AttributeKeyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("InviteAttributeValue_attributeKeyId_fkey");
+        });
+
         modelBuilder.Entity<Invite>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("Invite_pkey");
@@ -2625,6 +2754,24 @@ public partial class FormbricksContext : DbContext
             entity.Property(e => e.IsBootstrapAdmin).HasColumnName("isBootstrapAdmin");
         });
 
+        modelBuilder.Entity<InstanceSetup>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("InstanceSetup_pkey");
+
+            entity.ToTable("InstanceSetup");
+
+            entity.Property(e => e.Id)
+                .ValueGeneratedNever()
+                .HasDefaultValue("instance")
+                .HasColumnName("id");
+            entity.Property(e => e.CompletedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("completedAt");
+        });
+
         modelBuilder.Entity<Segment>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("Segment_pkey");
@@ -2842,11 +2989,43 @@ public partial class FormbricksContext : DbContext
                 .HasColumnName("updated_at");
             entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.DashboardLimited)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("dashboardLimited");
 
             entity.HasOne(d => d.Organization).WithMany(p => p.Teams)
                 .HasForeignKey(d => d.OrganizationId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("Team_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<TeamDashboard>(entity =>
+        {
+            entity.HasKey(e => new { e.TeamId, e.DashboardId }).HasName("TeamDashboard_pkey");
+
+            entity.ToTable("TeamDashboard");
+
+            entity.HasIndex(e => e.DashboardId, "TeamDashboard_dashboardId_idx");
+
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.TeamId).HasColumnName("teamId");
+            entity.Property(e => e.DashboardId).HasColumnName("dashboardId");
+
+            entity.HasOne(d => d.Team).WithMany(p => p.DashboardLimits)
+                .HasForeignKey(d => d.TeamId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("TeamDashboard_teamId_fkey");
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.TeamLimits)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("TeamDashboard_dashboardId_fkey");
         });
 
         modelBuilder.Entity<TeamUser>(entity =>
@@ -3049,15 +3228,13 @@ public partial class FormbricksContext : DbContext
                 .HasConstraintName("Dashboard_createdBy_fkey");
         });
 
-        modelBuilder.Entity<DashboardWidget>(entity =>
+        modelBuilder.Entity<DashboardPage>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("DashboardWidget_pkey");
+            entity.HasKey(e => e.Id).HasName("DashboardPage_pkey");
 
-            entity.ToTable("DashboardWidget");
+            entity.ToTable("DashboardPage");
 
-            entity.HasIndex(e => new { e.DashboardId, e.Order }, "DashboardWidget_dashboardId_order_idx");
-
-            entity.HasIndex(e => new { e.DashboardId, e.ChartId }, "DashboardWidget_dashboardId_chartId_key").IsUnique();
+            entity.HasIndex(e => new { e.DashboardId, e.Order }, "DashboardPage_dashboardId_order_idx");
 
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
@@ -3073,10 +3250,88 @@ public partial class FormbricksContext : DbContext
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("updated_at");
             entity.Property(e => e.DashboardId).HasColumnName("dashboardId");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Order)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("order");
+            entity.Property(e => e.TeamLimited)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("teamLimited");
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.Pages)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("DashboardPage_dashboardId_fkey");
+        });
+
+        modelBuilder.Entity<DashboardPageTeam>(entity =>
+        {
+            entity.HasKey(e => new { e.PageId, e.TeamId }).HasName("DashboardPageTeam_pkey");
+
+            entity.ToTable("DashboardPageTeam");
+
+            entity.HasIndex(e => e.TeamId, "DashboardPageTeam_teamId_idx");
+
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.PageId).HasColumnName("pageId");
+            entity.Property(e => e.TeamId).HasColumnName("teamId");
+
+            entity.HasOne(d => d.Page).WithMany(p => p.TeamLimits)
+                .HasForeignKey(d => d.PageId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("DashboardPageTeam_pageId_fkey");
+
+            entity.HasOne(d => d.Team).WithMany(p => p.PageLimits)
+                .HasForeignKey(d => d.TeamId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("DashboardPageTeam_teamId_fkey");
+        });
+
+        modelBuilder.Entity<DashboardWidget>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("DashboardWidget_pkey");
+
+            entity.ToTable("DashboardWidget");
+
+            entity.HasIndex(e => new { e.DashboardId, e.Order }, "DashboardWidget_dashboardId_order_idx");
+
+            entity.HasIndex(e => e.ChartId, "DashboardWidget_chartId_idx");
+
+            entity.HasIndex(e => new { e.PageId, e.ChartId }, "DashboardWidget_pageId_chartId_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.DashboardId).HasColumnName("dashboardId");
+            entity.Property(e => e.PageId).HasColumnName("pageId");
+            entity.Property(e => e.Kind)
+                .ValueGeneratedNever()
+                .HasDefaultValue(DashboardWidgetKind.Chart)
+                .HasColumnName("kind");
             entity.Property(e => e.ChartId).HasColumnName("chartId");
+            entity.Property(e => e.Content)
+                .HasColumnType("jsonb")
+                .HasColumnName("content");
             entity.Property(e => e.Layout)
                 .ValueGeneratedNever()
-                .HasDefaultValue("{\"x\":0,\"y\":0,\"w\":4,\"h\":3}")
+                .HasDefaultValue("{\"x\":0,\"y\":0,\"w\":4,\"h\":12}")
                 .HasColumnType("jsonb")
                 .HasColumnName("layout");
             entity.Property(e => e.Order)
@@ -3088,6 +3343,11 @@ public partial class FormbricksContext : DbContext
                 .HasForeignKey(d => d.DashboardId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("DashboardWidget_dashboardId_fkey");
+
+            entity.HasOne(d => d.Page).WithMany(p => p.Widgets)
+                .HasForeignKey(d => d.PageId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("DashboardWidget_pageId_fkey");
 
             entity.HasOne(d => d.Chart).WithMany(p => p.Widgets)
                 .HasForeignKey(d => d.ChartId)
@@ -3397,11 +3657,53 @@ public partial class FormbricksContext : DbContext
                 .HasDefaultValue(false)
                 .HasColumnName("isArchived");
             entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.ViewerAccessJoin)
+                .ValueGeneratedNever()
+                .HasDefaultValue(DashboardViewerAccessJoin.All)
+                .HasColumnName("viewerAccessJoin");
 
             entity.HasOne(d => d.Organization).WithMany(p => p.FeedbackDirectories)
                 .HasForeignKey(d => d.OrganizationId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FeedbackDirectory_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<FeedbackDirectoryViewerCondition>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("FeedbackDirectoryViewerCondition_pkey");
+
+            entity.ToTable("FeedbackDirectoryViewerCondition");
+
+            entity.HasIndex(e => new { e.FeedbackDirectoryId, e.Order }, "FeedbackDirectoryViewerCondition_feedbackDirectoryId_order_idx");
+
+            entity.HasIndex(e => e.AttributeKeyId, "FeedbackDirectoryViewerCondition_attributeKeyId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.FeedbackDirectoryId).HasColumnName("feedbackDirectoryId");
+            entity.Property(e => e.Field).HasColumnName("field");
+            entity.Property(e => e.AttributeKeyId).HasColumnName("attributeKeyId");
+            entity.Property(e => e.Order)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("order");
+
+            entity.HasOne(d => d.FeedbackDirectory).WithMany(p => p.ViewerAccessConditions)
+                .HasForeignKey(d => d.FeedbackDirectoryId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FeedbackDirectoryViewerCondition_feedbackDirectoryId_fkey");
+
+            entity.HasOne(d => d.AttributeKey).WithMany(p => p.DashboardViewerAccess)
+                .HasForeignKey(d => d.AttributeKeyId)
+                .OnDelete(DeleteBehavior.ClientNoAction)
+                .HasConstraintName("FeedbackDirectoryViewerCondition_attributeKeyId_fkey");
         });
 
         modelBuilder.Entity<FeedbackDirectoryWorkspace>(entity =>
@@ -4374,6 +4676,15 @@ public partial class FormbricksContext : DbContext
             }
         }
 
+        foreach (var entry in ChangeTracker.Entries<MemberAttributeKey>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
         foreach (var entry in ChangeTracker.Entries<ApiKeyWorkspace>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
@@ -4501,6 +4812,15 @@ public partial class FormbricksContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<Dashboard>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<DashboardPage>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

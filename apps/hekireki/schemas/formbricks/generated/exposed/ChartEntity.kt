@@ -41,7 +41,7 @@ class ChartEntity(
     var createdBy by ChartTable.createdBy
     var feedbackDirectory by FeedbackDirectoryEntity referencedOn ChartTable.feedbackDirectoryId
     var feedbackDirectoryId by ChartTable.feedbackDirectoryId
-    val widgets by DashboardWidgetEntity referrersOn DashboardWidgetTable.chartId
+    val widgets by DashboardWidgetEntity optionalReferrersOn DashboardWidgetTable.chartId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

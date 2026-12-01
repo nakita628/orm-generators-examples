@@ -66,12 +66,24 @@ Enum GatewaySpendLimitAlertType {
 Enum GatewayGuardrailType {
   REGEX
   BEDROCK
+  OPENAI_MODERATION
+  LAKERA
+  DECISION_MODEL
 }
 
 Enum GatewayGuardrailAction {
   BLOCK
   LOG
   REDACT
+  ENFORCE
+}
+
+Enum GatewayGuardrailScope {
+  LAST_TURN
+  ENTIRE_INPUT
+  OUTPUT
+  LAST_TURN_AND_OUTPUT
+  ENTIRE_INPUT_AND_OUTPUT
 }
 
 Enum GatewayGuardrailAssignmentScope {
@@ -237,6 +249,7 @@ Enum DashboardWidgetViews {
   SCORES_NUMERIC
   SCORES_CATEGORICAL
   SCORES_BOOLEAN
+  BILLABLE_UNITS
 }
 
 Enum DashboardWidgetChartType {
@@ -294,6 +307,7 @@ Enum MonitorView {
   SCORES_NUMERIC
   SCORES_CATEGORICAL
   SCORES_BOOLEAN
+  BILLABLE_UNITS
 }
 
 Enum MonitorSeverity {
@@ -386,6 +400,7 @@ Table organizations {
   ai_features_enabled Boolean [default: false, not null]
   ai_telemetry_enabled Boolean [default: true, not null]
   access_audit_log_enabled Boolean [default: false, not null]
+  public_sharing_disabled Boolean [default: false, not null]
   feature_flag_org_defaults String[] [not null]
   sfdc_org_id String
 }
@@ -469,6 +484,7 @@ Table gateway_ai_connections {
   base_url String
   extra_headers String
   extra_header_keys String[] [not null]
+  external_id String
   created_at DateTime [default: `now()`, not null]
   updated_at DateTime [default: `now()`, not null]
 
@@ -526,8 +542,11 @@ Table gateway_guardrails {
   name String [not null]
   type GatewayGuardrailType [default: 'REGEX', not null]
   action GatewayGuardrailAction [not null]
+  scope GatewayGuardrailScope [default: 'LAST_TURN', not null]
   config Json [default: '{}', not null]
   encrypted_credentials String
+  external_id String
+  redaction_label String
   created_by String
   created_at DateTime [default: `now()`, not null]
   updated_at DateTime [default: `now()`, not null]

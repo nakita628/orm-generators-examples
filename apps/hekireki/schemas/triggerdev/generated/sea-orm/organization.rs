@@ -66,6 +66,9 @@ pub struct Model {
         column_type = "JsonBinary"
     )]
     pub batch_queue_concurrency_config: Option<Json>,
+    /// Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults.
+    #[sea_orm(column_name = "bufferRateLimitConfig", column_type = "JsonBinary")]
+    pub buffer_rate_limit_config: Option<Json>,
     /// Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults.
     #[sea_orm(column_name = "webhookLimitsConfig", column_type = "JsonBinary")]
     pub webhook_limits_config: Option<Json>,
@@ -139,6 +142,12 @@ pub enum Relation {
     ErrorGroupStates,
     #[sea_orm(has_many = "super::support_access_request::Entity")]
     SupportAccessRequests,
+    #[sea_orm(has_many = "super::mcp_tool_policy::Entity")]
+    McpToolPolicies,
+    #[sea_orm(has_many = "super::mcp_client_block::Entity")]
+    McpClientBlocks,
+    #[sea_orm(has_one = "super::mcp_organization_policy::Entity")]
+    McpPolicy,
 }
 
 impl Related<super::runtime_environment::Entity> for Entity {
@@ -228,6 +237,24 @@ impl Related<super::error_group_state::Entity> for Entity {
 impl Related<super::support_access_request::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::SupportAccessRequests.def()
+    }
+}
+
+impl Related<super::mcp_tool_policy::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::McpToolPolicies.def()
+    }
+}
+
+impl Related<super::mcp_client_block::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::McpClientBlocks.def()
+    }
+}
+
+impl Related<super::mcp_organization_policy::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::McpPolicy.def()
     }
 }
 

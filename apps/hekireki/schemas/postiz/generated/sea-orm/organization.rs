@@ -64,6 +64,10 @@ pub enum Relation {
     Notifications,
     #[sea_orm(has_many = "super::plugs::Entity")]
     Plugs,
+    #[sea_orm(has_many = "super::automation::Entity")]
+    Automations,
+    #[sea_orm(has_many = "super::automation_run::Entity")]
+    AutomationRuns,
     #[sea_orm(
         has_many = "super::post::Entity",
         from = "Column::Id",
@@ -167,6 +171,18 @@ impl Related<super::notifications::Entity> for Entity {
 impl Related<super::plugs::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Plugs.def()
+    }
+}
+
+impl Related<super::automation::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Automations.def()
+    }
+}
+
+impl Related<super::automation_run::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::AutomationRuns.def()
     }
 }
 

@@ -19,23 +19,29 @@ defmodule Formbricks.FeedbackDirectory do
           id: String.t(),
           name: String.t(),
           is_archived: boolean(),
+          viewer_access_join: atom(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           organization: Formbricks.Organization.t() | nil,
           workspaces: [Formbricks.FeedbackDirectoryWorkspace.t()],
           feedback_sources: [Formbricks.FeedbackSource.t()],
-          charts: [Formbricks.Chart.t()]
+          charts: [Formbricks.Chart.t()],
+          viewer_access_conditions: [Formbricks.FeedbackDirectoryViewerCondition.t()]
         }
 
   schema "FeedbackDirectory" do
     field(:id, :string, primary_key: true)
     field(:name, :string)
     field(:is_archived, :boolean, default: false, source: :isArchived)
+    # How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any").
+    field(:viewer_access_join, Ecto.Enum, values: [:all, :any], default: :all, source: :viewerAccessJoin)
     field(:organization_id, :string, source: :organizationId)
     belongs_to(:organization, Formbricks.Organization, foreign_key: :organization_id, define_field: false, type: :string)
     has_many(:workspaces, Formbricks.FeedbackDirectoryWorkspace, foreign_key: :feedback_directory_id, references: :id)
     has_many(:feedback_sources, Formbricks.FeedbackSource, foreign_key: :feedback_directory_id, references: :id)
     has_many(:charts, Formbricks.Chart, foreign_key: :feedback_directory_id, references: :id)
+    # Dashboard Viewer access (ENG-7476, ADR-0061): with no conditions, Dashboard Viewers see every record.
+    has_many(:viewer_access_conditions, Formbricks.FeedbackDirectoryViewerCondition, foreign_key: :feedback_directory_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end
 end

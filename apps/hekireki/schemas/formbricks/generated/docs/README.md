@@ -74,6 +74,8 @@ CREATE TYPE "WorkspaceTeamPermission" AS ENUM ('read', 'readWrite', 'manage');
 
 CREATE TYPE "ChartType" AS ENUM ('area', 'bar', 'pie', 'big_number', 'matrix');
 
+CREATE TYPE "DashboardWidgetKind" AS ENUM ('chart', 'image', 'text', 'separator');
+
 CREATE TYPE "FeedbackSourceType" AS ENUM ('formbricks_survey', 'csv');
 
 CREATE TYPE "FeedbackSourceStatus" AS ENUM ('active', 'paused', 'error');
@@ -87,6 +89,8 @@ CREATE TYPE "HubFieldType" AS ENUM ('text', 'categorical', 'nps', 'csat', 'ces',
 CREATE TYPE "DeletionCleanupKind" AS ENUM ('hubSurvey', 'hubResponses', 'storageFiles', 'storageSurveyFolder', 'hubResponseOutcome');
 
 CREATE TYPE "AttachmentExportStatus" AS ENUM ('queued', 'running', 'completed', 'failed', 'expired');
+
+CREATE TYPE "DashboardViewerAccessJoin" AS ENUM ('all', 'any');
 
 CREATE TYPE "RetentionEntity" AS ENUM ('responses', 'surveys', 'members');
 
@@ -536,6 +540,41 @@ CREATE TABLE "Membership" (
     CONSTRAINT "Membership_pkey" PRIMARY KEY ("userId","organizationId")
 );
 
+CREATE TABLE "MemberAttributeKey" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "key" TEXT NOT NULL,
+    "label" TEXT NOT NULL,
+    "description" TEXT,
+
+    CONSTRAINT "MemberAttributeKey_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "MemberAttributeValue" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "attributeKeyId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "value" TEXT NOT NULL,
+    "normalizedValue" TEXT NOT NULL,
+
+    CONSTRAINT "MemberAttributeValue_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "InviteAttributeValue" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "inviteId" TEXT NOT NULL,
+    "attributeKeyId" TEXT NOT NULL,
+    "value" TEXT NOT NULL,
+    "normalizedValue" TEXT NOT NULL,
+
+    CONSTRAINT "InviteAttributeValue_pkey" PRIMARY KEY ("id")
+);
+
 CREATE TABLE "Invite" (
     "id" TEXT NOT NULL,
     "email" TEXT NOT NULL,
@@ -843,6 +882,13 @@ CREATE TABLE "User" (
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "InstanceSetup" (
+    "id" TEXT NOT NULL DEFAULT 'instance',
+    "completedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "InstanceSetup_pkey" PRIMARY KEY ("id")
+);
+
 CREATE TABLE "Segment" (
     "id" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -910,8 +956,17 @@ CREATE TABLE "Team" (
     "updated_at" TIMESTAMP(3) NOT NULL,
     "name" TEXT NOT NULL,
     "organizationId" TEXT NOT NULL,
+    "dashboardLimited" BOOLEAN NOT NULL DEFAULT false,
 
     CONSTRAINT "Team_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "TeamDashboard" (
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "teamId" TEXT NOT NULL,
+    "dashboardId" TEXT NOT NULL,
+
+    CONSTRAINT "TeamDashboard_pkey" PRIMARY KEY ("teamId","dashboardId")
 );
 
 CREATE TABLE "TeamUser" (
@@ -972,13 +1027,36 @@ CREATE TABLE "Dashboard" (
     CONSTRAINT "Dashboard_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "DashboardPage" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "dashboardId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "order" INTEGER NOT NULL DEFAULT 0,
+    "teamLimited" BOOLEAN NOT NULL DEFAULT false,
+
+    CONSTRAINT "DashboardPage_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "DashboardPageTeam" (
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "pageId" TEXT NOT NULL,
+    "teamId" TEXT NOT NULL,
+
+    CONSTRAINT "DashboardPageTeam_pkey" PRIMARY KEY ("pageId","teamId")
+);
+
 CREATE TABLE "DashboardWidget" (
     "id" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
     "dashboardId" TEXT NOT NULL,
-    "chartId" TEXT NOT NULL,
-    "layout" JSONB NOT NULL DEFAULT '{"x":0,"y":0,"w":4,"h":3}',
+    "pageId" TEXT NOT NULL,
+    "kind" "DashboardWidgetKind" NOT NULL DEFAULT 'chart',
+    "chartId" TEXT,
+    "content" JSONB,
+    "layout" JSONB NOT NULL DEFAULT '{"x":0,"y":0,"w":4,"h":12}',
     "order" INTEGER NOT NULL DEFAULT 0,
 
     CONSTRAINT "DashboardWidget_pkey" PRIMARY KEY ("id")
@@ -1076,8 +1154,20 @@ CREATE TABLE "FeedbackDirectory" (
     "name" TEXT NOT NULL,
     "isArchived" BOOLEAN NOT NULL DEFAULT false,
     "organizationId" TEXT NOT NULL,
+    "viewerAccessJoin" "DashboardViewerAccessJoin" NOT NULL DEFAULT 'all',
 
     CONSTRAINT "FeedbackDirectory_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "FeedbackDirectoryViewerCondition" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "feedbackDirectoryId" TEXT NOT NULL,
+    "field" TEXT NOT NULL,
+    "attributeKeyId" TEXT,
+    "order" INTEGER NOT NULL DEFAULT 0,
+
+    CONSTRAINT "FeedbackDirectoryViewerCondition_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "FeedbackDirectoryWorkspace" (
@@ -1466,6 +1556,20 @@ CREATE UNIQUE INDEX "OrganizationBilling_stripe_customer_id_key" ON "Organizatio
 
 CREATE INDEX "Membership_organizationId_idx" ON "Membership"("organizationId");
 
+CREATE INDEX "MemberAttributeKey_organizationId_created_at_idx" ON "MemberAttributeKey"("organizationId", "created_at");
+
+CREATE UNIQUE INDEX "MemberAttributeKey_organizationId_key_key" ON "MemberAttributeKey"("organizationId", "key");
+
+CREATE INDEX "MemberAttributeValue_userId_organizationId_idx" ON "MemberAttributeValue"("userId", "organizationId");
+
+CREATE INDEX "MemberAttributeValue_attributeKeyId_normalizedValue_idx" ON "MemberAttributeValue"("attributeKeyId", "normalizedValue");
+
+CREATE UNIQUE INDEX "MemberAttributeValue_attributeKeyId_userId_normalizedValue_key" ON "MemberAttributeValue"("attributeKeyId", "userId", "normalizedValue");
+
+CREATE INDEX "InviteAttributeValue_attributeKeyId_idx" ON "InviteAttributeValue"("attributeKeyId");
+
+CREATE UNIQUE INDEX "InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key" ON "InviteAttributeValue"("inviteId", "attributeKeyId", "normalizedValue");
+
 CREATE INDEX "Invite_email_organizationId_idx" ON "Invite"("email", "organizationId");
 
 CREATE INDEX "Invite_organizationId_idx" ON "Invite"("organizationId");
@@ -1572,6 +1676,8 @@ CREATE UNIQUE INDEX "SurveyEmbeddedData_surveyId_storageKey_key" ON "SurveyEmbed
 
 CREATE UNIQUE INDEX "Team_organizationId_name_key" ON "Team"("organizationId", "name");
 
+CREATE INDEX "TeamDashboard_dashboardId_idx" ON "TeamDashboard"("dashboardId");
+
 CREATE INDEX "TeamUser_userId_idx" ON "TeamUser"("userId");
 
 CREATE INDEX "WorkspaceTeam_teamId_idx" ON "WorkspaceTeam"("teamId");
@@ -1588,9 +1694,15 @@ CREATE INDEX "Dashboard_workspaceId_created_at_idx" ON "Dashboard"("workspaceId"
 
 CREATE UNIQUE INDEX "Dashboard_workspaceId_name_key" ON "Dashboard"("workspaceId", "name");
 
+CREATE INDEX "DashboardPage_dashboardId_order_idx" ON "DashboardPage"("dashboardId", "order");
+
+CREATE INDEX "DashboardPageTeam_teamId_idx" ON "DashboardPageTeam"("teamId");
+
 CREATE INDEX "DashboardWidget_dashboardId_order_idx" ON "DashboardWidget"("dashboardId", "order");
 
-CREATE UNIQUE INDEX "DashboardWidget_dashboardId_chartId_key" ON "DashboardWidget"("dashboardId", "chartId");
+CREATE INDEX "DashboardWidget_chartId_idx" ON "DashboardWidget"("chartId");
+
+CREATE UNIQUE INDEX "DashboardWidget_pageId_chartId_key" ON "DashboardWidget"("pageId", "chartId");
 
 CREATE INDEX "DeletionCleanup_nextAttemptAt_idx" ON "DeletionCleanup"("nextAttemptAt");
 
@@ -1621,6 +1733,10 @@ CREATE UNIQUE INDEX "FeedbackSourceFormbricksMapping_workspaceId_feedbackSourceI
 CREATE UNIQUE INDEX "FeedbackSourceFieldMapping_workspaceId_feedbackSourceId_sourceF" ON "FeedbackSourceFieldMapping"("workspaceId", "feedback_source_id", "source_field_id", "target_field_id");
 
 CREATE UNIQUE INDEX "FeedbackDirectory_organizationId_name_key" ON "FeedbackDirectory"("organizationId", "name");
+
+CREATE INDEX "FeedbackDirectoryViewerCondition_feedbackDirectoryId_order_idx" ON "FeedbackDirectoryViewerCondition"("feedbackDirectoryId", "order");
+
+CREATE INDEX "FeedbackDirectoryViewerCondition_attributeKeyId_idx" ON "FeedbackDirectoryViewerCondition"("attributeKeyId");
 
 CREATE INDEX "FeedbackDirectoryWorkspace_workspaceId_idx" ON "FeedbackDirectoryWorkspace"("workspaceId");
 
@@ -1772,6 +1888,16 @@ ALTER TABLE "Membership" ADD CONSTRAINT "Membership_organizationId_fkey" FOREIGN
 
 ALTER TABLE "Membership" ADD CONSTRAINT "Membership_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "MemberAttributeKey" ADD CONSTRAINT "MemberAttributeKey_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "MemberAttributeValue" ADD CONSTRAINT "MemberAttributeValue_attributeKeyId_fkey" FOREIGN KEY ("attributeKeyId") REFERENCES "MemberAttributeKey"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "MemberAttributeValue" ADD CONSTRAINT "MemberAttributeValue_userId_organizationId_fkey" FOREIGN KEY ("userId", "organizationId") REFERENCES "Membership"("userId", "organizationId") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "InviteAttributeValue" ADD CONSTRAINT "InviteAttributeValue_inviteId_fkey" FOREIGN KEY ("inviteId") REFERENCES "Invite"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "InviteAttributeValue" ADD CONSTRAINT "InviteAttributeValue_attributeKeyId_fkey" FOREIGN KEY ("attributeKeyId") REFERENCES "MemberAttributeKey"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "Invite" ADD CONSTRAINT "Invite_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "Invite" ADD CONSTRAINT "Invite_creatorId_fkey" FOREIGN KEY ("creatorId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1846,6 +1972,10 @@ ALTER TABLE "SurveyEmbeddedData" ADD CONSTRAINT "SurveyEmbeddedData_embeddedData
 
 ALTER TABLE "Team" ADD CONSTRAINT "Team_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "TeamDashboard" ADD CONSTRAINT "TeamDashboard_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "TeamDashboard" ADD CONSTRAINT "TeamDashboard_dashboardId_fkey" FOREIGN KEY ("dashboardId") REFERENCES "Dashboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "TeamUser" ADD CONSTRAINT "TeamUser_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "TeamUser" ADD CONSTRAINT "TeamUser_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1866,7 +1996,15 @@ ALTER TABLE "Dashboard" ADD CONSTRAINT "Dashboard_workspaceId_fkey" FOREIGN KEY 
 
 ALTER TABLE "Dashboard" ADD CONSTRAINT "Dashboard_createdBy_fkey" FOREIGN KEY ("createdBy") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+ALTER TABLE "DashboardPage" ADD CONSTRAINT "DashboardPage_dashboardId_fkey" FOREIGN KEY ("dashboardId") REFERENCES "Dashboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "DashboardPageTeam" ADD CONSTRAINT "DashboardPageTeam_pageId_fkey" FOREIGN KEY ("pageId") REFERENCES "DashboardPage"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "DashboardPageTeam" ADD CONSTRAINT "DashboardPageTeam_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "DashboardWidget" ADD CONSTRAINT "DashboardWidget_dashboardId_fkey" FOREIGN KEY ("dashboardId") REFERENCES "Dashboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "DashboardWidget" ADD CONSTRAINT "DashboardWidget_pageId_fkey" FOREIGN KEY ("pageId") REFERENCES "DashboardPage"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "DashboardWidget" ADD CONSTRAINT "DashboardWidget_chartId_fkey" FOREIGN KEY ("chartId") REFERENCES "Chart"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -1891,6 +2029,10 @@ ALTER TABLE "FeedbackSourceFormbricksMapping" ADD CONSTRAINT "FeedbackSourceForm
 ALTER TABLE "FeedbackSourceFieldMapping" ADD CONSTRAINT "FeedbackSourceFieldMapping_feedbackSourceId_workspaceId_fkey" FOREIGN KEY ("feedback_source_id", "workspaceId") REFERENCES "FeedbackSource"("id", "workspaceId") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "FeedbackDirectory" ADD CONSTRAINT "FeedbackDirectory_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "FeedbackDirectoryViewerCondition" ADD CONSTRAINT "FeedbackDirectoryViewerCondition_feedbackDirectoryId_fkey" FOREIGN KEY ("feedbackDirectoryId") REFERENCES "FeedbackDirectory"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "FeedbackDirectoryViewerCondition" ADD CONSTRAINT "FeedbackDirectoryViewerCondition_attributeKeyId_fkey" FOREIGN KEY ("attributeKeyId") REFERENCES "MemberAttributeKey"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "FeedbackDirectoryWorkspace" ADD CONSTRAINT "FeedbackDirectoryWorkspace_feedbackDirectoryId_fkey" FOREIGN KEY ("feedbackDirectoryId") REFERENCES "FeedbackDirectory"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -1947,90 +2089,98 @@ ALTER TABLE "WorkflowSecret" ADD CONSTRAINT "WorkflowSecret_workflowId_workspace
 
 ## Contents
 
-| Model                                                                     | Table                             | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Creative](#model-Creative)                                               | `Creative`                        | A feedback button or a banner. Opens at most one Destination: a survey (`surveyId`) or a link (`linkUrl`), never both. @property type - Fixed at creation. @property content - Per-type JSON (`FeedbackButtonContent` / `BannerContent` in the v3 spec), texts keyed by locale code. @property styling - Per-type JSON (`FeedbackButtonStyling` / `BannerStyling` in the v3 spec). @property survey - The Destination survey, in the same workspace by construction of the composite key. @property showConditions - Show when (`ZShowConditions`, shared with surveys); null always shows. @property autoSelectLanguage - The browser's language picks the texts' language when the site sets none; null (never chosen, as on Survey) is off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [CreativeDailyStat](#model-CreativeDailyStat)                             | `CreativeDailyStat`               | A creative's Impressions and Clicks on one UTC day on one device type (ENG-4000). Written only by the counter flush job as `GREATEST(stored, counted)`, from Redis counters that hold the day's running totals, so a repeated flush changes nothing. At most 3 rows per creative per day. Deleting the creative deletes its counts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| [CreativeDailyPageStat](#model-CreativeDailyPageStat)                     | `CreativeDailyPageStat`           | A creative's Impressions and Clicks on one UTC day on one page (host + path), written like `CreativeDailyStat`. At most 1000 pages per creative per day; the rest are counted under `(other)`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [CreativeTrigger](#model-CreativeTrigger)                                 | `CreativeTrigger`                 | Links a creative to the actions that show it (`showOn: action`). Mirrors `SurveyTrigger`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| [CreativeLanguage](#model-CreativeLanguage)                               | `CreativeLanguage`                | The languages a creative's texts are written in. Mirrors `SurveyLanguage`; exactly one is the default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| [OutboundEmailAudit](#model-OutboundEmailAudit)                           | `OutboundEmailAudit`              | Metadata for an outbound email attempt. Content and recipient addresses are never stored here. Identifiers are deliberately not foreign keys so erasure can scrub a row without retaining source data.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| [OutboundEmailAuditErasureIntent](#model-OutboundEmailAuditErasureIntent) | `OutboundEmailAuditErasureIntent` | Holds an account erasure request across an in-flight email send. The address is never stored. The user id is removed once deletion is confirmed; one-way recovery keys expire after 90 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| [Webhook](#model-Webhook)                                                 | `Webhook`                         | Represents a webhook endpoint for receiving survey-related events. Webhooks can be configured to receive notifications about response creation, updates, and completion. @property id - Unique identifier for the webhook @property name - Optional display name for the webhook @property url - The endpoint URL where events will be sent @property source - Origin of the webhook (user, zapier, make, etc.) @property workspace - Associated workspace @property triggers - Types of events that trigger this webhook @property surveyIds - List of surveys this webhook is monitoring                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| [ContactAttribute](#model-ContactAttribute)                               | `ContactAttribute`                | Represents an attribute value associated with a contact. Used to store custom properties and characteristics of contacts. @property id - Unique identifier for the attribute @property attributeKey - Reference to the attribute definition @property contact - The contact this attribute belongs to @property value - The string value of the attribute (used for string type + backwards compatibility) @property valueNumber - Native numeric storage for number type attributes @property valueDate - Native date storage for date type attributes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| [ContactAttributeKey](#model-ContactAttributeKey)                         | `ContactAttributeKey`             | Defines the possible attributes that can be assigned to contacts. Acts as a schema for contact attributes within a workspace. @property id - Unique identifier for the attribute key @property isUnique - Whether the attribute must have unique values across contacts @property key - The attribute identifier used in the system @property name - Display name for the attribute @property type - Whether this is a default or custom attribute @property dataType - The data type of the attribute (string, number, date) @property workspace - The workspace this attribute belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| [Contact](#model-Contact)                                                 | `Contact`                         | Represents a person or user who can receive and respond to surveys. Contacts are workspace-specific and can have multiple attributes and responses. @property id - Unique identifier for the contact @property workspace - The workspace this contact belongs to @property responses - Survey responses from this contact @property attributes - Custom attributes associated with this contact @property displays - Record of surveys shown to this contact                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| [Response](#model-Response)                                               | `Response`                        | Stores a user's response to a survey, including their answers and metadata. Each response is linked to a specific survey and optionally to a contact. @property id - Unique identifier for the response @property finished - Whether the survey was completed @property survey - The associated survey @property contact - The optional contact who provided the response @property data - JSON object containing the actual response data @property variables - Custom variables used in the response @property ttc - Time to completion metrics @property meta - Additional metadata about the response                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| [Tag](#model-Tag)                                                         | `Tag`                             | Represents a label that can be applied to survey responses. Used for categorizing and organizing responses within a workspace. @property id - Unique identifier for the tag @property name - Display name of the tag @property responses - Survey responses tagged with this label @property workspace - The workspace this tag belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| [TagsOnResponses](#model-TagsOnResponses)                                 | `TagsOnResponses`                 | Junction table linking tags to responses. Enables many-to-many relationship between tags and responses. @property response - The tagged response @property tag - The tag applied to the response                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| [Display](#model-Display)                                                 | `Display`                         | Records when a survey is shown to a user. Tracks survey display history and response status. @property id - Unique identifier for the display event @property survey - The survey that was displayed @property contact - The contact who saw the survey @property response - The associated response if one exists @property creativeId - The creative that opened the survey. No foreign key, so the record survives the creative's deletion.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [SurveyTrigger](#model-SurveyTrigger)                                     | `SurveyTrigger`                   | Links surveys to specific trigger actions. Defines which user actions should cause a survey to be displayed. This is the connection table between Surveys and ActionClasses that determines when and under what conditions a survey should be triggered. @property id - Unique identifier for the trigger @property survey - The survey to be triggered @property actionClass - The action that triggers the survey @property createdAt - When the trigger was created @property updatedAt - When the trigger was last modified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [SurveyAttributeFilter](#model-SurveyAttributeFilter)                     | `SurveyAttributeFilter`           | Defines targeting rules for surveys based on contact attributes. Used to show surveys only to contacts matching specific criteria. @property id - Unique identifier for the filter @property attributeKey - The contact attribute to filter on @property survey - The survey being filtered @property condition - The comparison operator to use @property value - The value to compare against                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [Survey](#model-Survey)                                                   | `Survey`                          | Represents a complete survey configuration including questions, styling, and display rules. Core model for the survey functionality in Formbricks. @property id - Unique identifier for the survey @property name - Display name of the survey @property type - Survey delivery method (link, web, website, app) @property status - Current state of the survey (draft, active, completed, etc) @property workspace - The workspace this survey belongs to @property questions - JSON array containing survey questions configuration @property displayOption - Rules for how often the survey can be shown @property triggers - Actions that can trigger this survey @property attributeFilters - Rules for targeting specific contacts @property customHeadScripts - Survey-specific custom HTML scripts (self-hosted only) @property customHeadScriptsMode - "add" (merge with workspace) or "replace" (override workspace)                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [SurveyQuota](#model-SurveyQuota)                                         | `SurveyQuota`                     | Represents a quota configuration for a survey. Defines response limits and conditions for quota management. @property id - Unique identifier for the quota @property survey - The survey this quota belongs to @property name - Display name for the quota @property limit - Maximum number of responses allowed @property conditions - JSON object containing quota conditions @property action - Action to take when quota is reached @property endingCardId - Optional ending card to show when quota is reached                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| [ResponseQuotaLink](#model-ResponseQuotaLink)                             | `ResponseQuotaLink`               | Junction table linking responses to quotas. Tracks which responses counted towards specific quotas and their status. @property response - The response that counted towards the quota @property quota - The quota this response counted towards @property status - Whether the response was screened in or out                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [SurveyFollowUp](#model-SurveyFollowUp)                                   | `SurveyFollowUp`                  | Defines follow-up actions for survey responses. Enables automated actions based on specific survey response conditions. @property id - Unique identifier for the follow-up @property survey - The associated survey @property name - Display name for the follow-up @property trigger - Conditions that activate the follow-up @property action - Actions to take when triggered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| [ActionClass](#model-ActionClass)                                         | `ActionClass`                     | Represents a user action that can trigger surveys. Used to define points in the user journey where surveys can be shown. @property id - Unique identifier for the action @property name - Display name of the action @property type - Whether this is a code or no-code action @property key - Unique identifier used in code implementation @property noCodeConfig - Configuration for no-code setup @property workspace - The workspace this action belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| [Integration](#model-Integration)                                         | `Integration`                     | Represents third-party service integrations. Enables data flow between Formbricks and external services. @property id - Unique identifier for the integration @property type - The service being integrated (Google Sheets, Notion, etc.) @property workspace - The workspace this integration belongs to @property config - Service-specific configuration details                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| [DataMigration](#model-DataMigration)                                     | `DataMigration`                   | Tracks database schema migrations. Used to manage and track the state of data structure changes. @property id - Unique identifier for the migration @property name - Name of the migration @property status - Current state of the migration (pending, applied, failed) @property startedAt - When the migration began @property finishedAt - When the migration completed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| [Workspace](#model-Workspace)                                             | `Workspace`                       | Main grouping mechanism for resources in Formbricks. Each organization can have multiple workspaces to separate different applications or products. @property id - Unique identifier for the workspace @property name - Display name of the workspace @property organization - Reference to parent organization @property surveys - Collection of surveys in this workspace @property styling - Workspace-wide styling configuration @property config - Workspace-specific configuration @property recontactDays - Default recontact delay for surveys @property placement - Default widget placement for in-app surveys                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| [Organization](#model-Organization)                                       | `Organization`                    | Represents the top-level organizational hierarchy in Formbricks. Self-hosting instances typically have a single organization, while Formbricks Cloud supports multiple organizations with multi-tenancy. @property id - Unique identifier for the organization @property name - Display name of the organization @property memberships - User memberships within the organization @property workspaces - Collection of workspaces owned by the organization @property billing - JSON field containing billing information @property whitelabel - Whitelabel configuration for the organization @property isAISmartToolsEnabled - Controls access to AI smart tools (e.g. translations) that never touch collected data @property displayTimeZone - Optional IANA time zone used for human-facing response timestamps (exports, integrations) and for the calendar days behind the analytics date filters (survey summary, charts, dashboards); null means UTC                                                                                                                                                                                                                                                                                                                                                                                                             |
-| [OrganizationBilling](#model-OrganizationBilling)                         | `OrganizationBilling`             | Stores billing and Stripe synchronization data for an organization. @property organizationId - Reference to the organization @property stripeCustomerId - Stripe customer ID for cloud billing @property limits - Plan limits used by feature and quota checks @property usageCycleAnchor - Stable anchor used to derive the current monthly usage cycle @property stripe - Stripe synchronization snapshot data                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| [Membership](#model-Membership)                                           | `Membership`                      | Links users to organizations with specific roles. Manages organization membership and permissions. Core model for managing user access within organizations. @property organization - The organization the user belongs to @property user - The member user @property accepted - Whether the user has accepted the membership @property role - User's role within the organization (owner, manager, member, billing)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| [Invite](#model-Invite)                                                   | `Invite`                          | Represents pending invitations to join an organization. Used to manage the process of adding new users to an organization. Once accepted, invites are converted into memberships. @property id - Unique identifier for the invite @property email - Email address of the invited user @property name - Optional display name for the invited user @property organization - The organization sending the invite @property creator - The user who created the invite @property acceptor - The user who accepted the invite (if accepted) @property expiresAt - When the invite becomes invalid @property role - Intended role for the invited user @property teamIds - Teams the user will be added to upon acceptance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| [ApiKey](#model-ApiKey)                                                   | `ApiKey`                          | Represents enhanced API authentication keys with organization-level ownership. Used for authenticating API requests to Formbricks with more granular permissions. @property id - Unique identifier for the API key @property label - Optional descriptive name for the key @property hashedKey - Securely stored API key @property organization - The organization this key belongs to @property createdBy - User ID who created this key @property lastUsedAt - Timestamp of last usage @property apiKeyWorkspaces - Workspaces this key has access to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| [ApiKeyWorkspace](#model-ApiKeyWorkspace)                                 | `ApiKeyWorkspace`                 | Links API keys to workspaces with specific permissions. Enables granular access control for API keys across workspaces. @property id - Unique identifier for the workspace access entry @property apiKey - The associated API key @property workspace - The workspace being accessed @property permission - Level of access granted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| [Account](#model-Account)                                                 | `Account`                         | Stores third-party authentication account information. Enables OAuth and other external authentication methods. @property id - Unique identifier for the account @property user - The Formbricks user who owns this account @property provider - The authentication provider (GitHub, Google, etc.) @property providerAccountId - User ID from the provider @property access_token - OAuth access token @property refresh_token - OAuth refresh token                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| [Session](#model-Session)                                                 | `Session`                         | Stores active authentication sessions for revocable server-side login state. @property sessionToken - Opaque token stored in the browser cookie @property user - The Formbricks user who owns this session @property expires - Hard expiry for the session                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| [VerificationToken](#model-VerificationToken)                             | `VerificationToken`               | Stores one-time verification tokens used by Auth.js adapter flows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| [TwoFactor](#model-TwoFactor)                                             | `TwoFactor`                       | Better Auth (ENG-1054) two-factor secrets. Supersedes the legacy User.twoFactorSecret / User.backupCodes columns (kept until cutover). `secret` and `backupCodes` are encrypted at rest by Better Auth using BETTER_AUTH_SECRET.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| [jwks](#model-jwks)                                                       | `jwks`                            | Better Auth JWT signing keys for OAuth/OIDC access and ID tokens.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [oauthClient](#model-oauthClient)                                         | `oauthClient`                     | Better Auth OAuth 2.1 client registrations for MCP and future OAuth clients.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| [oauthAccessToken](#model-oauthAccessToken)                               | `oauthAccessToken`                | Better Auth opaque access token records. The token column stores Better Auth's hashed lookup value. JWT access tokens are verified through JWKS and bounded by the configured short lifetime.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| [oauthRefreshToken](#model-oauthRefreshToken)                             | `oauthRefreshToken`               | Better Auth OAuth refresh tokens used by delegated MCP clients. The token column stores a hashed lookup value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [oauthConsent](#model-oauthConsent)                                       | `oauthConsent`                    | Better Auth OAuth user consent grants for delegated clients.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| [McpGrant](#model-McpGrant)                                               | `McpGrant`                        | Better Auth 1.7 (ENG-2343): a protected resource the authorization server issues tokens for, with its own token lifetimes, scope allow-list and claims. Replaces the flat `validAudiences` option — a token is now bound to the resource it was approved for instead of to a static allow-list. `identifier` is the RFC 8707 `resource` value and is the natural key other rows point at. What one user allows one MCP client to do (GLOSSARY.md "Grant", ADR-0041): its organization & workspace access and an access level per permission. One per OAuth connection, keyed by user and client rather than by `oauthConsent` row, because the provider can write duplicate consent rows for one connection and settles them later. Every MCP request reads it; without one the request is refused. The client's OAuth scopes stay on the consent and cap it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| [McpGrantOrganization](#model-McpGrantOrganization)                       | `McpGrantOrganization`            | An organization a grant with `organizations` access reaches, workspaces created there later included.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| [McpGrantWorkspace](#model-McpGrantWorkspace)                             | `McpGrantWorkspace`               | A workspace a grant with `workspaces` access reaches.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| [oauthResource](#model-oauthResource)                                     | `oauthResource`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [oauthClientResource](#model-oauthClientResource)                         | `oauthClientResource`             | Better Auth 1.7 (ENG-2343): links a client to the resources it may request tokens for. With `enforcePerClientResources` (the default) a missing row means `invalid_target` at the token endpoint, which is why the migration backfills one row per existing client. Both sides reference natural keys, matching the other oauth child tables.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| [oauthClientAssertion](#model-oauthClientAssertion)                       | `oauthClientAssertion`            | Better Auth 1.7 (ENG-2343): replay store for `private_key_jwt` client assertions (the row id is the assertion jti). We use no private_key_jwt client authentication today, but the plugin declares the table, so omitting it risks an adapter error on a code path we do not control.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| [PasswordResetToken](#model-PasswordResetToken)                           | `PasswordResetToken`              | Stores the active password reset token for a user. Tokens are opaque, hashed at rest, revocable, and single-use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| [User](#model-User)                                                       | `User`                            | Represents a user in the Formbricks system. Central model for user authentication and profile management. @property id - Unique identifier for the user @property name - Display name of the user @property email - User's email address @property twoFactorEnabled - Whether 2FA is active @property memberships - Organizations the user belongs to @property notificationSettings - User's notification preferences                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| [Segment](#model-Segment)                                                 | `Segment`                         | Defines a segment of contacts based on attributes. Used for targeting surveys to specific user groups. @property id - Unique identifier for the segment @property title - Display name of the segment @property filters - Rules defining the segment @property isPrivate - Whether the segment is private @property workspace - The workspace this segment belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| [Language](#model-Language)                                               | `Language`                        | Represents a supported language in the system. Used for multilingual survey support. @property id - Unique identifier for the language @property code - Language code (e.g., 'en-US') @property alias - Optional friendly name @property workspace - The workspace this language is enabled for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [SurveyLanguage](#model-SurveyLanguage)                                   | `SurveyLanguage`                  | Links surveys to their supported languages. Manages which languages are available for each survey. @property language - The supported language @property survey - The associated survey @property default - Whether this is the default language @property enabled - Whether this language is currently active                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [EmbeddedData](#model-EmbeddedData)                                       | `EmbeddedData`                    | Defines one Embedded Data field: the extra context stored on a response that isn't an answer to a question (brand, plan, page type, a computed score, ...). A field is either **local** — used by a single survey, which is how existing variables and hidden fields are migrated — or **shared**, meaning it is part of the workspace library and can be linked by many surveys. There is no stored flag for that: `surveyId` is the owner and `key` is the library name, so a local field has `surveyId` set and `key` null, and a shared field the other way round. Deriving it rather than storing a boolean removes a column that could drift out of step with the two fields it stands for. @property key - Library name, unique per workspace and immutable. Null for local fields @property name - Human-readable display label @property source - Where the value comes from (computed \| ingested). `reserved` is part of the shared enum but never stored as a row: those fields are a static catalog in code @property dataType - Declared value type, used for coercion at ingest @property defaultValue - Initial value (computed) or fallback when nothing arrives (ingested) @property locked - Ingested only: ignore external writes and use the default instead @property survey - The owning survey for a local field; cascades so nothing is orphaned |
-| [SurveyEmbeddedData](#model-SurveyEmbeddedData)                           | `SurveyEmbeddedData`              | Links a survey to an Embedded Data field and records the key that field's value is stored under inside that survey. `workspaceId` is part of both foreign keys on purpose: `surveyId` and `embeddedDataId` alone are independent, so nothing would stop a survey in one workspace linking a field defined in another. Referencing `(id, workspaceId)` on both sides makes a cross-workspace pair unrepresentable, and puts the workspace scope every query needs on the row instead of behind a join through Survey. @property storageKey - The key the value lives under: a cuid for computed fields, the field name for ingested ones. Migrated fields keep their original key, which is what lets existing recall tokens, logic conditions and stored responses keep resolving untouched. @property order - Position within this survey's field list, dense from 0. Lives on the link rather than on `EmbeddedData` because a shared definition sits at a different position in each survey that links it. Deliberately has no default: every writer knows the position it is writing, so a missing one should be a type error rather than a row that silently sorts to the front.                                                                                                                                                                                     |
-| [Team](#model-Team)                                                       | `Team`                            | Represents a team within an organization. Enables group-based access control and collaboration. @property id - Unique identifier for the team @property name - Display name of the team @property organization - The parent organization @property teamUsers - Users who are part of this team @property workspaceTeams - Workspaces this team has access to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| [TeamUser](#model-TeamUser)                                               | `TeamUser`                        | Links users to teams with specific roles. Manages team membership and permissions. @property team - The associated team @property user - The team member @property role - User's role within the team                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| [WorkspaceTeam](#model-WorkspaceTeam)                                     | `WorkspaceTeam`                   | Defines team access to specific workspaces. Manages workspace-level permissions for teams. @property workspace - The accessed workspace @property team - The team receiving access @property permission - Level of access granted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [Chart](#model-Chart)                                                     | `Chart`                           | Represents a chart/visualization that can be used in multiple dashboards. Charts are reusable components that query analytics data. @property id - Unique identifier for the chart @property name - Display name of the chart @property type - Type of visualization (bar, line, pie, etc.) @property workspace - The workspace this chart belongs to @property query - Cube.js query configuration (JSON) @property config - Chart-specific configuration (colors, labels, etc.) @property createdBy - User who created the chart @property dashboards - Dashboards that use this chart                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| [EmbeddedFieldLabel](#model-EmbeddedFieldLabel)                           | `EmbeddedFieldLabel`              | A workspace's display name for an imported (embedded-data) key of its Feedback Datasets, shown in place of the key in chart legends, headers and the chart builder's field pickers. One per key and workspace; clearing the name deletes the row, and the key shows as collected again. Built-in fields are never renamed here: they keep their translated names. @property key - The embedded-data key exactly as collected, case included @property label - The name shown for the key across the workspace                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| [Dashboard](#model-Dashboard)                                             | `Dashboard`                       | Represents a dashboard containing multiple charts. Dashboards aggregate analytics insights at the workspace level. @property id - Unique identifier for the dashboard @property name - Display name of the dashboard @property workspace - The workspace this dashboard belongs to @property widgets - Charts on this dashboard @property filters - The dashboard filters pinned to its top bar, in order: `{ id, field, operator, label }`, at most 10 (ADR-0026). Each viewer's picks live in their own browser, not here. @property createdBy - User who created the dashboard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [DashboardWidget](#model-DashboardWidget)                                 | `DashboardWidget`                 | Represents a chart widget on a dashboard. Widgets are positioned using a grid layout system. @property id - Unique identifier for the widget @property dashboard - The dashboard this widget belongs to @property chart - The chart displayed in this widget (chart name is used for display) @property layout - Grid layout configuration (x, y, width, height) @property order - Display order within the dashboard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| [DeletionCleanup](#model-DeletionCleanup)                                 | `DeletionCleanup`                 | Work left over after a delete commits (ENG-3612, ENG-3614: deleted means deleted): Hub records and storage files that can't be removed inside the database transaction. A row is written in the same transaction as the delete, so a delete that commits always gets its cleanup and one that rolls back queues nothing. A worker drains it with retries, never giving up, and deletes each row once done.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| [AttachmentExport](#model-AttachmentExport)                               | `AttachmentExport`                | A survey's response attachments built into one ZIP in object storage by a background job and downloaded through a short-lived presigned URL, so an interrupted download can resume (ENG-6862). Only the requester reads it. The reconcile job deletes the archive at `expiresAt`; deleting the survey deletes it with the survey's storage prefix. A partial unique index in the migration allows one queued or running export per requester and survey, so a double click returns the export already in flight.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| [FeedbackSource](#model-FeedbackSource)                                   | `FeedbackSource`                  | A feedback source — connects external data into Unify Feedback for record creation. Naming note: "FeedbackSource" is the Unify Feedback domain term; the word "Connector" is reserved for the Workflows domain (see docs/development/standards/practices/naming-conventions.mdx). @property id - Unique identifier for the feedback source @property name - Display name for the feedback source @property type - Type of feedback source (formbricks_survey, csv, …) @property status - Current state of the feedback source (active, paused, error) @property workspace - The workspace this feedback source belongs to @property feedbackDirectory - Hub directory the feedback source writes into @property formbricksMappings - Element mappings for Formbricks feedback sources @property fieldMappings - Field mappings for other feedback source types                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [FeedbackSourceFormbricksMapping](#model-FeedbackSourceFormbricksMapping) | `FeedbackSourceFormbricksMapping` | Maps survey elements to Hub FeedbackRecords for Formbricks feedback sources. Each row represents one element that will create FeedbackRecords when answered. @property id - Unique identifier for the mapping @property feedbackSource - The parent feedback source @property survey - The survey containing the element @property elementId - The element ID within the survey (from blocks[].elements[].id) @property hubFieldType - The field_type to use in Hub (text, nps, rating, etc.) @property customFieldLabel - Optional override for the element headline as field_label in Hub                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| [FeedbackSourceFieldMapping](#model-FeedbackSourceFieldMapping)           | `FeedbackSourceFieldMapping`      | Generic field mapping for non-Formbricks feedback sources (CSV today; webhook/email/slack later). Maps source fields to Hub FeedbackRecord fields. @property id - Unique identifier for the mapping @property feedbackSource - The parent feedback source @property sourceFieldId - Field path for webhook (e.g., "user.id"), column name for CSV @property targetFieldId - Hub field (collected_at, field_id, value_text, etc.) @property staticValue - If set, use this value instead of reading from sourceFieldId                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| [FeedbackDirectory](#model-FeedbackDirectory)                             | `FeedbackDirectory`               | Represents a feedback directory (Hub tenant) owned by an organization. Directories group feedback data and are assigned to workspaces for access control. @property id - Unique identifier for the directory @property name - Display name of the directory @property isArchived - Soft delete flag @property organization - The parent organization @property workspaces - Workspaces assigned to this directory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [FeedbackDirectoryWorkspace](#model-FeedbackDirectoryWorkspace)           | `FeedbackDirectoryWorkspace`      | Links feedback directories to workspaces (workspaces). Manages which workspaces can access a given directory. @property feedbackDirectory - The directory being accessed @property workspace - The workspace receiving access                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| [AuthzedProjectionScopeState](#model-AuthzedProjectionScopeState)         | `AuthzedProjectionScopeState`     | ENG-3282: per-scope readiness of a SpiceDB projection. A row with `readyAt` set means the scope was backfilled and audited clean, so the evaluator may enforce it. Written only by the backfill CLI.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| [AuthzedProjectionOutbox](#model-AuthzedProjectionOutbox)                 | `AuthzedProjectionOutbox`         | Durable PostgreSQL queue for rebuilding SpiceDB relationships after an authorization source changes. Source-table triggers insert these rows in the same transaction as the mutation. Identifiers are operationally sensitive and must never be included in logs, metrics, or CLI output. This model declares NO indexes on purpose. All three live in `migration/20260818120000_add_authzed_projection_outbox/migration.sql`, because each one is partial (`WHERE "processedAt" IS NULL AND ...`) and Prisma's `@@index` has no `where`. Declaring approximate non-partial copies here would be worse than declaring none: `prisma db push` would see a name match with a different definition, drop and recreate them without the predicate, and the migration's `CREATE INDEX IF NOT EXISTS` would then skip them — leaving a silently wrong shape that carries a week of delivered rows on every hot-path lookup. Deployments are unaffected either way (`prisma migrate deploy` never reads this file); a dev who runs `db push` restores them by rerunning the migration, which is the same contract its triggers already live under.                                                                                                                                                                                                                               |
-| [OnlineUpgradeState](#model-OnlineUpgradeState)                           | `OnlineUpgradeState`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [RetentionPolicy](#model-RetentionPolicy)                                 | `RetentionPolicy`                 | One policy per organisation and kind of data: a notice `warnDays` before the action, and the action `periodDays` after the target's clock. The action follows from the kind of data: responses are deleted, surveys archived (the archive purge deletes them 30 days later, as it does every archived survey), members deactivated. The dates themselves are never stored; they are computed by the shared helper in `apps/web/modules/ee/data-retention/lib/schedule.ts`, so the UI, the emails and the sweep always agree. The allowed ranges are validated by the API. The migration repeats the ones that guard against acting early or re-notifying (a notice of at least 14 days and shorter than the period, an enabled policy always has `enabledAt`) and the structural ones (conditions on the surveys policy only) as CHECK constraints, which Prisma cannot express.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| [RetentionExemption](#model-RetentionExemption)                           | `RetentionExemption`              | Holds one survey back from one policy until `until`. Keyed by organisation + entity rather than a policy id, so removing and re-adding a policy doesn't orphan its exemptions. Active means `revokedAt IS NULL AND until > now()`, so expiry needs no job. "One active exemption per survey and policy" is the partial unique index `RetentionExemption_surveyId_entity_active_key` (`WHERE "revokedAt" IS NULL`) in `migration/20261007120000_add_data_retention_tables/migration.sql`; Prisma's `@@unique` has no `where`, so it is deliberately not declared here (see "Indexes Prisma cannot express" in the README). An expired row still holds that slot until it is revoked, so creating a new exemption must close an expired one in the same transaction. `surveyId` is nullable and a CHECK requires exactly one target, so a later `workflowId` is one more column in that CHECK. The survey's organisation can't be tied to `organizationId` in the database (a survey carries its workspace, not its organisation): writers derive it from the survey.                                                                                                                                                                                                                                                                                                       |
-| [RetentionRun](#model-RetentionRun)                                       | `RetentionRun`                    | One sweep of one policy for one organisation: the History tab's rows. `finishedAt` stays null while the run is in progress, or if it never finished.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| [RetentionRunItem](#model-RetentionRunItem)                               | `RetentionRunItem`                | What a run did, one row per target: the History CSV. Ids, counts, names and the recipient's email, never response content. `targetId` is not a foreign key on purpose: the target is often gone, and `targetName` is a snapshot taken when the row is written so the CSV still says what it was.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| [RetentionNotice](#model-RetentionNotice)                                 | `RetentionNotice`                 | The notice for one target under one policy, so each notice goes out once: a survey or a member, or the one-time responses reminder for a survey. It counts only once delivered, and is void if it was claimed before the policy's `enabledAt`, before the target's latest exemption ended or (surveys and members) before the target's clock: then a later cycle claims it again and sends a new one. A CHECK in the migration ties each entity to its target: `surveys` and `responses` → `surveyId`, `members` → `userId`; another makes a sent email imply a delivery time. The survey notices that still hold a clock are the partial index `RetentionNotice_surveys_clock_pending_idx` (`WHERE "entity" = 'surveys' AND "clockAt" IS NOT NULL`) in `migration/20261012120000_retention_notice_void_on_response_delete/migration.sql`, with the triggers that clear `clockAt`; Prisma's `@@index` has no `where`, so it is deliberately not declared here (see "Indexes Prisma cannot express" in the README).                                                                                                                                                                                                                                                                                                                                                        |
-| [RetentionSurveyRestore](#model-RetentionSurveyRestore)                   | `RetentionSurveyRestore`          | When a survey was last restored from the archive. A restore starts the surveys policy's "no response" and "no change" periods over (`getSurveyRetentionClock`); only ever moves forward. A table of its own so retention adds nothing to the survey row.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| [Workflow](#model-Workflow)                                               | `Workflow`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [WorkflowVersion](#model-WorkflowVersion)                                 | `WorkflowVersion`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [WorkflowRun](#model-WorkflowRun)                                         | `WorkflowRun`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [WorkflowSample](#model-WorkflowSample)                                   | `WorkflowSample`                  | Per-call data kept beside a workflow (ADR 0048): one row per source, `trigger` for the Webhook trigger's last payload (plus the last call's time and IP), or an HTTP request step id for its last Test request response. Written on every call, so it lives here and never bumps `Workflow.updatedAt`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| [WorkflowRunLog](#model-WorkflowRunLog)                                   | `WorkflowRunLog`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [WorkflowSecret](#model-WorkflowSecret)                                   | `WorkflowSecret`                  | Encrypted value of an HTTP request secret header (ENG-7168, ADR 0043). The definition and every version store only `{name, secret: true, secretId}`; Replace overwrites this row in place, so the enabled version uses the new value at once. Rows nothing references are deleted on Enable; all are deleted with the workflow. A value is only sent to the origin it was set for (ADR 0051).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Model                                                                       | Table                              | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Creative](#model-Creative)                                                 | `Creative`                         | A feedback button or a banner. Opens at most one Destination: a survey (`surveyId`) or a link (`linkUrl`), never both. @property type - Fixed at creation. @property content - Per-type JSON (`FeedbackButtonContent` / `BannerContent` in the v3 spec), texts keyed by locale code. @property styling - Per-type JSON (`FeedbackButtonStyling` / `BannerStyling` in the v3 spec). @property survey - The Destination survey, in the same workspace by construction of the composite key. @property showConditions - Show when (`ZShowConditions`, shared with surveys); null always shows. @property autoSelectLanguage - The browser's language picks the texts' language when the site sets none; null (never chosen, as on Survey) is off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [CreativeDailyStat](#model-CreativeDailyStat)                               | `CreativeDailyStat`                | A creative's Impressions and Clicks on one UTC day on one device type (ENG-4000). Written only by the counter flush job as `GREATEST(stored, counted)`, from Redis counters that hold the day's running totals, so a repeated flush changes nothing. At most 3 rows per creative per day. Deleting the creative deletes its counts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| [CreativeDailyPageStat](#model-CreativeDailyPageStat)                       | `CreativeDailyPageStat`            | A creative's Impressions and Clicks on one UTC day on one page (host + path), written like `CreativeDailyStat`. At most 1000 pages per creative per day; the rest are counted under `(other)`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [CreativeTrigger](#model-CreativeTrigger)                                   | `CreativeTrigger`                  | Links a creative to the actions that show it (`showOn: action`). Mirrors `SurveyTrigger`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [CreativeLanguage](#model-CreativeLanguage)                                 | `CreativeLanguage`                 | The languages a creative's texts are written in. Mirrors `SurveyLanguage`; exactly one is the default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [OutboundEmailAudit](#model-OutboundEmailAudit)                             | `OutboundEmailAudit`               | Metadata for an outbound email attempt. Content and recipient addresses are never stored here. Identifiers are deliberately not foreign keys so erasure can scrub a row without retaining source data.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [OutboundEmailAuditErasureIntent](#model-OutboundEmailAuditErasureIntent)   | `OutboundEmailAuditErasureIntent`  | Holds an account erasure request across an in-flight email send. The address is never stored. The user id is removed once deletion is confirmed; one-way recovery keys expire after 90 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [Webhook](#model-Webhook)                                                   | `Webhook`                          | Represents a webhook endpoint for receiving survey-related events. Webhooks can be configured to receive notifications about response creation, updates, and completion. @property id - Unique identifier for the webhook @property name - Optional display name for the webhook @property url - The endpoint URL where events will be sent @property source - Origin of the webhook (user, zapier, make, etc.) @property workspace - Associated workspace @property triggers - Types of events that trigger this webhook @property surveyIds - List of surveys this webhook is monitoring                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [ContactAttribute](#model-ContactAttribute)                                 | `ContactAttribute`                 | Represents an attribute value associated with a contact. Used to store custom properties and characteristics of contacts. @property id - Unique identifier for the attribute @property attributeKey - Reference to the attribute definition @property contact - The contact this attribute belongs to @property value - The string value of the attribute (used for string type + backwards compatibility) @property valueNumber - Native numeric storage for number type attributes @property valueDate - Native date storage for date type attributes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [ContactAttributeKey](#model-ContactAttributeKey)                           | `ContactAttributeKey`              | Defines the possible attributes that can be assigned to contacts. Acts as a schema for contact attributes within a workspace. @property id - Unique identifier for the attribute key @property isUnique - Whether the attribute must have unique values across contacts @property key - The attribute identifier used in the system @property name - Display name for the attribute @property type - Whether this is a default or custom attribute @property dataType - The data type of the attribute (string, number, date) @property workspace - The workspace this attribute belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| [Contact](#model-Contact)                                                   | `Contact`                          | Represents a person or user who can receive and respond to surveys. Contacts are workspace-specific and can have multiple attributes and responses. @property id - Unique identifier for the contact @property workspace - The workspace this contact belongs to @property responses - Survey responses from this contact @property attributes - Custom attributes associated with this contact @property displays - Record of surveys shown to this contact                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [Response](#model-Response)                                                 | `Response`                         | Stores a user's response to a survey, including their answers and metadata. Each response is linked to a specific survey and optionally to a contact. @property id - Unique identifier for the response @property finished - Whether the survey was completed @property survey - The associated survey @property contact - The optional contact who provided the response @property data - JSON object containing the actual response data @property variables - Custom variables used in the response @property ttc - Time to completion metrics @property meta - Additional metadata about the response                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [Tag](#model-Tag)                                                           | `Tag`                              | Represents a label that can be applied to survey responses. Used for categorizing and organizing responses within a workspace. @property id - Unique identifier for the tag @property name - Display name of the tag @property responses - Survey responses tagged with this label @property workspace - The workspace this tag belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [TagsOnResponses](#model-TagsOnResponses)                                   | `TagsOnResponses`                  | Junction table linking tags to responses. Enables many-to-many relationship between tags and responses. @property response - The tagged response @property tag - The tag applied to the response                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Display](#model-Display)                                                   | `Display`                          | Records when a survey is shown to a user. Tracks survey display history and response status. @property id - Unique identifier for the display event @property survey - The survey that was displayed @property contact - The contact who saw the survey @property response - The associated response if one exists @property creativeId - The creative that opened the survey. No foreign key, so the record survives the creative's deletion.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [SurveyTrigger](#model-SurveyTrigger)                                       | `SurveyTrigger`                    | Links surveys to specific trigger actions. Defines which user actions should cause a survey to be displayed. This is the connection table between Surveys and ActionClasses that determines when and under what conditions a survey should be triggered. @property id - Unique identifier for the trigger @property survey - The survey to be triggered @property actionClass - The action that triggers the survey @property createdAt - When the trigger was created @property updatedAt - When the trigger was last modified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [SurveyAttributeFilter](#model-SurveyAttributeFilter)                       | `SurveyAttributeFilter`            | Defines targeting rules for surveys based on contact attributes. Used to show surveys only to contacts matching specific criteria. @property id - Unique identifier for the filter @property attributeKey - The contact attribute to filter on @property survey - The survey being filtered @property condition - The comparison operator to use @property value - The value to compare against                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [Survey](#model-Survey)                                                     | `Survey`                           | Represents a complete survey configuration including questions, styling, and display rules. Core model for the survey functionality in Formbricks. @property id - Unique identifier for the survey @property name - Display name of the survey @property type - Survey delivery method (link, web, website, app) @property status - Current state of the survey (draft, active, completed, etc) @property workspace - The workspace this survey belongs to @property questions - JSON array containing survey questions configuration @property displayOption - Rules for how often the survey can be shown @property triggers - Actions that can trigger this survey @property attributeFilters - Rules for targeting specific contacts @property customHeadScripts - Survey-specific custom HTML scripts (self-hosted only) @property customHeadScriptsMode - "add" (merge with workspace) or "replace" (override workspace)                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [SurveyQuota](#model-SurveyQuota)                                           | `SurveyQuota`                      | Represents a quota configuration for a survey. Defines response limits and conditions for quota management. @property id - Unique identifier for the quota @property survey - The survey this quota belongs to @property name - Display name for the quota @property limit - Maximum number of responses allowed @property conditions - JSON object containing quota conditions @property action - Action to take when quota is reached @property endingCardId - Optional ending card to show when quota is reached                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| [ResponseQuotaLink](#model-ResponseQuotaLink)                               | `ResponseQuotaLink`                | Junction table linking responses to quotas. Tracks which responses counted towards specific quotas and their status. @property response - The response that counted towards the quota @property quota - The quota this response counted towards @property status - Whether the response was screened in or out                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [SurveyFollowUp](#model-SurveyFollowUp)                                     | `SurveyFollowUp`                   | Defines follow-up actions for survey responses. Enables automated actions based on specific survey response conditions. @property id - Unique identifier for the follow-up @property survey - The associated survey @property name - Display name for the follow-up @property trigger - Conditions that activate the follow-up @property action - Actions to take when triggered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [ActionClass](#model-ActionClass)                                           | `ActionClass`                      | Represents a user action that can trigger surveys. Used to define points in the user journey where surveys can be shown. @property id - Unique identifier for the action @property name - Display name of the action @property type - Whether this is a code or no-code action @property key - Unique identifier used in code implementation @property noCodeConfig - Configuration for no-code setup @property workspace - The workspace this action belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Integration](#model-Integration)                                           | `Integration`                      | Represents third-party service integrations. Enables data flow between Formbricks and external services. @property id - Unique identifier for the integration @property type - The service being integrated (Google Sheets, Notion, etc.) @property workspace - The workspace this integration belongs to @property config - Service-specific configuration details                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| [DataMigration](#model-DataMigration)                                       | `DataMigration`                    | Tracks database schema migrations. Used to manage and track the state of data structure changes. @property id - Unique identifier for the migration @property name - Name of the migration @property status - Current state of the migration (pending, applied, failed) @property startedAt - When the migration began @property finishedAt - When the migration completed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [Workspace](#model-Workspace)                                               | `Workspace`                        | Main grouping mechanism for resources in Formbricks. Each organization can have multiple workspaces to separate different applications or products. @property id - Unique identifier for the workspace @property name - Display name of the workspace @property organization - Reference to parent organization @property surveys - Collection of surveys in this workspace @property styling - Workspace-wide styling configuration @property config - Workspace-specific configuration @property recontactDays - Default recontact delay for surveys @property placement - Default widget placement for in-app surveys                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [Organization](#model-Organization)                                         | `Organization`                     | Represents the top-level organizational hierarchy in Formbricks. Self-hosting instances typically have a single organization, while Formbricks Cloud supports multiple organizations with multi-tenancy. @property id - Unique identifier for the organization @property name - Display name of the organization @property memberships - User memberships within the organization @property workspaces - Collection of workspaces owned by the organization @property billing - JSON field containing billing information @property whitelabel - Whitelabel configuration for the organization @property isAISmartToolsEnabled - Controls access to AI smart tools (e.g. translations) that never touch collected data @property displayTimeZone - Optional IANA time zone used for human-facing response timestamps (exports, integrations) and for the calendar days behind the analytics date filters (survey summary, charts, dashboards); null means UTC                                                                                                                                                                                                                                                                                                                                                                                                             |
+| [OrganizationBilling](#model-OrganizationBilling)                           | `OrganizationBilling`              | Stores billing and Stripe synchronization data for an organization. @property organizationId - Reference to the organization @property stripeCustomerId - Stripe customer ID for cloud billing @property limits - Plan limits used by feature and quota checks @property usageCycleAnchor - Stable anchor used to derive the current monthly usage cycle @property stripe - Stripe synchronization snapshot data                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [Membership](#model-Membership)                                             | `Membership`                       | Links users to organizations with specific roles. Manages organization membership and permissions. Core model for managing user access within organizations. @property organization - The organization the user belongs to @property user - The member user @property accepted - Whether the user has accepted the membership @property role - User's role within the organization (owner, manager, member, billing)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [MemberAttributeKey](#model-MemberAttributeKey)                             | `MemberAttributeKey`               | A Member attribute key (ENG-7468): one entry of an organization-wide list that Owners and Managers define, such as Country. Dashboard Viewer access matches a Feedback Record field against a viewer's values for a key. The built-in Email attribute is never stored: it is read from the login email. @property key - The identifier used in Dashboard Viewer access and CSV columns. Never changes. @property label - The name shown as a column and field label                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| [MemberAttributeValue](#model-MemberAttributeValue)                         | `MemberAttributeValue`             | One value of one Member attribute for one membership. A member holds several values for a key as several rows ("Sweden", "Norway"). Deleted with the membership or the key. @property value - Stored as entered (trimmed). Matching ignores case and surrounding spaces. @property normalizedValue - `lower(trim(value))`, unique per member and key, so "sweden" next to "Sweden" is one value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [InviteAttributeValue](#model-InviteAttributeValue)                         | `InviteAttributeValue`             | Member attribute values an invite carries. Copied onto the membership when the person accepts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [Invite](#model-Invite)                                                     | `Invite`                           | Represents pending invitations to join an organization. Used to manage the process of adding new users to an organization. Once accepted, invites are converted into memberships. @property id - Unique identifier for the invite @property email - Email address of the invited user @property name - Optional display name for the invited user @property organization - The organization sending the invite @property creator - The user who created the invite @property acceptor - The user who accepted the invite (if accepted) @property expiresAt - When the invite becomes invalid @property role - Intended role for the invited user @property teamIds - Teams the user will be added to upon acceptance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [ApiKey](#model-ApiKey)                                                     | `ApiKey`                           | Represents enhanced API authentication keys with organization-level ownership. Used for authenticating API requests to Formbricks with more granular permissions. @property id - Unique identifier for the API key @property label - Optional descriptive name for the key @property hashedKey - Securely stored API key @property organization - The organization this key belongs to @property createdBy - User ID who created this key @property lastUsedAt - Timestamp of last usage @property apiKeyWorkspaces - Workspaces this key has access to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [ApiKeyWorkspace](#model-ApiKeyWorkspace)                                   | `ApiKeyWorkspace`                  | Links API keys to workspaces with specific permissions. Enables granular access control for API keys across workspaces. @property id - Unique identifier for the workspace access entry @property apiKey - The associated API key @property workspace - The workspace being accessed @property permission - Level of access granted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| [Account](#model-Account)                                                   | `Account`                          | Stores third-party authentication account information. Enables OAuth and other external authentication methods. @property id - Unique identifier for the account @property user - The Formbricks user who owns this account @property provider - The authentication provider (GitHub, Google, etc.) @property providerAccountId - User ID from the provider @property access_token - OAuth access token @property refresh_token - OAuth refresh token                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [Session](#model-Session)                                                   | `Session`                          | Stores active authentication sessions for revocable server-side login state. @property sessionToken - Opaque token stored in the browser cookie @property user - The Formbricks user who owns this session @property expires - Hard expiry for the session                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [VerificationToken](#model-VerificationToken)                               | `VerificationToken`                | Stores one-time verification tokens used by Auth.js adapter flows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [TwoFactor](#model-TwoFactor)                                               | `TwoFactor`                        | Better Auth (ENG-1054) two-factor secrets. Supersedes the legacy User.twoFactorSecret / User.backupCodes columns (kept until cutover). `secret` and `backupCodes` are encrypted at rest by Better Auth using BETTER_AUTH_SECRET.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [jwks](#model-jwks)                                                         | `jwks`                             | Better Auth JWT signing keys for OAuth/OIDC access and ID tokens.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [oauthClient](#model-oauthClient)                                           | `oauthClient`                      | Better Auth OAuth 2.1 client registrations for MCP and future OAuth clients.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [oauthAccessToken](#model-oauthAccessToken)                                 | `oauthAccessToken`                 | Better Auth opaque access token records. The token column stores Better Auth's hashed lookup value. JWT access tokens are verified through JWKS and bounded by the configured short lifetime.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| [oauthRefreshToken](#model-oauthRefreshToken)                               | `oauthRefreshToken`                | Better Auth OAuth refresh tokens used by delegated MCP clients. The token column stores a hashed lookup value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [oauthConsent](#model-oauthConsent)                                         | `oauthConsent`                     | Better Auth OAuth user consent grants for delegated clients.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [McpGrant](#model-McpGrant)                                                 | `McpGrant`                         | Better Auth 1.7 (ENG-2343): a protected resource the authorization server issues tokens for, with its own token lifetimes, scope allow-list and claims. Replaces the flat `validAudiences` option — a token is now bound to the resource it was approved for instead of to a static allow-list. `identifier` is the RFC 8707 `resource` value and is the natural key other rows point at. What one user allows one MCP client to do (GLOSSARY.md "Grant", ADR-0041): its organization & workspace access and an access level per permission. One per OAuth connection, keyed by user and client rather than by `oauthConsent` row, because the provider can write duplicate consent rows for one connection and settles them later. Every MCP request reads it; without one the request is refused. The client's OAuth scopes stay on the consent and cap it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| [McpGrantOrganization](#model-McpGrantOrganization)                         | `McpGrantOrganization`             | An organization a grant with `organizations` access reaches, workspaces created there later included.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [McpGrantWorkspace](#model-McpGrantWorkspace)                               | `McpGrantWorkspace`                | A workspace a grant with `workspaces` access reaches.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [oauthResource](#model-oauthResource)                                       | `oauthResource`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [oauthClientResource](#model-oauthClientResource)                           | `oauthClientResource`              | Better Auth 1.7 (ENG-2343): links a client to the resources it may request tokens for. With `enforcePerClientResources` (the default) a missing row means `invalid_target` at the token endpoint, which is why the migration backfills one row per existing client. Both sides reference natural keys, matching the other oauth child tables.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| [oauthClientAssertion](#model-oauthClientAssertion)                         | `oauthClientAssertion`             | Better Auth 1.7 (ENG-2343): replay store for `private_key_jwt` client assertions (the row id is the assertion jti). We use no private_key_jwt client authentication today, but the plugin declares the table, so omitting it risks an adapter error on a code path we do not control.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [PasswordResetToken](#model-PasswordResetToken)                             | `PasswordResetToken`               | Stores the active password reset token for a user. Tokens are opaque, hashed at rest, revocable, and single-use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [User](#model-User)                                                         | `User`                             | Represents a user in the Formbricks system. Central model for user authentication and profile management. @property id - Unique identifier for the user @property name - Display name of the user @property email - User's email address @property twoFactorEnabled - Whether 2FA is active @property memberships - Organizations the user belongs to @property notificationSettings - User's notification preferences                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [InstanceSetup](#model-InstanceSetup)                                       | `InstanceSetup`                    | Singleton row recording that the instance's initial setup has happened (ENG-7313). "Fresh instance" used to be derived from `user.count() === 0`, which re-arms the unauthenticated administrator sign-up whenever the last user deletes their account. Once this row exists the instance is never fresh again, whatever the user count. The fixed `id` is what keeps it a singleton: a second insert collides on the primary key.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [Segment](#model-Segment)                                                   | `Segment`                          | Defines a segment of contacts based on attributes. Used for targeting surveys to specific user groups. @property id - Unique identifier for the segment @property title - Display name of the segment @property filters - Rules defining the segment @property isPrivate - Whether the segment is private @property workspace - The workspace this segment belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [Language](#model-Language)                                                 | `Language`                         | Represents a supported language in the system. Used for multilingual survey support. @property id - Unique identifier for the language @property code - Language code (e.g., 'en-US') @property alias - Optional friendly name @property workspace - The workspace this language is enabled for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [SurveyLanguage](#model-SurveyLanguage)                                     | `SurveyLanguage`                   | Links surveys to their supported languages. Manages which languages are available for each survey. @property language - The supported language @property survey - The associated survey @property default - Whether this is the default language @property enabled - Whether this language is currently active                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [EmbeddedData](#model-EmbeddedData)                                         | `EmbeddedData`                     | Defines one Embedded Data field: the extra context stored on a response that isn't an answer to a question (brand, plan, page type, a computed score, ...). A field is either **local** — used by a single survey, which is how existing variables and hidden fields are migrated — or **shared**, meaning it is part of the workspace library and can be linked by many surveys. There is no stored flag for that: `surveyId` is the owner and `key` is the library name, so a local field has `surveyId` set and `key` null, and a shared field the other way round. Deriving it rather than storing a boolean removes a column that could drift out of step with the two fields it stands for. @property key - Library name, unique per workspace and immutable. Null for local fields @property name - Human-readable display label @property source - Where the value comes from (computed \| ingested). `reserved` is part of the shared enum but never stored as a row: those fields are a static catalog in code @property dataType - Declared value type, used for coercion at ingest @property defaultValue - Initial value (computed) or fallback when nothing arrives (ingested) @property locked - Ingested only: ignore external writes and use the default instead @property survey - The owning survey for a local field; cascades so nothing is orphaned |
+| [SurveyEmbeddedData](#model-SurveyEmbeddedData)                             | `SurveyEmbeddedData`               | Links a survey to an Embedded Data field and records the key that field's value is stored under inside that survey. `workspaceId` is part of both foreign keys on purpose: `surveyId` and `embeddedDataId` alone are independent, so nothing would stop a survey in one workspace linking a field defined in another. Referencing `(id, workspaceId)` on both sides makes a cross-workspace pair unrepresentable, and puts the workspace scope every query needs on the row instead of behind a join through Survey. @property storageKey - The key the value lives under: a cuid for computed fields, the field name for ingested ones. Migrated fields keep their original key, which is what lets existing recall tokens, logic conditions and stored responses keep resolving untouched. @property order - Position within this survey's field list, dense from 0. Lives on the link rather than on `EmbeddedData` because a shared definition sits at a different position in each survey that links it. Deliberately has no default: every writer knows the position it is writing, so a missing one should be a type error rather than a row that silently sorts to the front.                                                                                                                                                                                     |
+| [Team](#model-Team)                                                         | `Team`                             | Represents a team within an organization. Enables group-based access control and collaboration. @property id - Unique identifier for the team @property name - Display name of the team @property organization - The parent organization @property teamUsers - Users who are part of this team @property workspaceTeams - Workspaces this team has access to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [TeamDashboard](#model-TeamDashboard)                                       | `TeamDashboard`                    | One dashboard a team's Dashboard Viewers are limited to. Only dashboards of the team's workspaces count: a row whose dashboard's workspace no longer grants the team is ignored by SpiceDB (ADR-0060) and removed when that grant is removed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| [TeamUser](#model-TeamUser)                                                 | `TeamUser`                         | Links users to teams with specific roles. Manages team membership and permissions. @property team - The associated team @property user - The team member @property role - User's role within the team                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [WorkspaceTeam](#model-WorkspaceTeam)                                       | `WorkspaceTeam`                    | Defines team access to specific workspaces. Manages workspace-level permissions for teams. @property workspace - The accessed workspace @property team - The team receiving access @property permission - Level of access granted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [Chart](#model-Chart)                                                       | `Chart`                            | Represents a chart/visualization that can be used in multiple dashboards. Charts are reusable components that query analytics data. @property id - Unique identifier for the chart @property name - Display name of the chart @property type - Type of visualization (bar, line, pie, etc.) @property workspace - The workspace this chart belongs to @property query - Cube.js query configuration (JSON) @property config - Chart-specific configuration (colors, labels, etc.) @property createdBy - User who created the chart @property dashboards - Dashboards that use this chart                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [EmbeddedFieldLabel](#model-EmbeddedFieldLabel)                             | `EmbeddedFieldLabel`               | A workspace's display name for an imported (embedded-data) key of its Feedback Datasets, shown in place of the key in chart legends, headers and the chart builder's field pickers. One per key and workspace; clearing the name deletes the row, and the key shows as collected again. Built-in fields are never renamed here: they keep their translated names. @property key - The embedded-data key exactly as collected, case included @property label - The name shown for the key across the workspace                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| [Dashboard](#model-Dashboard)                                               | `Dashboard`                        | Represents a dashboard containing multiple charts. Dashboards aggregate analytics insights at the workspace level. @property id - Unique identifier for the dashboard @property name - Display name of the dashboard @property workspace - The workspace this dashboard belongs to @property widgets - Charts on this dashboard @property filters - The dashboard filters pinned to its top bar, in order: `{ id, field, operator, label }`, at most 10 (ADR-0026). Each viewer's picks live in their own browser, not here. @property createdBy - User who created the dashboard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [DashboardPage](#model-DashboardPage)                                       | `DashboardPage`                    | A Dashboard page (ENG-7467): a tab of a dashboard. Every dashboard has at least one. A page can be limited to selected teams; with no limit it is open to everyone who can open its dashboard. Limits bind Dashboard Viewers only and are enforced in SpiceDB (ADR-0060). @property order - Sort key of the tab, ascending @property teamLimited - Whether the page is limited to its `teamLimits` teams. Stays true when the page is limited to no team, as when its last limited team is deleted: such a page is open to no Dashboard Viewer, never reopened to all of them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [DashboardPageTeam](#model-DashboardPageTeam)                               | `DashboardPageTeam`                | One team a Dashboard page is limited to.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [DashboardWidget](#model-DashboardWidget)                                   | `DashboardWidget`                  | A Widget: one block on one Dashboard page — a chart's placement, or a layout block (image, text, separator). Widgets are positioned on the page's 12-column grid. @property kind - What the widget shows. Only `chart` widgets reference a chart. @property chart - The chart a `chart` widget shows. A chart sits on a page at most once, but can sit on several pages of one dashboard. @property content - [DashboardWidgetContent] An image or text widget's own content; null otherwise @property layout - Grid layout configuration (x, y, width, height) @property order - Display order within the page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [DeletionCleanup](#model-DeletionCleanup)                                   | `DeletionCleanup`                  | Work left over after a delete commits (ENG-3612, ENG-3614: deleted means deleted): Hub records and storage files that can't be removed inside the database transaction. A row is written in the same transaction as the delete, so a delete that commits always gets its cleanup and one that rolls back queues nothing. A worker drains it with retries, never giving up, and deletes each row once done.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [AttachmentExport](#model-AttachmentExport)                                 | `AttachmentExport`                 | A survey's response attachments built into one ZIP in object storage by a background job and downloaded through a short-lived presigned URL, so an interrupted download can resume (ENG-6862). Only the requester reads it. The reconcile job deletes the archive at `expiresAt`; deleting the survey deletes it with the survey's storage prefix. A partial unique index in the migration allows one queued or running export per requester and survey, so a double click returns the export already in flight.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [FeedbackSource](#model-FeedbackSource)                                     | `FeedbackSource`                   | A feedback source — connects external data into Unify Feedback for record creation. Naming note: "FeedbackSource" is the Unify Feedback domain term; the word "Connector" is reserved for the Workflows domain (see docs/development/standards/practices/naming-conventions.mdx). @property id - Unique identifier for the feedback source @property name - Display name for the feedback source @property type - Type of feedback source (formbricks_survey, csv, …) @property status - Current state of the feedback source (active, paused, error) @property workspace - The workspace this feedback source belongs to @property feedbackDirectory - Hub directory the feedback source writes into @property formbricksMappings - Element mappings for Formbricks feedback sources @property fieldMappings - Field mappings for other feedback source types                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [FeedbackSourceFormbricksMapping](#model-FeedbackSourceFormbricksMapping)   | `FeedbackSourceFormbricksMapping`  | Maps survey elements to Hub FeedbackRecords for Formbricks feedback sources. Each row represents one element that will create FeedbackRecords when answered. @property id - Unique identifier for the mapping @property feedbackSource - The parent feedback source @property survey - The survey containing the element @property elementId - The element ID within the survey (from blocks[].elements[].id) @property hubFieldType - The field_type to use in Hub (text, nps, rating, etc.) @property customFieldLabel - Optional override for the element headline as field_label in Hub                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| [FeedbackSourceFieldMapping](#model-FeedbackSourceFieldMapping)             | `FeedbackSourceFieldMapping`       | Generic field mapping for non-Formbricks feedback sources (CSV today; webhook/email/slack later). Maps source fields to Hub FeedbackRecord fields. @property id - Unique identifier for the mapping @property feedbackSource - The parent feedback source @property sourceFieldId - Field path for webhook (e.g., "user.id"), column name for CSV @property targetFieldId - Hub field (collected_at, field_id, value_text, etc.) @property staticValue - If set, use this value instead of reading from sourceFieldId                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [FeedbackDirectory](#model-FeedbackDirectory)                               | `FeedbackDirectory`                | Represents a feedback directory (Hub tenant) owned by an organization. Directories group feedback data and are assigned to workspaces for access control. @property id - Unique identifier for the directory @property name - Display name of the directory @property isArchived - Soft delete flag @property organization - The parent organization @property workspaces - Workspaces assigned to this directory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [FeedbackDirectoryViewerCondition](#model-FeedbackDirectoryViewerCondition) | `FeedbackDirectoryViewerCondition` | One condition of a Feedback Dataset's Dashboard Viewer access: the record field `field` equals one of the viewer's values for the Member attribute (ADR-0061). `field` names a string field of the Feedback Record itself or an embedded-data key. A key in use cannot be deleted (`onDelete: Restrict`). @property field - A Feedback Record string field id, or `ed:<key>` for an embedded-data key @property attributeKey - The Member attribute matched against; null means the built-in Email                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [FeedbackDirectoryWorkspace](#model-FeedbackDirectoryWorkspace)             | `FeedbackDirectoryWorkspace`       | Links feedback directories to workspaces (workspaces). Manages which workspaces can access a given directory. @property feedbackDirectory - The directory being accessed @property workspace - The workspace receiving access                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| [AuthzedProjectionScopeState](#model-AuthzedProjectionScopeState)           | `AuthzedProjectionScopeState`      | ENG-3282: per-scope readiness of a SpiceDB projection. A row with `readyAt` set means the scope was backfilled and audited clean, so the evaluator may enforce it. Written only by the backfill CLI.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [AuthzedProjectionOutbox](#model-AuthzedProjectionOutbox)                   | `AuthzedProjectionOutbox`          | Durable PostgreSQL queue for rebuilding SpiceDB relationships after an authorization source changes. Source-table triggers insert these rows in the same transaction as the mutation. Identifiers are operationally sensitive and must never be included in logs, metrics, or CLI output. This model declares NO indexes on purpose. All three live in `migration/20260818120000_add_authzed_projection_outbox/migration.sql`, because each one is partial (`WHERE "processedAt" IS NULL AND ...`) and Prisma's `@@index` has no `where`. Declaring approximate non-partial copies here would be worse than declaring none: `prisma db push` would see a name match with a different definition, drop and recreate them without the predicate, and the migration's `CREATE INDEX IF NOT EXISTS` would then skip them — leaving a silently wrong shape that carries a week of delivered rows on every hot-path lookup. Deployments are unaffected either way (`prisma migrate deploy` never reads this file); a dev who runs `db push` restores them by rerunning the migration, which is the same contract its triggers already live under.                                                                                                                                                                                                                               |
+| [OnlineUpgradeState](#model-OnlineUpgradeState)                             | `OnlineUpgradeState`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [RetentionPolicy](#model-RetentionPolicy)                                   | `RetentionPolicy`                  | One policy per organisation and kind of data: a notice `warnDays` before the action, and the action `periodDays` after the target's clock. The action follows from the kind of data: responses are deleted, surveys archived (the archive purge deletes them 30 days later, as it does every archived survey), members deactivated. The dates themselves are never stored; they are computed by the shared helper in `apps/web/modules/ee/data-retention/lib/schedule.ts`, so the UI, the emails and the sweep always agree. The allowed ranges are validated by the API. The migration repeats the ones that guard against acting early or re-notifying (a notice of at least 14 days and shorter than the period, an enabled policy always has `enabledAt`) and the structural ones (conditions on the surveys policy only) as CHECK constraints, which Prisma cannot express.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [RetentionExemption](#model-RetentionExemption)                             | `RetentionExemption`               | Holds one survey back from one policy until `until`. Keyed by organisation + entity rather than a policy id, so removing and re-adding a policy doesn't orphan its exemptions. Active means `revokedAt IS NULL AND until > now()`, so expiry needs no job. "One active exemption per survey and policy" is the partial unique index `RetentionExemption_surveyId_entity_active_key` (`WHERE "revokedAt" IS NULL`) in `migration/20261007120000_add_data_retention_tables/migration.sql`; Prisma's `@@unique` has no `where`, so it is deliberately not declared here (see "Indexes Prisma cannot express" in the README). An expired row still holds that slot until it is revoked, so creating a new exemption must close an expired one in the same transaction. `surveyId` is nullable and a CHECK requires exactly one target, so a later `workflowId` is one more column in that CHECK. The survey's organisation can't be tied to `organizationId` in the database (a survey carries its workspace, not its organisation): writers derive it from the survey.                                                                                                                                                                                                                                                                                                       |
+| [RetentionRun](#model-RetentionRun)                                         | `RetentionRun`                     | One sweep of one policy for one organisation: the History tab's rows. `finishedAt` stays null while the run is in progress, or if it never finished.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [RetentionRunItem](#model-RetentionRunItem)                                 | `RetentionRunItem`                 | What a run did, one row per target: the History CSV. Ids, counts, names and the recipient's email, never response content. `targetId` is not a foreign key on purpose: the target is often gone, and `targetName` is a snapshot taken when the row is written so the CSV still says what it was.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [RetentionNotice](#model-RetentionNotice)                                   | `RetentionNotice`                  | The notice for one target under one policy, so each notice goes out once: a survey or a member, or the one-time responses reminder for a survey. It counts only once delivered, and is void if it was claimed before the policy's `enabledAt`, before the target's latest exemption ended or (surveys and members) before the target's clock: then a later cycle claims it again and sends a new one. A CHECK in the migration ties each entity to its target: `surveys` and `responses` → `surveyId`, `members` → `userId`; another makes a sent email imply a delivery time. The survey notices that still hold a clock are the partial index `RetentionNotice_surveys_clock_pending_idx` (`WHERE "entity" = 'surveys' AND "clockAt" IS NOT NULL`) in `migration/20261012120000_retention_notice_void_on_response_delete/migration.sql`, with the triggers that clear `clockAt`; Prisma's `@@index` has no `where`, so it is deliberately not declared here (see "Indexes Prisma cannot express" in the README).                                                                                                                                                                                                                                                                                                                                                        |
+| [RetentionSurveyRestore](#model-RetentionSurveyRestore)                     | `RetentionSurveyRestore`           | When a survey was last restored from the archive. A restore starts the surveys policy's "no response" and "no change" periods over (`getSurveyRetentionClock`); only ever moves forward. A table of its own so retention adds nothing to the survey row.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [Workflow](#model-Workflow)                                                 | `Workflow`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [WorkflowVersion](#model-WorkflowVersion)                                   | `WorkflowVersion`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [WorkflowRun](#model-WorkflowRun)                                           | `WorkflowRun`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [WorkflowSample](#model-WorkflowSample)                                     | `WorkflowSample`                   | Per-call data kept beside a workflow (ADR 0048): one row per source, `trigger` for the Webhook trigger's last payload (plus the last call's time and IP), or an HTTP request step id for its last Test request response. Written on every call, so it lives here and never bumps `Workflow.updatedAt`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [WorkflowRunLog](#model-WorkflowRunLog)                                     | `WorkflowRunLog`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [WorkflowSecret](#model-WorkflowSecret)                                     | `WorkflowSecret`                   | Encrypted value of an HTTP request secret header (ENG-7168, ADR 0043). The definition and every version store only `{name, secret: true, secretId}`; Replace overwrites this row in place, so the enabled version uses the new value at once. Rows nothing references are deleted on Enable; all are deleted with the workflow. A value is only sent to the origin it was set for (ADR 0051).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 | Enum                                                                   | Name in the database             | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2066,6 +2216,7 @@ ALTER TABLE "WorkflowSecret" ADD CONSTRAINT "WorkflowSecret_workflowId_workspace
 | [TeamUserRole](#enum-TeamUserRole)                                     | `TeamUserRole`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [WorkspaceTeamPermission](#enum-WorkspaceTeamPermission)               | `WorkspaceTeamPermission`        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [ChartType](#enum-ChartType)                                           | `ChartType`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [DashboardWidgetKind](#enum-DashboardWidgetKind)                       | `DashboardWidgetKind`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [FeedbackSourceType](#enum-FeedbackSourceType)                         | `FeedbackSourceType`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [FeedbackSourceStatus](#enum-FeedbackSourceStatus)                     | `FeedbackSourceStatus`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [FeedbackSourceImportMode](#enum-FeedbackSourceImportMode)             | `FeedbackSourceImportMode`       | Which survey responses a Formbricks feedback source imports into Hub. completedOnly matches the live ingestion path, which only runs on responseFinished. all additionally imports partial responses — answers a respondent typed but never submitted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -2073,6 +2224,7 @@ ALTER TABLE "WorkflowSecret" ADD CONSTRAINT "WorkflowSecret_workflowId_workspace
 | [HubFieldType](#enum-HubFieldType)                                     | `HubFieldType`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [DeletionCleanupKind](#enum-DeletionCleanupKind)                       | `DeletionCleanupKind`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [AttachmentExportStatus](#enum-AttachmentExportStatus)                 | `AttachmentExportStatus`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [DashboardViewerAccessJoin](#enum-DashboardViewerAccessJoin)           | `DashboardViewerAccessJoin`      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [RetentionEntity](#enum-RetentionEntity)                               | `RetentionEntity`                | Data retention (ENG-3697). The kind of data a policy governs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [RetentionSurveyCondition](#enum-RetentionSurveyCondition)             | `RetentionSurveyCondition`       | The surveys policy's conditions. Every ticked one must hold, and they share the policy's period.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [RetentionRunKind](#enum-RetentionRunKind)                             | `RetentionRunKind`               | What wrote a `RetentionRun`: the nightly sweep, or the archive purge recording the deletion of surveys the surveys policy archived. Only sweep runs count as the sweep having run (its lease, its warning restart after a gap, where its scan resumes, the health check).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -11524,6 +11676,7 @@ supports multiple organizations with multi-tenancy.
 - `id` ← [Workspace.organizationId](#model-Workspace) (one-to-many, on delete Cascade)
 - `id` ← [OrganizationBilling.organizationId](#model-OrganizationBilling) (one-to-one, on delete Cascade)
 - `id` ← [Membership.organizationId](#model-Membership) (one-to-many, on delete Cascade)
+- `id` ← [MemberAttributeKey.organizationId](#model-MemberAttributeKey) (one-to-many, on delete Cascade)
 - `id` ← [Invite.organizationId](#model-Invite) (one-to-many, on delete Cascade)
 - `id` ← [ApiKey.organizationId](#model-ApiKey) (one-to-many, on delete Cascade)
 - `id` ← [McpGrantOrganization.organizationId](#model-McpGrantOrganization) (one-to-many, on delete Cascade)
@@ -11617,6 +11770,7 @@ await prisma.organization.findMany({
     retentionRuns: true,
     retentionNotices: true,
     mcpGrants: true,
+    memberAttributeKeys: true,
   },
 });
 ```
@@ -11721,7 +11875,8 @@ SELECT
   "public"."Team"."created_at",
   "public"."Team"."updated_at",
   "public"."Team"."name",
-  "public"."Team"."organizationId"
+  "public"."Team"."organizationId",
+  "public"."Team"."dashboardLimited"
 FROM
   "public"."Team"
 WHERE
@@ -11754,7 +11909,8 @@ SELECT
   "public"."FeedbackDirectory"."updated_at",
   "public"."FeedbackDirectory"."name",
   "public"."FeedbackDirectory"."isArchived",
-  "public"."FeedbackDirectory"."organizationId"
+  "public"."FeedbackDirectory"."organizationId",
+  "public"."FeedbackDirectory"."viewerAccessJoin"::text
 FROM
   "public"."FeedbackDirectory"
 WHERE
@@ -11851,6 +12007,22 @@ FROM
   "public"."McpGrantOrganization"
 WHERE
   "public"."McpGrantOrganization"."organizationId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."MemberAttributeKey"."id",
+  "public"."MemberAttributeKey"."created_at",
+  "public"."MemberAttributeKey"."updated_at",
+  "public"."MemberAttributeKey"."organizationId",
+  "public"."MemberAttributeKey"."key",
+  "public"."MemberAttributeKey"."label",
+  "public"."MemberAttributeKey"."description"
+FROM
+  "public"."MemberAttributeKey"
+WHERE
+  "public"."MemberAttributeKey"."organizationId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -12252,6 +12424,10 @@ Core model for managing user access within organizations.
 - `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
 - `userId` → [User.id](#model-User) (many-to-one, on delete Cascade)
 
+#### Referenced by
+
+- `userId` ← [MemberAttributeValue.userId](#model-MemberAttributeValue) (one-to-many, on delete Cascade)
+
 #### Definition
 
 ```sql
@@ -12322,7 +12498,9 @@ FROM
 **findMany**: Every row with its relations
 
 ```ts
-await prisma.membership.findMany({ include: { organization: true, user: true } });
+await prisma.membership.findMany({
+  include: { organization: true, user: true, attributeValues: true },
+});
 ```
 
 ```sql
@@ -12383,6 +12561,25 @@ WHERE
 OFFSET
   $2
 -- params: ["<userId of the rows above>","0"]
+
+SELECT
+  "public"."MemberAttributeValue"."id",
+  "public"."MemberAttributeValue"."created_at",
+  "public"."MemberAttributeValue"."attributeKeyId",
+  "public"."MemberAttributeValue"."userId",
+  "public"."MemberAttributeValue"."organizationId",
+  "public"."MemberAttributeValue"."value",
+  "public"."MemberAttributeValue"."normalizedValue"
+FROM
+  "public"."MemberAttributeValue"
+WHERE
+  (
+    "public"."MemberAttributeValue"."userId" IN ($1)
+    AND "public"."MemberAttributeValue"."organizationId" IN ($2)
+  )
+OFFSET
+  $3
+-- params: ["<userId of the rows above>","<organizationId of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -12497,6 +12694,881 @@ RETURNING
 
 </details>
 
+<a id="model-MemberAttributeKey"></a>
+
+### MemberAttributeKey
+
+A Member attribute key (ENG-7468): one entry of an organization-wide list that Owners and Managers
+define, such as Country. Dashboard Viewer access matches a Feedback Record field against a viewer's
+values for a key. The built-in Email attribute is never stored: it is read from the login email.
+
+@property key - The identifier used in Dashboard Viewer access and CSV columns. Never changes.
+@property label - The name shown as a column and field label
+
+![MemberAttributeKey and the models it relates to](tables/MemberAttributeKey.svg)
+
+| Field                      | Type       | Constraints                                       | Default      | Description |
+| -------------------------- | ---------- | ------------------------------------------------- | ------------ | ----------- |
+| `id`                       | `String`   | PK NOT NULL                                       | `cuid(1)`    |             |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                          | `now()`      |             |
+| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL                                          | `@updatedAt` |             |
+| `organizationId`           | `String`   | NOT NULL → [Organization.id](#model-Organization) |              |             |
+| `key`                      | `String`   | NOT NULL                                          |              |             |
+| `label`                    | `String`   | NOT NULL                                          |              |             |
+| `description`              | `String`   | NULL                                              |              |             |
+
+#### Indexes
+
+- `@@index([organizationId, createdAt])`
+- `@@unique([organizationId, key])`
+
+#### References
+
+- `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
+
+#### Referenced by
+
+- `id` ← [MemberAttributeValue.attributeKeyId](#model-MemberAttributeValue) (one-to-many, on delete Cascade)
+- `id` ← [InviteAttributeValue.attributeKeyId](#model-InviteAttributeValue) (one-to-many, on delete Cascade)
+- `id` ← [FeedbackDirectoryViewerCondition.attributeKeyId](#model-FeedbackDirectoryViewerCondition) (one-to-many, on delete Restrict)
+
+#### Definition
+
+```sql
+CREATE TABLE "MemberAttributeKey" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "key" TEXT NOT NULL,
+    "label" TEXT NOT NULL,
+    "description" TEXT,
+
+    CONSTRAINT "MemberAttributeKey_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "MemberAttributeKey_organizationId_created_at_idx" ON "MemberAttributeKey"("organizationId", "created_at");
+
+CREATE UNIQUE INDEX "MemberAttributeKey_organizationId_key_key" ON "MemberAttributeKey"("organizationId", "key");
+
+ALTER TABLE "MemberAttributeKey" ADD CONSTRAINT "MemberAttributeKey_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.memberAttributeKey.findMany();
+```
+
+```sql
+SELECT
+  "public"."MemberAttributeKey"."id",
+  "public"."MemberAttributeKey"."created_at",
+  "public"."MemberAttributeKey"."updated_at",
+  "public"."MemberAttributeKey"."organizationId",
+  "public"."MemberAttributeKey"."key",
+  "public"."MemberAttributeKey"."label",
+  "public"."MemberAttributeKey"."description"
+FROM
+  "public"."MemberAttributeKey"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.memberAttributeKey.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."MemberAttributeKey"."id"
+    FROM
+      "public"."MemberAttributeKey"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.memberAttributeKey.findMany({
+  include: { organization: true, values: true, inviteValues: true, dashboardViewerAccess: true },
+});
+```
+
+```sql
+SELECT
+  "public"."MemberAttributeKey"."id",
+  "public"."MemberAttributeKey"."created_at",
+  "public"."MemberAttributeKey"."updated_at",
+  "public"."MemberAttributeKey"."organizationId",
+  "public"."MemberAttributeKey"."key",
+  "public"."MemberAttributeKey"."label",
+  "public"."MemberAttributeKey"."description"
+FROM
+  "public"."MemberAttributeKey"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Organization"."id",
+  "public"."Organization"."created_at",
+  "public"."Organization"."updated_at",
+  "public"."Organization"."name",
+  "public"."Organization"."whitelabel",
+  "public"."Organization"."isAISmartToolsEnabled",
+  "public"."Organization"."displayTimeZone"
+FROM
+  "public"."Organization"
+WHERE
+  "public"."Organization"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organizationId of the rows above>","0"]
+
+SELECT
+  "public"."MemberAttributeValue"."id",
+  "public"."MemberAttributeValue"."created_at",
+  "public"."MemberAttributeValue"."attributeKeyId",
+  "public"."MemberAttributeValue"."userId",
+  "public"."MemberAttributeValue"."organizationId",
+  "public"."MemberAttributeValue"."value",
+  "public"."MemberAttributeValue"."normalizedValue"
+FROM
+  "public"."MemberAttributeValue"
+WHERE
+  "public"."MemberAttributeValue"."attributeKeyId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."InviteAttributeValue"."id",
+  "public"."InviteAttributeValue"."created_at",
+  "public"."InviteAttributeValue"."inviteId",
+  "public"."InviteAttributeValue"."attributeKeyId",
+  "public"."InviteAttributeValue"."value",
+  "public"."InviteAttributeValue"."normalizedValue"
+FROM
+  "public"."InviteAttributeValue"
+WHERE
+  "public"."InviteAttributeValue"."attributeKeyId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."FeedbackDirectoryViewerCondition"."id",
+  "public"."FeedbackDirectoryViewerCondition"."created_at",
+  "public"."FeedbackDirectoryViewerCondition"."feedbackDirectoryId",
+  "public"."FeedbackDirectoryViewerCondition"."field",
+  "public"."FeedbackDirectoryViewerCondition"."attributeKeyId",
+  "public"."FeedbackDirectoryViewerCondition"."order"
+FROM
+  "public"."FeedbackDirectoryViewerCondition"
+WHERE
+  "public"."FeedbackDirectoryViewerCondition"."attributeKeyId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.memberAttributeKey.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."MemberAttributeKey"."id",
+  "public"."MemberAttributeKey"."created_at",
+  "public"."MemberAttributeKey"."updated_at",
+  "public"."MemberAttributeKey"."organizationId",
+  "public"."MemberAttributeKey"."key",
+  "public"."MemberAttributeKey"."label",
+  "public"."MemberAttributeKey"."description"
+FROM
+  "public"."MemberAttributeKey"
+WHERE
+  (
+    "public"."MemberAttributeKey"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.memberAttributeKey.create({
+  data: { organizationId: "example", key: "example", label: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."MemberAttributeKey" (
+    "id",
+    "created_at",
+    "updated_at",
+    "organizationId",
+    "key",
+    "label"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."MemberAttributeKey"."id",
+  "public"."MemberAttributeKey"."created_at",
+  "public"."MemberAttributeKey"."updated_at",
+  "public"."MemberAttributeKey"."organizationId",
+  "public"."MemberAttributeKey"."key",
+  "public"."MemberAttributeKey"."label",
+  "public"."MemberAttributeKey"."description"
+-- params: ["<cuid(1)>","<now()>","<now()>","example","example","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.memberAttributeKey.update({
+  where: { id: "example" },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."MemberAttributeKey"
+SET
+  "created_at" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."MemberAttributeKey"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."MemberAttributeKey"."id",
+  "public"."MemberAttributeKey"."created_at",
+  "public"."MemberAttributeKey"."updated_at",
+  "public"."MemberAttributeKey"."organizationId",
+  "public"."MemberAttributeKey"."key",
+  "public"."MemberAttributeKey"."label",
+  "public"."MemberAttributeKey"."description"
+-- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.memberAttributeKey.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."MemberAttributeKey"
+WHERE
+  (
+    "public"."MemberAttributeKey"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."MemberAttributeKey"."id",
+  "public"."MemberAttributeKey"."created_at",
+  "public"."MemberAttributeKey"."updated_at",
+  "public"."MemberAttributeKey"."organizationId",
+  "public"."MemberAttributeKey"."key",
+  "public"."MemberAttributeKey"."label",
+  "public"."MemberAttributeKey"."description"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-MemberAttributeValue"></a>
+
+### MemberAttributeValue
+
+One value of one Member attribute for one membership. A member holds several values for a key as
+several rows ("Sweden", "Norway"). Deleted with the membership or the key.
+
+@property value - Stored as entered (trimmed). Matching ignores case and surrounding spaces.
+@property normalizedValue - `lower(trim(value))`, unique per member and key, so "sweden" next to
+"Sweden" is one value
+
+![MemberAttributeValue and the models it relates to](tables/MemberAttributeValue.svg)
+
+| Field                      | Type       | Constraints                                                   | Default   | Description |
+| -------------------------- | ---------- | ------------------------------------------------------------- | --------- | ----------- |
+| `id`                       | `String`   | PK NOT NULL                                                   | `cuid(1)` |             |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                                      | `now()`   |             |
+| `attributeKeyId`           | `String`   | NOT NULL → [MemberAttributeKey.id](#model-MemberAttributeKey) |           |             |
+| `userId`                   | `String`   | NOT NULL → [Membership.userId](#model-Membership)             |           |             |
+| `organizationId`           | `String`   | NOT NULL → [Membership.organizationId](#model-Membership)     |           |             |
+| `value`                    | `String`   | NOT NULL                                                      |           |             |
+| `normalizedValue`          | `String`   | NOT NULL                                                      |           |             |
+
+#### Indexes
+
+- `@@index([userId, organizationId])`
+- `@@index([attributeKeyId, normalizedValue])`
+- `@@unique([attributeKeyId, userId, normalizedValue])`
+
+#### References
+
+- `attributeKeyId` → [MemberAttributeKey.id](#model-MemberAttributeKey) (many-to-one, on delete Cascade)
+- `userId` → [Membership.userId](#model-Membership) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "MemberAttributeValue" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "attributeKeyId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "value" TEXT NOT NULL,
+    "normalizedValue" TEXT NOT NULL,
+
+    CONSTRAINT "MemberAttributeValue_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "MemberAttributeValue_userId_organizationId_idx" ON "MemberAttributeValue"("userId", "organizationId");
+
+CREATE INDEX "MemberAttributeValue_attributeKeyId_normalizedValue_idx" ON "MemberAttributeValue"("attributeKeyId", "normalizedValue");
+
+CREATE UNIQUE INDEX "MemberAttributeValue_attributeKeyId_userId_normalizedValue_key" ON "MemberAttributeValue"("attributeKeyId", "userId", "normalizedValue");
+
+ALTER TABLE "MemberAttributeValue" ADD CONSTRAINT "MemberAttributeValue_attributeKeyId_fkey" FOREIGN KEY ("attributeKeyId") REFERENCES "MemberAttributeKey"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "MemberAttributeValue" ADD CONSTRAINT "MemberAttributeValue_userId_organizationId_fkey" FOREIGN KEY ("userId", "organizationId") REFERENCES "Membership"("userId", "organizationId") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.memberAttributeValue.findMany();
+```
+
+```sql
+SELECT
+  "public"."MemberAttributeValue"."id",
+  "public"."MemberAttributeValue"."created_at",
+  "public"."MemberAttributeValue"."attributeKeyId",
+  "public"."MemberAttributeValue"."userId",
+  "public"."MemberAttributeValue"."organizationId",
+  "public"."MemberAttributeValue"."value",
+  "public"."MemberAttributeValue"."normalizedValue"
+FROM
+  "public"."MemberAttributeValue"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.memberAttributeValue.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."MemberAttributeValue"."id"
+    FROM
+      "public"."MemberAttributeValue"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.memberAttributeValue.findMany({ include: { attributeKey: true, membership: true } });
+```
+
+```sql
+SELECT
+  "public"."MemberAttributeValue"."id",
+  "public"."MemberAttributeValue"."created_at",
+  "public"."MemberAttributeValue"."attributeKeyId",
+  "public"."MemberAttributeValue"."userId",
+  "public"."MemberAttributeValue"."organizationId",
+  "public"."MemberAttributeValue"."value",
+  "public"."MemberAttributeValue"."normalizedValue"
+FROM
+  "public"."MemberAttributeValue"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."MemberAttributeKey"."id",
+  "public"."MemberAttributeKey"."created_at",
+  "public"."MemberAttributeKey"."updated_at",
+  "public"."MemberAttributeKey"."organizationId",
+  "public"."MemberAttributeKey"."key",
+  "public"."MemberAttributeKey"."label",
+  "public"."MemberAttributeKey"."description"
+FROM
+  "public"."MemberAttributeKey"
+WHERE
+  "public"."MemberAttributeKey"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<attributeKeyId of the rows above>","0"]
+
+SELECT
+  "public"."Membership"."userId",
+  "public"."Membership"."organizationId",
+  "public"."Membership"."accepted",
+  "public"."Membership"."role"::text
+FROM
+  "public"."Membership"
+WHERE
+  (
+    "public"."Membership"."organizationId" IN ($1)
+    AND "public"."Membership"."userId" IN ($2)
+  )
+OFFSET
+  $3
+-- params: ["<organizationId of the rows above>","<userId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.memberAttributeValue.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."MemberAttributeValue"."id",
+  "public"."MemberAttributeValue"."created_at",
+  "public"."MemberAttributeValue"."attributeKeyId",
+  "public"."MemberAttributeValue"."userId",
+  "public"."MemberAttributeValue"."organizationId",
+  "public"."MemberAttributeValue"."value",
+  "public"."MemberAttributeValue"."normalizedValue"
+FROM
+  "public"."MemberAttributeValue"
+WHERE
+  (
+    "public"."MemberAttributeValue"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.memberAttributeValue.create({
+  data: {
+    attributeKeyId: "example",
+    userId: "example",
+    organizationId: "example",
+    value: "example",
+    normalizedValue: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."MemberAttributeValue" (
+    "id",
+    "created_at",
+    "attributeKeyId",
+    "userId",
+    "organizationId",
+    "value",
+    "normalizedValue"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7)
+RETURNING
+  "public"."MemberAttributeValue"."id",
+  "public"."MemberAttributeValue"."created_at",
+  "public"."MemberAttributeValue"."attributeKeyId",
+  "public"."MemberAttributeValue"."userId",
+  "public"."MemberAttributeValue"."organizationId",
+  "public"."MemberAttributeValue"."value",
+  "public"."MemberAttributeValue"."normalizedValue"
+-- params: ["<cuid(1)>","<now()>","example","example","example","example","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.memberAttributeValue.update({
+  where: { id: "example" },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."MemberAttributeValue"
+SET
+  "created_at" = $1
+WHERE
+  (
+    "public"."MemberAttributeValue"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."MemberAttributeValue"."id",
+  "public"."MemberAttributeValue"."created_at",
+  "public"."MemberAttributeValue"."attributeKeyId",
+  "public"."MemberAttributeValue"."userId",
+  "public"."MemberAttributeValue"."organizationId",
+  "public"."MemberAttributeValue"."value",
+  "public"."MemberAttributeValue"."normalizedValue"
+-- params: ["2026-01-01T00:00:00.000Z","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.memberAttributeValue.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."MemberAttributeValue"
+WHERE
+  (
+    "public"."MemberAttributeValue"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."MemberAttributeValue"."id",
+  "public"."MemberAttributeValue"."created_at",
+  "public"."MemberAttributeValue"."attributeKeyId",
+  "public"."MemberAttributeValue"."userId",
+  "public"."MemberAttributeValue"."organizationId",
+  "public"."MemberAttributeValue"."value",
+  "public"."MemberAttributeValue"."normalizedValue"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-InviteAttributeValue"></a>
+
+### InviteAttributeValue
+
+Member attribute values an invite carries. Copied onto the membership when the person accepts.
+
+![InviteAttributeValue and the models it relates to](tables/InviteAttributeValue.svg)
+
+| Field                      | Type       | Constraints                                                   | Default   | Description |
+| -------------------------- | ---------- | ------------------------------------------------------------- | --------- | ----------- |
+| `id`                       | `String`   | PK NOT NULL                                                   | `cuid(1)` |             |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                                      | `now()`   |             |
+| `inviteId`                 | `String`   | NOT NULL → [Invite.id](#model-Invite)                         |           |             |
+| `attributeKeyId`           | `String`   | NOT NULL → [MemberAttributeKey.id](#model-MemberAttributeKey) |           |             |
+| `value`                    | `String`   | NOT NULL                                                      |           |             |
+| `normalizedValue`          | `String`   | NOT NULL                                                      |           |             |
+
+#### Indexes
+
+- `@@index([attributeKeyId])`
+- `@@unique([inviteId, attributeKeyId, normalizedValue])`
+
+#### References
+
+- `inviteId` → [Invite.id](#model-Invite) (many-to-one, on delete Cascade)
+- `attributeKeyId` → [MemberAttributeKey.id](#model-MemberAttributeKey) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "InviteAttributeValue" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "inviteId" TEXT NOT NULL,
+    "attributeKeyId" TEXT NOT NULL,
+    "value" TEXT NOT NULL,
+    "normalizedValue" TEXT NOT NULL,
+
+    CONSTRAINT "InviteAttributeValue_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "InviteAttributeValue_attributeKeyId_idx" ON "InviteAttributeValue"("attributeKeyId");
+
+CREATE UNIQUE INDEX "InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key" ON "InviteAttributeValue"("inviteId", "attributeKeyId", "normalizedValue");
+
+ALTER TABLE "InviteAttributeValue" ADD CONSTRAINT "InviteAttributeValue_inviteId_fkey" FOREIGN KEY ("inviteId") REFERENCES "Invite"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "InviteAttributeValue" ADD CONSTRAINT "InviteAttributeValue_attributeKeyId_fkey" FOREIGN KEY ("attributeKeyId") REFERENCES "MemberAttributeKey"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.inviteAttributeValue.findMany();
+```
+
+```sql
+SELECT
+  "public"."InviteAttributeValue"."id",
+  "public"."InviteAttributeValue"."created_at",
+  "public"."InviteAttributeValue"."inviteId",
+  "public"."InviteAttributeValue"."attributeKeyId",
+  "public"."InviteAttributeValue"."value",
+  "public"."InviteAttributeValue"."normalizedValue"
+FROM
+  "public"."InviteAttributeValue"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.inviteAttributeValue.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."InviteAttributeValue"."id"
+    FROM
+      "public"."InviteAttributeValue"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.inviteAttributeValue.findMany({ include: { invite: true, attributeKey: true } });
+```
+
+```sql
+SELECT
+  "public"."InviteAttributeValue"."id",
+  "public"."InviteAttributeValue"."created_at",
+  "public"."InviteAttributeValue"."inviteId",
+  "public"."InviteAttributeValue"."attributeKeyId",
+  "public"."InviteAttributeValue"."value",
+  "public"."InviteAttributeValue"."normalizedValue"
+FROM
+  "public"."InviteAttributeValue"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Invite"."id",
+  "public"."Invite"."email",
+  "public"."Invite"."name",
+  "public"."Invite"."organizationId",
+  "public"."Invite"."creatorId",
+  "public"."Invite"."acceptorId",
+  "public"."Invite"."createdAt",
+  "public"."Invite"."expiresAt",
+  "public"."Invite"."role"::text,
+  "public"."Invite"."teamIds"
+FROM
+  "public"."Invite"
+WHERE
+  "public"."Invite"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<inviteId of the rows above>","0"]
+
+SELECT
+  "public"."MemberAttributeKey"."id",
+  "public"."MemberAttributeKey"."created_at",
+  "public"."MemberAttributeKey"."updated_at",
+  "public"."MemberAttributeKey"."organizationId",
+  "public"."MemberAttributeKey"."key",
+  "public"."MemberAttributeKey"."label",
+  "public"."MemberAttributeKey"."description"
+FROM
+  "public"."MemberAttributeKey"
+WHERE
+  "public"."MemberAttributeKey"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<attributeKeyId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.inviteAttributeValue.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."InviteAttributeValue"."id",
+  "public"."InviteAttributeValue"."created_at",
+  "public"."InviteAttributeValue"."inviteId",
+  "public"."InviteAttributeValue"."attributeKeyId",
+  "public"."InviteAttributeValue"."value",
+  "public"."InviteAttributeValue"."normalizedValue"
+FROM
+  "public"."InviteAttributeValue"
+WHERE
+  (
+    "public"."InviteAttributeValue"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.inviteAttributeValue.create({
+  data: {
+    inviteId: "example",
+    attributeKeyId: "example",
+    value: "example",
+    normalizedValue: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."InviteAttributeValue" (
+    "id",
+    "created_at",
+    "inviteId",
+    "attributeKeyId",
+    "value",
+    "normalizedValue"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."InviteAttributeValue"."id",
+  "public"."InviteAttributeValue"."created_at",
+  "public"."InviteAttributeValue"."inviteId",
+  "public"."InviteAttributeValue"."attributeKeyId",
+  "public"."InviteAttributeValue"."value",
+  "public"."InviteAttributeValue"."normalizedValue"
+-- params: ["<cuid(1)>","<now()>","example","example","example","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.inviteAttributeValue.update({
+  where: { id: "example" },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."InviteAttributeValue"
+SET
+  "created_at" = $1
+WHERE
+  (
+    "public"."InviteAttributeValue"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."InviteAttributeValue"."id",
+  "public"."InviteAttributeValue"."created_at",
+  "public"."InviteAttributeValue"."inviteId",
+  "public"."InviteAttributeValue"."attributeKeyId",
+  "public"."InviteAttributeValue"."value",
+  "public"."InviteAttributeValue"."normalizedValue"
+-- params: ["2026-01-01T00:00:00.000Z","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.inviteAttributeValue.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."InviteAttributeValue"
+WHERE
+  (
+    "public"."InviteAttributeValue"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."InviteAttributeValue"."id",
+  "public"."InviteAttributeValue"."created_at",
+  "public"."InviteAttributeValue"."inviteId",
+  "public"."InviteAttributeValue"."attributeKeyId",
+  "public"."InviteAttributeValue"."value",
+  "public"."InviteAttributeValue"."normalizedValue"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-Invite"></a>
 
 ### Invite
@@ -12540,6 +13612,10 @@ Once accepted, invites are converted into memberships.
 - `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
 - `creatorId` → [User.id](#model-User) (many-to-one)
 - `acceptorId` → [User.id](#model-User) (many-to-one, on delete Cascade)
+
+#### Referenced by
+
+- `id` ← [InviteAttributeValue.inviteId](#model-InviteAttributeValue) (one-to-many, on delete Cascade)
 
 #### Definition
 
@@ -12626,7 +13702,9 @@ FROM
 **findMany**: Every row with its relations
 
 ```ts
-await prisma.invite.findMany({ include: { organization: true, creator: true, acceptor: true } });
+await prisma.invite.findMany({
+  include: { organization: true, creator: true, acceptor: true, attributeValues: true },
+});
 ```
 
 ```sql
@@ -12722,6 +13800,21 @@ WHERE
 OFFSET
   $2
 -- params: ["<acceptorId of the rows above>","0"]
+
+SELECT
+  "public"."InviteAttributeValue"."id",
+  "public"."InviteAttributeValue"."created_at",
+  "public"."InviteAttributeValue"."inviteId",
+  "public"."InviteAttributeValue"."attributeKeyId",
+  "public"."InviteAttributeValue"."value",
+  "public"."InviteAttributeValue"."normalizedValue"
+FROM
+  "public"."InviteAttributeValue"
+WHERE
+  "public"."InviteAttributeValue"."inviteId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -19552,6 +20645,164 @@ RETURNING
 
 </details>
 
+<a id="model-InstanceSetup"></a>
+
+### InstanceSetup
+
+Singleton row recording that the instance's initial setup has happened (ENG-7313).
+
+"Fresh instance" used to be derived from `user.count() === 0`, which re-arms the unauthenticated
+administrator sign-up whenever the last user deletes their account. Once this row exists the
+instance is never fresh again, whatever the user count. The fixed `id` is what keeps it a
+singleton: a second insert collides on the primary key.
+
+| Field         | Type       | Constraints | Default      | Description |
+| ------------- | ---------- | ----------- | ------------ | ----------- |
+| `id`          | `String`   | PK NOT NULL | `"instance"` |             |
+| `completedAt` | `DateTime` | NOT NULL    | `now()`      |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "InstanceSetup" (
+    "id" TEXT NOT NULL DEFAULT 'instance',
+    "completedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "InstanceSetup_pkey" PRIMARY KEY ("id")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.instanceSetup.findMany();
+```
+
+```sql
+SELECT
+  "public"."InstanceSetup"."id",
+  "public"."InstanceSetup"."completedAt"
+FROM
+  "public"."InstanceSetup"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.instanceSetup.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."InstanceSetup"."id"
+    FROM
+      "public"."InstanceSetup"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.instanceSetup.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."InstanceSetup"."id",
+  "public"."InstanceSetup"."completedAt"
+FROM
+  "public"."InstanceSetup"
+WHERE
+  (
+    "public"."InstanceSetup"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.instanceSetup.create({ data: {} });
+```
+
+```sql
+INSERT INTO
+  "public"."InstanceSetup" ("id", "completedAt")
+VALUES
+  ($1, $2)
+RETURNING
+  "public"."InstanceSetup"."id",
+  "public"."InstanceSetup"."completedAt"
+-- params: ["instance","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.instanceSetup.update({
+  where: { id: "example" },
+  data: { completedAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."InstanceSetup"
+SET
+  "completedAt" = $1
+WHERE
+  (
+    "public"."InstanceSetup"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."InstanceSetup"."id",
+  "public"."InstanceSetup"."completedAt"
+-- params: ["2026-01-01T00:00:00.000Z","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.instanceSetup.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."InstanceSetup"
+WHERE
+  (
+    "public"."InstanceSetup"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."InstanceSetup"."id",
+  "public"."InstanceSetup"."completedAt"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-Segment"></a>
 
 ### Segment
@@ -21306,13 +22557,14 @@ Enables group-based access control and collaboration.
 
 ![Team and the models it relates to](tables/Team.svg)
 
-| Field                      | Type       | Constraints                                       | Default      | Description |
-| -------------------------- | ---------- | ------------------------------------------------- | ------------ | ----------- |
-| `id`                       | `String`   | PK NOT NULL                                       | `cuid(1)`    |             |
-| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                          | `now()`      |             |
-| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL                                          | `@updatedAt` |             |
-| `name`                     | `String`   | NOT NULL                                          |              |             |
-| `organizationId`           | `String`   | NOT NULL → [Organization.id](#model-Organization) |              |             |
+| Field                      | Type       | Constraints                                       | Default      | Description                                                                                                                                                                                                                                                                                  |
+| -------------------------- | ---------- | ------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | `String`   | PK NOT NULL                                       | `cuid(1)`    |                                                                                                                                                                                                                                                                                              |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                          | `now()`      |                                                                                                                                                                                                                                                                                              |
+| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL                                          | `@updatedAt` |                                                                                                                                                                                                                                                                                              |
+| `name`                     | `String`   | NOT NULL                                          |              |                                                                                                                                                                                                                                                                                              |
+| `organizationId`           | `String`   | NOT NULL → [Organization.id](#model-Organization) |              |                                                                                                                                                                                                                                                                                              |
+| `dashboardLimited`         | `Boolean`  | NOT NULL                                          | `false`      | Whether the team's Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and reaches no dashboard, rather than silently widening to every dashboard (fail closed). |
 
 #### Indexes
 
@@ -21324,8 +22576,10 @@ Enables group-based access control and collaboration.
 
 #### Referenced by
 
+- `id` ← [TeamDashboard.teamId](#model-TeamDashboard) (one-to-many, on delete Cascade)
 - `id` ← [TeamUser.teamId](#model-TeamUser) (one-to-many, on delete Cascade)
 - `id` ← [WorkspaceTeam.teamId](#model-WorkspaceTeam) (one-to-many, on delete Cascade)
+- `id` ← [DashboardPageTeam.teamId](#model-DashboardPageTeam) (one-to-many, on delete Cascade)
 
 #### Definition
 
@@ -21336,6 +22590,7 @@ CREATE TABLE "Team" (
     "updated_at" TIMESTAMP(3) NOT NULL,
     "name" TEXT NOT NULL,
     "organizationId" TEXT NOT NULL,
+    "dashboardLimited" BOOLEAN NOT NULL DEFAULT false,
 
     CONSTRAINT "Team_pkey" PRIMARY KEY ("id")
 );
@@ -21360,7 +22615,8 @@ SELECT
   "public"."Team"."created_at",
   "public"."Team"."updated_at",
   "public"."Team"."name",
-  "public"."Team"."organizationId"
+  "public"."Team"."organizationId",
+  "public"."Team"."dashboardLimited"
 FROM
   "public"."Team"
 WHERE
@@ -21397,7 +22653,13 @@ FROM
 
 ```ts
 await prisma.team.findMany({
-  include: { organization: true, teamUsers: true, workspaceTeams: true },
+  include: {
+    organization: true,
+    teamUsers: true,
+    workspaceTeams: true,
+    dashboardLimits: true,
+    pageLimits: true,
+  },
 });
 ```
 
@@ -21407,7 +22669,8 @@ SELECT
   "public"."Team"."created_at",
   "public"."Team"."updated_at",
   "public"."Team"."name",
-  "public"."Team"."organizationId"
+  "public"."Team"."organizationId",
+  "public"."Team"."dashboardLimited"
 FROM
   "public"."Team"
 WHERE
@@ -21459,6 +22722,30 @@ WHERE
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."TeamDashboard"."teamId",
+  "public"."TeamDashboard"."dashboardId",
+  "public"."TeamDashboard"."created_at"
+FROM
+  "public"."TeamDashboard"
+WHERE
+  "public"."TeamDashboard"."teamId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."DashboardPageTeam"."pageId",
+  "public"."DashboardPageTeam"."teamId",
+  "public"."DashboardPageTeam"."created_at"
+FROM
+  "public"."DashboardPageTeam"
+WHERE
+  "public"."DashboardPageTeam"."teamId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -21473,7 +22760,8 @@ SELECT
   "public"."Team"."created_at",
   "public"."Team"."updated_at",
   "public"."Team"."name",
-  "public"."Team"."organizationId"
+  "public"."Team"."organizationId",
+  "public"."Team"."dashboardLimited"
 FROM
   "public"."Team"
 WHERE
@@ -21501,17 +22789,19 @@ INSERT INTO
     "created_at",
     "updated_at",
     "name",
-    "organizationId"
+    "organizationId",
+    "dashboardLimited"
   )
 VALUES
-  ($1, $2, $3, $4, $5)
+  ($1, $2, $3, $4, $5, $6)
 RETURNING
   "public"."Team"."id",
   "public"."Team"."created_at",
   "public"."Team"."updated_at",
   "public"."Team"."name",
-  "public"."Team"."organizationId"
--- params: ["<cuid(1)>","<now()>","<now()>","example","example"]
+  "public"."Team"."organizationId",
+  "public"."Team"."dashboardLimited"
+-- params: ["<cuid(1)>","<now()>","<now()>","example","example",false]
 ```
 
 **update**: Update a row
@@ -21538,7 +22828,8 @@ RETURNING
   "public"."Team"."created_at",
   "public"."Team"."updated_at",
   "public"."Team"."name",
-  "public"."Team"."organizationId"
+  "public"."Team"."organizationId",
+  "public"."Team"."dashboardLimited"
 -- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -21560,8 +22851,254 @@ RETURNING
   "public"."Team"."created_at",
   "public"."Team"."updated_at",
   "public"."Team"."name",
-  "public"."Team"."organizationId"
+  "public"."Team"."organizationId",
+  "public"."Team"."dashboardLimited"
 -- params: ["example"]
+```
+
+</details>
+
+<a id="model-TeamDashboard"></a>
+
+### TeamDashboard
+
+One dashboard a team's Dashboard Viewers are limited to. Only dashboards of the team's workspaces
+count: a row whose dashboard's workspace no longer grants the team is ignored by SpiceDB (ADR-0060)
+and removed when that grant is removed.
+
+![TeamDashboard and the models it relates to](tables/TeamDashboard.svg)
+
+| Field                      | Type       | Constraints                                    | Default | Description |
+| -------------------------- | ---------- | ---------------------------------------------- | ------- | ----------- |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                       | `now()` |             |
+| `teamId`                   | `String`   | PK NOT NULL → [Team.id](#model-Team)           |         |             |
+| `dashboardId`              | `String`   | PK NOT NULL → [Dashboard.id](#model-Dashboard) |         |             |
+
+#### Indexes
+
+- `@@id([teamId, dashboardId])`
+- `@@index([dashboardId])`
+
+#### References
+
+- `teamId` → [Team.id](#model-Team) (many-to-one, on delete Cascade)
+- `dashboardId` → [Dashboard.id](#model-Dashboard) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "TeamDashboard" (
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "teamId" TEXT NOT NULL,
+    "dashboardId" TEXT NOT NULL,
+
+    CONSTRAINT "TeamDashboard_pkey" PRIMARY KEY ("teamId","dashboardId")
+);
+
+CREATE INDEX "TeamDashboard_dashboardId_idx" ON "TeamDashboard"("dashboardId");
+
+ALTER TABLE "TeamDashboard" ADD CONSTRAINT "TeamDashboard_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "TeamDashboard" ADD CONSTRAINT "TeamDashboard_dashboardId_fkey" FOREIGN KEY ("dashboardId") REFERENCES "Dashboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.teamDashboard.findMany();
+```
+
+```sql
+SELECT
+  "public"."TeamDashboard"."teamId",
+  "public"."TeamDashboard"."dashboardId",
+  "public"."TeamDashboard"."created_at"
+FROM
+  "public"."TeamDashboard"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.teamDashboard.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."TeamDashboard"."teamId",
+      "public"."TeamDashboard"."dashboardId"
+    FROM
+      "public"."TeamDashboard"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.teamDashboard.findMany({ include: { team: true, dashboard: true } });
+```
+
+```sql
+SELECT
+  "public"."TeamDashboard"."teamId",
+  "public"."TeamDashboard"."dashboardId",
+  "public"."TeamDashboard"."created_at"
+FROM
+  "public"."TeamDashboard"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Team"."id",
+  "public"."Team"."created_at",
+  "public"."Team"."updated_at",
+  "public"."Team"."name",
+  "public"."Team"."organizationId",
+  "public"."Team"."dashboardLimited"
+FROM
+  "public"."Team"
+WHERE
+  "public"."Team"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<teamId of the rows above>","0"]
+
+SELECT
+  "public"."Dashboard"."id",
+  "public"."Dashboard"."created_at",
+  "public"."Dashboard"."updated_at",
+  "public"."Dashboard"."name",
+  "public"."Dashboard"."workspaceId",
+  "public"."Dashboard"."createdBy",
+  "public"."Dashboard"."filters"
+FROM
+  "public"."Dashboard"
+WHERE
+  "public"."Dashboard"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<dashboardId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.teamDashboard.findUnique({
+  where: { teamId_dashboardId: { teamId: "example", dashboardId: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."TeamDashboard"."teamId",
+  "public"."TeamDashboard"."dashboardId",
+  "public"."TeamDashboard"."created_at"
+FROM
+  "public"."TeamDashboard"
+WHERE
+  (
+    (
+      "public"."TeamDashboard"."teamId" = $1
+      AND "public"."TeamDashboard"."dashboardId" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.teamDashboard.create({ data: { teamId: "example", dashboardId: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."TeamDashboard" ("created_at", "teamId", "dashboardId")
+VALUES
+  ($1, $2, $3)
+RETURNING
+  "public"."TeamDashboard"."teamId",
+  "public"."TeamDashboard"."dashboardId",
+  "public"."TeamDashboard"."created_at"
+-- params: ["<now()>","example","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.teamDashboard.update({
+  where: { teamId_dashboardId: { teamId: "example", dashboardId: "example" } },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."TeamDashboard"
+SET
+  "created_at" = $1
+WHERE
+  (
+    (
+      "public"."TeamDashboard"."teamId" = $2
+      AND "public"."TeamDashboard"."dashboardId" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."TeamDashboard"."teamId",
+  "public"."TeamDashboard"."dashboardId",
+  "public"."TeamDashboard"."created_at"
+-- params: ["2026-01-01T00:00:00.000Z","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.teamDashboard.delete({
+  where: { teamId_dashboardId: { teamId: "example", dashboardId: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."TeamDashboard"
+WHERE
+  (
+    (
+      "public"."TeamDashboard"."teamId" = $1
+      AND "public"."TeamDashboard"."dashboardId" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."TeamDashboard"."teamId",
+  "public"."TeamDashboard"."dashboardId",
+  "public"."TeamDashboard"."created_at"
+-- params: ["example","example"]
 ```
 
 </details>
@@ -21692,7 +23229,8 @@ SELECT
   "public"."Team"."created_at",
   "public"."Team"."updated_at",
   "public"."Team"."name",
-  "public"."Team"."organizationId"
+  "public"."Team"."organizationId",
+  "public"."Team"."dashboardLimited"
 FROM
   "public"."Team"
 WHERE
@@ -22011,7 +23549,8 @@ SELECT
   "public"."Team"."created_at",
   "public"."Team"."updated_at",
   "public"."Team"."name",
-  "public"."Team"."organizationId"
+  "public"."Team"."organizationId",
+  "public"."Team"."dashboardLimited"
 FROM
   "public"."Team"
 WHERE
@@ -22369,7 +23908,8 @@ SELECT
   "public"."FeedbackDirectory"."updated_at",
   "public"."FeedbackDirectory"."name",
   "public"."FeedbackDirectory"."isArchived",
-  "public"."FeedbackDirectory"."organizationId"
+  "public"."FeedbackDirectory"."organizationId",
+  "public"."FeedbackDirectory"."viewerAccessJoin"::text
 FROM
   "public"."FeedbackDirectory"
 WHERE
@@ -22383,7 +23923,10 @@ SELECT
   "public"."DashboardWidget"."created_at",
   "public"."DashboardWidget"."updated_at",
   "public"."DashboardWidget"."dashboardId",
+  "public"."DashboardWidget"."pageId",
+  "public"."DashboardWidget"."kind"::text,
   "public"."DashboardWidget"."chartId",
+  "public"."DashboardWidget"."content",
   "public"."DashboardWidget"."layout",
   "public"."DashboardWidget"."order"
 FROM
@@ -22839,6 +24382,8 @@ at most 10 (ADR-0026). Each viewer's picks live in their own browser, not here.
 
 #### Referenced by
 
+- `id` ← [TeamDashboard.dashboardId](#model-TeamDashboard) (one-to-many, on delete Cascade)
+- `id` ← [DashboardPage.dashboardId](#model-DashboardPage) (one-to-many, on delete Cascade)
 - `id` ← [DashboardWidget.dashboardId](#model-DashboardWidget) (one-to-many, on delete Cascade)
 
 #### Definition
@@ -22918,7 +24463,9 @@ FROM
 **findMany**: Every row with its relations
 
 ```ts
-await prisma.dashboard.findMany({ include: { workspace: true, creator: true, widgets: true } });
+await prisma.dashboard.findMany({
+  include: { workspace: true, creator: true, widgets: true, pages: true, teamLimits: true },
+});
 ```
 
 ```sql
@@ -23002,13 +24549,44 @@ SELECT
   "public"."DashboardWidget"."created_at",
   "public"."DashboardWidget"."updated_at",
   "public"."DashboardWidget"."dashboardId",
+  "public"."DashboardWidget"."pageId",
+  "public"."DashboardWidget"."kind"::text,
   "public"."DashboardWidget"."chartId",
+  "public"."DashboardWidget"."content",
   "public"."DashboardWidget"."layout",
   "public"."DashboardWidget"."order"
 FROM
   "public"."DashboardWidget"
 WHERE
   "public"."DashboardWidget"."dashboardId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."DashboardPage"."id",
+  "public"."DashboardPage"."created_at",
+  "public"."DashboardPage"."updated_at",
+  "public"."DashboardPage"."dashboardId",
+  "public"."DashboardPage"."name",
+  "public"."DashboardPage"."order",
+  "public"."DashboardPage"."teamLimited"
+FROM
+  "public"."DashboardPage"
+WHERE
+  "public"."DashboardPage"."dashboardId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."TeamDashboard"."teamId",
+  "public"."TeamDashboard"."dashboardId",
+  "public"."TeamDashboard"."created_at"
+FROM
+  "public"."TeamDashboard"
+WHERE
+  "public"."TeamDashboard"."dashboardId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -23128,39 +24706,584 @@ RETURNING
 
 </details>
 
-<a id="model-DashboardWidget"></a>
+<a id="model-DashboardPage"></a>
 
-### DashboardWidget
+### DashboardPage
 
-Represents a chart widget on a dashboard.
-Widgets are positioned using a grid layout system.
+A Dashboard page (ENG-7467): a tab of a dashboard. Every dashboard has at least one. A page can be
+limited to selected teams; with no limit it is open to everyone who can open its dashboard. Limits
+bind Dashboard Viewers only and are enforced in SpiceDB (ADR-0060).
 
-@property id - Unique identifier for the widget
-@property dashboard - The dashboard this widget belongs to
-@property chart - The chart displayed in this widget (chart name is used for display)
-@property layout - Grid layout configuration (x, y, width, height)
-@property order - Display order within the dashboard
+@property order - Sort key of the tab, ascending
+@property teamLimited - Whether the page is limited to its `teamLimits` teams. Stays true when the
+page is limited to no team, as when its last limited team is deleted: such a
+page is open to no Dashboard Viewer, never reopened to all of them.
 
-![DashboardWidget and the models it relates to](tables/DashboardWidget.svg)
+![DashboardPage and the models it relates to](tables/DashboardPage.svg)
 
-| Field                      | Type       | Constraints                                 | Default                               | Description                                  |
-| -------------------------- | ---------- | ------------------------------------------- | ------------------------------------- | -------------------------------------------- |
-| `id`                       | `String`   | PK NOT NULL                                 | `cuid(1)`                             |                                              |
-| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                    | `now()`                               |                                              |
-| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL                                    | `@updatedAt`                          |                                              |
-| `dashboardId`              | `String`   | NOT NULL → [Dashboard.id](#model-Dashboard) |                                       |                                              |
-| `chartId`                  | `String`   | NOT NULL → [Chart.id](#model-Chart)         |                                       |                                              |
-| `layout`                   | `Json`     | NOT NULL                                    | `"{\"x\":0,\"y\":0,\"w\":4,\"h\":3}"` | [WidgetLayout] - Grid layout: { x, y, w, h } |
-| `order`                    | `Int`      | NOT NULL                                    | `0`                                   |                                              |
+| Field                      | Type       | Constraints                                 | Default      | Description |
+| -------------------------- | ---------- | ------------------------------------------- | ------------ | ----------- |
+| `id`                       | `String`   | PK NOT NULL                                 | `cuid(1)`    |             |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                    | `now()`      |             |
+| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL                                    | `@updatedAt` |             |
+| `dashboardId`              | `String`   | NOT NULL → [Dashboard.id](#model-Dashboard) |              |             |
+| `name`                     | `String`   | NOT NULL                                    |              |             |
+| `order`                    | `Int`      | NOT NULL                                    | `0`          |             |
+| `teamLimited`              | `Boolean`  | NOT NULL                                    | `false`      |             |
 
 #### Indexes
 
 - `@@index([dashboardId, order])`
-- `@@unique([dashboardId, chartId])`
 
 #### References
 
 - `dashboardId` → [Dashboard.id](#model-Dashboard) (many-to-one, on delete Cascade)
+
+#### Referenced by
+
+- `id` ← [DashboardPageTeam.pageId](#model-DashboardPageTeam) (one-to-many, on delete Cascade)
+- `id` ← [DashboardWidget.pageId](#model-DashboardWidget) (one-to-many, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "DashboardPage" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "dashboardId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "order" INTEGER NOT NULL DEFAULT 0,
+    "teamLimited" BOOLEAN NOT NULL DEFAULT false,
+
+    CONSTRAINT "DashboardPage_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "DashboardPage_dashboardId_order_idx" ON "DashboardPage"("dashboardId", "order");
+
+ALTER TABLE "DashboardPage" ADD CONSTRAINT "DashboardPage_dashboardId_fkey" FOREIGN KEY ("dashboardId") REFERENCES "Dashboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.dashboardPage.findMany();
+```
+
+```sql
+SELECT
+  "public"."DashboardPage"."id",
+  "public"."DashboardPage"."created_at",
+  "public"."DashboardPage"."updated_at",
+  "public"."DashboardPage"."dashboardId",
+  "public"."DashboardPage"."name",
+  "public"."DashboardPage"."order",
+  "public"."DashboardPage"."teamLimited"
+FROM
+  "public"."DashboardPage"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.dashboardPage.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."DashboardPage"."id"
+    FROM
+      "public"."DashboardPage"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.dashboardPage.findMany({
+  include: { dashboard: true, widgets: true, teamLimits: true },
+});
+```
+
+```sql
+SELECT
+  "public"."DashboardPage"."id",
+  "public"."DashboardPage"."created_at",
+  "public"."DashboardPage"."updated_at",
+  "public"."DashboardPage"."dashboardId",
+  "public"."DashboardPage"."name",
+  "public"."DashboardPage"."order",
+  "public"."DashboardPage"."teamLimited"
+FROM
+  "public"."DashboardPage"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Dashboard"."id",
+  "public"."Dashboard"."created_at",
+  "public"."Dashboard"."updated_at",
+  "public"."Dashboard"."name",
+  "public"."Dashboard"."workspaceId",
+  "public"."Dashboard"."createdBy",
+  "public"."Dashboard"."filters"
+FROM
+  "public"."Dashboard"
+WHERE
+  "public"."Dashboard"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<dashboardId of the rows above>","0"]
+
+SELECT
+  "public"."DashboardWidget"."id",
+  "public"."DashboardWidget"."created_at",
+  "public"."DashboardWidget"."updated_at",
+  "public"."DashboardWidget"."dashboardId",
+  "public"."DashboardWidget"."pageId",
+  "public"."DashboardWidget"."kind"::text,
+  "public"."DashboardWidget"."chartId",
+  "public"."DashboardWidget"."content",
+  "public"."DashboardWidget"."layout",
+  "public"."DashboardWidget"."order"
+FROM
+  "public"."DashboardWidget"
+WHERE
+  "public"."DashboardWidget"."pageId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."DashboardPageTeam"."pageId",
+  "public"."DashboardPageTeam"."teamId",
+  "public"."DashboardPageTeam"."created_at"
+FROM
+  "public"."DashboardPageTeam"
+WHERE
+  "public"."DashboardPageTeam"."pageId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.dashboardPage.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."DashboardPage"."id",
+  "public"."DashboardPage"."created_at",
+  "public"."DashboardPage"."updated_at",
+  "public"."DashboardPage"."dashboardId",
+  "public"."DashboardPage"."name",
+  "public"."DashboardPage"."order",
+  "public"."DashboardPage"."teamLimited"
+FROM
+  "public"."DashboardPage"
+WHERE
+  (
+    "public"."DashboardPage"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.dashboardPage.create({ data: { dashboardId: "example", name: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."DashboardPage" (
+    "id",
+    "created_at",
+    "updated_at",
+    "dashboardId",
+    "name",
+    "order",
+    "teamLimited"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7)
+RETURNING
+  "public"."DashboardPage"."id",
+  "public"."DashboardPage"."created_at",
+  "public"."DashboardPage"."updated_at",
+  "public"."DashboardPage"."dashboardId",
+  "public"."DashboardPage"."name",
+  "public"."DashboardPage"."order",
+  "public"."DashboardPage"."teamLimited"
+-- params: ["<cuid(1)>","<now()>","<now()>","example","example","0",false]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.dashboardPage.update({
+  where: { id: "example" },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."DashboardPage"
+SET
+  "created_at" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."DashboardPage"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."DashboardPage"."id",
+  "public"."DashboardPage"."created_at",
+  "public"."DashboardPage"."updated_at",
+  "public"."DashboardPage"."dashboardId",
+  "public"."DashboardPage"."name",
+  "public"."DashboardPage"."order",
+  "public"."DashboardPage"."teamLimited"
+-- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.dashboardPage.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."DashboardPage"
+WHERE
+  (
+    "public"."DashboardPage"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."DashboardPage"."id",
+  "public"."DashboardPage"."created_at",
+  "public"."DashboardPage"."updated_at",
+  "public"."DashboardPage"."dashboardId",
+  "public"."DashboardPage"."name",
+  "public"."DashboardPage"."order",
+  "public"."DashboardPage"."teamLimited"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-DashboardPageTeam"></a>
+
+### DashboardPageTeam
+
+One team a Dashboard page is limited to.
+
+![DashboardPageTeam and the models it relates to](tables/DashboardPageTeam.svg)
+
+| Field                      | Type       | Constraints                                            | Default | Description |
+| -------------------------- | ---------- | ------------------------------------------------------ | ------- | ----------- |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                               | `now()` |             |
+| `pageId`                   | `String`   | PK NOT NULL → [DashboardPage.id](#model-DashboardPage) |         |             |
+| `teamId`                   | `String`   | PK NOT NULL → [Team.id](#model-Team)                   |         |             |
+
+#### Indexes
+
+- `@@id([pageId, teamId])`
+- `@@index([teamId])`
+
+#### References
+
+- `pageId` → [DashboardPage.id](#model-DashboardPage) (many-to-one, on delete Cascade)
+- `teamId` → [Team.id](#model-Team) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "DashboardPageTeam" (
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "pageId" TEXT NOT NULL,
+    "teamId" TEXT NOT NULL,
+
+    CONSTRAINT "DashboardPageTeam_pkey" PRIMARY KEY ("pageId","teamId")
+);
+
+CREATE INDEX "DashboardPageTeam_teamId_idx" ON "DashboardPageTeam"("teamId");
+
+ALTER TABLE "DashboardPageTeam" ADD CONSTRAINT "DashboardPageTeam_pageId_fkey" FOREIGN KEY ("pageId") REFERENCES "DashboardPage"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "DashboardPageTeam" ADD CONSTRAINT "DashboardPageTeam_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.dashboardPageTeam.findMany();
+```
+
+```sql
+SELECT
+  "public"."DashboardPageTeam"."pageId",
+  "public"."DashboardPageTeam"."teamId",
+  "public"."DashboardPageTeam"."created_at"
+FROM
+  "public"."DashboardPageTeam"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.dashboardPageTeam.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."DashboardPageTeam"."pageId",
+      "public"."DashboardPageTeam"."teamId"
+    FROM
+      "public"."DashboardPageTeam"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.dashboardPageTeam.findMany({ include: { page: true, team: true } });
+```
+
+```sql
+SELECT
+  "public"."DashboardPageTeam"."pageId",
+  "public"."DashboardPageTeam"."teamId",
+  "public"."DashboardPageTeam"."created_at"
+FROM
+  "public"."DashboardPageTeam"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."DashboardPage"."id",
+  "public"."DashboardPage"."created_at",
+  "public"."DashboardPage"."updated_at",
+  "public"."DashboardPage"."dashboardId",
+  "public"."DashboardPage"."name",
+  "public"."DashboardPage"."order",
+  "public"."DashboardPage"."teamLimited"
+FROM
+  "public"."DashboardPage"
+WHERE
+  "public"."DashboardPage"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<pageId of the rows above>","0"]
+
+SELECT
+  "public"."Team"."id",
+  "public"."Team"."created_at",
+  "public"."Team"."updated_at",
+  "public"."Team"."name",
+  "public"."Team"."organizationId",
+  "public"."Team"."dashboardLimited"
+FROM
+  "public"."Team"
+WHERE
+  "public"."Team"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<teamId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.dashboardPageTeam.findUnique({
+  where: { pageId_teamId: { pageId: "example", teamId: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."DashboardPageTeam"."pageId",
+  "public"."DashboardPageTeam"."teamId",
+  "public"."DashboardPageTeam"."created_at"
+FROM
+  "public"."DashboardPageTeam"
+WHERE
+  (
+    (
+      "public"."DashboardPageTeam"."pageId" = $1
+      AND "public"."DashboardPageTeam"."teamId" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.dashboardPageTeam.create({ data: { pageId: "example", teamId: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."DashboardPageTeam" ("created_at", "pageId", "teamId")
+VALUES
+  ($1, $2, $3)
+RETURNING
+  "public"."DashboardPageTeam"."pageId",
+  "public"."DashboardPageTeam"."teamId",
+  "public"."DashboardPageTeam"."created_at"
+-- params: ["<now()>","example","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.dashboardPageTeam.update({
+  where: { pageId_teamId: { pageId: "example", teamId: "example" } },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."DashboardPageTeam"
+SET
+  "created_at" = $1
+WHERE
+  (
+    (
+      "public"."DashboardPageTeam"."pageId" = $2
+      AND "public"."DashboardPageTeam"."teamId" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."DashboardPageTeam"."pageId",
+  "public"."DashboardPageTeam"."teamId",
+  "public"."DashboardPageTeam"."created_at"
+-- params: ["2026-01-01T00:00:00.000Z","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.dashboardPageTeam.delete({
+  where: { pageId_teamId: { pageId: "example", teamId: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."DashboardPageTeam"
+WHERE
+  (
+    (
+      "public"."DashboardPageTeam"."pageId" = $1
+      AND "public"."DashboardPageTeam"."teamId" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."DashboardPageTeam"."pageId",
+  "public"."DashboardPageTeam"."teamId",
+  "public"."DashboardPageTeam"."created_at"
+-- params: ["example","example"]
+```
+
+</details>
+
+<a id="model-DashboardWidget"></a>
+
+### DashboardWidget
+
+A Widget: one block on one Dashboard page — a chart's placement, or a layout block (image, text,
+separator). Widgets are positioned on the page's 12-column grid.
+
+@property kind - What the widget shows. Only `chart` widgets reference a chart.
+@property chart - The chart a `chart` widget shows. A chart sits on a page at most once, but can sit
+on several pages of one dashboard.
+@property content - [DashboardWidgetContent] An image or text widget's own content; null otherwise
+@property layout - Grid layout configuration (x, y, width, height)
+@property order - Display order within the page
+
+![DashboardWidget and the models it relates to](tables/DashboardWidget.svg)
+
+| Field                      | Type                                               | Constraints                                         | Default                                | Description                                  |
+| -------------------------- | -------------------------------------------------- | --------------------------------------------------- | -------------------------------------- | -------------------------------------------- |
+| `id`                       | `String`                                           | PK NOT NULL                                         | `cuid(1)`                              |                                              |
+| `createdAt` (`created_at`) | `DateTime`                                         | NOT NULL                                            | `now()`                                |                                              |
+| `updatedAt` (`updated_at`) | `DateTime`                                         | NOT NULL                                            | `@updatedAt`                           |                                              |
+| `dashboardId`              | `String`                                           | NOT NULL → [Dashboard.id](#model-Dashboard)         |                                        |                                              |
+| `pageId`                   | `String`                                           | NOT NULL → [DashboardPage.id](#model-DashboardPage) |                                        |                                              |
+| `kind`                     | [`DashboardWidgetKind`](#enum-DashboardWidgetKind) | NOT NULL                                            | `chart`                                |                                              |
+| `chartId`                  | `String`                                           | NULL → [Chart.id](#model-Chart)                     |                                        |                                              |
+| `content`                  | `Json`                                             | NULL                                                |                                        | [DashboardWidgetContent]                     |
+| `layout`                   | `Json`                                             | NOT NULL                                            | `"{\"x\":0,\"y\":0,\"w\":4,\"h\":12}"` | [WidgetLayout] - Grid layout: { x, y, w, h } |
+| `order`                    | `Int`                                              | NOT NULL                                            | `0`                                    |                                              |
+
+#### Indexes
+
+- `@@index([dashboardId, order])`
+- `@@index([chartId])`
+- `@@unique([pageId, chartId])`
+
+#### References
+
+- `dashboardId` → [Dashboard.id](#model-Dashboard) (many-to-one, on delete Cascade)
+- `pageId` → [DashboardPage.id](#model-DashboardPage) (many-to-one, on delete Cascade)
 - `chartId` → [Chart.id](#model-Chart) (many-to-one, on delete Cascade)
 
 #### Definition
@@ -23171,8 +25294,11 @@ CREATE TABLE "DashboardWidget" (
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
     "dashboardId" TEXT NOT NULL,
-    "chartId" TEXT NOT NULL,
-    "layout" JSONB NOT NULL DEFAULT '{"x":0,"y":0,"w":4,"h":3}',
+    "pageId" TEXT NOT NULL,
+    "kind" "DashboardWidgetKind" NOT NULL DEFAULT 'chart',
+    "chartId" TEXT,
+    "content" JSONB,
+    "layout" JSONB NOT NULL DEFAULT '{"x":0,"y":0,"w":4,"h":12}',
     "order" INTEGER NOT NULL DEFAULT 0,
 
     CONSTRAINT "DashboardWidget_pkey" PRIMARY KEY ("id")
@@ -23180,9 +25306,13 @@ CREATE TABLE "DashboardWidget" (
 
 CREATE INDEX "DashboardWidget_dashboardId_order_idx" ON "DashboardWidget"("dashboardId", "order");
 
-CREATE UNIQUE INDEX "DashboardWidget_dashboardId_chartId_key" ON "DashboardWidget"("dashboardId", "chartId");
+CREATE INDEX "DashboardWidget_chartId_idx" ON "DashboardWidget"("chartId");
+
+CREATE UNIQUE INDEX "DashboardWidget_pageId_chartId_key" ON "DashboardWidget"("pageId", "chartId");
 
 ALTER TABLE "DashboardWidget" ADD CONSTRAINT "DashboardWidget_dashboardId_fkey" FOREIGN KEY ("dashboardId") REFERENCES "Dashboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "DashboardWidget" ADD CONSTRAINT "DashboardWidget_pageId_fkey" FOREIGN KEY ("pageId") REFERENCES "DashboardPage"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "DashboardWidget" ADD CONSTRAINT "DashboardWidget_chartId_fkey" FOREIGN KEY ("chartId") REFERENCES "Chart"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ```
@@ -23202,7 +25332,10 @@ SELECT
   "public"."DashboardWidget"."created_at",
   "public"."DashboardWidget"."updated_at",
   "public"."DashboardWidget"."dashboardId",
+  "public"."DashboardWidget"."pageId",
+  "public"."DashboardWidget"."kind"::text,
   "public"."DashboardWidget"."chartId",
+  "public"."DashboardWidget"."content",
   "public"."DashboardWidget"."layout",
   "public"."DashboardWidget"."order"
 FROM
@@ -23240,7 +25373,7 @@ FROM
 **findMany**: Every row with its relations
 
 ```ts
-await prisma.dashboardWidget.findMany({ include: { dashboard: true, chart: true } });
+await prisma.dashboardWidget.findMany({ include: { dashboard: true, page: true, chart: true } });
 ```
 
 ```sql
@@ -23249,7 +25382,10 @@ SELECT
   "public"."DashboardWidget"."created_at",
   "public"."DashboardWidget"."updated_at",
   "public"."DashboardWidget"."dashboardId",
+  "public"."DashboardWidget"."pageId",
+  "public"."DashboardWidget"."kind"::text,
   "public"."DashboardWidget"."chartId",
+  "public"."DashboardWidget"."content",
   "public"."DashboardWidget"."layout",
   "public"."DashboardWidget"."order"
 FROM
@@ -23275,6 +25411,22 @@ WHERE
 OFFSET
   $2
 -- params: ["<dashboardId of the rows above>","0"]
+
+SELECT
+  "public"."DashboardPage"."id",
+  "public"."DashboardPage"."created_at",
+  "public"."DashboardPage"."updated_at",
+  "public"."DashboardPage"."dashboardId",
+  "public"."DashboardPage"."name",
+  "public"."DashboardPage"."order",
+  "public"."DashboardPage"."teamLimited"
+FROM
+  "public"."DashboardPage"
+WHERE
+  "public"."DashboardPage"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<pageId of the rows above>","0"]
 
 SELECT
   "public"."Chart"."id",
@@ -23308,7 +25460,10 @@ SELECT
   "public"."DashboardWidget"."created_at",
   "public"."DashboardWidget"."updated_at",
   "public"."DashboardWidget"."dashboardId",
+  "public"."DashboardWidget"."pageId",
+  "public"."DashboardWidget"."kind"::text,
   "public"."DashboardWidget"."chartId",
+  "public"."DashboardWidget"."content",
   "public"."DashboardWidget"."layout",
   "public"."DashboardWidget"."order"
 FROM
@@ -23328,7 +25483,7 @@ OFFSET
 **create**: Create a row
 
 ```ts
-await prisma.dashboardWidget.create({ data: { dashboardId: "example", chartId: "example" } });
+await prisma.dashboardWidget.create({ data: { dashboardId: "example", pageId: "example" } });
 ```
 
 ```sql
@@ -23338,21 +25493,34 @@ INSERT INTO
     "created_at",
     "updated_at",
     "dashboardId",
-    "chartId",
+    "pageId",
+    "kind",
     "layout",
     "order"
   )
 VALUES
-  ($1, $2, $3, $4, $5, $6, $7)
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    CAST($6::text AS "public"."DashboardWidgetKind"),
+    $7,
+    $8
+  )
 RETURNING
   "public"."DashboardWidget"."id",
   "public"."DashboardWidget"."created_at",
   "public"."DashboardWidget"."updated_at",
   "public"."DashboardWidget"."dashboardId",
+  "public"."DashboardWidget"."pageId",
+  "public"."DashboardWidget"."kind"::text,
   "public"."DashboardWidget"."chartId",
+  "public"."DashboardWidget"."content",
   "public"."DashboardWidget"."layout",
   "public"."DashboardWidget"."order"
--- params: ["<cuid(1)>","<now()>","<now()>","example","example","{\"x\":0,\"y\":0,\"w\":4,\"h\":3}","0"]
+-- params: ["<cuid(1)>","<now()>","<now()>","example","example","chart","{\"x\":0,\"y\":0,\"w\":4,\"h\":12}","0"]
 ```
 
 **update**: Update a row
@@ -23379,7 +25547,10 @@ RETURNING
   "public"."DashboardWidget"."created_at",
   "public"."DashboardWidget"."updated_at",
   "public"."DashboardWidget"."dashboardId",
+  "public"."DashboardWidget"."pageId",
+  "public"."DashboardWidget"."kind"::text,
   "public"."DashboardWidget"."chartId",
+  "public"."DashboardWidget"."content",
   "public"."DashboardWidget"."layout",
   "public"."DashboardWidget"."order"
 -- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
@@ -23403,7 +25574,10 @@ RETURNING
   "public"."DashboardWidget"."created_at",
   "public"."DashboardWidget"."updated_at",
   "public"."DashboardWidget"."dashboardId",
+  "public"."DashboardWidget"."pageId",
+  "public"."DashboardWidget"."kind"::text,
   "public"."DashboardWidget"."chartId",
+  "public"."DashboardWidget"."content",
   "public"."DashboardWidget"."layout",
   "public"."DashboardWidget"."order"
 -- params: ["example"]
@@ -24418,7 +26592,8 @@ SELECT
   "public"."FeedbackDirectory"."updated_at",
   "public"."FeedbackDirectory"."name",
   "public"."FeedbackDirectory"."isArchived",
-  "public"."FeedbackDirectory"."organizationId"
+  "public"."FeedbackDirectory"."organizationId",
+  "public"."FeedbackDirectory"."viewerAccessJoin"::text
 FROM
   "public"."FeedbackDirectory"
 WHERE
@@ -25323,14 +27498,15 @@ Directories group feedback data and are assigned to workspaces for access contro
 
 ![FeedbackDirectory and the models it relates to](tables/FeedbackDirectory.svg)
 
-| Field                      | Type       | Constraints                                       | Default      | Description |
-| -------------------------- | ---------- | ------------------------------------------------- | ------------ | ----------- |
-| `id`                       | `String`   | PK NOT NULL                                       | `cuid(1)`    |             |
-| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                          | `now()`      |             |
-| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL                                          | `@updatedAt` |             |
-| `name`                     | `String`   | NOT NULL                                          |              |             |
-| `isArchived`               | `Boolean`  | NOT NULL                                          | `false`      |             |
-| `organizationId`           | `String`   | NOT NULL → [Organization.id](#model-Organization) |              |             |
+| Field                      | Type                                                           | Constraints                                       | Default      | Description                                                                                    |
+| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------- |
+| `id`                       | `String`                                                       | PK NOT NULL                                       | `cuid(1)`    |                                                                                                |
+| `createdAt` (`created_at`) | `DateTime`                                                     | NOT NULL                                          | `now()`      |                                                                                                |
+| `updatedAt` (`updated_at`) | `DateTime`                                                     | NOT NULL                                          | `@updatedAt` |                                                                                                |
+| `name`                     | `String`                                                       | NOT NULL                                          |              |                                                                                                |
+| `isArchived`               | `Boolean`                                                      | NOT NULL                                          | `false`      |                                                                                                |
+| `organizationId`           | `String`                                                       | NOT NULL → [Organization.id](#model-Organization) |              |                                                                                                |
+| `viewerAccessJoin`         | [`DashboardViewerAccessJoin`](#enum-DashboardViewerAccessJoin) | NOT NULL                                          | `all`        | How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any"). |
 
 #### Indexes
 
@@ -25344,6 +27520,7 @@ Directories group feedback data and are assigned to workspaces for access contro
 
 - `id` ← [Chart.feedbackDirectoryId](#model-Chart) (one-to-many)
 - `id` ← [FeedbackSource.feedbackDirectoryId](#model-FeedbackSource) (one-to-many, on delete Cascade)
+- `id` ← [FeedbackDirectoryViewerCondition.feedbackDirectoryId](#model-FeedbackDirectoryViewerCondition) (one-to-many, on delete Cascade)
 - `id` ← [FeedbackDirectoryWorkspace.feedbackDirectoryId](#model-FeedbackDirectoryWorkspace) (one-to-many, on delete Cascade)
 
 #### Definition
@@ -25356,6 +27533,7 @@ CREATE TABLE "FeedbackDirectory" (
     "name" TEXT NOT NULL,
     "isArchived" BOOLEAN NOT NULL DEFAULT false,
     "organizationId" TEXT NOT NULL,
+    "viewerAccessJoin" "DashboardViewerAccessJoin" NOT NULL DEFAULT 'all',
 
     CONSTRAINT "FeedbackDirectory_pkey" PRIMARY KEY ("id")
 );
@@ -25381,7 +27559,8 @@ SELECT
   "public"."FeedbackDirectory"."updated_at",
   "public"."FeedbackDirectory"."name",
   "public"."FeedbackDirectory"."isArchived",
-  "public"."FeedbackDirectory"."organizationId"
+  "public"."FeedbackDirectory"."organizationId",
+  "public"."FeedbackDirectory"."viewerAccessJoin"::text
 FROM
   "public"."FeedbackDirectory"
 WHERE
@@ -25418,7 +27597,13 @@ FROM
 
 ```ts
 await prisma.feedbackDirectory.findMany({
-  include: { organization: true, workspaces: true, feedbackSources: true, charts: true },
+  include: {
+    organization: true,
+    workspaces: true,
+    feedbackSources: true,
+    charts: true,
+    viewerAccessConditions: true,
+  },
 });
 ```
 
@@ -25429,7 +27614,8 @@ SELECT
   "public"."FeedbackDirectory"."updated_at",
   "public"."FeedbackDirectory"."name",
   "public"."FeedbackDirectory"."isArchived",
-  "public"."FeedbackDirectory"."organizationId"
+  "public"."FeedbackDirectory"."organizationId",
+  "public"."FeedbackDirectory"."viewerAccessJoin"::text
 FROM
   "public"."FeedbackDirectory"
 WHERE
@@ -25506,6 +27692,21 @@ WHERE
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."FeedbackDirectoryViewerCondition"."id",
+  "public"."FeedbackDirectoryViewerCondition"."created_at",
+  "public"."FeedbackDirectoryViewerCondition"."feedbackDirectoryId",
+  "public"."FeedbackDirectoryViewerCondition"."field",
+  "public"."FeedbackDirectoryViewerCondition"."attributeKeyId",
+  "public"."FeedbackDirectoryViewerCondition"."order"
+FROM
+  "public"."FeedbackDirectoryViewerCondition"
+WHERE
+  "public"."FeedbackDirectoryViewerCondition"."feedbackDirectoryId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -25521,7 +27722,8 @@ SELECT
   "public"."FeedbackDirectory"."updated_at",
   "public"."FeedbackDirectory"."name",
   "public"."FeedbackDirectory"."isArchived",
-  "public"."FeedbackDirectory"."organizationId"
+  "public"."FeedbackDirectory"."organizationId",
+  "public"."FeedbackDirectory"."viewerAccessJoin"::text
 FROM
   "public"."FeedbackDirectory"
 WHERE
@@ -25550,18 +27752,28 @@ INSERT INTO
     "updated_at",
     "name",
     "isArchived",
-    "organizationId"
+    "organizationId",
+    "viewerAccessJoin"
   )
 VALUES
-  ($1, $2, $3, $4, $5, $6)
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    CAST($7::text AS "public"."DashboardViewerAccessJoin")
+  )
 RETURNING
   "public"."FeedbackDirectory"."id",
   "public"."FeedbackDirectory"."created_at",
   "public"."FeedbackDirectory"."updated_at",
   "public"."FeedbackDirectory"."name",
   "public"."FeedbackDirectory"."isArchived",
-  "public"."FeedbackDirectory"."organizationId"
--- params: ["<cuid(1)>","<now()>","<now()>","example",false,"example"]
+  "public"."FeedbackDirectory"."organizationId",
+  "public"."FeedbackDirectory"."viewerAccessJoin"::text
+-- params: ["<cuid(1)>","<now()>","<now()>","example",false,"example","all"]
 ```
 
 **update**: Update a row
@@ -25589,7 +27801,8 @@ RETURNING
   "public"."FeedbackDirectory"."updated_at",
   "public"."FeedbackDirectory"."name",
   "public"."FeedbackDirectory"."isArchived",
-  "public"."FeedbackDirectory"."organizationId"
+  "public"."FeedbackDirectory"."organizationId",
+  "public"."FeedbackDirectory"."viewerAccessJoin"::text
 -- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -25612,7 +27825,279 @@ RETURNING
   "public"."FeedbackDirectory"."updated_at",
   "public"."FeedbackDirectory"."name",
   "public"."FeedbackDirectory"."isArchived",
-  "public"."FeedbackDirectory"."organizationId"
+  "public"."FeedbackDirectory"."organizationId",
+  "public"."FeedbackDirectory"."viewerAccessJoin"::text
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-FeedbackDirectoryViewerCondition"></a>
+
+### FeedbackDirectoryViewerCondition
+
+One condition of a Feedback Dataset's Dashboard Viewer access: the record field `field` equals one of
+the viewer's values for the Member attribute (ADR-0061). `field` names a string field of the Feedback
+Record itself or an embedded-data key. A key in use cannot be deleted (`onDelete: Restrict`).
+
+@property field - A Feedback Record string field id, or `ed:<key>` for an embedded-data key
+@property attributeKey - The Member attribute matched against; null means the built-in Email
+
+![FeedbackDirectoryViewerCondition and the models it relates to](tables/FeedbackDirectoryViewerCondition.svg)
+
+| Field                      | Type       | Constraints                                                 | Default   | Description |
+| -------------------------- | ---------- | ----------------------------------------------------------- | --------- | ----------- |
+| `id`                       | `String`   | PK NOT NULL                                                 | `cuid(1)` |             |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                                    | `now()`   |             |
+| `feedbackDirectoryId`      | `String`   | NOT NULL → [FeedbackDirectory.id](#model-FeedbackDirectory) |           |             |
+| `field`                    | `String`   | NOT NULL                                                    |           |             |
+| `attributeKeyId`           | `String`   | NULL → [MemberAttributeKey.id](#model-MemberAttributeKey)   |           |             |
+| `order`                    | `Int`      | NOT NULL                                                    | `0`       |             |
+
+#### Indexes
+
+- `@@index([feedbackDirectoryId, order])`
+- `@@index([attributeKeyId])`
+
+#### References
+
+- `feedbackDirectoryId` → [FeedbackDirectory.id](#model-FeedbackDirectory) (many-to-one, on delete Cascade)
+- `attributeKeyId` → [MemberAttributeKey.id](#model-MemberAttributeKey) (many-to-one, on delete Restrict)
+
+#### Definition
+
+```sql
+CREATE TABLE "FeedbackDirectoryViewerCondition" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "feedbackDirectoryId" TEXT NOT NULL,
+    "field" TEXT NOT NULL,
+    "attributeKeyId" TEXT,
+    "order" INTEGER NOT NULL DEFAULT 0,
+
+    CONSTRAINT "FeedbackDirectoryViewerCondition_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "FeedbackDirectoryViewerCondition_feedbackDirectoryId_order_idx" ON "FeedbackDirectoryViewerCondition"("feedbackDirectoryId", "order");
+
+CREATE INDEX "FeedbackDirectoryViewerCondition_attributeKeyId_idx" ON "FeedbackDirectoryViewerCondition"("attributeKeyId");
+
+ALTER TABLE "FeedbackDirectoryViewerCondition" ADD CONSTRAINT "FeedbackDirectoryViewerCondition_feedbackDirectoryId_fkey" FOREIGN KEY ("feedbackDirectoryId") REFERENCES "FeedbackDirectory"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "FeedbackDirectoryViewerCondition" ADD CONSTRAINT "FeedbackDirectoryViewerCondition_attributeKeyId_fkey" FOREIGN KEY ("attributeKeyId") REFERENCES "MemberAttributeKey"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.feedbackDirectoryViewerCondition.findMany();
+```
+
+```sql
+SELECT
+  "public"."FeedbackDirectoryViewerCondition"."id",
+  "public"."FeedbackDirectoryViewerCondition"."created_at",
+  "public"."FeedbackDirectoryViewerCondition"."feedbackDirectoryId",
+  "public"."FeedbackDirectoryViewerCondition"."field",
+  "public"."FeedbackDirectoryViewerCondition"."attributeKeyId",
+  "public"."FeedbackDirectoryViewerCondition"."order"
+FROM
+  "public"."FeedbackDirectoryViewerCondition"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.feedbackDirectoryViewerCondition.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."FeedbackDirectoryViewerCondition"."id"
+    FROM
+      "public"."FeedbackDirectoryViewerCondition"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.feedbackDirectoryViewerCondition.findMany({
+  include: { feedbackDirectory: true, attributeKey: true },
+});
+```
+
+```sql
+SELECT
+  "public"."FeedbackDirectoryViewerCondition"."id",
+  "public"."FeedbackDirectoryViewerCondition"."created_at",
+  "public"."FeedbackDirectoryViewerCondition"."feedbackDirectoryId",
+  "public"."FeedbackDirectoryViewerCondition"."field",
+  "public"."FeedbackDirectoryViewerCondition"."attributeKeyId",
+  "public"."FeedbackDirectoryViewerCondition"."order"
+FROM
+  "public"."FeedbackDirectoryViewerCondition"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."FeedbackDirectory"."id",
+  "public"."FeedbackDirectory"."created_at",
+  "public"."FeedbackDirectory"."updated_at",
+  "public"."FeedbackDirectory"."name",
+  "public"."FeedbackDirectory"."isArchived",
+  "public"."FeedbackDirectory"."organizationId",
+  "public"."FeedbackDirectory"."viewerAccessJoin"::text
+FROM
+  "public"."FeedbackDirectory"
+WHERE
+  "public"."FeedbackDirectory"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<feedbackDirectoryId of the rows above>","0"]
+
+SELECT
+  "public"."MemberAttributeKey"."id",
+  "public"."MemberAttributeKey"."created_at",
+  "public"."MemberAttributeKey"."updated_at",
+  "public"."MemberAttributeKey"."organizationId",
+  "public"."MemberAttributeKey"."key",
+  "public"."MemberAttributeKey"."label",
+  "public"."MemberAttributeKey"."description"
+FROM
+  "public"."MemberAttributeKey"
+WHERE
+  "public"."MemberAttributeKey"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<attributeKeyId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.feedbackDirectoryViewerCondition.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."FeedbackDirectoryViewerCondition"."id",
+  "public"."FeedbackDirectoryViewerCondition"."created_at",
+  "public"."FeedbackDirectoryViewerCondition"."feedbackDirectoryId",
+  "public"."FeedbackDirectoryViewerCondition"."field",
+  "public"."FeedbackDirectoryViewerCondition"."attributeKeyId",
+  "public"."FeedbackDirectoryViewerCondition"."order"
+FROM
+  "public"."FeedbackDirectoryViewerCondition"
+WHERE
+  (
+    "public"."FeedbackDirectoryViewerCondition"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.feedbackDirectoryViewerCondition.create({
+  data: { feedbackDirectoryId: "example", field: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."FeedbackDirectoryViewerCondition" (
+    "id",
+    "created_at",
+    "feedbackDirectoryId",
+    "field",
+    "order"
+  )
+VALUES
+  ($1, $2, $3, $4, $5)
+RETURNING
+  "public"."FeedbackDirectoryViewerCondition"."id",
+  "public"."FeedbackDirectoryViewerCondition"."created_at",
+  "public"."FeedbackDirectoryViewerCondition"."feedbackDirectoryId",
+  "public"."FeedbackDirectoryViewerCondition"."field",
+  "public"."FeedbackDirectoryViewerCondition"."attributeKeyId",
+  "public"."FeedbackDirectoryViewerCondition"."order"
+-- params: ["<cuid(1)>","<now()>","example","example","0"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.feedbackDirectoryViewerCondition.update({
+  where: { id: "example" },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."FeedbackDirectoryViewerCondition"
+SET
+  "created_at" = $1
+WHERE
+  (
+    "public"."FeedbackDirectoryViewerCondition"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."FeedbackDirectoryViewerCondition"."id",
+  "public"."FeedbackDirectoryViewerCondition"."created_at",
+  "public"."FeedbackDirectoryViewerCondition"."feedbackDirectoryId",
+  "public"."FeedbackDirectoryViewerCondition"."field",
+  "public"."FeedbackDirectoryViewerCondition"."attributeKeyId",
+  "public"."FeedbackDirectoryViewerCondition"."order"
+-- params: ["2026-01-01T00:00:00.000Z","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.feedbackDirectoryViewerCondition.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."FeedbackDirectoryViewerCondition"
+WHERE
+  (
+    "public"."FeedbackDirectoryViewerCondition"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."FeedbackDirectoryViewerCondition"."id",
+  "public"."FeedbackDirectoryViewerCondition"."created_at",
+  "public"."FeedbackDirectoryViewerCondition"."feedbackDirectoryId",
+  "public"."FeedbackDirectoryViewerCondition"."field",
+  "public"."FeedbackDirectoryViewerCondition"."attributeKeyId",
+  "public"."FeedbackDirectoryViewerCondition"."order"
 -- params: ["example"]
 ```
 
@@ -25746,7 +28231,8 @@ SELECT
   "public"."FeedbackDirectory"."updated_at",
   "public"."FeedbackDirectory"."name",
   "public"."FeedbackDirectory"."isArchived",
-  "public"."FeedbackDirectory"."organizationId"
+  "public"."FeedbackDirectory"."organizationId",
+  "public"."FeedbackDirectory"."viewerAccessJoin"::text
 FROM
   "public"."FeedbackDirectory"
 WHERE
@@ -31352,6 +33838,21 @@ CREATE TYPE "WorkspaceTeamPermission" AS ENUM ('read', 'readWrite', 'manage');
 CREATE TYPE "ChartType" AS ENUM ('area', 'bar', 'pie', 'big_number', 'matrix');
 ```
 
+<a id="enum-DashboardWidgetKind"></a>
+
+### DashboardWidgetKind
+
+- `chart`
+- `image`
+- `text`
+- `separator`
+
+#### Definition
+
+```sql
+CREATE TYPE "DashboardWidgetKind" AS ENUM ('chart', 'image', 'text', 'separator');
+```
+
 <a id="enum-FeedbackSourceType"></a>
 
 ### FeedbackSourceType
@@ -31475,6 +33976,19 @@ CREATE TYPE "DeletionCleanupKind" AS ENUM ('hubSurvey', 'hubResponses', 'storage
 
 ```sql
 CREATE TYPE "AttachmentExportStatus" AS ENUM ('queued', 'running', 'completed', 'failed', 'expired');
+```
+
+<a id="enum-DashboardViewerAccessJoin"></a>
+
+### DashboardViewerAccessJoin
+
+- `all`
+- `any`
+
+#### Definition
+
+```sql
+CREATE TYPE "DashboardViewerAccessJoin" AS ENUM ('all', 'any');
 ```
 
 <a id="enum-RetentionEntity"></a>

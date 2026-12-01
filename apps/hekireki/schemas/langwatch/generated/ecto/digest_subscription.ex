@@ -18,7 +18,8 @@ defmodule LangWatch.DigestSubscription do
   schema "DigestSubscription" do
     field(:user_id, :string, primary_key: true, source: :userId)
     field(:unsubscribed_at, LangWatch.PrismaDateTime, source: :unsubscribedAt)
-    # The send whose unsubscribe link or one-click header the person used.
+    # The send whose unsubscribe link or one-click header the person used; the Profile switch writes
+    # `settings` here.
     field(:unsubscribed_from_send_id, :string, source: :unsubscribedFromSendId)
     timestamps(inserted_at: false, updated_at_source: :updatedAt)
   end

@@ -30,6 +30,11 @@ object FeedbackDirectoryTable : IdTable<String>("\"FeedbackDirectory\"") {
             onUpdate = ReferenceOption.CASCADE,
             fkName = "\"FeedbackDirectory_organizationId_fkey\"",
         )
+
+    /** How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any"). */
+    val viewerAccessJoin =
+        pgEnum("viewerAccessJoin", "\"DashboardViewerAccessJoin\"", DashboardViewerAccessJoin.entries, DashboardViewerAccessJoin::dbName)
+            .default(DashboardViewerAccessJoin.ALL)
     override val primaryKey = PrimaryKey(id, name = "\"FeedbackDirectory_pkey\"")
 
     init {

@@ -14,7 +14,8 @@ public partial class DigestSubscription
     public DateTime? UnsubscribedAt { get; set; }
 
     /// <summary>
-    /// The send whose unsubscribe link or one-click header the person used.
+    /// The send whose unsubscribe link or one-click header the person used; the Profile switch writes
+    /// `settings` here.
     /// </summary>
     public string? UnsubscribedFromSendId { get; set; }
 

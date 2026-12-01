@@ -27,6 +27,7 @@ class Organization extends \Illuminate\Database\Eloquent\Model
         'ai_features_enabled',
         'ai_telemetry_enabled',
         'access_audit_log_enabled',
+        'public_sharing_disabled',
         'feature_flag_org_defaults',
         'sfdc_org_id',
     ];
@@ -35,6 +36,7 @@ class Organization extends \Illuminate\Database\Eloquent\Model
         'ai_features_enabled' => false,
         'ai_telemetry_enabled' => true,
         'access_audit_log_enabled' => false,
+        'public_sharing_disabled' => false,
     ];
 
     protected $casts = [
@@ -46,6 +48,7 @@ class Organization extends \Illuminate\Database\Eloquent\Model
         'ai_features_enabled' => 'boolean',
         'ai_telemetry_enabled' => 'boolean',
         'access_audit_log_enabled' => 'boolean',
+        'public_sharing_disabled' => 'boolean',
         'feature_flag_org_defaults' => AsPrismaList::class,
     ];
 

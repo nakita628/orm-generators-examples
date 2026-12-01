@@ -38,6 +38,8 @@ pub struct Model {
     pub release_id: Option<String>,
     #[sea_orm(column_name = "releaseURL", column_type = "Text")]
     pub release_url: Option<String>,
+    #[sea_orm(column_name = "automationId", column_type = "Text")]
+    pub automation_id: Option<String>,
     #[sea_orm(column_type = "Text")]
     pub settings: Option<String>,
     #[sea_orm(column_type = "Text")]

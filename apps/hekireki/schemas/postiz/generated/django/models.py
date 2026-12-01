@@ -5,6 +5,7 @@ from typing import Any, TypeVar
 
 import cuid  # type: ignore[import-untyped, unused-ignore]
 from django.conf import settings
+from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
@@ -159,6 +160,13 @@ class CreationMethod(models.TextChoices):
     API = "API"
     AUTOPOST = "AUTOPOST"
     CLI = "CLI"
+
+
+class AutomationRunStatus(models.TextChoices):
+    QUEUED = "QUEUED"
+    SENT = "SENT"
+    SKIPPED = "SKIPPED"
+    FAILED = "FAILED"
 
 
 class ShortLinkPreference(models.TextChoices):
@@ -589,6 +597,7 @@ class Integration(models.Model):
     customer = models.ForeignKey("Customer", on_delete=models.SET_NULL, related_name="integrations", db_column="customerId", null=True, db_index=False)
     root_internal_id = models.TextField(null=True, db_column="rootInternalId")
     additional_settings = models.TextField(null=True, db_column="additionalSettings", default="[]")
+    scopes = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -597,6 +606,7 @@ class Integration(models.Model):
             models.UniqueConstraint(fields=["organization", "internal_id"], name="Integration_organizationId_internalId_key"),
         ]
         indexes = [
+            models.Index(fields=["internal_id"]),
             models.Index(fields=["root_internal_id"]),
             models.Index(fields=["organization"]),
             models.Index(fields=["provider_identifier"]),
@@ -674,6 +684,7 @@ class Post(models.Model):
     parent_post = models.ForeignKey("self", on_delete=models.SET_NULL, related_name="children_post", db_column="parentPostId", null=True, db_index=False)
     release_id = models.TextField(null=True, db_column="releaseId")
     release_url = models.TextField(null=True, db_column="releaseURL")
+    automation_id = models.TextField(null=True, db_column="automationId")
     settings = models.TextField(null=True)
     image = models.TextField(null=True)
     submitted_for_order = models.ForeignKey("Orders", on_delete=models.SET_NULL, related_name="posts", db_column="submittedForOrderId", null=True, db_index=False)
@@ -705,6 +716,7 @@ class Post(models.Model):
             models.Index(fields=["last_message"]),
             models.Index(fields=["created_at"]),
             models.Index(fields=["integration"]),
+            models.Index(fields=["release_id"]),
         ]
 
 
@@ -835,6 +847,81 @@ class Plugs(models.Model):
         ]
         indexes = [
             models.Index(fields=["organization"]),
+        ]
+
+
+class Automation(models.Model):
+    id = models.TextField(primary_key=True, default=uuid4_str)
+    organization = models.ForeignKey("Organization", on_delete=models.RESTRICT, related_name="automations", db_column="organizationId", db_index=False)
+    name = models.TextField()
+    platform = models.TextField()
+    data = models.TextField()
+    channels = ArrayField(models.TextField(), default=list)
+    activated = models.BooleanField(default=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deletedAt")
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "Automation"
+        indexes = [
+            models.Index(fields=["organization"]),
+            models.Index(fields=["deleted_at"]),
+        ]
+
+
+class AutomationRun(models.Model):
+    id = models.TextField(primary_key=True, default=uuid4_str)
+    organization = models.ForeignKey("Organization", on_delete=models.RESTRICT, related_name="automation_runs", db_column="organizationId", db_index=False)
+    automation = models.ForeignKey("Automation", on_delete=models.RESTRICT, related_name="runs", db_column="automationId", db_index=False)
+    integration_id = models.TextField(db_column="integrationId")
+    platform = models.TextField()
+    account_id = models.TextField(db_column="accountId")
+    post_id = models.TextField(null=True, db_column="postId")
+    release_id = models.TextField(db_column="releaseId")
+    event_id = models.TextField(db_column="eventId")
+    sender_id = models.TextField(db_column="senderId")
+    sender_name = models.TextField(null=True, db_column="senderName")
+    text = models.TextField()
+    status = models.TextField(choices=AutomationRunStatus.choices, default=AutomationRunStatus.QUEUED)
+    reason = models.TextField(null=True)
+    reply_id = models.TextField(null=True, db_column="replyId")
+    message_id = models.TextField(null=True, db_column="messageId")
+    recipient_id = models.TextField(null=True, db_column="recipientId")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "AutomationRun"
+        constraints = [
+            models.UniqueConstraint(fields=["integration_id", "event_id"], name="AutomationRun_integrationId_eventId_key"),
+            models.UniqueConstraint(fields=["automation", "release_id", "sender_id"], name="AutomationRun_automationId_releaseId_senderId_key"),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "status", "created_at"]),
+            models.Index(fields=["organization", "sender_id", "created_at"]),
+            models.Index(fields=["integration_id", "status", "created_at"]),
+            models.Index(fields=["automation", "sender_id", "created_at"]),
+            models.Index(fields=["platform", "account_id", "sender_id"]),
+            models.Index(fields=["platform", "account_id", "recipient_id"]),
+            models.Index(fields=["post_id"]),
+            models.Index(fields=["created_at"]),
+        ]
+
+
+class AutomationOptOut(models.Model):
+    id = models.TextField(primary_key=True, default=uuid4_str)
+    platform = models.TextField()
+    account_id = models.TextField(db_column="accountId")
+    sender_id = models.TextField(db_column="senderId")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "AutomationOptOut"
+        constraints = [
+            models.UniqueConstraint(fields=["platform", "account_id", "sender_id"], name="AutomationOptOut_platform_accountId_senderId_key"),
         ]
 
 

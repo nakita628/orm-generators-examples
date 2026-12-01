@@ -75,6 +75,8 @@ pub enum Relation {
         fk_name = "Invite_acceptorId_fkey"
     )]
     Acceptor,
+    #[sea_orm(has_many = "super::invite_attribute_value::Entity")]
+    AttributeValues,
 }
 
 impl Related<super::organization::Entity> for Entity {
@@ -86,6 +88,12 @@ impl Related<super::organization::Entity> for Entity {
 impl Related<super::user::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Creator.def()
+    }
+}
+
+impl Related<super::invite_attribute_value::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::AttributeValues.def()
     }
 }
 

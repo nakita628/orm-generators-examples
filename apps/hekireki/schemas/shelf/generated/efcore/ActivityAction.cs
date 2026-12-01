@@ -60,6 +60,9 @@ public enum ActivityAction
     [PgName("ASSET_DELETED")]
     AssetDeleted,
 
+    [PgName("ASSET_PROBLEM_REPORTED")]
+    AssetProblemReported,
+
     [PgName("CUSTODY_ASSIGNED")]
     CustodyAssigned,
 

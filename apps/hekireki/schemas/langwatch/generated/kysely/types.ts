@@ -324,7 +324,9 @@ export interface Session {
   /**
    * When the borrowed access lapses. A session outlives its impersonation
    * window: past this the claims are ignored and the operator is themselves
-   * again, with nothing ended.
+   * again, with nothing ended. The expiry sweep reads it through a partial
+   * index (20261126190001_session_impersonation_expiry_index), raw SQL since
+   * Prisma cannot express one.
    */
   impersonationExpiresAt: Timestamp | null
   /**
@@ -1094,6 +1096,18 @@ export interface OrganizationUser {
    */
   disabledAt: Timestamp | null
   /**
+   * Moved by one on every role write. A role change waiting on a seat payment keeps the
+   * version it was asked at and applies only while it still holds, so a later role
+   * write always wins. See role-change-seat.feature.
+   */
+  roleVersion: Generated<number>
+  /**
+   * The paid role change the newest role write applied, written with the version bump; null
+   * after a direct role write. A retry that finds the version moved by its own change
+   * settles it applied. See role-change-seat.feature.
+   */
+  lastRoleChangeId: string | null
+  /**
    * Stable grant intent for an unfinished automatic SSO admission.
    * Cleared after the authoritative grant is observed; never inferred from missing access.
    */
@@ -1151,8 +1165,13 @@ export interface SeatRequest {
   name: string | null
   /** OPEN | APPROVED | DECLINED */
   status: string
-  /** pending | lite | idp_refused: how the person was left when the request opened. */
+  /**
+   * pending | lite | idp_refused | requested: how the person was left when the request opened,
+   * or `requested` when a Lite Member pressed Request access.
+   */
   source: string
+  /** What a member who pressed Request access was trying to do; null for arrivals. */
+  reason: string | null
   /** The identity provider also refused this person's sign-in. */
   idpRefused: Generated<boolean>
   /** okta | entra | google | onelogin | jumpcloud | ping | auth0 | oidc | saml */
@@ -1417,6 +1436,15 @@ export interface Organization {
    * not just a moment.
    */
   instantEvalsEnabledByUserId: string | null
+  /**
+   * When an organization admin accepted the PII Redaction Model's price, the
+   * organization's consent to be billed for it on LangWatch Cloud (ADR-201
+   * decision 15). Null until then: Strict stays on the rule-based detector,
+   * unbilled, and billing counts no PII redaction spend from before it.
+   */
+  piiRedactionModelAcceptedAt: Timestamp | null
+  /** The admin who accepted it, so the record names a person. */
+  piiRedactionModelAcceptedByUserId: string | null
   /** When the last license sync succeeded. */
   connectLastSyncAt: Timestamp | null
   /**
@@ -2323,6 +2351,19 @@ export interface DashboardFavourite {
   createdAt: Generated<Timestamp>
 }
 
+/** One member's own order of a product sidebar's Dashboards section in one organization. */
+export interface DashboardSidebarOrder {
+  id: string
+  userId: string
+  organizationId: string
+  /** The product whose sidebar section this orders: llm-ops, me, gateway or governance. */
+  homeProduct: string
+  /** Board ids in the member's order; a board not named lists after them, by name. */
+  dashboardIds: string[]
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
 /**
  * A Dashboards v2 board, apart from the Analytics Reports boards in Dashboard. Boards
  * made before the split were copied here with their ids, so stars and insight
@@ -2349,6 +2390,11 @@ export interface DashboardsV2 {
    * decision 8). Every board made before homes existed is llm-ops.
    */
   homeProduct: Generated<string>
+  /**
+   * The member whose own My dashboard this is, whatever it is named; null on every other
+   * board. Rows made before the column are filled by dashboard:mark-my-dashboards.
+   */
+  myDashboardOfUserId: string | null
   /**
    * Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
    * 2026-10-28); dropped in a later migration, once no serving release reads it.
@@ -2852,6 +2898,7 @@ export interface ModelProvider {
   extraHeaders: unknown
   customModels: unknown
   customEmbeddingsModels: unknown
+  lastListedModelIds: unknown
   deploymentMapping: unknown
   rateLimitRpm: number | null
   rateLimitTpm: number | null
@@ -3319,6 +3366,14 @@ export interface TraceIngestSourceBilling {
   updatedAt: Timestamp
 }
 
+/** Ingestion batches refused for the plan limit, one row per project and UTC day, owned by trace. */
+export interface TracePlanLimitRefusal {
+  projectId: string
+  day: Timestamp
+  refusals: Generated<number>
+  updatedAt: Timestamp
+}
+
 export interface RetentionPolicy {
   id: string
   organizationId: string
@@ -3339,6 +3394,8 @@ export interface RetentionApplyStatus {
   appliedAt: number | null
   raisedAt: number | null
   shortenedAt: number | null
+  /** Per category, the latest change that kept fewer days; null on rows folded before it existed. */
+  shortenedAtByCategory: unknown
   createdAt: number
   updatedAt: number
   occurredAt: number
@@ -5324,6 +5381,16 @@ export interface StoredObject {
   updatedAt: Generated<Timestamp>
 }
 
+export interface StoredObjectOwner {
+  tenantId: string
+  objectId: string
+  ownerKind: string
+  ownerId: string
+  retainUntil: Timestamp | null
+  createdAt: Timestamp
+  updatedAt: Generated<Timestamp>
+}
+
 /**
  * A name-text seen on a provider's cost or audit rows: "the provider told us
  * someone called m.silva exists". One row per provider-scoped identity.
@@ -5803,6 +5870,23 @@ export interface LicenseRenewalClaim {
 }
 
 /**
+ * A seat change billing refused because the organization held two live subscriptions,
+ * kept until the admin who tried is told once that billing works again.
+ */
+export interface BlockedSeatChange {
+  id: string
+  organizationId: string
+  userId: string
+  /** What was tried: { kind: "role_change", memberName, role } or { kind: "seat_purchase", seats }. */
+  attempt: unknown
+  /** The seats the change needs beyond the plan's current ones. */
+  seats: number
+  createdAt: Generated<Timestamp>
+  /** When the admin was emailed; null while the change still waits. */
+  notifiedAt: Timestamp | null
+}
+
+/**
  * The identity this install presents to LangWatch (ADR-139, section 2).
  *
  * Exactly one row, minted on first use and never rewritten. It survives
@@ -6056,6 +6140,94 @@ export interface SignInProviderMount {
   updatedAt: Generated<Timestamp>
 }
 
+/**
+ * An operator's enrolled coding agent (ADR-202, staff-access module). Its key `lwsr_<lookupId>_<secret>`
+ * can only create, poll, redeem and end its own staff access requests; the secret is stored as its SHA-256 hash.
+ */
+export interface StaffAccessRequester {
+  id: string
+  ownerUserId: string
+  name: string
+  lookupId: string
+  hashedSecret: string
+  expiresAt: Timestamp
+  revokedAt: Timestamp | null
+  lastUsedAt: Timestamp | null
+  createdAt: Generated<Timestamp>
+}
+
+/** A single-use WebAuthn challenge staff access issued to one person, for one purpose. */
+export interface StaffAccessChallenge {
+  id: string
+  userId: string
+  purpose: string
+  challenge: string
+  expiresAt: Timestamp
+  usedAt: Timestamp | null
+  createdAt: Generated<Timestamp>
+}
+
+/** One staff access request and, once redeemed, the one-hour session it became. */
+export interface StaffAccessRequest {
+  id: string
+  requesterId: string
+  ownerUserId: string
+  scopes: string[]
+  /** The ops functions the approval named; the passkey signed this list. */
+  functions: Generated<string[]>
+  organizationId: string | null
+  organizationName: string | null
+  /** A copy side's other organization, signed with the approval (staff-access module ADR-002). */
+  counterpartOrganizationId: string | null
+  counterpartOrganizationName: string | null
+  /** What a copy target may create, fixed when asked; shown, signed and enforced as stored. */
+  copyGrant: Generated<string[]>
+  reason: string
+  codeChallenge: string
+  machine: string
+  requestIp: string | null
+  status: string
+  expiresAt: Timestamp
+  approvedAt: Timestamp | null
+  spendApproved: Generated<boolean>
+  approvalCredentialId: string | null
+  approvalSignature: string | null
+  signedHash: string | null
+  redeemedAt: Timestamp | null
+  pinnedIp: string | null
+  apiKeyId: string | null
+  hashedOpsToken: string | null
+  opsTokenLookupId: string | null
+  accessExpiresAt: Timestamp | null
+  revokedAt: Timestamp | null
+  revokedByUserId: string | null
+  revokeCause: string | null
+  endAuditedAt: Timestamp | null
+  createdAt: Generated<Timestamp>
+}
+
+/** The trail: one row per call a staff session made, written before its handler ran. */
+export interface StaffAccessEvent {
+  id: string
+  requestId: string
+  at: Generated<Timestamp>
+  method: string
+  path: string
+  operation: string
+  /** The ops function called, its input as JSON, and how many rows it answered. */
+  functionName: string | null
+  functionInput: string | null
+  rowCount: number | null
+  permissions: string[]
+  organizationId: string | null
+  projectId: string | null
+  status: number | null
+  errorCode: string | null
+  durationMs: number | null
+  ipAddress: string | null
+  userAgent: string | null
+}
+
 /** An organization enrolled in the weekly digest. No row: not enrolled, so nothing sends. */
 export interface DigestCohortOrganization {
   organizationId: string
@@ -6067,7 +6239,10 @@ export interface DigestCohortOrganization {
 export interface DigestSubscription {
   userId: string
   unsubscribedAt: Timestamp | null
-  /** The send whose unsubscribe link or one-click header the person used. */
+  /**
+   * The send whose unsubscribe link or one-click header the person used; the Profile switch writes
+   * `settings` here.
+   */
   unsubscribedFromSendId: string | null
   updatedAt: Timestamp
 }
@@ -6078,7 +6253,7 @@ export interface DigestProjectWeek {
   projectId: string
   organizationId: string
   isoWeek: string
-  /** The fold state: counts, sums, a fixed-bucket latency histogram, capped model and evaluator maps. */
+  /** The fold state: evaluator and scenario outcome counts only; trace numbers are read from analytics. */
   state: unknown
   occurredAt: Timestamp
   lastEventId: string
@@ -6104,7 +6279,10 @@ export interface DigestUserWeek {
   updatedAt: Timestamp
 }
 
-/** One person's digest for one ISO week, accepted by our own mailer. The id is `userId:isoWeek`. */
+/**
+ * One person's digest for one organisation for one ISO week, accepted by our own mailer. The id is
+ * `{userId}:{organizationId}:{isoWeek}`.
+ */
 export interface DigestSend {
   id: string
   userId: string
@@ -6121,6 +6299,26 @@ export interface DigestSettings {
   armed: Generated<boolean>
   lastPlannedWeek: string | null
   updatedAt: Timestamp
+}
+
+/**
+ * The organization copy ledger (staff-access module ADR-002): which source object a copy made
+ * which target object from, so a rerun into the same organization adds only what is new.
+ */
+export interface StaffAccessCopyLedger {
+  id: string
+  requestId: string
+  sourceOrganizationId: string
+  targetOrganizationId: string
+  kind: string
+  sourceId: string
+  /** Null while the source is reserved and its target is not made yet. */
+  targetId: string | null
+  sourceProjectId: string
+  targetProjectId: string | null
+  /** Why the made target is short of its source, e.g. a prompt missing later versions. */
+  incomplete: string | null
+  createdAt: Generated<Timestamp>
 }
 
 export interface DB {
@@ -6187,6 +6385,7 @@ export interface DB {
   DatasetVersionRun: DatasetVersionRun
   Dashboard: Dashboard
   DashboardFavourite: DashboardFavourite
+  DashboardSidebarOrder: DashboardSidebarOrder
   DashboardsV2: DashboardsV2
   DashboardWidget: DashboardWidget
   InsightProjection: InsightProjection
@@ -6229,6 +6428,7 @@ export interface DB {
   PinnedTrace: PinnedTrace
   TraceEditOverlay: TraceEditOverlay
   TraceIngestSourceBilling: TraceIngestSourceBilling
+  TracePlanLimitRefusal: TracePlanLimitRefusal
   RetentionPolicy: RetentionPolicy
   RetentionApplyStatus: RetentionApplyStatus
   DataPrivacyPolicy: DataPrivacyPolicy
@@ -6324,6 +6524,7 @@ export interface DB {
   SystemMigrationTenantState: SystemMigrationTenantState
   SystemMigrationEnrollment: SystemMigrationEnrollment
   StoredObject: StoredObject
+  StoredObjectOwner: StoredObjectOwner
   DiscoveredPerson: DiscoveredPerson
   DiscoveredAgent: DiscoveredAgent
   DiscoveredAgentListing: DiscoveredAgentListing
@@ -6344,6 +6545,7 @@ export interface DB {
   ConnectedSeatChange: ConnectedSeatChange
   ConnectedStatement: ConnectedStatement
   LicenseRenewalClaim: LicenseRenewalClaim
+  BlockedSeatChange: BlockedSeatChange
   InstanceIdentity: InstanceIdentity
   SelfHostedInstance: SelfHostedInstance
   SelfHostedInstanceDiagnostic: SelfHostedInstanceDiagnostic
@@ -6352,10 +6554,15 @@ export interface DB {
   WebPushSubscription: WebPushSubscription
   WebPushVapidKey: WebPushVapidKey
   SignInProviderMount: SignInProviderMount
+  StaffAccessRequester: StaffAccessRequester
+  StaffAccessChallenge: StaffAccessChallenge
+  StaffAccessRequest: StaffAccessRequest
+  StaffAccessEvent: StaffAccessEvent
   DigestCohortOrganization: DigestCohortOrganization
   DigestSubscription: DigestSubscription
   DigestProjectWeek: DigestProjectWeek
   DigestUserWeek: DigestUserWeek
   DigestSend: DigestSend
   DigestSettings: DigestSettings
+  StaffAccessCopyLedger: StaffAccessCopyLedger
 }

@@ -41,6 +41,8 @@ pub struct Model {
     pub ai_telemetry_enabled: bool,
     #[sea_orm(default_value = false)]
     pub access_audit_log_enabled: bool,
+    #[sea_orm(default_value = false)]
+    pub public_sharing_disabled: bool,
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
     pub feature_flag_org_defaults: Vec<String>,
     #[sea_orm(column_type = "Text")]

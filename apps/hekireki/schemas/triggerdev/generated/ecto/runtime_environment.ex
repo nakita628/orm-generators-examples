@@ -28,6 +28,7 @@ defmodule Trigger.RuntimeEnvironment do
           pause_source: atom() | nil,
           auto_enable_internal_sources: boolean(),
           built_in_environment_variable_overrides: map() | list() | String.t() | number() | boolean() | nil,
+          skew_protection_thresholds: map() | list() | String.t() | number() | boolean() | nil,
           tunnel_id: String.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
@@ -40,6 +41,7 @@ defmodule Trigger.RuntimeEnvironment do
           trusted_deploy_grant: Trigger.TrustedDeployEnvironment.t() | nil,
           encryption_keys: [Trigger.EnvironmentEncryptionKey.t()],
           child_environments: [Trigger.RuntimeEnvironment.t()],
+          skew_protection_threshold_changes: [Trigger.SkewProtectionThresholdChange.t()],
           background_workers: [Trigger.BackgroundWorker.t()],
           background_worker_tasks: [Trigger.BackgroundWorkerTask.t()],
           task_runs: [Trigger.TaskRun.t()],
@@ -103,6 +105,11 @@ defmodule Trigger.RuntimeEnvironment do
     field(:auto_enable_internal_sources, :boolean, default: true, source: :autoEnableInternalSources)
     # Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT
     field(:built_in_environment_variable_overrides, Trigger.PrismaJson, source: :builtInEnvironmentVariableOverrides)
+    # The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+    # T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+    # threshold (the higher of the environment's and its task's) moves to the current deployment
+    # the next time it's used. Read on every session append, through the authenticated environment.
+    field(:skew_protection_thresholds, Trigger.PrismaJson, source: :skewProtectionThresholds)
     field(:tunnel_id, :string, source: :tunnelId)
     field(:parent_environment_id, :string, source: :parentEnvironmentId)
     field(:organization_id, :string, source: :organizationId)
@@ -118,6 +125,7 @@ defmodule Trigger.RuntimeEnvironment do
     has_one(:trusted_deploy_grant, Trigger.TrustedDeployEnvironment, foreign_key: :runtime_environment_id, references: :id)
     has_many(:encryption_keys, Trigger.EnvironmentEncryptionKey, foreign_key: :environment_id, references: :id)
     has_many(:child_environments, Trigger.RuntimeEnvironment, foreign_key: :parent_environment_id, references: :id)
+    has_many(:skew_protection_threshold_changes, Trigger.SkewProtectionThresholdChange, foreign_key: :environment_id, references: :id)
     has_many(:background_workers, Trigger.BackgroundWorker, foreign_key: :runtime_environment_id, references: :id)
     has_many(:background_worker_tasks, Trigger.BackgroundWorkerTask, foreign_key: :runtime_environment_id, references: :id)
     has_many(:task_runs, Trigger.TaskRun, foreign_key: :runtime_environment_id, references: :id)

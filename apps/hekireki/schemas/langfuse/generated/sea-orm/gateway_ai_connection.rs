@@ -36,6 +36,8 @@ pub struct Model {
     pub extra_headers: Option<String>,
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
     pub extra_header_keys: Vec<String>,
+    #[sea_orm(column_type = "Text")]
+    pub external_id: Option<String>,
     #[sea_orm(
         column_type = "custom(\"timestamp(3)\")",
         default_expr = "Expr::current_timestamp()"

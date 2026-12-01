@@ -36,4 +36,5 @@ class InviteEntity(
     var expiresAt by InviteTable.expiresAt
     var role by InviteTable.role
     var teamIds by InviteTable.teamIds
+    val attributeValues by InviteAttributeValueEntity referrersOn InviteAttributeValueTable.inviteId
 }

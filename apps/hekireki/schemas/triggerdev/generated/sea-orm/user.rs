@@ -83,6 +83,18 @@ pub struct Model {
         column_type = "custom(\"timestamp(3)\")"
     )]
     pub next_session_end: Option<DateTime>,
+    /// Sessions issued before this are ended, except the one that set it.
+    #[sea_orm(
+        column_name = "sessionsValidAfter",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub sessions_valid_after: Option<DateTime>,
+    /// Issue times of sessions that were signed out.
+    #[sea_orm(
+        column_name = "revokedSessions",
+        column_type = "Array(RcOrArc::new(ColumnType::custom(\"timestamp(3)\")))"
+    )]
+    pub revoked_sessions: Vec<DateTime>,
     #[sea_orm(column_name = "invitationCodeId", column_type = "Text")]
     pub invitation_code_id: Option<String>,
 }
@@ -151,6 +163,22 @@ pub enum Relation {
     PlatformNotificationInteractions,
     #[sea_orm(has_many = "super::environment_variable_ignore::Entity")]
     EnvironmentVariableIgnores,
+    #[sea_orm(has_many = "super::mcp_tool_policy::Entity")]
+    McpToolPolicies,
+    #[sea_orm(has_many = "super::mcp_organization_policy::Entity")]
+    McpPoliciesUpdated,
+    #[sea_orm(
+        has_many = "super::mcp_client_block::Entity",
+        from = "Column::Id",
+        to = "super::mcp_client_block::Column::UserId"
+    )]
+    McpClientBlocks,
+    #[sea_orm(
+        has_many = "super::mcp_client_block::Entity",
+        from = "Column::Id",
+        to = "super::mcp_client_block::Column::BlockedById"
+    )]
+    McpClientBlocksMade,
 }
 
 impl Related<super::secret_reference::Entity> for Entity {
@@ -246,6 +274,24 @@ impl Related<super::platform_notification_interaction::Entity> for Entity {
 impl Related<super::environment_variable_ignore::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::EnvironmentVariableIgnores.def()
+    }
+}
+
+impl Related<super::mcp_tool_policy::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::McpToolPolicies.def()
+    }
+}
+
+impl Related<super::mcp_organization_policy::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::McpPoliciesUpdated.def()
+    }
+}
+
+impl Related<super::mcp_client_block::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::McpClientBlocks.def()
     }
 }
 

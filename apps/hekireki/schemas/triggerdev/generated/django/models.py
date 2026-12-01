@@ -134,6 +134,16 @@ class OrganizationAccessTokenType(models.TextChoices):
     SYSTEM = "SYSTEM"
 
 
+class McpConfirmationMode(models.TextChoices):
+    ASK = "ASK"
+    SKIP = "SKIP"
+
+
+class McpClientBlockScope(models.TextChoices):
+    CONNECTION = "CONNECTION"
+    ORGANIZATION_CLIENT = "ORGANIZATION_CLIENT"
+
+
 class OrgMemberRole(models.TextChoices):
     ADMIN = "ADMIN"
     MEMBER = "MEMBER"
@@ -189,6 +199,7 @@ class TaskTriggerSource(models.TextChoices):
     SCHEDULED = "SCHEDULED"
     AGENT = "AGENT"
     WEBHOOK = "WEBHOOK"
+    BUFFERED = "BUFFERED"
 
 
 class TaskExecutionMode(models.TextChoices):
@@ -550,6 +561,10 @@ class User(models.Model):
     shipped). Read-on-demand has zero per-request DB cost — the value
     piggybacks on the User fetch that requireUser already does.
     """
+    sessions_valid_after = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="sessionsValidAfter")
+    """Sessions issued before this are ended, except the one that set it."""
+    revoked_sessions = ArrayField(UtcDateTimeField(db_column_type="timestamp(3)"), db_column="revokedSessions", default=list)
+    """Issue times of sessions that were signed out."""
     invitation_code = models.ForeignKey("InvitationCode", on_delete=models.SET_NULL, related_name="users", db_column="invitationCodeId", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -746,6 +761,8 @@ class Organization(models.Model):
     realtime_rate_limiter_config = models.JSONField(null=True, db_column="realtimeRateLimiterConfig")
     batch_rate_limit_config = models.JSONField(null=True, db_column="batchRateLimitConfig")
     batch_queue_concurrency_config = models.JSONField(null=True, db_column="batchQueueConcurrencyConfig")
+    buffer_rate_limit_config = models.JSONField(null=True, db_column="bufferRateLimitConfig")
+    """Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults."""
     webhook_limits_config = models.JSONField(null=True, db_column="webhookLimitsConfig")
     """Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults."""
     feature_flags = models.JSONField(null=True, db_column="featureFlags")
@@ -774,6 +791,74 @@ class Organization(models.Model):
 
     class Meta:
         db_table = "Organization"
+
+
+class McpToolPolicy(models.Model):
+    """Per-organization choice of whether a remote MCP write tool asks for confirmation. No row means ASK."""
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="mcp_tool_policies", db_column="organizationId", db_index=False)
+    tool_name = models.TextField(db_column="toolName")
+    mode = models.TextField(choices=McpConfirmationMode.choices)
+    updated_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="mcp_tool_policies", db_column="updatedById", null=True, db_index=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "McpToolPolicy"
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "tool_name"], name="McpToolPolicy_organizationId_toolName_key"),
+        ]
+        indexes = [
+            models.Index(fields=["updated_by"]),
+        ]
+
+
+class McpOrganizationPolicy(models.Model):
+    """Per-organization switches for remote MCP access. No row means everything is allowed."""
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    organization = models.OneToOneField("Organization", on_delete=models.CASCADE, related_name="mcp_policy", db_column="organizationId")
+    allow_mcp = models.BooleanField(db_column="allowMcp", default=True)
+    allow_connections = models.BooleanField(db_column="allowConnections", default=True)
+    allow_personal_tokens = models.BooleanField(db_column="allowPersonalTokens", default=True)
+    updated_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="mcp_policies_updated", db_column="updatedById", null=True, db_index=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "McpOrganizationPolicy"
+        indexes = [
+            models.Index(fields=["updated_by"]),
+        ]
+
+
+class McpClientBlock(models.Model):
+    """An OAuth client blocked from an organization's MCP access, for one member or for everyone.
+    scopeKey is the userId for CONNECTION and "*" for ORGANIZATION_CLIENT (a CHECK enforces it).
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="mcp_client_blocks", db_column="organizationId", db_index=False)
+    scope = models.TextField(choices=McpClientBlockScope.choices)
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="mcp_client_blocks", db_column="userId", null=True, db_index=False)
+    oauth_client = models.ForeignKey("OAuthClient", on_delete=models.CASCADE, related_name="mcp_client_blocks", db_column="oauthClientId", db_index=False)
+    scope_key = models.TextField(db_column="scopeKey")
+    blocked_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="mcp_client_blocks_made", db_column="blockedById", null=True, db_index=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "McpClientBlock"
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "oauth_client", "scope_key"], name="McpClientBlock_organizationId_oauthClientId_scopeKey_key"),
+        ]
+        indexes = [
+            models.Index(fields=["user"]),
+            models.Index(fields=["oauth_client"]),
+            models.Index(fields=["blocked_by"]),
+        ]
 
 
 class OrgMember(models.Model):
@@ -869,6 +954,12 @@ class RuntimeEnvironment(models.Model):
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     built_in_environment_variable_overrides = models.JSONField(null=True, db_column="builtInEnvironmentVariableOverrides")
     """Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT"""
+    skew_protection_thresholds = models.JSONField(null=True, db_column="skewProtectionThresholds")
+    """The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+    T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+    threshold (the higher of the environment's and its task's) moves to the current deployment
+    the next time it's used. Read on every session append, through the authenticated environment.
+    """
     tunnel_id = models.TextField(null=True, db_column="tunnelId")
     current_session = models.ForeignKey("RuntimeEnvironmentSession", on_delete=models.SET_NULL, related_name="current_environments", db_column="currentSessionId", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -1512,6 +1603,7 @@ class Session(models.Model):
         indexes = [
             models.Index(fields=["expires_at"]),
             models.Index(fields=["current_run_id"]),
+            models.Index(fields=["runtime_environment_id", "task_identifier"]),
         ]
 
 
@@ -1533,6 +1625,10 @@ class SessionRun(models.Model):
     Plain string for forward-compat with future trigger reasons.
     """
     triggered_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="triggeredAt", default=now_milliseconds)
+    handover = models.JSONField(null=True)
+    """Set when this run continues a reply the previous run handed over mid-turn:
+    `{ afterSteps, messageId?, thresholdVersion? }`.
+    """
 
     class Meta:
         db_table = "SessionRun"
@@ -2489,6 +2585,28 @@ class WorkerDeployment(models.Model):
         ]
 
 
+class WorkerDeploymentMachine(models.Model):
+    """The image of a machine from defineMachine() that a deployment built, and its microVM template"""
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    deployment = models.ForeignKey("WorkerDeployment", on_delete=models.CASCADE, related_name="machines", db_column="deploymentId", db_index=False)
+    machine_id = models.TextField(db_column="machineId")
+    """The id given to defineMachine(), e.g. "coding-box\""""
+    image_reference = models.TextField(db_column="imageReference")
+    """Pinned by digest"""
+    template_key = models.TextField(null=True, db_column="templateKey")
+    """Key of the microVM template prebuilt from this image, set when the builder succeeds"""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "WorkerDeploymentMachine"
+        constraints = [
+            models.UniqueConstraint(fields=["deployment", "machine_id"], name="WorkerDeploymentMachine_deploymentId_machineId_key"),
+        ]
+
+
 class WorkerDeploymentPromotion(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     label = models.TextField()
@@ -2571,6 +2689,35 @@ class TaskScheduleInstance(models.Model):
         indexes = [
             models.Index(fields=["environment"]),
             models.Index(fields=["project", "active"]),
+        ]
+
+
+class SkewProtectionThresholdChange(models.Model):
+    """One row per change to a skew protection threshold (the environment's, or one task's): set,
+    moved or cleared. Written in the same transaction as the change. Read by the Deployments
+    History popover.
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    environment = models.ForeignKey("RuntimeEnvironment", on_delete=models.CASCADE, related_name="skew_protection_threshold_changes", db_column="environmentId", db_index=False)
+    task_identifier = models.TextField(null=True, db_column="taskIdentifier")
+    """The task whose threshold changed. Null for the environment's threshold."""
+    kind = models.TextField()
+    """"set" | "cleared" | "cleared-by-rollback\""""
+    version = models.TextField()
+    """The threshold version the row is about (for a clear, the version that was cleared)."""
+    current_version = models.TextField(null=True, db_column="currentVersion")
+    """The current deployment's version when the change was made."""
+    source = models.TextField()
+    """"dashboard" | "api" | "rollback" | "migrated\""""
+    user_id = models.TextField(null=True, db_column="userId")
+    api_key_name = models.TextField(null=True, db_column="apiKeyName")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "SkewProtectionThresholdChange"
+        indexes = [
+            models.Index(fields=["environment", "-created_at"]),
         ]
 
 

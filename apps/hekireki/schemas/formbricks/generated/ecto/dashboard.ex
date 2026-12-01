@@ -25,7 +25,9 @@ defmodule Formbricks.Dashboard do
           updated_at: DateTime.t(),
           workspace: Formbricks.Workspace.t() | nil,
           creator: Formbricks.User.t() | nil,
-          widgets: [Formbricks.DashboardWidget.t()]
+          widgets: [Formbricks.DashboardWidget.t()],
+          pages: [Formbricks.DashboardPage.t()],
+          team_limits: [Formbricks.TeamDashboard.t()]
         }
 
   schema "Dashboard" do
@@ -37,6 +39,8 @@ defmodule Formbricks.Dashboard do
     belongs_to(:workspace, Formbricks.Workspace, foreign_key: :workspace_id, define_field: false, type: :string)
     belongs_to(:creator, Formbricks.User, foreign_key: :created_by, define_field: false, type: :string)
     has_many(:widgets, Formbricks.DashboardWidget, foreign_key: :dashboard_id, references: :id)
+    has_many(:pages, Formbricks.DashboardPage, foreign_key: :dashboard_id, references: :id)
+    has_many(:team_limits, Formbricks.TeamDashboard, foreign_key: :dashboard_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end
 end

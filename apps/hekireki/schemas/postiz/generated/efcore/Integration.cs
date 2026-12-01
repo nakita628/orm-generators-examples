@@ -53,6 +53,8 @@ public partial class Integration
 
     public string? AdditionalSettings { get; set; } = "[]";
 
+    public string? Scopes { get; set; }
+
     public virtual ICollection<ExisingPlugData> ExisingPlugData { get; set; } = new List<ExisingPlugData>();
 
     public virtual Customer? Customer { get; set; }

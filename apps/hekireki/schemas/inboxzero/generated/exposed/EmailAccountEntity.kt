@@ -27,6 +27,7 @@ class EmailAccountEntity(
     var includeSentWithSignature by EmailAccountTable.includeSentWithSignature
     var sentMessageOpenTrackingEnabled by EmailAccountTable.sentMessageOpenTrackingEnabled
     var watchEmailsExpirationDate by EmailAccountTable.watchEmailsExpirationDate
+    var snoozeMutationLeaseUntil by EmailAccountTable.snoozeMutationLeaseUntil
     var watchEmailsSubscriptionId by EmailAccountTable.watchEmailsSubscriptionId
     var watchEmailsSubscriptionHistory by EmailAccountTable.watchEmailsSubscriptionHistory
     var lastSyncedHistoryId by EmailAccountTable.lastSyncedHistoryId

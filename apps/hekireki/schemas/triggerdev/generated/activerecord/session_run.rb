@@ -8,6 +8,8 @@
 # runId:: TaskRun.id (no FK — runs may be archived independently of session history)
 # reason:: One of: "initial" | "continuation" | "upgrade" | "manual".
 #   Plain string for forward-compat with future trigger reasons.
+# handover:: Set when this run continues a reply the previous run handed over mid-turn:
+#   `{ afterSteps, messageId?, thresholdVersion? }`.
 class SessionRun < ApplicationRecord
   self.table_name = "SessionRun"
 

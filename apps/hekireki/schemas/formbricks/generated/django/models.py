@@ -141,7 +141,7 @@ def workspace_styling_default() -> dict[str, Any]:
 
 
 def dashboard_widget_layout_default() -> dict[str, Any]:
-    return {"x": 0, "y": 0, "w": 4, "h": 3}
+    return {"x": 0, "y": 0, "w": 4, "h": 12}
 
 
 class CreativeType(models.TextChoices):
@@ -377,6 +377,13 @@ class ChartType(models.TextChoices):
     matrix = "matrix"
 
 
+class DashboardWidgetKind(models.TextChoices):
+    chart = "chart"
+    image = "image"
+    text = "text"
+    separator = "separator"
+
+
 class FeedbackSourceType(models.TextChoices):
     formbricks_survey = "formbricks_survey"
     csv = "csv"
@@ -446,6 +453,11 @@ class AttachmentExportStatus(models.TextChoices):
     completed = "completed"
     failed = "failed"
     expired = "expired"
+
+
+class DashboardViewerAccessJoin(models.TextChoices):
+    all = "all"
+    any = "any"
 
 
 class RetentionEntity(models.TextChoices):
@@ -1483,6 +1495,82 @@ class Membership(models.Model):
         ]
 
 
+class MemberAttributeKey(models.Model):
+    """A Member attribute key (ENG-7468): one entry of an organization-wide list that Owners and Managers
+    define, such as Country. Dashboard Viewer access matches a Feedback Record field against a viewer's
+    values for a key. The built-in Email attribute is never stored: it is read from the login email.
+
+    @property key - The identifier used in Dashboard Viewer access and CSV columns. Never changes.
+    @property label - The name shown as a column and field label
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="member_attribute_keys", db_column="organizationId", db_index=False)
+    key = models.TextField()
+    label = models.TextField()
+    description = models.TextField(null=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "MemberAttributeKey"
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "key"], name="MemberAttributeKey_organizationId_key_key"),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "created_at"]),
+        ]
+
+
+class MemberAttributeValue(models.Model):
+    """One value of one Member attribute for one membership. A member holds several values for a key as
+    several rows ("Sweden", "Norway"). Deleted with the membership or the key.
+
+    @property value - Stored as entered (trimmed). Matching ignores case and surrounding spaces.
+    @property normalizedValue - `lower(trim(value))`, unique per member and key, so "sweden" next to
+    "Sweden" is one value
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    attribute_key = models.ForeignKey("MemberAttributeKey", on_delete=models.CASCADE, related_name="values", db_column="attributeKeyId", db_index=False)
+    user_id = models.TextField(db_column="userId")
+    organization_id = models.TextField(db_column="organizationId")
+    value = models.TextField()
+    normalized_value = models.TextField(db_column="normalizedValue")
+
+    class Meta:
+        db_table = "MemberAttributeValue"
+        constraints = [
+            models.UniqueConstraint(fields=["attribute_key", "user_id", "normalized_value"], name="MemberAttributeValue_attributeKeyId_userId_normalizedValue_key"),
+        ]
+        indexes = [
+            models.Index(fields=["user_id", "organization_id"]),
+            models.Index(fields=["attribute_key", "normalized_value"]),
+        ]
+
+
+class InviteAttributeValue(models.Model):
+    """Member attribute values an invite carries. Copied onto the membership when the person accepts."""
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    invite = models.ForeignKey("Invite", on_delete=models.CASCADE, related_name="attribute_values", db_column="inviteId", db_index=False)
+    attribute_key = models.ForeignKey("MemberAttributeKey", on_delete=models.CASCADE, related_name="invite_values", db_column="attributeKeyId", db_index=False)
+    value = models.TextField()
+    normalized_value = models.TextField(db_column="normalizedValue")
+
+    class Meta:
+        db_table = "InviteAttributeValue"
+        constraints = [
+            models.UniqueConstraint(fields=["invite", "attribute_key", "normalized_value"], name="InviteAttributeValue_inviteId_attributeKeyId_normalizedValue_key"),
+        ]
+        indexes = [
+            models.Index(fields=["attribute_key"]),
+        ]
+
+
 class Invite(models.Model):
     """Represents pending invitations to join an organization.
     Used to manage the process of adding new users to an organization.
@@ -2067,6 +2155,22 @@ class User(models.Model):
         db_table = "User"
 
 
+class InstanceSetup(models.Model):
+    """Singleton row recording that the instance's initial setup has happened (ENG-7313).
+
+    "Fresh instance" used to be derived from `user.count() === 0`, which re-arms the unauthenticated
+    administrator sign-up whenever the last user deletes their account. Once this row exists the
+    instance is never fresh again, whatever the user count. The fixed `id` is what keeps it a
+    singleton: a second insert collides on the primary key.
+    """
+
+    id = models.TextField(primary_key=True, default="instance")
+    completed_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="completedAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "InstanceSetup"
+
+
 class Segment(models.Model):
     """Defines a segment of contacts based on attributes.
     Used for targeting surveys to specific user groups.
@@ -2248,12 +2352,35 @@ class Team(models.Model):
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="teams", db_column="organizationId", db_index=False)
+    dashboard_limited = models.BooleanField(db_column="dashboardLimited", default=False)
+    """Whether the team's Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the
+    limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and
+    reaches no dashboard, rather than silently widening to every dashboard (fail closed).
+    """
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
         db_table = "Team"
         constraints = [
             models.UniqueConstraint(fields=["organization", "name"], name="Team_organizationId_name_key"),
+        ]
+
+
+class TeamDashboard(models.Model):
+    """One dashboard a team's Dashboard Viewers are limited to. Only dashboards of the team's workspaces
+    count: a row whose dashboard's workspace no longer grants the team is ignored by SpiceDB (ADR-0060)
+    and removed when that grant is removed.
+    """
+
+    pk = models.CompositePrimaryKey("team_id", "dashboard_id")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="dashboard_limits", db_column="teamId", db_index=False)
+    dashboard = models.ForeignKey("Dashboard", on_delete=models.CASCADE, related_name="team_limits", db_column="dashboardId", db_index=False)
+
+    class Meta:
+        db_table = "TeamDashboard"
+        indexes = [
+            models.Index(fields=["dashboard"]),
         ]
 
 
@@ -2401,22 +2528,69 @@ class Dashboard(models.Model):
         ]
 
 
-class DashboardWidget(models.Model):
-    """Represents a chart widget on a dashboard.
-    Widgets are positioned using a grid layout system.
+class DashboardPage(models.Model):
+    """A Dashboard page (ENG-7467): a tab of a dashboard. Every dashboard has at least one. A page can be
+    limited to selected teams; with no limit it is open to everyone who can open its dashboard. Limits
+    bind Dashboard Viewers only and are enforced in SpiceDB (ADR-0060).
 
-    @property id - Unique identifier for the widget
-    @property dashboard - The dashboard this widget belongs to
-    @property chart - The chart displayed in this widget (chart name is used for display)
+    @property order - Sort key of the tab, ascending
+    @property teamLimited - Whether the page is limited to its `teamLimits` teams. Stays true when the
+    page is limited to no team, as when its last limited team is deleted: such a
+    page is open to no Dashboard Viewer, never reopened to all of them.
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    dashboard = models.ForeignKey("Dashboard", on_delete=models.CASCADE, related_name="pages", db_column="dashboardId", db_index=False)
+    name = models.TextField()
+    order = models.IntegerField(default=0)
+    team_limited = models.BooleanField(db_column="teamLimited", default=False)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "DashboardPage"
+        indexes = [
+            models.Index(fields=["dashboard", "order"]),
+        ]
+
+
+class DashboardPageTeam(models.Model):
+    """One team a Dashboard page is limited to."""
+
+    pk = models.CompositePrimaryKey("page_id", "team_id")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    page = models.ForeignKey("DashboardPage", on_delete=models.CASCADE, related_name="team_limits", db_column="pageId", db_index=False)
+    team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="page_limits", db_column="teamId", db_index=False)
+
+    class Meta:
+        db_table = "DashboardPageTeam"
+        indexes = [
+            models.Index(fields=["team"]),
+        ]
+
+
+class DashboardWidget(models.Model):
+    """A Widget: one block on one Dashboard page — a chart's placement, or a layout block (image, text,
+    separator). Widgets are positioned on the page's 12-column grid.
+
+    @property kind - What the widget shows. Only `chart` widgets reference a chart.
+    @property chart - The chart a `chart` widget shows. A chart sits on a page at most once, but can sit
+    on several pages of one dashboard.
+    @property content - [DashboardWidgetContent] An image or text widget's own content; null otherwise
     @property layout - Grid layout configuration (x, y, width, height)
-    @property order - Display order within the dashboard
+    @property order - Display order within the page
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     dashboard = models.ForeignKey("Dashboard", on_delete=models.CASCADE, related_name="widgets", db_column="dashboardId", db_index=False)
-    chart = models.ForeignKey("Chart", on_delete=models.CASCADE, related_name="widgets", db_column="chartId", db_index=False)
+    page = models.ForeignKey("DashboardPage", on_delete=models.CASCADE, related_name="widgets", db_column="pageId", db_index=False)
+    kind = models.TextField(choices=DashboardWidgetKind.choices, default=DashboardWidgetKind.chart)
+    chart = models.ForeignKey("Chart", on_delete=models.CASCADE, related_name="widgets", db_column="chartId", null=True, db_index=False)
+    content = models.JSONField(null=True)
+    """[DashboardWidgetContent]"""
     layout = models.JSONField(default=dashboard_widget_layout_default)
     """[WidgetLayout] - Grid layout: { x, y, w, h }"""
     order = models.IntegerField(default=0)
@@ -2425,10 +2599,11 @@ class DashboardWidget(models.Model):
     class Meta:
         db_table = "DashboardWidget"
         constraints = [
-            models.UniqueConstraint(fields=["dashboard", "chart"], name="DashboardWidget_dashboardId_chartId_key"),
+            models.UniqueConstraint(fields=["page", "chart"], name="DashboardWidget_pageId_chartId_key"),
         ]
         indexes = [
             models.Index(fields=["dashboard", "order"]),
+            models.Index(fields=["chart"]),
         ]
 
 
@@ -2637,12 +2812,38 @@ class FeedbackDirectory(models.Model):
     name = models.TextField()
     is_archived = models.BooleanField(db_column="isArchived", default=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="feedback_directories", db_column="organizationId", db_index=False)
+    viewer_access_join = models.TextField(choices=DashboardViewerAccessJoin.choices, db_column="viewerAccessJoin", default=DashboardViewerAccessJoin.all)
+    """How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any")."""
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
         db_table = "FeedbackDirectory"
         constraints = [
             models.UniqueConstraint(fields=["organization", "name"], name="FeedbackDirectory_organizationId_name_key"),
+        ]
+
+
+class FeedbackDirectoryViewerCondition(models.Model):
+    """One condition of a Feedback Dataset's Dashboard Viewer access: the record field `field` equals one of
+    the viewer's values for the Member attribute (ADR-0061). `field` names a string field of the Feedback
+    Record itself or an embedded-data key. A key in use cannot be deleted (`onDelete: Restrict`).
+
+    @property field - A Feedback Record string field id, or `ed:<key>` for an embedded-data key
+    @property attributeKey - The Member attribute matched against; null means the built-in Email
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    feedback_directory = models.ForeignKey("FeedbackDirectory", on_delete=models.CASCADE, related_name="viewer_access_conditions", db_column="feedbackDirectoryId", db_index=False)
+    field = models.TextField()
+    attribute_key = models.ForeignKey("MemberAttributeKey", on_delete=models.RESTRICT, related_name="dashboard_viewer_access", db_column="attributeKeyId", null=True, db_index=False)
+    order = models.IntegerField(default=0)
+
+    class Meta:
+        db_table = "FeedbackDirectoryViewerCondition"
+        indexes = [
+            models.Index(fields=["feedback_directory", "order"]),
+            models.Index(fields=["attribute_key"]),
         ]
 
 

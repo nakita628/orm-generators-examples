@@ -35,6 +35,8 @@ class OrganizationEntity(
     val buyerOrganization by MessagesGroupEntity referrersOn MessagesGroupTable.buyerOrganizationId
     val notifications by NotificationsEntity referrersOn NotificationsTable.organizationId
     val plugs by PlugsEntity referrersOn PlugsTable.organizationId
+    val automations by AutomationEntity referrersOn AutomationTable.organizationId
+    val automationRuns by AutomationRunEntity referrersOn AutomationRunTable.organizationId
     val post by PostEntity referrersOn PostTable.organizationId
     val submittedPost by PostEntity optionalReferrersOn PostTable.submittedForOrganizationId
     val sets by SetsEntity referrersOn SetsTable.organizationId

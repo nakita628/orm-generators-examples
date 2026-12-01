@@ -6,7 +6,7 @@ class MobilePushToken < ApplicationRecord
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 
-  enum :platform, { android: "android", ios: "ios" }, validate: true
+  enum :platform, { android: "android", ios: "ios", macos: "macos" }, validate: true
   enum :tokenType, { expo: "expo", apns: "apns", fcm: "fcm" }, default: :expo, validate: true
 
   validates :token, presence: true, uniqueness: true

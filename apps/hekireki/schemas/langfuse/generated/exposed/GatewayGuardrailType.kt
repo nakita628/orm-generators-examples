@@ -5,4 +5,7 @@ enum class GatewayGuardrailType(
 ) {
     REGEX("REGEX"),
     BEDROCK("BEDROCK"),
+    OPENAI_MODERATION("OPENAI_MODERATION"),
+    LAKERA("LAKERA"),
+    DECISION_MODEL("DECISION_MODEL"),
 }

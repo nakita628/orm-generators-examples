@@ -225,6 +225,7 @@ erDiagram
         boolean includeSentWithSignature
         boolean sentMessageOpenTrackingEnabled
         datetime watchEmailsExpirationDate
+        datetime snoozeMutationLeaseUntil
         string watchEmailsSubscriptionId
         json watchEmailsSubscriptionHistory
         string lastSyncedHistoryId
@@ -678,6 +679,18 @@ erDiagram
         datetime scheduledFor
         snoozedthreadstatus status
         string clientMutationId UK
+        string clientMutationPayloadHash
+        boolean archiveStarted
+        datetime archiveClaimedAt
+        string pendingArchiveMessageId
+        datetime pendingArchiveDispatchedAt
+        string archiveFolderId
+        string inboxFolderId
+        string[] restoreMessageIds
+        json targetOutcomes
+        string[] pendingRollbackMessageIds
+        datetime rollbackDispatchedAt
+        string[] rollbackArchiveObservedIds
         string emailAccountId FK, UK
     }
     ScheduledEmail {
@@ -1104,6 +1117,7 @@ erDiagram
         string cancelTokenHash
         string cancellationReason
         string idempotencyToken UK
+        datetime rescheduleClaimedAt
         string bookingLinkId FK, UK
         string emailAccountId FK
     }
@@ -1211,6 +1225,7 @@ erDiagram
         automationjobrunstatus status
         datetime scheduledFor UK
         datetime processedAt
+        int attempts
         string outboundMessage
         string providerMessageId
         string error

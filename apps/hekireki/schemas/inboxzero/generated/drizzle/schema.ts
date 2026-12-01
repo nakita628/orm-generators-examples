@@ -89,7 +89,7 @@ export const meetingProcessingStatusEnum = pgEnum('MeetingProcessingStatus', [
 
 export const mcpAuthTypeEnum = pgEnum('McpAuthType', ['OAUTH', 'API_TOKEN', 'NONE'])
 
-export const mobilePushPlatformEnum = pgEnum('MobilePushPlatform', ['android', 'ios'])
+export const mobilePushPlatformEnum = pgEnum('MobilePushPlatform', ['android', 'ios', 'macos'])
 
 export const mobilePushTokenTypeEnum = pgEnum('MobilePushTokenType', ['expo', 'apns', 'fcm'])
 
@@ -520,6 +520,7 @@ export const emailAccount = pgTable(
       .notNull()
       .default(true),
     watchEmailsExpirationDate: timestamp('watchEmailsExpirationDate', { precision: 3 }),
+    snoozeMutationLeaseUntil: timestamp('snoozeMutationLeaseUntil', { precision: 3 }),
     watchEmailsSubscriptionId: text('watchEmailsSubscriptionId'),
     watchEmailsSubscriptionHistory: jsonb('watchEmailsSubscriptionHistory'),
     lastSyncedHistoryId: text('lastSyncedHistoryId'),
@@ -1696,6 +1697,18 @@ export const snoozedThread = pgTable(
     scheduledFor: timestamp('scheduledFor', { precision: 3 }).notNull(),
     status: snoozedThreadStatusEnum('status').notNull().default('PENDING'),
     clientMutationId: text('clientMutationId'),
+    clientMutationPayloadHash: text('clientMutationPayloadHash'),
+    archiveStarted: boolean('archiveStarted').notNull().default(false),
+    archiveClaimedAt: timestamp('archiveClaimedAt', { precision: 3 }),
+    pendingArchiveMessageId: text('pendingArchiveMessageId'),
+    pendingArchiveDispatchedAt: timestamp('pendingArchiveDispatchedAt', { precision: 3 }),
+    archiveFolderId: text('archiveFolderId'),
+    inboxFolderId: text('inboxFolderId'),
+    restoreMessageIds: text('restoreMessageIds').array().default([]),
+    targetOutcomes: jsonb('targetOutcomes'),
+    pendingRollbackMessageIds: text('pendingRollbackMessageIds').array().default([]),
+    rollbackDispatchedAt: timestamp('rollbackDispatchedAt', { precision: 3 }),
+    rollbackArchiveObservedIds: text('rollbackArchiveObservedIds').array().default([]),
     emailAccountId: text('emailAccountId').notNull(),
   },
   (table) => [
@@ -2989,6 +3002,7 @@ export const booking = pgTable(
     cancelTokenHash: text('cancelTokenHash').notNull(),
     cancellationReason: text('cancellationReason'),
     idempotencyToken: text('idempotencyToken'),
+    rescheduleClaimedAt: timestamp('rescheduleClaimedAt', { precision: 3 }),
     bookingLinkId: text('bookingLinkId').notNull(),
     emailAccountId: text('emailAccountId').notNull(),
   },
@@ -3317,6 +3331,7 @@ export const automationJobRun = pgTable(
     status: automationJobRunStatusEnum('status').notNull().default('PENDING'),
     scheduledFor: timestamp('scheduledFor', { precision: 3 }).notNull(),
     processedAt: timestamp('processedAt', { precision: 3 }),
+    attempts: integer('attempts').notNull().default(0),
     outboundMessage: text('outboundMessage'),
     providerMessageId: text('providerMessageId'),
     error: text('error'),

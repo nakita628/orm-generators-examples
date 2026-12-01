@@ -39,6 +39,8 @@ public partial class EmailAccount
 
     public DateTime? WatchEmailsExpirationDate { get; set; }
 
+    public DateTime? SnoozeMutationLeaseUntil { get; set; }
+
     public string? WatchEmailsSubscriptionId { get; set; }
 
     public string? WatchEmailsSubscriptionHistory { get; set; }

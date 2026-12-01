@@ -29,7 +29,7 @@ defmodule Trigger.TaskRunTemplate do
   schema "TaskRunTemplate" do
     field(:id, :string, primary_key: true)
     field(:task_slug, :string, source: :taskSlug)
-    field(:trigger_source, Ecto.Enum, values: [:STANDARD, :SCHEDULED, :AGENT, :WEBHOOK], source: :triggerSource)
+    field(:trigger_source, Ecto.Enum, values: [:STANDARD, :SCHEDULED, :AGENT, :WEBHOOK, :BUFFERED], source: :triggerSource)
     field(:label, :string)
     field(:payload, :string)
     field(:payload_type, :string, default: "application/json", source: :payloadType)

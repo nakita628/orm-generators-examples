@@ -60,6 +60,8 @@ public partial class ShelfContext : DbContext
 
     public virtual DbSet<ReportFound> ReportFounds { get; set; }
 
+    public virtual DbSet<ProblemReport> ProblemReports { get; set; }
+
     public virtual DbSet<Scan> Scans { get; set; }
 
     public virtual DbSet<Location> Locations { get; set; }
@@ -1342,6 +1344,60 @@ public partial class ShelfContext : DbContext
                 .HasForeignKey(d => d.KitId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("ReportFound_kitId_fkey");
+        });
+
+        modelBuilder.Entity<ProblemReport>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("ProblemReport_pkey");
+
+            entity.ToTable("ProblemReport");
+
+            entity.HasIndex(e => e.NoteId, "ProblemReport_noteId_key").IsUnique();
+
+            entity.HasIndex(e => e.AssetId, "ProblemReport_assetId_idx");
+
+            entity.HasIndex(e => e.OrganizationId, "ProblemReport_organizationId_idx");
+
+            entity.HasIndex(e => e.ReporterId, "ProblemReport_reporterId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.Content).HasColumnName("content");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+            entity.Property(e => e.AssetId).HasColumnName("assetId");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.ReporterId).HasColumnName("reporterId");
+            entity.Property(e => e.NoteId).HasColumnName("noteId");
+
+            entity.HasOne(d => d.Asset).WithMany(p => p.ProblemReports)
+                .HasForeignKey(d => d.AssetId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ProblemReport_assetId_fkey");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.ProblemReports)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ProblemReport_organizationId_fkey");
+
+            entity.HasOne(d => d.Reporter).WithMany(p => p.ProblemReports)
+                .HasForeignKey(d => d.ReporterId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("ProblemReport_reporterId_fkey");
+
+            entity.HasOne(d => d.Note).WithOne(p => p.ProblemReport)
+                .HasForeignKey<ProblemReport>(d => d.NoteId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ProblemReport_noteId_fkey");
         });
 
         modelBuilder.Entity<Scan>(entity =>
@@ -4195,6 +4251,15 @@ public partial class ShelfContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<ReportFound>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<ProblemReport>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

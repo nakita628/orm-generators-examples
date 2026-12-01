@@ -1,5 +1,7 @@
 #nullable enable
 
+using System.Collections.Generic;
+
 namespace Formbricks.Models;
 
 /// <summary>
@@ -25,4 +27,6 @@ public partial class Membership
     public bool Accepted { get; set; } = false;
 
     public OrganizationRole Role { get; set; } = OrganizationRole.Member;
+
+    public virtual ICollection<MemberAttributeValue> AttributeValues { get; set; } = new List<MemberAttributeValue>();
 }

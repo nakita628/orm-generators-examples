@@ -191,6 +191,13 @@ Enum ChartType {
   matrix
 }
 
+Enum DashboardWidgetKind {
+  chart
+  image
+  text
+  separator
+}
+
 Enum FeedbackSourceType {
   formbricks_survey
   csv
@@ -238,6 +245,11 @@ Enum AttachmentExportStatus {
   completed
   failed
   expired
+}
+
+Enum DashboardViewerAccessJoin {
+  all
+  any
 }
 
 Enum RetentionEntity {
@@ -1011,6 +1023,63 @@ Core model for managing user access within organizations.
 @property role - User\'s role within the organization (owner, manager, member, billing)'''
 }
 
+Table MemberAttributeKey {
+  id String [pk]
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [not null]
+  organizationId String [not null]
+  key String [not null]
+  label String [not null]
+  description String
+
+  indexes {
+    (organizationId, key) [unique]
+  }
+
+  Note: '''A Member attribute key (ENG-7468): one entry of an organization-wide list that Owners and Managers
+define, such as Country. Dashboard Viewer access matches a Feedback Record field against a viewer\'s
+values for a key. The built-in Email attribute is never stored: it is read from the login email.
+
+@property key - The identifier used in Dashboard Viewer access and CSV columns. Never changes.
+@property label - The name shown as a column and field label'''
+}
+
+Table MemberAttributeValue {
+  id String [pk]
+  created_at DateTime [default: `now()`, not null]
+  attributeKeyId String [not null]
+  userId String [not null]
+  organizationId String [not null]
+  value String [not null]
+  normalizedValue String [not null]
+
+  indexes {
+    (attributeKeyId, userId, normalizedValue) [unique]
+  }
+
+  Note: '''One value of one Member attribute for one membership. A member holds several values for a key as
+several rows ("Sweden", "Norway"). Deleted with the membership or the key.
+
+@property value - Stored as entered (trimmed). Matching ignores case and surrounding spaces.
+@property normalizedValue - `lower(trim(value))`, unique per member and key, so "sweden" next to
+"Sweden" is one value'''
+}
+
+Table InviteAttributeValue {
+  id String [pk]
+  created_at DateTime [default: `now()`, not null]
+  inviteId String [not null]
+  attributeKeyId String [not null]
+  value String [not null]
+  normalizedValue String [not null]
+
+  indexes {
+    (inviteId, attributeKeyId, normalizedValue) [unique]
+  }
+
+  Note: 'Member attribute values an invite carries. Copied onto the membership when the person accepts.'
+}
+
 Table Invite {
   id String [pk]
   email String [not null]
@@ -1442,6 +1511,18 @@ Central model for user authentication and profile management.
 @property notificationSettings - User\'s notification preferences'''
 }
 
+Table InstanceSetup {
+  id String [pk, default: 'instance']
+  completedAt DateTime [default: `now()`, not null]
+
+  Note: '''Singleton row recording that the instance\'s initial setup has happened (ENG-7313).
+
+"Fresh instance" used to be derived from `user.count() === 0`, which re-arms the unauthenticated
+administrator sign-up whenever the last user deletes their account. Once this row exists the
+instance is never fresh again, whatever the user count. The fixed `id` is what keeps it a
+singleton: a second insert collides on the primary key.'''
+}
+
 Table Segment {
   id String [pk]
   created_at DateTime [default: `now()`, not null]
@@ -1582,6 +1663,9 @@ Table Team {
   updated_at DateTime [not null]
   name String [not null]
   organizationId String [not null]
+  dashboardLimited Boolean [default: false, not null, note: '''Whether the team\'s Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the
+limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and
+reaches no dashboard, rather than silently widening to every dashboard (fail closed).''']
 
   indexes {
     (organizationId, name) [unique]
@@ -1595,6 +1679,20 @@ Enables group-based access control and collaboration.
 @property organization - The parent organization
 @property teamUsers - Users who are part of this team
 @property workspaceTeams - Workspaces this team has access to'''
+}
+
+Table TeamDashboard {
+  created_at DateTime [default: `now()`, not null]
+  teamId String [not null]
+  dashboardId String [not null]
+
+  indexes {
+    (teamId, dashboardId) [pk]
+  }
+
+  Note: '''One dashboard a team\'s Dashboard Viewers are limited to. Only dashboards of the team\'s workspaces
+count: a row whose dashboard\'s workspace no longer grants the team is ignored by SpiceDB (ADR-0060)
+and removed when that grant is removed.'''
 }
 
 Table TeamUser {
@@ -1710,27 +1808,62 @@ at most 10 (ADR-0026). Each viewer\'s picks live in their own browser, not here.
 @property createdBy - User who created the dashboard'''
 }
 
+Table DashboardPage {
+  id String [pk]
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [not null]
+  dashboardId String [not null]
+  name String [not null]
+  order Int [default: 0, not null]
+  teamLimited Boolean [default: false, not null]
+
+  Note: '''A Dashboard page (ENG-7467): a tab of a dashboard. Every dashboard has at least one. A page can be
+limited to selected teams; with no limit it is open to everyone who can open its dashboard. Limits
+bind Dashboard Viewers only and are enforced in SpiceDB (ADR-0060).
+
+@property order - Sort key of the tab, ascending
+@property teamLimited - Whether the page is limited to its `teamLimits` teams. Stays true when the
+page is limited to no team, as when its last limited team is deleted: such a
+page is open to no Dashboard Viewer, never reopened to all of them.'''
+}
+
+Table DashboardPageTeam {
+  created_at DateTime [default: `now()`, not null]
+  pageId String [not null]
+  teamId String [not null]
+
+  indexes {
+    (pageId, teamId) [pk]
+  }
+
+  Note: 'One team a Dashboard page is limited to.'
+}
+
 Table DashboardWidget {
   id String [pk]
   created_at DateTime [default: `now()`, not null]
   updated_at DateTime [not null]
   dashboardId String [not null]
-  chartId String [not null]
-  layout Json [default: '{"x":0,"y":0,"w":4,"h":3}', not null, note: '[WidgetLayout] - Grid layout: { x, y, w, h }']
+  pageId String [not null]
+  kind DashboardWidgetKind [default: 'chart', not null]
+  chartId String
+  content Json [note: '[DashboardWidgetContent]']
+  layout Json [default: '{"x":0,"y":0,"w":4,"h":12}', not null, note: '[WidgetLayout] - Grid layout: { x, y, w, h }']
   order Int [default: 0, not null]
 
   indexes {
-    (dashboardId, chartId) [unique]
+    (pageId, chartId) [unique]
   }
 
-  Note: '''Represents a chart widget on a dashboard.
-Widgets are positioned using a grid layout system.
+  Note: '''A Widget: one block on one Dashboard page — a chart\'s placement, or a layout block (image, text,
+separator). Widgets are positioned on the page\'s 12-column grid.
 
-@property id - Unique identifier for the widget
-@property dashboard - The dashboard this widget belongs to
-@property chart - The chart displayed in this widget (chart name is used for display)
+@property kind - What the widget shows. Only `chart` widgets reference a chart.
+@property chart - The chart a `chart` widget shows. A chart sits on a page at most once, but can sit
+on several pages of one dashboard.
+@property content - [DashboardWidgetContent] An image or text widget\'s own content; null otherwise
 @property layout - Grid layout configuration (x, y, width, height)
-@property order - Display order within the dashboard'''
+@property order - Display order within the page'''
 }
 
 Table DeletionCleanup {
@@ -1875,6 +2008,7 @@ Table FeedbackDirectory {
   name String [not null]
   isArchived Boolean [default: false, not null]
   organizationId String [not null]
+  viewerAccessJoin DashboardViewerAccessJoin [default: 'all', not null, note: 'How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any").']
 
   indexes {
     (organizationId, name) [unique]
@@ -1888,6 +2022,22 @@ Directories group feedback data and are assigned to workspaces for access contro
 @property isArchived - Soft delete flag
 @property organization - The parent organization
 @property workspaces - Workspaces assigned to this directory'''
+}
+
+Table FeedbackDirectoryViewerCondition {
+  id String [pk]
+  created_at DateTime [default: `now()`, not null]
+  feedbackDirectoryId String [not null]
+  field String [not null]
+  attributeKeyId String
+  order Int [default: 0, not null]
+
+  Note: '''One condition of a Feedback Dataset\'s Dashboard Viewer access: the record field `field` equals one of
+the viewer\'s values for the Member attribute (ADR-0061). `field` names a string field of the Feedback
+Record itself or an embedded-data key. A key in use cannot be deleted (`onDelete: Restrict`).
+
+@property field - A Feedback Record string field id, or `ed:<key>` for an embedded-data key
+@property attributeKey - The Member attribute matched against; null means the built-in Email'''
 }
 
 Table FeedbackDirectoryWorkspace {
@@ -2322,6 +2472,16 @@ Ref Membership_organizationId_fk: Membership.organizationId > Organization.id [d
 
 Ref Membership_userId_fk: Membership.userId > User.id [delete: cascade]
 
+Ref MemberAttributeKey_organizationId_fk: MemberAttributeKey.organizationId > Organization.id [delete: cascade]
+
+Ref MemberAttributeValue_attributeKeyId_fk: MemberAttributeValue.attributeKeyId > MemberAttributeKey.id [delete: cascade]
+
+Ref MemberAttributeValue_(userId, organizationId)_fk: MemberAttributeValue.(userId, organizationId) > Membership.(userId, organizationId) [delete: cascade]
+
+Ref InviteAttributeValue_inviteId_fk: InviteAttributeValue.inviteId > Invite.id [delete: cascade]
+
+Ref InviteAttributeValue_attributeKeyId_fk: InviteAttributeValue.attributeKeyId > MemberAttributeKey.id [delete: cascade]
+
 Ref Invite_organizationId_fk: Invite.organizationId > Organization.id [delete: cascade]
 
 Ref Invite_creatorId_fk: Invite.creatorId > User.id
@@ -2396,6 +2556,10 @@ Ref SurveyEmbeddedData_(embeddedDataId, workspaceId)_fk: SurveyEmbeddedData.(emb
 
 Ref Team_organizationId_fk: Team.organizationId > Organization.id [delete: cascade]
 
+Ref TeamDashboard_teamId_fk: TeamDashboard.teamId > Team.id [delete: cascade]
+
+Ref TeamDashboard_dashboardId_fk: TeamDashboard.dashboardId > Dashboard.id [delete: cascade]
+
 Ref TeamUser_teamId_fk: TeamUser.teamId > Team.id [delete: cascade]
 
 Ref TeamUser_userId_fk: TeamUser.userId > User.id [delete: cascade]
@@ -2416,7 +2580,15 @@ Ref Dashboard_workspaceId_fk: Dashboard.workspaceId > Workspace.id [delete: casc
 
 Ref Dashboard_createdBy_fk: Dashboard.createdBy > User.id [delete: set null]
 
+Ref DashboardPage_dashboardId_fk: DashboardPage.dashboardId > Dashboard.id [delete: cascade]
+
+Ref DashboardPageTeam_pageId_fk: DashboardPageTeam.pageId > DashboardPage.id [delete: cascade]
+
+Ref DashboardPageTeam_teamId_fk: DashboardPageTeam.teamId > Team.id [delete: cascade]
+
 Ref DashboardWidget_dashboardId_fk: DashboardWidget.dashboardId > Dashboard.id [delete: cascade]
+
+Ref DashboardWidget_pageId_fk: DashboardWidget.pageId > DashboardPage.id [delete: cascade]
 
 Ref DashboardWidget_chartId_fk: DashboardWidget.chartId > Chart.id [delete: cascade]
 
@@ -2441,6 +2613,10 @@ Ref FeedbackSourceFormbricksMapping_(surveyId, workspaceId)_fk: FeedbackSourceFo
 Ref FeedbackSourceFieldMapping_(feedback_source_id, workspaceId)_fk: FeedbackSourceFieldMapping.(feedback_source_id, workspaceId) > FeedbackSource.(id, workspaceId) [delete: cascade]
 
 Ref FeedbackDirectory_organizationId_fk: FeedbackDirectory.organizationId > Organization.id [delete: cascade]
+
+Ref FeedbackDirectoryViewerCondition_feedbackDirectoryId_fk: FeedbackDirectoryViewerCondition.feedbackDirectoryId > FeedbackDirectory.id [delete: cascade]
+
+Ref FeedbackDirectoryViewerCondition_attributeKeyId_fk: FeedbackDirectoryViewerCondition.attributeKeyId > MemberAttributeKey.id [delete: restrict]
 
 Ref FeedbackDirectoryWorkspace_feedbackDirectoryId_fk: FeedbackDirectoryWorkspace.feedbackDirectoryId > FeedbackDirectory.id [delete: cascade]
 

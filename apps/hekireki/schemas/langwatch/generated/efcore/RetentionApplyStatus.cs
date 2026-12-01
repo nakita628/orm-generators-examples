@@ -20,6 +20,11 @@ public partial class RetentionApplyStatus
 
     public double? ShortenedAt { get; set; }
 
+    /// <summary>
+    /// Per category, the latest change that kept fewer days; null on rows folded before it existed.
+    /// </summary>
+    public string? ShortenedAtByCategory { get; set; }
+
     public double CreatedAt { get; set; }
 
     public double UpdatedAt { get; set; }

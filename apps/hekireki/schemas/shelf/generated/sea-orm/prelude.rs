@@ -42,6 +42,7 @@ pub use super::partial_booking_checkin::Entity as PartialBookingCheckin;
 pub use super::partial_booking_checkout::Entity as PartialBookingCheckout;
 pub use super::pdf_template::Entity as PdfTemplate;
 pub use super::print_batch::Entity as PrintBatch;
+pub use super::problem_report::Entity as ProblemReport;
 pub use super::push_token::Entity as PushToken;
 pub use super::qr::Entity as Qr;
 pub use super::report_found::Entity as ReportFound;

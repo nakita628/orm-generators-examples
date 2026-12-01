@@ -20,6 +20,7 @@ class NoteEntity(
     var userId by NoteTable.userId
     var asset by AssetEntity referencedOn NoteTable.assetId
     var assetId by NoteTable.assetId
+    val problemReport by ProblemReportEntity optionalBackReferencedOn ProblemReportTable.noteId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

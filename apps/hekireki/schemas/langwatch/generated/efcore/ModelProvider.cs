@@ -25,6 +25,8 @@ public partial class ModelProvider
 
     public string? CustomEmbeddingsModels { get; set; }
 
+    public string? LastListedModelIds { get; set; }
+
     public string? DeploymentMapping { get; set; }
 
     public int? RateLimitRpm { get; set; }

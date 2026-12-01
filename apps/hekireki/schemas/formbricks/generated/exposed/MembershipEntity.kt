@@ -26,4 +26,5 @@ class MembershipEntity(
     val userId by MembershipTable.userId
     var accepted by MembershipTable.accepted
     var role by MembershipTable.role
+    val attributeValues by MemberAttributeValueEntity referrersOn MemberAttributeValueTable
 }

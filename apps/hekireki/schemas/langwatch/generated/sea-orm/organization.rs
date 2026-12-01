@@ -256,6 +256,21 @@ pub struct Model {
     /// not just a moment.
     #[sea_orm(column_name = "instantEvalsEnabledByUserId", column_type = "Text")]
     pub instant_evals_enabled_by_user_id: Option<String>,
+    /// When an organization admin accepted the PII Redaction Model's price, the
+    /// organization's consent to be billed for it on LangWatch Cloud (ADR-201
+    /// decision 15). Null until then: Strict stays on the rule-based detector,
+    /// unbilled, and billing counts no PII redaction spend from before it.
+    #[sea_orm(
+        column_name = "piiRedactionModelAcceptedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub pii_redaction_model_accepted_at: Option<DateTime>,
+    /// The admin who accepted it, so the record names a person.
+    #[sea_orm(
+        column_name = "piiRedactionModelAcceptedByUserId",
+        column_type = "Text"
+    )]
+    pub pii_redaction_model_accepted_by_user_id: Option<String>,
     /// When the last license sync succeeded.
     #[sea_orm(
         column_name = "connectLastSyncAt",

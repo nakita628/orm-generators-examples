@@ -28,4 +28,6 @@ class Invite < ApplicationRecord
   belongs_to :organization, foreign_key: "organizationId", inverse_of: :invites
   belongs_to :creator, class_name: "User", foreign_key: "creatorId", inverse_of: :invites_created
   belongs_to :acceptor, class_name: "User", foreign_key: "acceptorId", optional: true, inverse_of: :invites_accepted
+  has_many :attribute_values, class_name: "InviteAttributeValue", foreign_key: "inviteId", inverse_of: :invite,
+                              dependent: :destroy
 end

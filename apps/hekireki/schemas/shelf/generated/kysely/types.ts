@@ -335,6 +335,7 @@ export type ActivityAction =
   | 'ASSET_ARCHIVED'
   | 'ASSET_UNARCHIVED'
   | 'ASSET_DELETED'
+  | 'ASSET_PROBLEM_REPORTED'
   | 'CUSTODY_ASSIGNED'
   | 'CUSTODY_RELEASED'
   | 'BOOKING_CREATED'
@@ -705,6 +706,17 @@ export interface ReportFound {
   updatedAt: Timestamp
   assetId: string | null
   kitId: string | null
+}
+
+export interface ProblemReport {
+  id: string
+  content: string
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+  assetId: string
+  organizationId: string
+  reporterId: string | null
+  noteId: string
 }
 
 export interface Scan {
@@ -1561,6 +1573,7 @@ export interface DB {
   Barcode: Barcode
   PrintBatch: PrintBatch
   ReportFound: ReportFound
+  ProblemReport: ProblemReport
   Scan: Scan
   Location: Location
   Role: Role

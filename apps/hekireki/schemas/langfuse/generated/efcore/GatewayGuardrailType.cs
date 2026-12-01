@@ -11,4 +11,13 @@ public enum GatewayGuardrailType
 
     [PgName("BEDROCK")]
     Bedrock,
+
+    [PgName("OPENAI_MODERATION")]
+    OpenaiModeration,
+
+    [PgName("LAKERA")]
+    Lakera,
+
+    [PgName("DECISION_MODEL")]
+    DecisionModel,
 }

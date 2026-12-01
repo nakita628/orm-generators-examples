@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $runId TaskRun.id (no FK — runs may be archived independently of session history)
  * @property string $reason One of: "initial" | "continuation" | "upgrade" | "manual".
  * Plain string for forward-compat with future trigger reasons.
+ * @property mixed $handover Set when this run continues a reply the previous run handed over mid-turn:
+ * `{ afterSteps, messageId?, thresholdVersion? }`.
  */
 class SessionRun extends Model
 {
@@ -35,10 +37,12 @@ class SessionRun extends Model
         'runId',
         'reason',
         'triggeredAt',
+        'handover',
     ];
 
     protected $casts = [
         'triggeredAt' => 'datetime',
+        'handover' => 'array',
     ];
 
     public function save(array $options = [])

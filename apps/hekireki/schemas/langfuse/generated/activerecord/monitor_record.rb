@@ -6,7 +6,7 @@ class MonitorRecord < ApplicationRecord
   attribute :tags, default: -> { [] }
   attribute :trigger_ids, default: -> { [] }
 
-  enum :view, { observations: "OBSERVATIONS", scores_numeric: "SCORES_NUMERIC", scores_categorical: "SCORES_CATEGORICAL", scores_boolean: "SCORES_BOOLEAN" },
+  enum :view, { observations: "OBSERVATIONS", scores_numeric: "SCORES_NUMERIC", scores_categorical: "SCORES_CATEGORICAL", scores_boolean: "SCORES_BOOLEAN", billable_units: "BILLABLE_UNITS" },
        validate: true
   enum :threshold_operator, { gt: "GT", gte: "GTE", lt: "LT", lte: "LTE", eq: "EQ", neq: "NEQ" }, validate: true
   enum :severity, { paused: "PAUSED", unknown: "UNKNOWN", no_data: "NO_DATA", ok: "OK", warning: "WARNING", alert: "ALERT" },

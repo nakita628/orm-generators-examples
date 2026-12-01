@@ -112,6 +112,16 @@ class Organization extends Model
         return $this->hasMany(Plugs::class, 'organizationId');
     }
 
+    public function automations(): HasMany
+    {
+        return $this->hasMany(Automation::class, 'organizationId');
+    }
+
+    public function automationRuns(): HasMany
+    {
+        return $this->hasMany(AutomationRun::class, 'organizationId');
+    }
+
     public function post(): HasMany
     {
         return $this->hasMany(Post::class, 'organizationId');

@@ -34,6 +34,7 @@ class Post extends Model
         'parentPostId',
         'releaseId',
         'releaseURL',
+        'automationId',
         'settings',
         'image',
         'submittedForOrderId',

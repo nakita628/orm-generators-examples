@@ -28,6 +28,11 @@ pub struct Model {
     pub name: String,
     #[sea_orm(column_name = "organizationId", column_type = "Text")]
     pub organization_id: String,
+    /// Whether the team's Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the
+    /// limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and
+    /// reaches no dashboard, rather than silently widening to every dashboard (fail closed).
+    #[sea_orm(column_name = "dashboardLimited", default_value = false)]
+    pub dashboard_limited: bool,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -44,6 +49,10 @@ pub enum Relation {
     TeamUsers,
     #[sea_orm(has_many = "super::workspace_team::Entity")]
     WorkspaceTeams,
+    #[sea_orm(has_many = "super::team_dashboard::Entity")]
+    DashboardLimits,
+    #[sea_orm(has_many = "super::dashboard_page_team::Entity")]
+    PageLimits,
 }
 
 impl Related<super::organization::Entity> for Entity {
@@ -61,6 +70,18 @@ impl Related<super::team_user::Entity> for Entity {
 impl Related<super::workspace_team::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::WorkspaceTeams.def()
+    }
+}
+
+impl Related<super::team_dashboard::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::DashboardLimits.def()
+    }
+}
+
+impl Related<super::dashboard_page_team::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::PageLimits.def()
     }
 }
 

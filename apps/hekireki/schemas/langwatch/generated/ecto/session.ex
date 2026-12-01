@@ -75,7 +75,9 @@ defmodule LangWatch.Session do
     field(:impersonation_reason, :string, source: :impersonationReason)
     # When the borrowed access lapses. A session outlives its impersonation
     # window: past this the claims are ignored and the operator is themselves
-    # again, with nothing ended.
+    # again, with nothing ended. The expiry sweep reads it through a partial
+    # index (20261126190001_session_impersonation_expiry_index), raw SQL since
+    # Prisma cannot express one.
     field(:impersonation_expires_at, LangWatch.PrismaDateTime, source: :impersonationExpiresAt)
     # When this session was last used, for the idle timeout an organization
     # may set (GAC-10, specs/identity/org-session-lifetime.feature).

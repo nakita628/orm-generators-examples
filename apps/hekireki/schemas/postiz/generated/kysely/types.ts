@@ -25,6 +25,8 @@ export type APPROVED_SUBMIT_FOR_ORDER = 'NO' | 'WAITING_CONFIRMATION' | 'YES'
 
 export type CreationMethod = 'UNKNOWN' | 'WEB' | 'MCP' | 'API' | 'AUTOPOST' | 'CLI'
 
+export type AutomationRunStatus = 'QUEUED' | 'SENT' | 'SKIPPED' | 'FAILED'
+
 export type ShortLinkPreference = 'ASK' | 'YES' | 'NO'
 
 export type AnnouncementColor = 'INFO' | 'WARNING' | 'ERROR'
@@ -292,6 +294,7 @@ export interface Integration {
   customerId: string | null
   rootInternalId: string | null
   additionalSettings: Generated<string | null>
+  scopes: string | null
 }
 
 export interface Signatures {
@@ -336,6 +339,7 @@ export interface Post {
   parentPostId: string | null
   releaseId: string | null
   releaseURL: string | null
+  automationId: string | null
   settings: string | null
   image: string | null
   submittedForOrderId: string | null
@@ -417,6 +421,49 @@ export interface Plugs {
   data: string
   integrationId: string
   activated: Generated<boolean>
+}
+
+export interface Automation {
+  id: string
+  organizationId: string
+  name: string
+  platform: string
+  data: string
+  channels: Generated<string[]>
+  activated: Generated<boolean>
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+  deletedAt: Timestamp | null
+}
+
+export interface AutomationRun {
+  id: string
+  organizationId: string
+  automationId: string
+  integrationId: string
+  platform: string
+  accountId: string
+  postId: string | null
+  releaseId: string
+  eventId: string
+  senderId: string
+  senderName: string | null
+  text: string
+  status: Generated<AutomationRunStatus>
+  reason: string | null
+  replyId: string | null
+  messageId: string | null
+  recipientId: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Timestamp
+}
+
+export interface AutomationOptOut {
+  id: string
+  platform: string
+  accountId: string
+  senderId: string
+  createdAt: Generated<Timestamp>
 }
 
 export interface ExisingPlugData {
@@ -1307,6 +1354,9 @@ export interface DB {
   OrderItems: OrderItems
   Messages: Messages
   Plugs: Plugs
+  Automation: Automation
+  AutomationRun: AutomationRun
+  AutomationOptOut: AutomationOptOut
   ExisingPlugData: ExisingPlugData
   PopularPosts: PopularPosts
   IntegrationsWebhooks: IntegrationsWebhooks

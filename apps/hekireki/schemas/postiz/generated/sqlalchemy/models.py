@@ -1,4 +1,4 @@
-from sqlalchemy import BigInteger, Date, Dialect, Enum, ForeignKey, Index, MetaData, Text, TypeDecorator, literal_column, text
+from sqlalchemy import ARRAY, BigInteger, Date, Dialect, Enum, ForeignKey, Index, MetaData, Text, TypeDecorator, literal_column, text
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from typing import Any, Optional
@@ -79,6 +79,8 @@ class Organization(Base):
     buyer_organization: Mapped[list["MessagesGroup"]] = relationship(passive_deletes="all", back_populates="buyer_organization")
     notifications: Mapped[list["Notifications"]] = relationship(passive_deletes="all", back_populates="organization")
     plugs: Mapped[list["Plugs"]] = relationship(passive_deletes="all", back_populates="organization")
+    automations: Mapped[list["Automation"]] = relationship(passive_deletes="all", back_populates="organization")
+    automation_runs: Mapped[list["AutomationRun"]] = relationship(passive_deletes="all", back_populates="organization")
     post: Mapped[list["Post"]] = relationship(foreign_keys="Post.organization_id", passive_deletes="all", back_populates="organization")
     submitted_post: Mapped[list["Post"]] = relationship(foreign_keys="Post.submitted_for_organization_id", back_populates="submitted_for_organization")
     sets: Mapped[list["Sets"]] = relationship(passive_deletes="all", back_populates="organization")
@@ -495,8 +497,10 @@ class Integration(Base):
     customer_id: Mapped[Optional[str]] = mapped_column("customerId", ForeignKey("Customer.id", ondelete="SET NULL", onupdate="CASCADE", name="Integration_customerId_fkey"))
     root_internal_id: Mapped[Optional[str]] = mapped_column("rootInternalId")
     additional_settings: Mapped[Optional[str]] = mapped_column("additionalSettings", default="[]", server_default=text("'[]'"))
+    scopes: Mapped[Optional[str]]
 
     __table_args__ = (
+        Index("Integration_internalId_idx", "internalId"),
         Index("Integration_rootInternalId_idx", "rootInternalId"),
         Index("Integration_organizationId_idx", "organizationId"),
         Index("Integration_providerIdentifier_idx", "providerIdentifier"),
@@ -588,6 +592,7 @@ class Post(Base):
     parent_post_id: Mapped[Optional[str]] = mapped_column("parentPostId", ForeignKey("Post.id", ondelete="SET NULL", onupdate="CASCADE", name="Post_parentPostId_fkey"))
     release_id: Mapped[Optional[str]] = mapped_column("releaseId")
     release_url: Mapped[Optional[str]] = mapped_column("releaseURL")
+    automation_id: Mapped[Optional[str]] = mapped_column("automationId")
     settings: Mapped[Optional[str]]
     image: Mapped[Optional[str]]
     submitted_for_order_id: Mapped[Optional[str]] = mapped_column("submittedForOrderId", ForeignKey("Orders.id", ondelete="SET NULL", onupdate="CASCADE", name="Post_submittedForOrderId_fkey"))
@@ -616,6 +621,7 @@ class Post(Base):
         Index("Post_lastMessageId_idx", "lastMessageId"),
         Index("Post_createdAt_idx", "createdAt"),
         Index("Post_integrationId_idx", "integrationId"),
+        Index("Post_releaseId_idx", "releaseId"),
     )
 
     integration: Mapped["Integration"] = relationship(back_populates="posts")
@@ -770,6 +776,80 @@ class Plugs(Base):
 
     integration: Mapped["Integration"] = relationship(back_populates="plugs")
     organization: Mapped["Organization"] = relationship(back_populates="plugs")
+
+class Automation(Base):
+    __tablename__ = "Automation"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="RESTRICT", onupdate="CASCADE", name="Automation_organizationId_fkey"))
+    name: Mapped[str]
+    platform: Mapped[str]
+    data: Mapped[str]
+    channels: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    activated: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column("deletedAt")
+
+    __table_args__ = (
+        Index("Automation_organizationId_idx", "organizationId"),
+        Index("Automation_deletedAt_idx", "deletedAt"),
+    )
+
+    organization: Mapped["Organization"] = relationship(back_populates="automations")
+    runs: Mapped[list["AutomationRun"]] = relationship(passive_deletes="all", back_populates="automation")
+
+class AutomationRun(Base):
+    __tablename__ = "AutomationRun"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="RESTRICT", onupdate="CASCADE", name="AutomationRun_organizationId_fkey"))
+    automation_id: Mapped[str] = mapped_column("automationId", ForeignKey("Automation.id", ondelete="RESTRICT", onupdate="CASCADE", name="AutomationRun_automationId_fkey"))
+    integration_id: Mapped[str] = mapped_column("integrationId")
+    platform: Mapped[str]
+    account_id: Mapped[str] = mapped_column("accountId")
+    post_id: Mapped[Optional[str]] = mapped_column("postId")
+    release_id: Mapped[str] = mapped_column("releaseId")
+    event_id: Mapped[str] = mapped_column("eventId")
+    sender_id: Mapped[str] = mapped_column("senderId")
+    sender_name: Mapped[Optional[str]] = mapped_column("senderName")
+    text_: Mapped[str] = mapped_column("text")
+    status: Mapped[str] = mapped_column(Enum("QUEUED", "SENT", "SKIPPED", "FAILED", name="AutomationRunStatus"), default="QUEUED", server_default=text("'QUEUED'"))
+    reason: Mapped[Optional[str]]
+    reply_id: Mapped[Optional[str]] = mapped_column("replyId")
+    message_id: Mapped[Optional[str]] = mapped_column("messageId")
+    recipient_id: Mapped[Optional[str]] = mapped_column("recipientId")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("AutomationRun_organizationId_status_createdAt_idx", "organizationId", "status", "createdAt"),
+        Index("AutomationRun_organizationId_senderId_createdAt_idx", "organizationId", "senderId", "createdAt"),
+        Index("AutomationRun_integrationId_status_createdAt_idx", "integrationId", "status", "createdAt"),
+        Index("AutomationRun_automationId_senderId_createdAt_idx", "automationId", "senderId", "createdAt"),
+        Index("AutomationRun_platform_accountId_senderId_idx", "platform", "accountId", "senderId"),
+        Index("AutomationRun_platform_accountId_recipientId_idx", "platform", "accountId", "recipientId"),
+        Index("AutomationRun_postId_idx", "postId"),
+        Index("AutomationRun_createdAt_idx", "createdAt"),
+        Index("AutomationRun_integrationId_eventId_key", "integrationId", "eventId", unique=True),
+        Index("AutomationRun_automationId_releaseId_senderId_key", "automationId", "releaseId", "senderId", unique=True),
+    )
+
+    automation: Mapped["Automation"] = relationship(back_populates="runs")
+    organization: Mapped["Organization"] = relationship(back_populates="automation_runs")
+
+class AutomationOptOut(Base):
+    __tablename__ = "AutomationOptOut"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    platform: Mapped[str]
+    account_id: Mapped[str] = mapped_column("accountId")
+    sender_id: Mapped[str] = mapped_column("senderId")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("AutomationOptOut_platform_accountId_senderId_key", "platform", "accountId", "senderId", unique=True),
+    )
 
 class ExisingPlugData(Base):
     __tablename__ = "ExisingPlugData"

@@ -54,6 +54,8 @@ defmodule LangWatch.Organization do
           connect_services_disabled: [String.t()],
           instant_evals_enabled_at: DateTime.t() | nil,
           instant_evals_enabled_by_user_id: String.t() | nil,
+          pii_redaction_model_accepted_at: DateTime.t() | nil,
+          pii_redaction_model_accepted_by_user_id: String.t() | nil,
           connect_last_sync_at: DateTime.t() | nil,
           connect_last_sync_error: String.t() | nil,
           inserted_at: DateTime.t(),
@@ -239,6 +241,13 @@ defmodule LangWatch.Organization do
     # The member who switched them on, so the audit trail names a person and
     # not just a moment.
     field(:instant_evals_enabled_by_user_id, :string, source: :instantEvalsEnabledByUserId)
+    # When an organization admin accepted the PII Redaction Model's price, the
+    # organization's consent to be billed for it on LangWatch Cloud (ADR-201
+    # decision 15). Null until then: Strict stays on the rule-based detector,
+    # unbilled, and billing counts no PII redaction spend from before it.
+    field(:pii_redaction_model_accepted_at, LangWatch.PrismaDateTime, source: :piiRedactionModelAcceptedAt)
+    # The admin who accepted it, so the record names a person.
+    field(:pii_redaction_model_accepted_by_user_id, :string, source: :piiRedactionModelAcceptedByUserId)
     # When the last license sync succeeded.
     field(:connect_last_sync_at, LangWatch.PrismaDateTime, source: :connectLastSyncAt)
     # The code of the failure the last sync ended on, cleared on the next

@@ -14,7 +14,7 @@ class DigestProjectWeekEntity(
     var organizationId by DigestProjectWeekTable.organizationId
     var isoWeek by DigestProjectWeekTable.isoWeek
 
-    /** The fold state: counts, sums, a fixed-bucket latency histogram, capped model and evaluator maps. */
+    /** The fold state: evaluator and scenario outcome counts only; trace numbers are read from analytics. */
     var state by DigestProjectWeekTable.state
     var occurredAt by DigestProjectWeekTable.occurredAt
     var lastEventId by DigestProjectWeekTable.lastEventId

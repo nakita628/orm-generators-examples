@@ -20,4 +20,7 @@ public enum DashboardWidgetViews
 
     [PgName("SCORES_BOOLEAN")]
     ScoresBoolean,
+
+    [PgName("BILLABLE_UNITS")]
+    BillableUnits,
 }

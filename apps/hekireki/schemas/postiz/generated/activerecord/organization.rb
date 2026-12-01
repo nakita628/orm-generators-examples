@@ -33,6 +33,8 @@ class Organization < ApplicationRecord
                            dependent: :restrict_with_error
   has_many :plugs, class_name: "Plugs", foreign_key: "organizationId", inverse_of: :organization,
                    dependent: :restrict_with_error
+  has_many :automations, foreign_key: "organizationId", inverse_of: :organization, dependent: :restrict_with_error
+  has_many :automation_runs, foreign_key: "organizationId", inverse_of: :organization, dependent: :restrict_with_error
   has_many :post, foreign_key: "organizationId", inverse_of: :organization, dependent: :restrict_with_error
   has_many :submitted_post, class_name: "Post", foreign_key: "submittedForOrganizationId",
                             inverse_of: :submitted_for_organization, dependent: :nullify

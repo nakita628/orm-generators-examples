@@ -66,6 +66,7 @@ class UserEntity(
     val auditsCreated by AuditSessionEntity referrersOn AuditSessionTable.createdById
     val assetImports by AssetImportEntity referrersOn AssetImportTable.createdById
     val auditAssignments by AuditAssignmentEntity referrersOn AuditAssignmentTable.userId
+    val problemReports by ProblemReportEntity optionalReferrersOn ProblemReportTable.reporterId
     val auditAssetsScanned by AuditAssetEntity optionalReferrersOn AuditAssetTable.scannedById
     val auditScans by AuditScanEntity optionalReferrersOn AuditScanTable.scannedById
     val auditImagesUploaded by AuditImageEntity optionalReferrersOn AuditImageTable.uploadedById

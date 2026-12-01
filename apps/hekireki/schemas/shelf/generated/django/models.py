@@ -619,6 +619,7 @@ class ActivityAction(models.TextChoices):
     ASSET_ARCHIVED = "ASSET_ARCHIVED"
     ASSET_UNARCHIVED = "ASSET_UNARCHIVED"
     ASSET_DELETED = "ASSET_DELETED"
+    ASSET_PROBLEM_REPORTED = "ASSET_PROBLEM_REPORTED"
     CUSTODY_ASSIGNED = "CUSTODY_ASSIGNED"
     CUSTODY_RELEASED = "CUSTODY_RELEASED"
     BOOKING_CREATED = "BOOKING_CREATED"
@@ -1176,6 +1177,26 @@ class ReportFound(models.Model):
         indexes = [
             models.Index(fields=["asset"]),
             models.Index(fields=["kit"]),
+        ]
+
+
+class ProblemReport(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    content = models.TextField()
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="problem_reports", db_column="assetId", db_index=False)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="problem_reports", db_column="organizationId", db_index=False)
+    reporter = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="problem_reports", db_column="reporterId", null=True, db_index=False)
+    note = models.OneToOneField("Note", on_delete=models.CASCADE, related_name="problem_report", db_column="noteId")
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "ProblemReport"
+        indexes = [
+            models.Index(fields=["asset"]),
+            models.Index(fields=["organization"]),
+            models.Index(fields=["reporter"]),
         ]
 
 

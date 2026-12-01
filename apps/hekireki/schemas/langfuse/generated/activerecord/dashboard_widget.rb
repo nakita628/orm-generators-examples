@@ -4,7 +4,7 @@ class DashboardWidget < ApplicationRecord
   attribute :id, default: -> { Cuid.generate }
   attribute :min_version, default: 1
 
-  enum :view, { traces: "TRACES", observations: "OBSERVATIONS", scores_numeric: "SCORES_NUMERIC", scores_categorical: "SCORES_CATEGORICAL", scores_boolean: "SCORES_BOOLEAN" },
+  enum :view, { traces: "TRACES", observations: "OBSERVATIONS", scores_numeric: "SCORES_NUMERIC", scores_categorical: "SCORES_CATEGORICAL", scores_boolean: "SCORES_BOOLEAN", billable_units: "BILLABLE_UNITS" },
        validate: true
   enum :chart_type, { line_time_series: "LINE_TIME_SERIES", area_time_series: "AREA_TIME_SERIES", bar_time_series: "BAR_TIME_SERIES", horizontal_bar: "HORIZONTAL_BAR", vertical_bar: "VERTICAL_BAR", pie: "PIE", number: "NUMBER", histogram: "HISTOGRAM", pivot_table: "PIVOT_TABLE" },
        validate: true

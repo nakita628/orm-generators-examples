@@ -3,6 +3,7 @@ class AutomationJobRun < ApplicationRecord
   self.implicit_order_column = "createdAt"
 
   attribute :id, default: -> { Cuid.generate }
+  attribute :attempts, default: 0
   alias_attribute :created_at, :createdAt
 
   enum :status, { pending: "PENDING", running: "RUNNING", sent: "SENT", skipped: "SKIPPED", failed: "FAILED" },

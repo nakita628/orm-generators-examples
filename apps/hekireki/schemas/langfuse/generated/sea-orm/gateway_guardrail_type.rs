@@ -12,4 +12,10 @@ pub enum GatewayGuardrailType {
     Regex,
     #[sea_orm(string_value = "BEDROCK")]
     Bedrock,
+    #[sea_orm(string_value = "OPENAI_MODERATION")]
+    OpenaiModeration,
+    #[sea_orm(string_value = "LAKERA")]
+    Lakera,
+    #[sea_orm(string_value = "DECISION_MODEL")]
+    DecisionModel,
 }

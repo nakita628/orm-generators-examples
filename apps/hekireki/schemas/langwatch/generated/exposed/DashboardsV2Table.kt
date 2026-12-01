@@ -39,6 +39,12 @@ object DashboardsV2Table : IdTable<String>("\"DashboardsV2\"") {
     val homeProduct = text("homeProduct").default("llm-ops")
 
     /**
+     * The member whose own My dashboard this is, whatever it is named; null on every other
+     * board. Rows made before the column are filled by dashboard:mark-my-dashboards.
+     */
+    val myDashboardOfUserId = text("myDashboardOfUserId").nullable()
+
+    /**
      * Deprecated: unused since each widget query names its own sources (dashboards-v2 AC200,
      * 2026-10-28); dropped in a later migration, once no serving release reads it.
      */

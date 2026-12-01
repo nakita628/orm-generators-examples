@@ -105,6 +105,12 @@ pub struct Model {
         column_type = "JsonBinary"
     )]
     pub built_in_environment_variable_overrides: Option<Json>,
+    /// The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+    /// T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+    /// threshold (the higher of the environment's and its task's) moves to the current deployment
+    /// the next time it's used. Read on every session append, through the authenticated environment.
+    #[sea_orm(column_name = "skewProtectionThresholds", column_type = "JsonBinary")]
+    pub skew_protection_thresholds: Option<Json>,
     #[sea_orm(column_name = "tunnelId", column_type = "Text")]
     pub tunnel_id: Option<String>,
     #[sea_orm(column_name = "currentSessionId", column_type = "Text")]
@@ -166,6 +172,8 @@ pub enum Relation {
         to = "super::runtime_environment::Column::ParentEnvironmentId"
     )]
     ChildEnvironments,
+    #[sea_orm(has_many = "super::skew_protection_threshold_change::Entity")]
+    SkewProtectionThresholdChanges,
     #[sea_orm(has_many = "super::background_worker::Entity")]
     BackgroundWorkers,
     #[sea_orm(has_many = "super::background_worker_task::Entity")]
@@ -263,6 +271,12 @@ impl Related<super::runtime_environment_session::Entity> for Entity {
 impl Related<super::environment_encryption_key::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::EncryptionKeys.def()
+    }
+}
+
+impl Related<super::skew_protection_threshold_change::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SkewProtectionThresholdChanges.def()
     }
 }
 

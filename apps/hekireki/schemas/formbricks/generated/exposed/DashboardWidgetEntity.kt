@@ -8,14 +8,15 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 /**
- * Represents a chart widget on a dashboard.
- * Widgets are positioned using a grid layout system.
+ * A Widget: one block on one Dashboard page — a chart's placement, or a layout block (image, text,
+ * separator). Widgets are positioned on the page's 12-column grid.
  *
- * @property id - Unique identifier for the widget
- * @property dashboard - The dashboard this widget belongs to
- * @property chart - The chart displayed in this widget (chart name is used for display)
+ * @property kind - What the widget shows. Only `chart` widgets reference a chart.
+ * @property chart - The chart a `chart` widget shows. A chart sits on a page at most once, but can sit
+ * on several pages of one dashboard.
+ * @property content - [DashboardWidgetContent] An image or text widget's own content; null otherwise
  * @property layout - Grid layout configuration (x, y, width, height)
- * @property order - Display order within the dashboard
+ * @property order - Display order within the page
  */
 class DashboardWidgetEntity(
     id: EntityID<String>,
@@ -26,8 +27,14 @@ class DashboardWidgetEntity(
     var updatedAt by DashboardWidgetTable.updatedAt
     var dashboard by DashboardEntity referencedOn DashboardWidgetTable.dashboardId
     var dashboardId by DashboardWidgetTable.dashboardId
-    var chart by ChartEntity referencedOn DashboardWidgetTable.chartId
+    var page by DashboardPageEntity referencedOn DashboardWidgetTable.pageId
+    var pageId by DashboardWidgetTable.pageId
+    var kind by DashboardWidgetTable.kind
+    var chart by ChartEntity optionalReferencedOn DashboardWidgetTable.chartId
     var chartId by DashboardWidgetTable.chartId
+
+    /** [DashboardWidgetContent] */
+    var content by DashboardWidgetTable.content
 
     /** [WidgetLayout] - Grid layout: { x, y, w, h } */
     var layout by DashboardWidgetTable.layout

@@ -4,7 +4,7 @@ class TaskIdentifier < ApplicationRecord
   attribute :id, default: -> { Cuid.generate }
   attribute :isInLatestDeployment, default: true
 
-  enum :currentTriggerSource, { standard: "STANDARD", scheduled: "SCHEDULED", agent: "AGENT", webhook: "WEBHOOK" },
+  enum :currentTriggerSource, { standard: "STANDARD", scheduled: "SCHEDULED", agent: "AGENT", webhook: "WEBHOOK", buffered: "BUFFERED" },
        default: :standard, validate: true
 
   validates :slug, presence: true, uniqueness: { scope: :runtimeEnvironmentId }

@@ -17,4 +17,7 @@ public enum TaskTriggerSource
 
     [PgName("WEBHOOK")]
     Webhook,
+
+    [PgName("BUFFERED")]
+    Buffered,
 }

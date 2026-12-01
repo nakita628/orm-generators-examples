@@ -230,6 +230,17 @@ class OrganizationEntity(
      */
     var instantEvalsEnabledByUserId by OrganizationTable.instantEvalsEnabledByUserId
 
+    /**
+     * When an organization admin accepted the PII Redaction Model's price, the
+     * organization's consent to be billed for it on LangWatch Cloud (ADR-201
+     * decision 15). Null until then: Strict stays on the rule-based detector,
+     * unbilled, and billing counts no PII redaction spend from before it.
+     */
+    var piiRedactionModelAcceptedAt by OrganizationTable.piiRedactionModelAcceptedAt
+
+    /** The admin who accepted it, so the record names a person. */
+    var piiRedactionModelAcceptedByUserId by OrganizationTable.piiRedactionModelAcceptedByUserId
+
     /** When the last license sync succeeded. */
     var connectLastSyncAt by OrganizationTable.connectLastSyncAt
 

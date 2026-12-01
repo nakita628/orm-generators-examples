@@ -17,4 +17,7 @@ public enum MonitorView
 
     [PgName("SCORES_BOOLEAN")]
     ScoresBoolean,
+
+    [PgName("BILLABLE_UNITS")]
+    BillableUnits,
 }

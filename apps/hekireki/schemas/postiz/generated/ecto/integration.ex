@@ -24,6 +24,7 @@ defmodule Postiz.Integration do
           custom_instance_details: String.t() | nil,
           root_internal_id: String.t() | nil,
           additional_settings: String.t() | nil,
+          scopes: String.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t() | nil,
           customer: Postiz.Customer.t() | nil,
@@ -55,6 +56,7 @@ defmodule Postiz.Integration do
     field(:custom_instance_details, :string, source: :customInstanceDetails)
     field(:root_internal_id, :string, source: :rootInternalId)
     field(:additional_settings, :string, default: "[]", source: :additionalSettings)
+    field(:scopes, :string)
     field(:customer_id, :string, source: :customerId)
     field(:organization_id, :string, source: :organizationId)
     belongs_to(:customer, Postiz.Customer, foreign_key: :customer_id, define_field: false, type: :string)

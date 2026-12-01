@@ -431,6 +431,7 @@ export const activityActionEnum = pgEnum('ActivityAction', [
   'ASSET_ARCHIVED',
   'ASSET_UNARCHIVED',
   'ASSET_DELETED',
+  'ASSET_PROBLEM_REPORTED',
   'CUSTODY_ASSIGNED',
   'CUSTODY_RELEASED',
   'BOOKING_CREATED',
@@ -1346,6 +1347,59 @@ export const reportFound = pgTable(
       .onDelete('cascade')
       .onUpdate('cascade'),
     foreignKey({ name: 'ReportFound_kitId_fkey', columns: [table.kitId], foreignColumns: [kit.id] })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const problemReport = pgTable(
+  'ProblemReport',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    content: text('content').notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+    assetId: text('assetId').notNull(),
+    organizationId: text('organizationId').notNull(),
+    reporterId: text('reporterId'),
+    noteId: text('noteId').notNull(),
+  },
+  (table) => [
+    uniqueIndex('ProblemReport_noteId_key').on(table.noteId),
+    index('ProblemReport_assetId_idx').on(table.assetId),
+    index('ProblemReport_organizationId_idx').on(table.organizationId),
+    index('ProblemReport_reporterId_idx').on(table.reporterId),
+    foreignKey({
+      name: 'ProblemReport_assetId_fkey',
+      columns: [table.assetId],
+      foreignColumns: [asset.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'ProblemReport_organizationId_fkey',
+      columns: [table.organizationId],
+      foreignColumns: [organization.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'ProblemReport_reporterId_fkey',
+      columns: [table.reporterId],
+      foreignColumns: [user.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'ProblemReport_noteId_fkey',
+      columns: [table.noteId],
+      foreignColumns: [note.id],
+    })
       .onDelete('cascade')
       .onUpdate('cascade'),
   ],
@@ -3693,6 +3747,7 @@ export const relations = defineRelations(
     barcode,
     printBatch,
     reportFound,
+    problemReport,
     scan,
     location,
     role,
@@ -3802,6 +3857,7 @@ export const relations = defineRelations(
       auditsCreated: r.many.auditSession(),
       assetImports: r.many.assetImport(),
       auditAssignments: r.many.auditAssignment(),
+      problemReports: r.many.problemReport(),
       auditAssetsScanned: r.many.auditAsset(),
       auditScans: r.many.auditScan(),
       auditImagesUploaded: r.many.auditImage(),
@@ -3845,6 +3901,7 @@ export const relations = defineRelations(
       qrCodes: r.many.qr(),
       barcodes: r.many.barcode({ alias: 'AssetBarcodes' }),
       reports: r.many.reportFound(),
+      problemReports: r.many.problemReport(),
       tags: r.many.tag({
         from: r.asset.id.through(r.assetToTag.A),
         to: r.tag.id.through(r.assetToTag.B),
@@ -3945,6 +4002,7 @@ export const relations = defineRelations(
     note: {
       user: r.one.user({ from: r.note.userId, to: r.user.id }),
       asset: r.one.asset({ from: r.note.assetId, to: r.asset.id, optional: false }),
+      problemReport: r.one.problemReport({ from: r.note.id, to: r.problemReport.noteId }),
     },
     bookingNote: {
       user: r.one.user({ from: r.bookingNote.userId, to: r.user.id }),
@@ -3985,6 +4043,16 @@ export const relations = defineRelations(
     reportFound: {
       asset: r.one.asset({ from: r.reportFound.assetId, to: r.asset.id }),
       kit: r.one.kit({ from: r.reportFound.kitId, to: r.kit.id }),
+    },
+    problemReport: {
+      asset: r.one.asset({ from: r.problemReport.assetId, to: r.asset.id, optional: false }),
+      organization: r.one.organization({
+        from: r.problemReport.organizationId,
+        to: r.organization.id,
+        optional: false,
+      }),
+      reporter: r.one.user({ from: r.problemReport.reporterId, to: r.user.id }),
+      note: r.one.note({ from: r.problemReport.noteId, to: r.note.id, optional: false }),
     },
     scan: {
       user: r.one.user({ from: r.scan.userId, to: r.user.id }),
@@ -4108,6 +4176,7 @@ export const relations = defineRelations(
       roleChangeLogs: r.many.roleChangeLog(),
       teamMemberNotes: r.many.teamMemberNote(),
       activityEvents: r.many.activityEvent(),
+      problemReports: r.many.problemReport(),
     },
     userOrganization: {
       user: r.one.user({ from: r.userOrganization.userId, to: r.user.id, optional: false }),

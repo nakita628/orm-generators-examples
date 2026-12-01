@@ -12,6 +12,8 @@
 #   treated as "no enforced deadline" (legacy sessions from before this
 #   shipped). Read-on-demand has zero per-request DB cost — the value
 #   piggybacks on the User fetch that requireUser already does.
+# sessionsValidAfter:: Sessions issued before this are ended, except the one that set it.
+# revokedSessions:: Issue times of sessions that were signed out.
 class User < ApplicationRecord
   self.table_name = "User"
   self.implicit_order_column = "createdAt"
@@ -24,6 +26,7 @@ class User < ApplicationRecord
   attribute :marketingEmails, default: true
   attribute :confirmedBasicDetails, default: false
   attribute :sessionDuration, default: 31_556_952
+  attribute :revokedSessions, default: -> { [] }
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 
@@ -60,4 +63,10 @@ class User < ApplicationRecord
   has_many :platform_notifications, foreign_key: "userId", inverse_of: :user, dependent: :destroy
   has_many :platform_notification_interactions, foreign_key: "userId", inverse_of: :user, dependent: :destroy
   has_many :environment_variable_ignores, foreign_key: "createdById", inverse_of: :created_by, dependent: :nullify
+  has_many :mcp_tool_policies, foreign_key: "updatedById", inverse_of: :updated_by, dependent: :nullify
+  has_many :mcp_policies_updated, class_name: "McpOrganizationPolicy", foreign_key: "updatedById",
+                                  inverse_of: :updated_by, dependent: :nullify
+  has_many :mcp_client_blocks, foreign_key: "userId", inverse_of: :user, dependent: :destroy
+  has_many :mcp_client_blocks_made, class_name: "McpClientBlock", foreign_key: "blockedById", inverse_of: :blocked_by,
+                                    dependent: :nullify
 end

@@ -40,6 +40,8 @@ erDiagram
         string password
         authmethod type
         boolean emailVerified
+        datetime termsAcceptedAt
+        string termsVersion
         datetime createdAt
         datetime updatedAt
     }

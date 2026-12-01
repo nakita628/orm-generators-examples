@@ -31,5 +31,11 @@ public partial class SessionRun
 
     public DateTime TriggeredAt { get; set; }
 
+    /// <summary>
+    /// Set when this run continues a reply the previous run handed over mid-turn:
+    /// `{ afterSteps, messageId?, thresholdVersion? }`.
+    /// </summary>
+    public string? Handover { get; set; }
+
     public virtual Session Session { get; set; } = null!;
 }

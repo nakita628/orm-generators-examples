@@ -1,6 +1,6 @@
 # A project's ISO week, folded from its owners' events. The id is the fold's aggregate key.
 #
-# state:: The fold state: counts, sums, a fixed-bucket latency histogram, capped model and evaluator maps.
+# state:: The fold state: evaluator and scenario outcome counts only; trace numbers are read from analytics.
 class DigestProjectWeek < ApplicationRecord
   self.table_name = "DigestProjectWeek"
 

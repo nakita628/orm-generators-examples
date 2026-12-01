@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * treated as "no enforced deadline" (legacy sessions from before this
  * shipped). Read-on-demand has zero per-request DB cost — the value
  * piggybacks on the User fetch that requireUser already does.
+ * @property \Carbon\CarbonInterface|null $sessionsValidAfter Sessions issued before this are ended, except the one that set it.
+ * @property list<\Carbon\CarbonInterface> $revokedSessions Issue times of sessions that were signed out.
  */
 class User extends Model
 {
@@ -60,6 +62,8 @@ class User extends Model
         'mfaLastUsedCode',
         'sessionDuration',
         'nextSessionEnd',
+        'sessionsValidAfter',
+        'revokedSessions',
         'invitationCodeId',
     ];
 
@@ -88,6 +92,8 @@ class User extends Model
         'mfaEnabledAt' => 'datetime',
         'sessionDuration' => 'integer',
         'nextSessionEnd' => 'datetime',
+        'sessionsValidAfter' => 'datetime',
+        'revokedSessions' => AsPrismaDateList::class,
     ];
 
     public function mfaSecretReference(): BelongsTo
@@ -178,5 +184,25 @@ class User extends Model
     public function environmentVariableIgnores(): HasMany
     {
         return $this->hasMany(EnvironmentVariableIgnore::class, 'createdById');
+    }
+
+    public function mcpToolPolicies(): HasMany
+    {
+        return $this->hasMany(McpToolPolicy::class, 'updatedById');
+    }
+
+    public function mcpPoliciesUpdated(): HasMany
+    {
+        return $this->hasMany(McpOrganizationPolicy::class, 'updatedById');
+    }
+
+    public function mcpClientBlocks(): HasMany
+    {
+        return $this->hasMany(McpClientBlock::class, 'userId');
+    }
+
+    public function mcpClientBlocksMade(): HasMany
+    {
+        return $this->hasMany(McpClientBlock::class, 'blockedById');
     }
 }

@@ -48,6 +48,8 @@ pub enum Relation {
         fk_name = "Note_assetId_fkey"
     )]
     Asset,
+    #[sea_orm(has_one = "super::problem_report::Entity")]
+    ProblemReport,
 }
 
 impl Related<super::user::Entity> for Entity {
@@ -59,6 +61,12 @@ impl Related<super::user::Entity> for Entity {
 impl Related<super::asset::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Asset.def()
+    }
+}
+
+impl Related<super::problem_report::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ProblemReport.def()
     }
 }
 

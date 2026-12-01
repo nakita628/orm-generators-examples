@@ -17,6 +17,7 @@ defmodule LangWatch.SeatRequest do
           name: String.t() | nil,
           status: String.t(),
           source: String.t(),
+          reason: String.t() | nil,
           idp_refused: boolean(),
           idp_kind: String.t() | nil,
           sales_notified_at: DateTime.t() | nil,
@@ -38,8 +39,11 @@ defmodule LangWatch.SeatRequest do
     field(:name, :string)
     # OPEN | APPROVED | DECLINED
     field(:status, :string)
-    # pending | lite | idp_refused: how the person was left when the request opened.
+    # pending | lite | idp_refused | requested: how the person was left when the request opened,
+    # or `requested` when a Lite Member pressed Request access.
     field(:source, :string)
+    # What a member who pressed Request access was trying to do; null for arrivals.
+    field(:reason, :string)
     # The identity provider also refused this person's sign-in.
     field(:idp_refused, :boolean, default: false, source: :idpRefused)
     # okta | entra | google | onelogin | jumpcloud | ping | auth0 | oidc | saml

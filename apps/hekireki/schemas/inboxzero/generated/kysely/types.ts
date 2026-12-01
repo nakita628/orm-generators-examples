@@ -48,7 +48,7 @@ export type MeetingProcessingStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | '
 
 export type McpAuthType = 'OAUTH' | 'API_TOKEN' | 'NONE'
 
-export type MobilePushPlatform = 'android' | 'ios'
+export type MobilePushPlatform = 'android' | 'ios' | 'macos'
 
 export type MobilePushTokenType = 'expo' | 'apns' | 'fcm'
 
@@ -314,6 +314,7 @@ export interface EmailAccount {
   includeSentWithSignature: Generated<boolean>
   sentMessageOpenTrackingEnabled: Generated<boolean>
   watchEmailsExpirationDate: Timestamp | null
+  snoozeMutationLeaseUntil: Timestamp | null
   watchEmailsSubscriptionId: string | null
   watchEmailsSubscriptionHistory: unknown
   lastSyncedHistoryId: string | null
@@ -808,6 +809,18 @@ export interface SnoozedThread {
   scheduledFor: Timestamp
   status: Generated<SnoozedThreadStatus>
   clientMutationId: string | null
+  clientMutationPayloadHash: string | null
+  archiveStarted: Generated<boolean>
+  archiveClaimedAt: Timestamp | null
+  pendingArchiveMessageId: string | null
+  pendingArchiveDispatchedAt: Timestamp | null
+  archiveFolderId: string | null
+  inboxFolderId: string | null
+  restoreMessageIds: Generated<string[]>
+  targetOutcomes: unknown
+  pendingRollbackMessageIds: Generated<string[]>
+  rollbackDispatchedAt: Timestamp | null
+  rollbackArchiveObservedIds: Generated<string[]>
   emailAccountId: string
 }
 
@@ -1270,6 +1283,7 @@ export interface Booking {
   cancelTokenHash: string
   cancellationReason: string | null
   idempotencyToken: string | null
+  rescheduleClaimedAt: Timestamp | null
   bookingLinkId: string
   emailAccountId: string
 }
@@ -1385,6 +1399,7 @@ export interface AutomationJobRun {
   status: Generated<AutomationJobRunStatus>
   scheduledFor: Timestamp
   processedAt: Timestamp | null
+  attempts: Generated<number>
   outboundMessage: string | null
   providerMessageId: string | null
   error: string | null

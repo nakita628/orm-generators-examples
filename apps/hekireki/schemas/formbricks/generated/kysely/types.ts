@@ -108,6 +108,8 @@ export type WorkspaceTeamPermission = 'read' | 'readWrite' | 'manage'
 
 export type ChartType = 'area' | 'bar' | 'pie' | 'big_number' | 'matrix'
 
+export type DashboardWidgetKind = 'chart' | 'image' | 'text' | 'separator'
+
 export type FeedbackSourceType = 'formbricks_survey' | 'csv'
 
 export type FeedbackSourceStatus = 'active' | 'paused' | 'error'
@@ -157,6 +159,8 @@ export type DeletionCleanupKind =
   | 'hubResponseOutcome'
 
 export type AttachmentExportStatus = 'queued' | 'running' | 'completed' | 'failed' | 'expired'
+
+export type DashboardViewerAccessJoin = 'all' | 'any'
 
 /** Data retention (ENG-3697). The kind of data a policy governs. */
 export type RetentionEntity = 'responses' | 'surveys' | 'members'
@@ -922,6 +926,52 @@ export interface Membership {
 }
 
 /**
+ * A Member attribute key (ENG-7468): one entry of an organization-wide list that Owners and Managers
+ * define, such as Country. Dashboard Viewer access matches a Feedback Record field against a viewer's
+ * values for a key. The built-in Email attribute is never stored: it is read from the login email.
+ *
+ * @property key - The identifier used in Dashboard Viewer access and CSV columns. Never changes.
+ * @property label - The name shown as a column and field label
+ */
+export interface MemberAttributeKey {
+  id: string
+  created_at: Generated<Timestamp>
+  updated_at: Timestamp
+  organizationId: string
+  key: string
+  label: string
+  description: string | null
+}
+
+/**
+ * One value of one Member attribute for one membership. A member holds several values for a key as
+ * several rows ("Sweden", "Norway"). Deleted with the membership or the key.
+ *
+ * @property value - Stored as entered (trimmed). Matching ignores case and surrounding spaces.
+ * @property normalizedValue - `lower(trim(value))`, unique per member and key, so "sweden" next to
+ * "Sweden" is one value
+ */
+export interface MemberAttributeValue {
+  id: string
+  created_at: Generated<Timestamp>
+  attributeKeyId: string
+  userId: string
+  organizationId: string
+  value: string
+  normalizedValue: string
+}
+
+/** Member attribute values an invite carries. Copied onto the membership when the person accepts. */
+export interface InviteAttributeValue {
+  id: string
+  created_at: Generated<Timestamp>
+  inviteId: string
+  attributeKeyId: string
+  value: string
+  normalizedValue: string
+}
+
+/**
  * Represents pending invitations to join an organization.
  * Used to manage the process of adding new users to an organization.
  * Once accepted, invites are converted into memberships.
@@ -1368,6 +1418,19 @@ export interface User {
 }
 
 /**
+ * Singleton row recording that the instance's initial setup has happened (ENG-7313).
+ *
+ * "Fresh instance" used to be derived from `user.count() === 0`, which re-arms the unauthenticated
+ * administrator sign-up whenever the last user deletes their account. Once this row exists the
+ * instance is never fresh again, whatever the user count. The fixed `id` is what keeps it a
+ * singleton: a second insert collides on the primary key.
+ */
+export interface InstanceSetup {
+  id: Generated<string>
+  completedAt: Generated<Timestamp>
+}
+
+/**
  * Defines a segment of contacts based on attributes.
  * Used for targeting surveys to specific user groups.
  *
@@ -1502,6 +1565,23 @@ export interface Team {
   updated_at: Timestamp
   name: string
   organizationId: string
+  /**
+   * Whether the team's Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the
+   * limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and
+   * reaches no dashboard, rather than silently widening to every dashboard (fail closed).
+   */
+  dashboardLimited: Generated<boolean>
+}
+
+/**
+ * One dashboard a team's Dashboard Viewers are limited to. Only dashboards of the team's workspaces
+ * count: a row whose dashboard's workspace no longer grants the team is ignored by SpiceDB (ADR-0060)
+ * and removed when that grant is removed.
+ */
+export interface TeamDashboard {
+  created_at: Generated<Timestamp>
+  teamId: string
+  dashboardId: string
 }
 
 /**
@@ -1605,21 +1685,53 @@ export interface Dashboard {
 }
 
 /**
- * Represents a chart widget on a dashboard.
- * Widgets are positioned using a grid layout system.
+ * A Dashboard page (ENG-7467): a tab of a dashboard. Every dashboard has at least one. A page can be
+ * limited to selected teams; with no limit it is open to everyone who can open its dashboard. Limits
+ * bind Dashboard Viewers only and are enforced in SpiceDB (ADR-0060).
  *
- * @property id - Unique identifier for the widget
- * @property dashboard - The dashboard this widget belongs to
- * @property chart - The chart displayed in this widget (chart name is used for display)
+ * @property order - Sort key of the tab, ascending
+ * @property teamLimited - Whether the page is limited to its `teamLimits` teams. Stays true when the
+ * page is limited to no team, as when its last limited team is deleted: such a
+ * page is open to no Dashboard Viewer, never reopened to all of them.
+ */
+export interface DashboardPage {
+  id: string
+  created_at: Generated<Timestamp>
+  updated_at: Timestamp
+  dashboardId: string
+  name: string
+  order: Generated<number>
+  teamLimited: Generated<boolean>
+}
+
+/** One team a Dashboard page is limited to. */
+export interface DashboardPageTeam {
+  created_at: Generated<Timestamp>
+  pageId: string
+  teamId: string
+}
+
+/**
+ * A Widget: one block on one Dashboard page — a chart's placement, or a layout block (image, text,
+ * separator). Widgets are positioned on the page's 12-column grid.
+ *
+ * @property kind - What the widget shows. Only `chart` widgets reference a chart.
+ * @property chart - The chart a `chart` widget shows. A chart sits on a page at most once, but can sit
+ * on several pages of one dashboard.
+ * @property content - [DashboardWidgetContent] An image or text widget's own content; null otherwise
  * @property layout - Grid layout configuration (x, y, width, height)
- * @property order - Display order within the dashboard
+ * @property order - Display order within the page
  */
 export interface DashboardWidget {
   id: string
   created_at: Generated<Timestamp>
   updated_at: Timestamp
   dashboardId: string
-  chartId: string
+  pageId: string
+  kind: Generated<DashboardWidgetKind>
+  chartId: string | null
+  /** [DashboardWidgetContent] */
+  content: unknown
   /** [WidgetLayout] - Grid layout: { x, y, w, h } */
   layout: Generated<unknown>
   order: Generated<number>
@@ -1786,6 +1898,25 @@ export interface FeedbackDirectory {
   name: string
   isArchived: Generated<boolean>
   organizationId: string
+  /** How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any"). */
+  viewerAccessJoin: Generated<DashboardViewerAccessJoin>
+}
+
+/**
+ * One condition of a Feedback Dataset's Dashboard Viewer access: the record field `field` equals one of
+ * the viewer's values for the Member attribute (ADR-0061). `field` names a string field of the Feedback
+ * Record itself or an embedded-data key. A key in use cannot be deleted (`onDelete: Restrict`).
+ *
+ * @property field - A Feedback Record string field id, or `ed:<key>` for an embedded-data key
+ * @property attributeKey - The Member attribute matched against; null means the built-in Email
+ */
+export interface FeedbackDirectoryViewerCondition {
+  id: string
+  created_at: Generated<Timestamp>
+  feedbackDirectoryId: string
+  field: string
+  attributeKeyId: string | null
+  order: Generated<number>
 }
 
 /**
@@ -2206,6 +2337,9 @@ export interface DB {
   Organization: Organization
   OrganizationBilling: OrganizationBilling
   Membership: Membership
+  MemberAttributeKey: MemberAttributeKey
+  MemberAttributeValue: MemberAttributeValue
+  InviteAttributeValue: InviteAttributeValue
   Invite: Invite
   ApiKey: ApiKey
   ApiKeyWorkspace: ApiKeyWorkspace
@@ -2226,17 +2360,21 @@ export interface DB {
   oauthClientAssertion: oauthClientAssertion
   PasswordResetToken: PasswordResetToken
   User: User
+  InstanceSetup: InstanceSetup
   Segment: Segment
   Language: Language
   SurveyLanguage: SurveyLanguage
   EmbeddedData: EmbeddedData
   SurveyEmbeddedData: SurveyEmbeddedData
   Team: Team
+  TeamDashboard: TeamDashboard
   TeamUser: TeamUser
   WorkspaceTeam: WorkspaceTeam
   Chart: Chart
   EmbeddedFieldLabel: EmbeddedFieldLabel
   Dashboard: Dashboard
+  DashboardPage: DashboardPage
+  DashboardPageTeam: DashboardPageTeam
   DashboardWidget: DashboardWidget
   DeletionCleanup: DeletionCleanup
   AttachmentExport: AttachmentExport
@@ -2244,6 +2382,7 @@ export interface DB {
   FeedbackSourceFormbricksMapping: FeedbackSourceFormbricksMapping
   FeedbackSourceFieldMapping: FeedbackSourceFieldMapping
   FeedbackDirectory: FeedbackDirectory
+  FeedbackDirectoryViewerCondition: FeedbackDirectoryViewerCondition
   FeedbackDirectoryWorkspace: FeedbackDirectoryWorkspace
   AuthzedProjectionScopeState: AuthzedProjectionScopeState
   AuthzedProjectionOutbox: AuthzedProjectionOutbox

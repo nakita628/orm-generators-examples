@@ -19,9 +19,15 @@ public partial class GatewayGuardrail
 
     public GatewayGuardrailAction Action { get; set; }
 
+    public GatewayGuardrailScope Scope { get; set; } = GatewayGuardrailScope.LastTurn;
+
     public string Config { get; set; } = "{}";
 
     public string? EncryptedCredential { get; set; }
+
+    public string? ExternalId { get; set; }
+
+    public string? RedactionLabel { get; set; }
 
     public string? CreatedBy { get; set; }
 

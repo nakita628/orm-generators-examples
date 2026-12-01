@@ -35,6 +35,7 @@ defmodule Shelf.Asset do
           qr_codes: [Shelf.Qr.t()],
           barcodes: [Shelf.Barcode.t()],
           reports: [Shelf.ReportFound.t()],
+          problem_reports: [Shelf.ProblemReport.t()],
           custom_fields: [Shelf.AssetCustomFieldValue.t()],
           booking_assets: [Shelf.BookingAsset.t()],
           consumption_logs: [Shelf.ConsumptionLog.t()],
@@ -81,6 +82,7 @@ defmodule Shelf.Asset do
     has_many(:qr_codes, Shelf.Qr, foreign_key: :asset_id, references: :id)
     has_many(:barcodes, Shelf.Barcode, foreign_key: :asset_id, references: :id)
     has_many(:reports, Shelf.ReportFound, foreign_key: :asset_id, references: :id)
+    has_many(:problem_reports, Shelf.ProblemReport, foreign_key: :asset_id, references: :id)
     has_many(:custom_fields, Shelf.AssetCustomFieldValue, foreign_key: :asset_id, references: :id)
     has_many(:booking_assets, Shelf.BookingAsset, foreign_key: :asset_id, references: :id)
     has_many(:consumption_logs, Shelf.ConsumptionLog, foreign_key: :asset_id, references: :id)

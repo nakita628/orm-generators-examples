@@ -61,4 +61,6 @@ public partial class Organization
     public virtual ICollection<RetentionNotice> RetentionNotices { get; set; } = new List<RetentionNotice>();
 
     public virtual ICollection<McpGrantOrganization> McpGrants { get; set; } = new List<McpGrantOrganization>();
+
+    public virtual ICollection<MemberAttributeKey> MemberAttributeKeys { get; set; } = new List<MemberAttributeKey>();
 }

@@ -68,6 +68,15 @@ class RuntimeEnvironmentEntity(
 
     /** Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT */
     var builtInEnvironmentVariableOverrides by RuntimeEnvironmentTable.builtInEnvironmentVariableOverrides
+
+    /**
+     * The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+     * T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+     * threshold (the higher of the environment's and its task's) moves to the current deployment
+     * the next time it's used. Read on every session append, through the authenticated environment.
+     */
+    var skewProtectionThresholds by RuntimeEnvironmentTable.skewProtectionThresholds
+    val skewProtectionThresholdChanges by SkewProtectionThresholdChangeEntity referrersOn SkewProtectionThresholdChangeTable.environmentId
     var tunnelId by RuntimeEnvironmentTable.tunnelId
     val backgroundWorkers by BackgroundWorkerEntity referrersOn BackgroundWorkerTable.runtimeEnvironmentId
     val backgroundWorkerTasks by BackgroundWorkerTaskEntity referrersOn BackgroundWorkerTaskTable.runtimeEnvironmentId

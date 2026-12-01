@@ -44,6 +44,8 @@ CREATE TABLE "users" (
     "password" TEXT,
     "type" "AuthMethod" NOT NULL,
     "emailVerified" BOOLEAN NOT NULL DEFAULT false,
+    "termsAcceptedAt" TIMESTAMP(3),
+    "termsVersion" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -637,15 +639,17 @@ Table `users`.
 
 ![User and the models it relates to](tables/User.svg)
 
-| Field           | Type                             | Constraints     | Default      | Description |
-| --------------- | -------------------------------- | --------------- | ------------ | ----------- |
-| `id`            | `String`                         | PK NOT NULL     | `uuid(4)`    |             |
-| `email`         | `String`                         | UNIQUE NOT NULL |              |             |
-| `password`      | `String`                         | NULL            |              |             |
-| `type`          | [`AuthMethod`](#enum-AuthMethod) | NOT NULL        |              |             |
-| `emailVerified` | `Boolean`                        | NOT NULL        | `false`      |             |
-| `createdAt`     | `DateTime`                       | NOT NULL        | `now()`      |             |
-| `updatedAt`     | `DateTime`                       | NOT NULL        | `@updatedAt` |             |
+| Field             | Type                             | Constraints     | Default      | Description |
+| ----------------- | -------------------------------- | --------------- | ------------ | ----------- |
+| `id`              | `String`                         | PK NOT NULL     | `uuid(4)`    |             |
+| `email`           | `String`                         | UNIQUE NOT NULL |              |             |
+| `password`        | `String`                         | NULL            |              |             |
+| `type`            | [`AuthMethod`](#enum-AuthMethod) | NOT NULL        |              |             |
+| `emailVerified`   | `Boolean`                        | NOT NULL        | `false`      |             |
+| `termsAcceptedAt` | `DateTime`                       | NULL            |              |             |
+| `termsVersion`    | `String`                         | NULL            |              |             |
+| `createdAt`       | `DateTime`                       | NOT NULL        | `now()`      |             |
+| `updatedAt`       | `DateTime`                       | NOT NULL        | `@updatedAt` |             |
 
 #### Referenced by
 
@@ -660,6 +664,8 @@ CREATE TABLE "users" (
     "password" TEXT,
     "type" "AuthMethod" NOT NULL,
     "emailVerified" BOOLEAN NOT NULL DEFAULT false,
+    "termsAcceptedAt" TIMESTAMP(3),
+    "termsVersion" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -685,6 +691,8 @@ SELECT
   "public"."users"."password",
   "public"."users"."type"::text,
   "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
   "public"."users"."createdAt",
   "public"."users"."updatedAt"
 FROM
@@ -732,6 +740,8 @@ SELECT
   "public"."users"."password",
   "public"."users"."type"::text,
   "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
   "public"."users"."createdAt",
   "public"."users"."updatedAt"
 FROM
@@ -770,6 +780,8 @@ SELECT
   "public"."users"."password",
   "public"."users"."type"::text,
   "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
   "public"."users"."createdAt",
   "public"."users"."updatedAt"
 FROM
@@ -817,6 +829,8 @@ RETURNING
   "public"."users"."password",
   "public"."users"."type"::text,
   "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
   "public"."users"."createdAt",
   "public"."users"."updatedAt"
 -- params: ["<uuid(4)>","example","PASSWORD",false,"<now()>","<now()>"]
@@ -844,6 +858,8 @@ RETURNING
   "public"."users"."password",
   "public"."users"."type"::text,
   "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
   "public"."users"."createdAt",
   "public"."users"."updatedAt"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
@@ -868,6 +884,8 @@ RETURNING
   "public"."users"."password",
   "public"."users"."type"::text,
   "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
   "public"."users"."createdAt",
   "public"."users"."updatedAt"
 -- params: ["example"]
@@ -1662,6 +1680,8 @@ SELECT
   "public"."users"."password",
   "public"."users"."type"::text,
   "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
   "public"."users"."createdAt",
   "public"."users"."updatedAt"
 FROM

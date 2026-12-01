@@ -125,6 +125,10 @@ class User(Base):
     shipped). Read-on-demand has zero per-request DB cost — the value
     piggybacks on the User fetch that requireUser already does.
     """
+    sessions_valid_after: Mapped[Optional[datetime]] = mapped_column("sessionsValidAfter")
+    """Sessions issued before this are ended, except the one that set it."""
+    revoked_sessions: Mapped[list[datetime]] = mapped_column("revokedSessions", ARRAY(UtcDateTime(precision=3)), nullable=True, default=lambda: [], server_default=text("ARRAY[]::timestamp(3)[]"))
+    """Issue times of sessions that were signed out."""
     invitation_code_id: Mapped[Optional[str]] = mapped_column("invitationCodeId", ForeignKey("InvitationCode.id", ondelete="SET NULL", onupdate="CASCADE", name="User_invitationCodeId_fkey"))
 
     __table_args__ = (
@@ -150,6 +154,10 @@ class User(Base):
     platform_notifications: Mapped[list["PlatformNotification"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     platform_notification_interactions: Mapped[list["PlatformNotificationInteraction"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     environment_variable_ignores: Mapped[list["EnvironmentVariableIgnore"]] = relationship(back_populates="created_by")
+    mcp_tool_policies: Mapped[list["McpToolPolicy"]] = relationship(back_populates="updated_by")
+    mcp_policies_updated: Mapped[list["McpOrganizationPolicy"]] = relationship(back_populates="updated_by")
+    mcp_client_blocks: Mapped[list["McpClientBlock"]] = relationship(foreign_keys="McpClientBlock.user_id", cascade="all, delete", passive_deletes=True, back_populates="user")
+    mcp_client_blocks_made: Mapped[list["McpClientBlock"]] = relationship(foreign_keys="McpClientBlock.blocked_by_id", back_populates="blocked_by")
 
 class MfaBackupCode(Base):
     __tablename__ = "MfaBackupCode"
@@ -280,6 +288,7 @@ class OAuthClient(Base):
     authorization_codes: Mapped[list["AuthorizationCode"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="oauth_client")
     personal_access_tokens: Mapped[list["PersonalAccessToken"]] = relationship(passive_deletes="all", back_populates="oauth_client")
     refresh_tokens: Mapped[list["OAuthRefreshToken"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="oauth_client")
+    mcp_client_blocks: Mapped[list["McpClientBlock"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="oauth_client")
 
 class OAuthRefreshToken(Base):
     __tablename__ = "OAuthRefreshToken"
@@ -360,6 +369,8 @@ class Organization(Base):
     realtime_rate_limiter_config: Mapped[Optional[dict[str, Any]]] = mapped_column("realtimeRateLimiterConfig", JSONB(none_as_null=True))
     batch_rate_limit_config: Mapped[Optional[dict[str, Any]]] = mapped_column("batchRateLimitConfig", JSONB(none_as_null=True))
     batch_queue_concurrency_config: Mapped[Optional[dict[str, Any]]] = mapped_column("batchQueueConcurrencyConfig", JSONB(none_as_null=True))
+    buffer_rate_limit_config: Mapped[Optional[dict[str, Any]]] = mapped_column("bufferRateLimitConfig", JSONB(none_as_null=True))
+    """Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults."""
     webhook_limits_config: Mapped[Optional[dict[str, Any]]] = mapped_column("webhookLimitsConfig", JSONB(none_as_null=True))
     """Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults."""
     feature_flags: Mapped[Optional[dict[str, Any]]] = mapped_column("featureFlags", JSONB(none_as_null=True))
@@ -404,6 +415,80 @@ class Organization(Base):
     platform_notifications: Mapped[list["PlatformNotification"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     error_group_states: Mapped[list["ErrorGroupState"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     support_access_requests: Mapped[list["SupportAccessRequest"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
+    mcp_tool_policies: Mapped[list["McpToolPolicy"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
+    mcp_client_blocks: Mapped[list["McpClientBlock"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
+    mcp_policy: Mapped[Optional["McpOrganizationPolicy"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
+
+class McpToolPolicy(Base):
+    """Per-organization choice of whether a remote MCP write tool asks for confirmation. No row means ASK."""
+
+    __tablename__ = "McpToolPolicy"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="CASCADE", onupdate="CASCADE", name="McpToolPolicy_organizationId_fkey"))
+    tool_name: Mapped[str] = mapped_column("toolName")
+    mode: Mapped[str] = mapped_column(Enum("ASK", "SKIP", name="McpConfirmationMode"))
+    updated_by_id: Mapped[Optional[str]] = mapped_column("updatedById", ForeignKey("User.id", ondelete="SET NULL", onupdate="CASCADE", name="McpToolPolicy_updatedById_fkey"))
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("McpToolPolicy_updatedById_idx", "updatedById"),
+        Index("McpToolPolicy_organizationId_toolName_key", "organizationId", "toolName", unique=True),
+    )
+
+    organization: Mapped["Organization"] = relationship(back_populates="mcp_tool_policies")
+    updated_by: Mapped[Optional["User"]] = relationship(back_populates="mcp_tool_policies")
+
+class McpOrganizationPolicy(Base):
+    """Per-organization switches for remote MCP access. No row means everything is allowed."""
+
+    __tablename__ = "McpOrganizationPolicy"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="CASCADE", onupdate="CASCADE", name="McpOrganizationPolicy_organizationId_fkey"))
+    allow_mcp: Mapped[bool] = mapped_column("allowMcp", default=True, server_default=text("true"))
+    allow_connections: Mapped[bool] = mapped_column("allowConnections", default=True, server_default=text("true"))
+    allow_personal_tokens: Mapped[bool] = mapped_column("allowPersonalTokens", default=True, server_default=text("true"))
+    updated_by_id: Mapped[Optional[str]] = mapped_column("updatedById", ForeignKey("User.id", ondelete="SET NULL", onupdate="CASCADE", name="McpOrganizationPolicy_updatedById_fkey"))
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("McpOrganizationPolicy_organizationId_key", "organizationId", unique=True),
+        Index("McpOrganizationPolicy_updatedById_idx", "updatedById"),
+    )
+
+    organization: Mapped["Organization"] = relationship(back_populates="mcp_policy")
+    updated_by: Mapped[Optional["User"]] = relationship(back_populates="mcp_policies_updated")
+
+class McpClientBlock(Base):
+    """An OAuth client blocked from an organization's MCP access, for one member or for everyone.
+    scopeKey is the userId for CONNECTION and "*" for ORGANIZATION_CLIENT (a CHECK enforces it).
+    """
+
+    __tablename__ = "McpClientBlock"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="CASCADE", onupdate="CASCADE", name="McpClientBlock_organizationId_fkey"))
+    scope: Mapped[str] = mapped_column(Enum("CONNECTION", "ORGANIZATION_CLIENT", name="McpClientBlockScope"))
+    user_id: Mapped[Optional[str]] = mapped_column("userId", ForeignKey("User.id", ondelete="CASCADE", onupdate="CASCADE", name="McpClientBlock_userId_fkey"))
+    oauth_client_id: Mapped[str] = mapped_column("oauthClientId", ForeignKey("OAuthClient.id", ondelete="CASCADE", onupdate="CASCADE", name="McpClientBlock_oauthClientId_fkey"))
+    scope_key: Mapped[str] = mapped_column("scopeKey")
+    blocked_by_id: Mapped[Optional[str]] = mapped_column("blockedById", ForeignKey("User.id", ondelete="SET NULL", onupdate="CASCADE", name="McpClientBlock_blockedById_fkey"))
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("McpClientBlock_userId_idx", "userId"),
+        Index("McpClientBlock_oauthClientId_idx", "oauthClientId"),
+        Index("McpClientBlock_blockedById_idx", "blockedById"),
+        Index("McpClientBlock_organizationId_oauthClientId_scopeKey_key", "organizationId", "oauthClientId", "scopeKey", unique=True),
+    )
+
+    organization: Mapped["Organization"] = relationship(back_populates="mcp_client_blocks")
+    user: Mapped[Optional["User"]] = relationship(foreign_keys=[user_id], back_populates="mcp_client_blocks")
+    oauth_client: Mapped["OAuthClient"] = relationship(back_populates="mcp_client_blocks")
+    blocked_by: Mapped[Optional["User"]] = relationship(foreign_keys=[blocked_by_id], back_populates="mcp_client_blocks_made")
 
 class OrgMember(Base):
     __tablename__ = "OrgMember"
@@ -502,6 +587,12 @@ class RuntimeEnvironment(Base):
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
     built_in_environment_variable_overrides: Mapped[Optional[dict[str, Any]]] = mapped_column("builtInEnvironmentVariableOverrides", JSONB(none_as_null=True))
     """Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT"""
+    skew_protection_thresholds: Mapped[Optional[dict[str, Any]]] = mapped_column("skewProtectionThresholds", JSONB(none_as_null=True))
+    """The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+    T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+    threshold (the higher of the environment's and its task's) moves to the current deployment
+    the next time it's used. Read on every session append, through the authenticated environment.
+    """
     tunnel_id: Mapped[Optional[str]] = mapped_column("tunnelId")
     current_session_id: Mapped[Optional[str]] = mapped_column("currentSessionId", ForeignKey("RuntimeEnvironmentSession.id", ondelete="SET NULL", onupdate="CASCADE", name="RuntimeEnvironment_currentSessionId_fkey"))
 
@@ -522,6 +613,7 @@ class RuntimeEnvironment(Base):
     current_session: Mapped[Optional["RuntimeEnvironmentSession"]] = relationship(foreign_keys=[current_session_id], back_populates="current_environments")
     encryption_keys: Mapped[list["EnvironmentEncryptionKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="environment")
     child_environments: Mapped[list["RuntimeEnvironment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="parent_environment")
+    skew_protection_threshold_changes: Mapped[list["SkewProtectionThresholdChange"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="environment")
     background_workers: Mapped[list["BackgroundWorker"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="runtime_environment")
     background_worker_tasks: Mapped[list["BackgroundWorkerTask"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="runtime_environment")
     task_runs: Mapped[list["TaskRun"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="runtime_environment")
@@ -921,7 +1013,7 @@ class BackgroundWorkerTask(Base):
     queue_id: Mapped[Optional[str]] = mapped_column("queueId", ForeignKey("TaskQueue.id", ondelete="SET NULL", onupdate="CASCADE", name="BackgroundWorkerTask_queueId_fkey"))
     max_duration_in_seconds: Mapped[Optional[int]] = mapped_column("maxDurationInSeconds")
     ttl: Mapped[Optional[str]]
-    trigger_source: Mapped[str] = mapped_column("triggerSource", Enum("STANDARD", "SCHEDULED", "AGENT", "WEBHOOK", name="TaskTriggerSource"), default="STANDARD", server_default=text("'STANDARD'"))
+    trigger_source: Mapped[str] = mapped_column("triggerSource", Enum("STANDARD", "SCHEDULED", "AGENT", "WEBHOOK", "BUFFERED", name="TaskTriggerSource"), default="STANDARD", server_default=text("'STANDARD'"))
     config: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
     """Extra task configuration JSON. Shape depends on triggerSource.
     AGENT: { type: "ai-sdk-chat" }
@@ -1235,6 +1327,7 @@ class Session(Base):
         Index("Session_friendlyId_key", "friendlyId", unique=True),
         Index("Session_expiresAt_idx", "expiresAt"),
         Index("Session_currentRunId_idx", "currentRunId"),
+        Index("Session_runtimeEnvironmentId_taskIdentifier_idx", "runtimeEnvironmentId", "taskIdentifier"),
         Index("Session_runtimeEnvironmentId_externalId_key", "runtimeEnvironmentId", "externalId", unique=True),
     )
 
@@ -1260,6 +1353,10 @@ class SessionRun(Base):
     Plain string for forward-compat with future trigger reasons.
     """
     triggered_at: Mapped[datetime] = mapped_column("triggeredAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    handover: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    """Set when this run continues a reply the previous run handed over mid-turn:
+    `{ afterSteps, messageId?, thresholdVersion? }`.
+    """
 
     __table_args__ = (
         Index("SessionRun_runId_key", "runId", unique=True),
@@ -1443,7 +1540,7 @@ class TaskRunTemplate(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     task_slug: Mapped[str] = mapped_column("taskSlug")
-    trigger_source: Mapped[str] = mapped_column("triggerSource", Enum("STANDARD", "SCHEDULED", "AGENT", "WEBHOOK", name="TaskTriggerSource"))
+    trigger_source: Mapped[str] = mapped_column("triggerSource", Enum("STANDARD", "SCHEDULED", "AGENT", "WEBHOOK", "BUFFERED", name="TaskTriggerSource"))
     label: Mapped[str]
     payload: Mapped[Optional[str]]
     payload_type: Mapped[str] = mapped_column("payloadType", default="application/json", server_default=text("'application/json'"))
@@ -2322,9 +2419,32 @@ class WorkerDeployment(Base):
     worker: Mapped[Optional["BackgroundWorker"]] = relationship(back_populates="deployment")
     triggered_by: Mapped[Optional["User"]] = relationship(back_populates="deployments")
     promotions: Mapped[list["WorkerDeploymentPromotion"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="deployment")
+    machines: Mapped[list["WorkerDeploymentMachine"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="deployment")
     alerts: Mapped[list["ProjectAlert"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="worker_deployment")
     worker_instance: Mapped[list["WorkerInstance"]] = relationship(back_populates="deployment")
     integration_deployments: Mapped[list["IntegrationDeployment"]] = relationship(back_populates="worker_deployment")
+
+class WorkerDeploymentMachine(Base):
+    """The image of a machine from defineMachine() that a deployment built, and its microVM template"""
+
+    __tablename__ = "WorkerDeploymentMachine"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    deployment_id: Mapped[str] = mapped_column("deploymentId", ForeignKey("WorkerDeployment.id", ondelete="CASCADE", onupdate="CASCADE", name="WorkerDeploymentMachine_deploymentId_fkey"))
+    machine_id: Mapped[str] = mapped_column("machineId")
+    """The id given to defineMachine(), e.g. "coding-box\""""
+    image_reference: Mapped[str] = mapped_column("imageReference")
+    """Pinned by digest"""
+    template_key: Mapped[Optional[str]] = mapped_column("templateKey")
+    """Key of the microVM template prebuilt from this image, set when the builder succeeds"""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("WorkerDeploymentMachine_deploymentId_machineId_key", "deploymentId", "machineId", unique=True),
+    )
+
+    deployment: Mapped["WorkerDeployment"] = relationship(back_populates="machines")
 
 class WorkerDeploymentPromotion(Base):
     __tablename__ = "WorkerDeploymentPromotion"
@@ -2413,6 +2533,36 @@ class TaskScheduleInstance(Base):
     task_schedule: Mapped["TaskSchedule"] = relationship(back_populates="instances")
     environment: Mapped["RuntimeEnvironment"] = relationship(back_populates="task_schedule_instances")
     project: Mapped["Project"] = relationship(back_populates="task_schedule_instances")
+
+class SkewProtectionThresholdChange(Base):
+    """One row per change to a skew protection threshold (the environment's, or one task's): set,
+    moved or cleared. Written in the same transaction as the change. Read by the Deployments
+    History popover.
+    """
+
+    __tablename__ = "SkewProtectionThresholdChange"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    environment_id: Mapped[str] = mapped_column("environmentId", ForeignKey("RuntimeEnvironment.id", ondelete="CASCADE", onupdate="CASCADE", name="SkewProtectionThresholdChange_environmentId_fkey"))
+    task_identifier: Mapped[Optional[str]] = mapped_column("taskIdentifier")
+    """The task whose threshold changed. Null for the environment's threshold."""
+    kind: Mapped[str]
+    """"set" | "cleared" | "cleared-by-rollback\""""
+    version: Mapped[str]
+    """The threshold version the row is about (for a clear, the version that was cleared)."""
+    current_version: Mapped[Optional[str]] = mapped_column("currentVersion")
+    """The current deployment's version when the change was made."""
+    source: Mapped[str]
+    """"dashboard" | "api" | "rollback" | "migrated\""""
+    user_id: Mapped[Optional[str]] = mapped_column("userId")
+    api_key_name: Mapped[Optional[str]] = mapped_column("apiKeyName")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("SkewProtectionThresholdChange_environmentId_createdAt_idx", "environmentId", literal_column("\"createdAt\"").desc()),
+    )
+
+    environment: Mapped["RuntimeEnvironment"] = relationship(back_populates="skew_protection_threshold_changes")
 
 class RuntimeEnvironmentSession(Base):
     __tablename__ = "RuntimeEnvironmentSession"
@@ -3187,7 +3337,7 @@ class TaskIdentifier(Base):
     runtime_environment_id: Mapped[str] = mapped_column("runtimeEnvironmentId", ForeignKey("RuntimeEnvironment.id", ondelete="CASCADE", onupdate="CASCADE", name="TaskIdentifier_runtimeEnvironmentId_fkey"))
     project_id: Mapped[str] = mapped_column("projectId", ForeignKey("Project.id", ondelete="CASCADE", onupdate="CASCADE", name="TaskIdentifier_projectId_fkey"))
     slug: Mapped[str]
-    current_trigger_source: Mapped[str] = mapped_column("currentTriggerSource", Enum("STANDARD", "SCHEDULED", "AGENT", "WEBHOOK", name="TaskTriggerSource"), default="STANDARD", server_default=text("'STANDARD'"))
+    current_trigger_source: Mapped[str] = mapped_column("currentTriggerSource", Enum("STANDARD", "SCHEDULED", "AGENT", "WEBHOOK", "BUFFERED", name="TaskTriggerSource"), default="STANDARD", server_default=text("'STANDARD'"))
     current_worker_id: Mapped[Optional[str]] = mapped_column("currentWorkerId", ForeignKey("BackgroundWorker.id", ondelete="SET NULL", onupdate="CASCADE", name="TaskIdentifier_currentWorkerId_fkey"))
     first_seen_at: Mapped[datetime] = mapped_column("firstSeenAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     last_seen_at: Mapped[datetime] = mapped_column("lastSeenAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))

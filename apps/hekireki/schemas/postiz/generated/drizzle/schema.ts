@@ -83,6 +83,13 @@ export const creationMethodEnum = pgEnum('CreationMethod', [
   'CLI',
 ])
 
+export const automationRunStatusEnum = pgEnum('AutomationRunStatus', [
+  'QUEUED',
+  'SENT',
+  'SKIPPED',
+  'FAILED',
+])
+
 export const shortLinkPreferenceEnum = pgEnum('ShortLinkPreference', ['ASK', 'YES', 'NO'])
 
 export const announcementColorEnum = pgEnum('AnnouncementColor', ['INFO', 'WARNING', 'ERROR'])
@@ -704,8 +711,10 @@ export const integration = pgTable(
     customerId: text('customerId'),
     rootInternalId: text('rootInternalId'),
     additionalSettings: text('additionalSettings').default('[]'),
+    scopes: text('scopes'),
   },
   (table) => [
+    index('Integration_internalId_idx').on(table.internalId),
     index('Integration_rootInternalId_idx').on(table.rootInternalId),
     index('Integration_organizationId_idx').on(table.organizationId),
     index('Integration_providerIdentifier_idx').on(table.providerIdentifier),
@@ -840,6 +849,7 @@ export const post = pgTable(
     parentPostId: text('parentPostId'),
     releaseId: text('releaseId'),
     releaseURL: text('releaseURL'),
+    automationId: text('automationId'),
     settings: text('settings'),
     image: text('image'),
     submittedForOrderId: text('submittedForOrderId'),
@@ -886,6 +896,7 @@ export const post = pgTable(
     index('Post_lastMessageId_idx').on(table.lastMessageId),
     index('Post_createdAt_idx').on(table.createdAt),
     index('Post_integrationId_idx').on(table.integrationId),
+    index('Post_releaseId_idx').on(table.releaseId),
     foreignKey({
       name: 'Post_integrationId_fkey',
       columns: [table.integrationId],
@@ -1185,6 +1196,145 @@ export const plugs = pgTable(
     })
       .onDelete('restrict')
       .onUpdate('cascade'),
+  ],
+)
+
+export const automation = pgTable(
+  'Automation',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    organizationId: text('organizationId').notNull(),
+    name: text('name').notNull(),
+    platform: text('platform').notNull(),
+    data: text('data').notNull(),
+    channels: text('channels').array().default([]),
+    activated: boolean('activated').notNull().default(true),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+    deletedAt: timestamp('deletedAt', { precision: 3 }),
+  },
+  (table) => [
+    index('Automation_organizationId_idx').on(table.organizationId),
+    index('Automation_deletedAt_idx').on(table.deletedAt),
+    foreignKey({
+      name: 'Automation_organizationId_fkey',
+      columns: [table.organizationId],
+      foreignColumns: [organization.id],
+    })
+      .onDelete('restrict')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const automationRun = pgTable(
+  'AutomationRun',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    organizationId: text('organizationId').notNull(),
+    automationId: text('automationId').notNull(),
+    integrationId: text('integrationId').notNull(),
+    platform: text('platform').notNull(),
+    accountId: text('accountId').notNull(),
+    postId: text('postId'),
+    releaseId: text('releaseId').notNull(),
+    eventId: text('eventId').notNull(),
+    senderId: text('senderId').notNull(),
+    senderName: text('senderName'),
+    text: text('text').notNull(),
+    status: automationRunStatusEnum('status').notNull().default('QUEUED'),
+    reason: text('reason'),
+    replyId: text('replyId'),
+    messageId: text('messageId'),
+    recipientId: text('recipientId'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    index('AutomationRun_organizationId_status_createdAt_idx').on(
+      table.organizationId,
+      table.status,
+      table.createdAt,
+    ),
+    index('AutomationRun_organizationId_senderId_createdAt_idx').on(
+      table.organizationId,
+      table.senderId,
+      table.createdAt,
+    ),
+    index('AutomationRun_integrationId_status_createdAt_idx').on(
+      table.integrationId,
+      table.status,
+      table.createdAt,
+    ),
+    index('AutomationRun_automationId_senderId_createdAt_idx').on(
+      table.automationId,
+      table.senderId,
+      table.createdAt,
+    ),
+    index('AutomationRun_platform_accountId_senderId_idx').on(
+      table.platform,
+      table.accountId,
+      table.senderId,
+    ),
+    index('AutomationRun_platform_accountId_recipientId_idx').on(
+      table.platform,
+      table.accountId,
+      table.recipientId,
+    ),
+    index('AutomationRun_postId_idx').on(table.postId),
+    index('AutomationRun_createdAt_idx').on(table.createdAt),
+    uniqueIndex('AutomationRun_integrationId_eventId_key').on(table.integrationId, table.eventId),
+    uniqueIndex('AutomationRun_automationId_releaseId_senderId_key').on(
+      table.automationId,
+      table.releaseId,
+      table.senderId,
+    ),
+    foreignKey({
+      name: 'AutomationRun_automationId_fkey',
+      columns: [table.automationId],
+      foreignColumns: [automation.id],
+    })
+      .onDelete('restrict')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'AutomationRun_organizationId_fkey',
+      columns: [table.organizationId],
+      foreignColumns: [organization.id],
+    })
+      .onDelete('restrict')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const automationOptOut = pgTable(
+  'AutomationOptOut',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    platform: text('platform').notNull(),
+    accountId: text('accountId').notNull(),
+    senderId: text('senderId').notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    uniqueIndex('AutomationOptOut_platform_accountId_senderId_key').on(
+      table.platform,
+      table.accountId,
+      table.senderId,
+    ),
   ],
 )
 
@@ -2770,6 +2920,9 @@ export const relations = defineRelations(
     orderItems,
     messages,
     plugs,
+    automation,
+    automationRun,
+    automationOptOut,
     exisingPlugData,
     popularPosts,
     integrationsWebhooks,
@@ -2840,6 +2993,8 @@ export const relations = defineRelations(
       buyerOrganization: r.many.messagesGroup(),
       notifications: r.many.notifications(),
       plugs: r.many.plugs(),
+      automations: r.many.automation(),
+      automationRuns: r.many.automationRun(),
       post: r.many.post({ alias: 'organization' }),
       submittedPost: r.many.post({ alias: 'submittedForOrg' }),
       sets: r.many.sets(),
@@ -3103,6 +3258,26 @@ export const relations = defineRelations(
       }),
       organization: r.one.organization({
         from: r.plugs.organizationId,
+        to: r.organization.id,
+        optional: false,
+      }),
+    },
+    automation: {
+      organization: r.one.organization({
+        from: r.automation.organizationId,
+        to: r.organization.id,
+        optional: false,
+      }),
+      runs: r.many.automationRun(),
+    },
+    automationRun: {
+      automation: r.one.automation({
+        from: r.automationRun.automationId,
+        to: r.automation.id,
+        optional: false,
+      }),
+      organization: r.one.organization({
+        from: r.automationRun.organizationId,
         to: r.organization.id,
         optional: false,
       }),

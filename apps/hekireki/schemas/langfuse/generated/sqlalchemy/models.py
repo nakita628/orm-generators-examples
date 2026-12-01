@@ -176,6 +176,7 @@ class Organization(Base):
     ai_features_enabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     ai_telemetry_enabled: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     access_audit_log_enabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    public_sharing_disabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     feature_flag_org_defaults: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     sfdc_org_id: Mapped[Optional[str]]
 
@@ -382,6 +383,7 @@ class GatewayAiConnection(Base):
     base_url: Mapped[Optional[str]]
     extra_headers: Mapped[Optional[str]]
     extra_header_keys: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    external_id: Mapped[Optional[str]]
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
 
@@ -457,10 +459,13 @@ class GatewayGuardrail(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_guardrails_organization_id_fkey"))
     name: Mapped[str]
-    type: Mapped[str] = mapped_column(Enum("REGEX", "BEDROCK", name="GatewayGuardrailType"), default="REGEX", server_default=text("'REGEX'"))
-    action: Mapped[str] = mapped_column(Enum("BLOCK", "LOG", "REDACT", name="GatewayGuardrailAction"))
+    type: Mapped[str] = mapped_column(Enum("REGEX", "BEDROCK", "OPENAI_MODERATION", "LAKERA", "DECISION_MODEL", name="GatewayGuardrailType"), default="REGEX", server_default=text("'REGEX'"))
+    action: Mapped[str] = mapped_column(Enum("BLOCK", "LOG", "REDACT", "ENFORCE", name="GatewayGuardrailAction"))
+    scope: Mapped[str] = mapped_column(Enum("LAST_TURN", "ENTIRE_INPUT", "OUTPUT", "LAST_TURN_AND_OUTPUT", "ENTIRE_INPUT_AND_OUTPUT", name="GatewayGuardrailScope"), default="LAST_TURN", server_default=text("'LAST_TURN'"))
     config: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: {}, server_default=text("'{}'"))
     encrypted_credential: Mapped[Optional[str]] = mapped_column("encrypted_credentials")
+    external_id: Mapped[Optional[str]]
+    redaction_label: Mapped[Optional[str]]
     created_by: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="gateway_guardrails_created_by_fkey"))
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
@@ -1818,7 +1823,7 @@ class DashboardWidget(Base):
     project_id: Mapped[Optional[str]] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE", onupdate="CASCADE", name="dashboard_widgets_project_id_fkey"))
     name: Mapped[str]
     description: Mapped[str]
-    view: Mapped[str] = mapped_column(Enum("TRACES", "OBSERVATIONS", "SCORES_NUMERIC", "SCORES_CATEGORICAL", "SCORES_BOOLEAN", name="DashboardWidgetViews"))
+    view: Mapped[str] = mapped_column(Enum("TRACES", "OBSERVATIONS", "SCORES_NUMERIC", "SCORES_CATEGORICAL", "SCORES_BOOLEAN", "BILLABLE_UNITS", name="DashboardWidgetViews"))
     dimensions: Mapped[dict[str, Any]] = mapped_column(JSONB)
     metrics: Mapped[dict[str, Any]] = mapped_column(JSONB)
     filters: Mapped[dict[str, Any]] = mapped_column(JSONB)
@@ -2015,7 +2020,7 @@ class Monitor(Base):
     created_by: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="monitors_created_by_fkey"))
     updated_by: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="monitors_updated_by_fkey"))
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE", onupdate="CASCADE", name="monitors_project_id_fkey"))
-    view: Mapped[str] = mapped_column(Enum("OBSERVATIONS", "SCORES_NUMERIC", "SCORES_CATEGORICAL", "SCORES_BOOLEAN", name="MonitorView"))
+    view: Mapped[str] = mapped_column(Enum("OBSERVATIONS", "SCORES_NUMERIC", "SCORES_CATEGORICAL", "SCORES_BOOLEAN", "BILLABLE_UNITS", name="MonitorView"))
     filters: Mapped[dict[str, Any]] = mapped_column(JSONB)
     metric: Mapped[dict[str, Any]] = mapped_column(JSONB)
     window_ms: Mapped[int] = mapped_column(BigInteger)

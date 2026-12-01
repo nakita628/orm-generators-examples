@@ -1,6 +1,7 @@
 package model
 
 import (
+	"database/sql"
 	"database/sql/driver"
 	"fmt"
 	"strconv"
@@ -55,7 +56,11 @@ type User struct {
 	// treated as "no enforced deadline" (legacy sessions from before this
 	// shipped). Read-on-demand has zero per-request DB cost — the value
 	// piggybacks on the User fetch that requireUser already does.
-	NextSessionEnd                   *DateTime                         `gorm:"column:nextSessionEnd;type:timestamp(3)" json:"nextSessionEnd"`
+	NextSessionEnd *DateTime `gorm:"column:nextSessionEnd;type:timestamp(3)" json:"nextSessionEnd"`
+	// Sessions issued before this are ended, except the one that set it.
+	SessionsValidAfter *DateTime `gorm:"column:sessionsValidAfter;type:timestamp(3)" json:"sessionsValidAfter"`
+	// Issue times of sessions that were signed out.
+	RevokedSessions                  DateTimeList                      `gorm:"column:revokedSessions;type:timestamp(3)[]" json:"revokedSessions"`
 	InvitationCodeID                 *string                           `gorm:"column:invitationCodeId" json:"invitationCodeId"`
 	MfaSecretReference               *SecretReference                  `gorm:"foreignKey:MfaSecretReferenceID;belongsTo"`
 	InvitationCode                   *InvitationCode                   `gorm:"belongsTo"`
@@ -75,6 +80,10 @@ type User struct {
 	PlatformNotifications            []PlatformNotification            `gorm:"foreignKey:UserID;constraint:PlatformNotification_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	PlatformNotificationInteractions []PlatformNotificationInteraction `gorm:"foreignKey:UserID;constraint:PlatformNotificationInteraction_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	EnvironmentVariableIgnores       []EnvironmentVariableIgnore       `gorm:"foreignKey:CreatedByID;constraint:EnvironmentVariableIgnore_createdById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	McpToolPolicies                  []McpToolPolicy                   `gorm:"foreignKey:UpdatedByID;constraint:McpToolPolicy_updatedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	McpPoliciesUpdated               []McpOrganizationPolicy           `gorm:"foreignKey:UpdatedByID;constraint:McpOrganizationPolicy_updatedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	McpClientBlocks                  []McpClientBlock                  `gorm:"foreignKey:UserID;constraint:McpClientBlock_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	McpClientBlocksMade              []McpClientBlock                  `gorm:"foreignKey:BlockedByID;constraint:McpClientBlock_blockedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 }
 
 func (User) TableName() string {
@@ -287,6 +296,7 @@ type OAuthClient struct {
 	AuthorizationCodes   []AuthorizationCode   `gorm:"foreignKey:OauthClientID;constraint:AuthorizationCode_oauthClientId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	PersonalAccessTokens []PersonalAccessToken `gorm:"foreignKey:OauthClientID;constraint:PersonalAccessToken_oauthClientId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	RefreshTokens        []OAuthRefreshToken   `gorm:"foreignKey:OauthClientID;constraint:OAuthRefreshToken_oauthClientId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	McpClientBlocks      []McpClientBlock      `gorm:"foreignKey:OauthClientID;constraint:McpClientBlock_oauthClientId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (OAuthClient) TableName() string {
@@ -417,6 +427,8 @@ type Organization struct {
 	RealtimeRateLimiterConfig   datatypes.JSON `gorm:"column:realtimeRateLimiterConfig" json:"realtimeRateLimiterConfig"`
 	BatchRateLimitConfig        datatypes.JSON `gorm:"column:batchRateLimitConfig" json:"batchRateLimitConfig"`
 	BatchQueueConcurrencyConfig datatypes.JSON `gorm:"column:batchQueueConcurrencyConfig" json:"batchQueueConcurrencyConfig"`
+	// Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults.
+	BufferRateLimitConfig datatypes.JSON `gorm:"column:bufferRateLimitConfig" json:"bufferRateLimitConfig"`
 	// Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults.
 	WebhookLimitsConfig datatypes.JSON `gorm:"column:webhookLimitsConfig" json:"webhookLimitsConfig"`
 	FeatureFlags        datatypes.JSON `gorm:"column:featureFlags" json:"featureFlags"`
@@ -454,6 +466,9 @@ type Organization struct {
 	PlatformNotifications    []PlatformNotification    `gorm:"foreignKey:OrganizationID;constraint:PlatformNotification_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	ErrorGroupStates         []ErrorGroupState         `gorm:"foreignKey:OrganizationID;constraint:ErrorGroupState_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	SupportAccessRequests    []SupportAccessRequest    `gorm:"foreignKey:OrganizationID;constraint:SupportAccessRequest_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	McpToolPolicies          []McpToolPolicy           `gorm:"foreignKey:OrganizationID;constraint:McpToolPolicy_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	McpClientBlocks          []McpClientBlock          `gorm:"foreignKey:OrganizationID;constraint:McpClientBlock_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	McpPolicy                *McpOrganizationPolicy    `gorm:"foreignKey:OrganizationID;constraint:McpOrganizationPolicy_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Organization) TableName() string {
@@ -478,6 +493,117 @@ func (*Organization) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// Per-organization choice of whether a remote MCP write tool asks for confirmation. No row means ASK.
+type McpToolPolicy struct {
+	ID             string        `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID string        `gorm:"column:organizationId;uniqueIndex:McpToolPolicy_organizationId_toolName_key,priority:1;not null" json:"organizationId"`
+	ToolName       string        `gorm:"column:toolName;uniqueIndex:McpToolPolicy_organizationId_toolName_key,priority:2;not null" json:"toolName"`
+	Mode           string        `gorm:"column:mode;not null" json:"mode"`
+	UpdatedByID    *string       `gorm:"column:updatedById;index:McpToolPolicy_updatedById_idx" json:"updatedById"`
+	CreatedAt      DateTime      `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt      DateTime      `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	Organization   *Organization `gorm:"belongsTo"`
+	UpdatedBy      *User         `gorm:"foreignKey:UpdatedByID;belongsTo"`
+}
+
+func (McpToolPolicy) TableName() string {
+	return "McpToolPolicy"
+}
+
+func (m *McpToolPolicy) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*McpToolPolicy) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// Per-organization switches for remote MCP access. No row means everything is allowed.
+type McpOrganizationPolicy struct {
+	ID                  string        `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID      string        `gorm:"column:organizationId;uniqueIndex:McpOrganizationPolicy_organizationId_key;not null" json:"organizationId"`
+	AllowMcp            *bool         `gorm:"column:allowMcp;default:true;not null" json:"allowMcp"`
+	AllowConnections    *bool         `gorm:"column:allowConnections;default:true;not null" json:"allowConnections"`
+	AllowPersonalTokens *bool         `gorm:"column:allowPersonalTokens;default:true;not null" json:"allowPersonalTokens"`
+	UpdatedByID         *string       `gorm:"column:updatedById;index:McpOrganizationPolicy_updatedById_idx" json:"updatedById"`
+	CreatedAt           DateTime      `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt           DateTime      `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	Organization        *Organization `gorm:"belongsTo"`
+	UpdatedBy           *User         `gorm:"foreignKey:UpdatedByID;belongsTo"`
+}
+
+func (McpOrganizationPolicy) TableName() string {
+	return "McpOrganizationPolicy"
+}
+
+func (m *McpOrganizationPolicy) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*McpOrganizationPolicy) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// An OAuth client blocked from an organization's MCP access, for one member or for everyone.
+// scopeKey is the userId for CONNECTION and "*" for ORGANIZATION_CLIENT (a CHECK enforces it).
+type McpClientBlock struct {
+	ID             string        `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID string        `gorm:"column:organizationId;uniqueIndex:McpClientBlock_organizationId_oauthClientId_scopeKey_key,priority:1;not null" json:"organizationId"`
+	Scope          string        `gorm:"column:scope;not null" json:"scope"`
+	UserID         *string       `gorm:"column:userId;index:McpClientBlock_userId_idx" json:"userId"`
+	OauthClientID  string        `gorm:"column:oauthClientId;uniqueIndex:McpClientBlock_organizationId_oauthClientId_scopeKey_key,priority:2;index:McpClientBlock_oauthClientId_idx;not null" json:"oauthClientId"`
+	ScopeKey       string        `gorm:"column:scopeKey;uniqueIndex:McpClientBlock_organizationId_oauthClientId_scopeKey_key,priority:3;not null" json:"scopeKey"`
+	BlockedByID    *string       `gorm:"column:blockedById;index:McpClientBlock_blockedById_idx" json:"blockedById"`
+	CreatedAt      DateTime      `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	Organization   *Organization `gorm:"belongsTo"`
+	User           *User         `gorm:"foreignKey:UserID;belongsTo"`
+	OauthClient    *OAuthClient  `gorm:"foreignKey:OauthClientID;belongsTo"`
+	BlockedBy      *User         `gorm:"foreignKey:BlockedByID;belongsTo"`
+}
+
+func (McpClientBlock) TableName() string {
+	return "McpClientBlock"
+}
+
+func (m *McpClientBlock) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
 	}
 	return nil
 }
@@ -615,45 +741,51 @@ type RuntimeEnvironment struct {
 	CreatedAt                   DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt                   DateTime `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
 	// Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT
-	BuiltInEnvironmentVariableOverrides datatypes.JSON               `gorm:"column:builtInEnvironmentVariableOverrides" json:"builtInEnvironmentVariableOverrides"`
-	TunnelID                            *string                      `gorm:"column:tunnelId" json:"tunnelId"`
-	CurrentSessionID                    *string                      `gorm:"column:currentSessionId" json:"currentSessionId"`
-	ParentEnvironment                   *RuntimeEnvironment          `gorm:"foreignKey:ParentEnvironmentID;belongsTo"`
-	Organization                        *Organization                `gorm:"belongsTo"`
-	Project                             *Project                     `gorm:"belongsTo"`
-	OrgMember                           *OrgMember                   `gorm:"belongsTo"`
-	CurrentSession                      *RuntimeEnvironmentSession   `gorm:"foreignKey:CurrentSessionID;belongsTo"`
-	EncryptionKeys                      []EnvironmentEncryptionKey   `gorm:"foreignKey:EnvironmentID;constraint:EnvironmentEncryptionKey_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	ChildEnvironments                   []RuntimeEnvironment         `gorm:"foreignKey:ParentEnvironmentID;constraint:RuntimeEnvironment_parentEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	BackgroundWorkers                   []BackgroundWorker           `gorm:"foreignKey:RuntimeEnvironmentID;constraint:BackgroundWorker_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	BackgroundWorkerTasks               []BackgroundWorkerTask       `gorm:"foreignKey:RuntimeEnvironmentID;constraint:BackgroundWorkerTask_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	TaskRuns                            []TaskRun                    `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TaskRun_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	TaskQueues                          []TaskQueue                  `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TaskQueue_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	EnvironmentVariableValues           []EnvironmentVariableValue   `gorm:"foreignKey:EnvironmentID;constraint:EnvironmentVariableValue_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	EnvironmentVariableIgnores          []EnvironmentVariableIgnore  `gorm:"foreignKey:EnvironmentID;constraint:EnvironmentVariableIgnore_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Checkpoints                         []Checkpoint                 `gorm:"foreignKey:RuntimeEnvironmentID;constraint:Checkpoint_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	WorkerDeployments                   []WorkerDeployment           `gorm:"foreignKey:EnvironmentID;constraint:WorkerDeployment_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	WorkerDeploymentPromotions          []WorkerDeploymentPromotion  `gorm:"foreignKey:EnvironmentID;constraint:WorkerDeploymentPromotion_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	TaskRunAttempts                     []TaskRunAttempt             `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TaskRunAttempt_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	CheckpointRestoreEvent              []CheckpointRestoreEvent     `gorm:"foreignKey:RuntimeEnvironmentID;constraint:CheckpointRestoreEvent_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	TaskScheduleInstances               []TaskScheduleInstance       `gorm:"foreignKey:EnvironmentID;constraint:TaskScheduleInstance_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Alerts                              []ProjectAlert               `gorm:"foreignKey:EnvironmentID;constraint:ProjectAlert_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Sessions                            []RuntimeEnvironmentSession  `gorm:"foreignKey:EnvironmentID;constraint:RuntimeEnvironmentSession_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	TaskRunNumberCounter                []TaskRunNumberCounter       `gorm:"foreignKey:EnvironmentID;constraint:TaskRunNumberCounter_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	TaskRunCheckpoints                  []TaskRunCheckpoint          `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TaskRunCheckpoint_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Waitpoints                          []Waitpoint                  `gorm:"foreignKey:EnvironmentID;constraint:Waitpoint_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	WorkerInstances                     []WorkerInstance             `gorm:"foreignKey:EnvironmentID;constraint:WorkerInstance_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	WaitpointTags                       []WaitpointTag               `gorm:"foreignKey:EnvironmentID;constraint:WaitpointTag_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	BulkActionGroup                     []BulkActionGroup            `gorm:"foreignKey:EnvironmentID;constraint:BulkActionGroup_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	CustomerQueries                     []CustomerQuery              `gorm:"foreignKey:EnvironmentID;constraint:CustomerQuery_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Prompts                             []Prompt                     `gorm:"foreignKey:RuntimeEnvironmentID;constraint:prompts_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	PlaygroundConversations             []PlaygroundConversation     `gorm:"foreignKey:RuntimeEnvironmentID;constraint:PlaygroundConversation_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	ErrorGroupStates                    []ErrorGroupState            `gorm:"foreignKey:EnvironmentID;constraint:ErrorGroupState_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	TaskIdentifiers                     []TaskIdentifier             `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TaskIdentifier_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	APIKeys                             []APIKey                     `gorm:"foreignKey:RuntimeEnvironmentID;constraint:api_keys_runtime_environment_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	RevokedAPIKeys                      []RevokedAPIKey              `gorm:"foreignKey:RuntimeEnvironmentID;constraint:RevokedApiKey_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	EncryptionPolicy                    *EnvironmentEncryptionPolicy `gorm:"foreignKey:EnvironmentID;constraint:EnvironmentEncryptionPolicy_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	TrustedDeployGrant                  *TrustedDeployEnvironment    `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TrustedDeployEnvironment_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	BuiltInEnvironmentVariableOverrides datatypes.JSON `gorm:"column:builtInEnvironmentVariableOverrides" json:"builtInEnvironmentVariableOverrides"`
+	// The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+	// T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+	// threshold (the higher of the environment's and its task's) moves to the current deployment
+	// the next time it's used. Read on every session append, through the authenticated environment.
+	SkewProtectionThresholds       datatypes.JSON                  `gorm:"column:skewProtectionThresholds" json:"skewProtectionThresholds"`
+	TunnelID                       *string                         `gorm:"column:tunnelId" json:"tunnelId"`
+	CurrentSessionID               *string                         `gorm:"column:currentSessionId" json:"currentSessionId"`
+	ParentEnvironment              *RuntimeEnvironment             `gorm:"foreignKey:ParentEnvironmentID;belongsTo"`
+	Organization                   *Organization                   `gorm:"belongsTo"`
+	Project                        *Project                        `gorm:"belongsTo"`
+	OrgMember                      *OrgMember                      `gorm:"belongsTo"`
+	CurrentSession                 *RuntimeEnvironmentSession      `gorm:"foreignKey:CurrentSessionID;belongsTo"`
+	EncryptionKeys                 []EnvironmentEncryptionKey      `gorm:"foreignKey:EnvironmentID;constraint:EnvironmentEncryptionKey_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ChildEnvironments              []RuntimeEnvironment            `gorm:"foreignKey:ParentEnvironmentID;constraint:RuntimeEnvironment_parentEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	SkewProtectionThresholdChanges []SkewProtectionThresholdChange `gorm:"foreignKey:EnvironmentID;constraint:SkewProtectionThresholdChange_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	BackgroundWorkers              []BackgroundWorker              `gorm:"foreignKey:RuntimeEnvironmentID;constraint:BackgroundWorker_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	BackgroundWorkerTasks          []BackgroundWorkerTask          `gorm:"foreignKey:RuntimeEnvironmentID;constraint:BackgroundWorkerTask_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	TaskRuns                       []TaskRun                       `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TaskRun_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	TaskQueues                     []TaskQueue                     `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TaskQueue_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	EnvironmentVariableValues      []EnvironmentVariableValue      `gorm:"foreignKey:EnvironmentID;constraint:EnvironmentVariableValue_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	EnvironmentVariableIgnores     []EnvironmentVariableIgnore     `gorm:"foreignKey:EnvironmentID;constraint:EnvironmentVariableIgnore_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Checkpoints                    []Checkpoint                    `gorm:"foreignKey:RuntimeEnvironmentID;constraint:Checkpoint_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	WorkerDeployments              []WorkerDeployment              `gorm:"foreignKey:EnvironmentID;constraint:WorkerDeployment_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	WorkerDeploymentPromotions     []WorkerDeploymentPromotion     `gorm:"foreignKey:EnvironmentID;constraint:WorkerDeploymentPromotion_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	TaskRunAttempts                []TaskRunAttempt                `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TaskRunAttempt_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	CheckpointRestoreEvent         []CheckpointRestoreEvent        `gorm:"foreignKey:RuntimeEnvironmentID;constraint:CheckpointRestoreEvent_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	TaskScheduleInstances          []TaskScheduleInstance          `gorm:"foreignKey:EnvironmentID;constraint:TaskScheduleInstance_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Alerts                         []ProjectAlert                  `gorm:"foreignKey:EnvironmentID;constraint:ProjectAlert_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Sessions                       []RuntimeEnvironmentSession     `gorm:"foreignKey:EnvironmentID;constraint:RuntimeEnvironmentSession_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	TaskRunNumberCounter           []TaskRunNumberCounter          `gorm:"foreignKey:EnvironmentID;constraint:TaskRunNumberCounter_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	TaskRunCheckpoints             []TaskRunCheckpoint             `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TaskRunCheckpoint_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Waitpoints                     []Waitpoint                     `gorm:"foreignKey:EnvironmentID;constraint:Waitpoint_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	WorkerInstances                []WorkerInstance                `gorm:"foreignKey:EnvironmentID;constraint:WorkerInstance_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	WaitpointTags                  []WaitpointTag                  `gorm:"foreignKey:EnvironmentID;constraint:WaitpointTag_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	BulkActionGroup                []BulkActionGroup               `gorm:"foreignKey:EnvironmentID;constraint:BulkActionGroup_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	CustomerQueries                []CustomerQuery                 `gorm:"foreignKey:EnvironmentID;constraint:CustomerQuery_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Prompts                        []Prompt                        `gorm:"foreignKey:RuntimeEnvironmentID;constraint:prompts_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	PlaygroundConversations        []PlaygroundConversation        `gorm:"foreignKey:RuntimeEnvironmentID;constraint:PlaygroundConversation_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ErrorGroupStates               []ErrorGroupState               `gorm:"foreignKey:EnvironmentID;constraint:ErrorGroupState_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	TaskIdentifiers                []TaskIdentifier                `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TaskIdentifier_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	APIKeys                        []APIKey                        `gorm:"foreignKey:RuntimeEnvironmentID;constraint:api_keys_runtime_environment_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	RevokedAPIKeys                 []RevokedAPIKey                 `gorm:"foreignKey:RuntimeEnvironmentID;constraint:RevokedApiKey_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	EncryptionPolicy               *EnvironmentEncryptionPolicy    `gorm:"foreignKey:EnvironmentID;constraint:EnvironmentEncryptionPolicy_environmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	TrustedDeployGrant             *TrustedDeployEnvironment       `gorm:"foreignKey:RuntimeEnvironmentID;constraint:TrustedDeployEnvironment_runtimeEnvironmentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (RuntimeEnvironment) TableName() string {
@@ -1570,13 +1702,13 @@ type Session struct {
 	Type string `gorm:"column:type;not null" json:"type"`
 	// Denormalized scoping columns — no FK relations.
 	ProjectID            string `gorm:"column:projectId;not null" json:"projectId"`
-	RuntimeEnvironmentID string `gorm:"column:runtimeEnvironmentId;uniqueIndex:Session_runtimeEnvironmentId_externalId_key,priority:1;not null" json:"runtimeEnvironmentId"`
+	RuntimeEnvironmentID string `gorm:"column:runtimeEnvironmentId;uniqueIndex:Session_runtimeEnvironmentId_externalId_key,priority:1;index:Session_runtimeEnvironmentId_taskIdentifier_idx,priority:1;not null" json:"runtimeEnvironmentId"`
 	EnvironmentType      string `gorm:"column:environmentType;not null" json:"environmentType"`
 	OrganizationID       string `gorm:"column:organizationId;not null" json:"organizationId"`
 	// Task this session triggers runs against. Required — Sessions are
 	// task-bound: creating a session also triggers its first run, and
 	// every subsequent re-trigger uses this same identifier.
-	TaskIdentifier string `gorm:"column:taskIdentifier;not null" json:"taskIdentifier"`
+	TaskIdentifier string `gorm:"column:taskIdentifier;index:Session_runtimeEnvironmentId_taskIdentifier_idx,priority:2;not null" json:"taskIdentifier"`
 	// Trigger config used for every run this session schedules. Shape
 	// (validated at the route layer, opaque to the DB):
 	// { basePayload: object, machine?: string, queue?: string,
@@ -1657,7 +1789,10 @@ type SessionRun struct {
 	// Plain string for forward-compat with future trigger reasons.
 	Reason      string   `gorm:"column:reason;not null" json:"reason"`
 	TriggeredAt DateTime `gorm:"column:triggeredAt;index:SessionRun_sessionId_triggeredAt_id_idx,priority:2;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"triggeredAt"`
-	Session     *Session `gorm:"belongsTo"`
+	// Set when this run continues a reply the previous run handed over mid-turn:
+	// `{ afterSteps, messageId?, thresholdVersion? }`.
+	Handover datatypes.JSON `gorm:"column:handover" json:"handover"`
+	Session  *Session       `gorm:"belongsTo"`
 }
 
 func (SessionRun) TableName() string {
@@ -3073,6 +3208,7 @@ type WorkerDeployment struct {
 	Worker                 *BackgroundWorker           `gorm:"foreignKey:WorkerID;belongsTo"`
 	TriggeredBy            *User                       `gorm:"foreignKey:TriggeredByID;belongsTo"`
 	Promotions             []WorkerDeploymentPromotion `gorm:"foreignKey:DeploymentID;constraint:WorkerDeploymentPromotion_deploymentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Machines               []WorkerDeploymentMachine   `gorm:"foreignKey:DeploymentID;constraint:WorkerDeploymentMachine_deploymentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Alerts                 []ProjectAlert              `gorm:"foreignKey:WorkerDeploymentID;constraint:ProjectAlert_workerDeploymentId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	WorkerInstance         []WorkerInstance            `gorm:"foreignKey:DeploymentID;constraint:WorkerInstance_deploymentId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	IntegrationDeployments []IntegrationDeployment     `gorm:"foreignKey:DeploymentID;constraint:IntegrationDeployment_deploymentId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
@@ -3097,6 +3233,47 @@ func (m *WorkerDeployment) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (*WorkerDeployment) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// The image of a machine from defineMachine() that a deployment built, and its microVM template
+type WorkerDeploymentMachine struct {
+	ID           string `gorm:"column:id;primaryKey" json:"id"`
+	DeploymentID string `gorm:"column:deploymentId;uniqueIndex:WorkerDeploymentMachine_deploymentId_machineId_key,priority:1;not null" json:"deploymentId"`
+	// The id given to defineMachine(), e.g. "coding-box"
+	MachineID string `gorm:"column:machineId;uniqueIndex:WorkerDeploymentMachine_deploymentId_machineId_key,priority:2;not null" json:"machineId"`
+	// Pinned by digest
+	ImageReference string `gorm:"column:imageReference;not null" json:"imageReference"`
+	// Key of the microVM template prebuilt from this image, set when the builder succeeds
+	TemplateKey *string           `gorm:"column:templateKey" json:"templateKey"`
+	CreatedAt   DateTime          `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt   DateTime          `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	Deployment  *WorkerDeployment `gorm:"foreignKey:DeploymentID;belongsTo"`
+}
+
+func (WorkerDeploymentMachine) TableName() string {
+	return "WorkerDeploymentMachine"
+}
+
+func (m *WorkerDeploymentMachine) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*WorkerDeploymentMachine) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
@@ -3229,6 +3406,43 @@ func (*TaskScheduleInstance) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// One row per change to a skew protection threshold (the environment's, or one task's): set,
+// moved or cleared. Written in the same transaction as the change. Read by the Deployments
+// History popover.
+type SkewProtectionThresholdChange struct {
+	ID            string `gorm:"column:id;primaryKey" json:"id"`
+	EnvironmentID string `gorm:"column:environmentId;index:SkewProtectionThresholdChange_environmentId_createdAt_idx,priority:1;not null" json:"environmentId"`
+	// The task whose threshold changed. Null for the environment's threshold.
+	TaskIdentifier *string `gorm:"column:taskIdentifier" json:"taskIdentifier"`
+	// "set" | "cleared" | "cleared-by-rollback"
+	Kind string `gorm:"column:kind;not null" json:"kind"`
+	// The threshold version the row is about (for a clear, the version that was cleared).
+	Version string `gorm:"column:version;not null" json:"version"`
+	// The current deployment's version when the change was made.
+	CurrentVersion *string `gorm:"column:currentVersion" json:"currentVersion"`
+	// "dashboard" | "api" | "rollback" | "migrated"
+	Source      string              `gorm:"column:source;not null" json:"source"`
+	UserID      *string             `gorm:"column:userId" json:"userId"`
+	APIKeyName  *string             `gorm:"column:apiKeyName" json:"apiKeyName"`
+	CreatedAt   DateTime            `gorm:"column:createdAt;index:SkewProtectionThresholdChange_environmentId_createdAt_idx,priority:2,sort:desc;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	Environment *RuntimeEnvironment `gorm:"foreignKey:EnvironmentID;belongsTo"`
+}
+
+func (SkewProtectionThresholdChange) TableName() string {
+	return "SkewProtectionThresholdChange"
+}
+
+func (m *SkewProtectionThresholdChange) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
 	}
 	return nil
 }
@@ -4497,6 +4711,62 @@ func (dateTime *DateTime) Scan(src any) error {
 	read, err := readPrismaTime(src)
 	dateTime.Time = read
 	return err
+}
+
+type DateTimeList []DateTime
+
+func (list DateTimeList) Value() (driver.Value, error) {
+	return arrayText(list)
+}
+
+func (list *DateTimeList) Scan(src any) error {
+	return scanArray(src, (*[]DateTime)(list))
+}
+
+func arrayText[T driver.Valuer](list []T) (driver.Value, error) {
+	items := make([]string, len(list))
+	for i, item := range list {
+		value, err := item.Value()
+		if err != nil {
+			return nil, err
+		}
+		if at, ok := value.(time.Time); ok {
+			value = at.Format("2006-01-02 15:04:05.000")
+		}
+		items[i] = fmt.Sprintf("%q", value)
+	}
+	return "{" + strings.Join(items, ",") + "}", nil
+}
+
+func scanArray[T any, P interface {
+	*T
+	sql.Scanner
+}](src any, list *[]T) error {
+	var text string
+	switch value := src.(type) {
+	case nil:
+		*list = nil
+		return nil
+	case []byte:
+		text = string(value)
+	case string:
+		text = value
+	default:
+		return fmt.Errorf("a DateTime[] column held %T", src)
+	}
+	text = strings.TrimSuffix(strings.TrimPrefix(text, "{"), "}")
+	*list = []T{}
+	if text == "" {
+		return nil
+	}
+	for _, part := range strings.Split(text, ",") {
+		var item T
+		if err := P(&item).Scan(strings.Trim(part, `"`)); err != nil {
+			return err
+		}
+		*list = append(*list, item)
+	}
+	return nil
 }
 
 var prismaTimeLayouts = []string{

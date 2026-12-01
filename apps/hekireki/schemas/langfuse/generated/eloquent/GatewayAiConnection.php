@@ -29,6 +29,7 @@ class GatewayAiConnection extends \Illuminate\Database\Eloquent\Model
         'base_url',
         'extra_headers',
         'extra_header_keys',
+        'external_id',
     ];
 
     protected $attributes = [

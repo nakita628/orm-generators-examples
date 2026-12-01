@@ -118,6 +118,11 @@ class WorkerDeployment extends Model
         return $this->hasMany(WorkerDeploymentPromotion::class, 'deploymentId');
     }
 
+    public function machines(): HasMany
+    {
+        return $this->hasMany(WorkerDeploymentMachine::class, 'deploymentId');
+    }
+
     public function alerts(): HasMany
     {
         return $this->hasMany(ProjectAlert::class, 'workerDeploymentId');

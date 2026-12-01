@@ -44,6 +44,7 @@ class AssetEntity(
     val qrCodes by QrEntity optionalReferrersOn QrTable.assetId
     val barcodes by BarcodeEntity optionalReferrersOn BarcodeTable.assetId
     val reports by ReportFoundEntity optionalReferrersOn ReportFoundTable.assetId
+    val problemReports by ProblemReportEntity referrersOn ProblemReportTable.assetId
     var tags by TagEntity via AssetToTagTable
     val customFields by AssetCustomFieldValueEntity referrersOn AssetCustomFieldValueTable.assetId
     val bookingAssets by BookingAssetEntity referrersOn BookingAssetTable.assetId

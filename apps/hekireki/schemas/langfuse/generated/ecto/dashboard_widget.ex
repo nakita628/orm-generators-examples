@@ -26,7 +26,7 @@ defmodule Langfuse.DashboardWidget do
     field(:id, :string, primary_key: true)
     field(:name, :string)
     field(:description, :string)
-    field(:view, Ecto.Enum, values: [:TRACES, :OBSERVATIONS, :SCORES_NUMERIC, :SCORES_CATEGORICAL, :SCORES_BOOLEAN])
+    field(:view, Ecto.Enum, values: [:TRACES, :OBSERVATIONS, :SCORES_NUMERIC, :SCORES_CATEGORICAL, :SCORES_BOOLEAN, :BILLABLE_UNITS])
     field(:dimensions, Langfuse.PrismaJson)
     field(:metrics, Langfuse.PrismaJson)
     field(:filters, Langfuse.PrismaJson)

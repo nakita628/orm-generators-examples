@@ -44,9 +44,11 @@ object IntegrationTable : IdTable<String>("\"Integration\"") {
         )
     val rootInternalId = text("rootInternalId").nullable()
     val additionalSettings = text("additionalSettings").nullable().default("[]")
+    val scopes = text("scopes").nullable()
     override val primaryKey = PrimaryKey(id, name = "\"Integration_pkey\"")
 
     init {
+        index("\"Integration_internalId_idx\"", false, internalId)
         index("\"Integration_rootInternalId_idx\"", false, rootInternalId)
         index("\"Integration_organizationId_idx\"", false, organizationId)
         index("\"Integration_providerIdentifier_idx\"", false, providerIdentifier)

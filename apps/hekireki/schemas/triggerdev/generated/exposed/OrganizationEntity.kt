@@ -44,6 +44,9 @@ class OrganizationEntity(
     var batchRateLimitConfig by OrganizationTable.batchRateLimitConfig
     var batchQueueConcurrencyConfig by OrganizationTable.batchQueueConcurrencyConfig
 
+    /** Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults. */
+    var bufferRateLimitConfig by OrganizationTable.bufferRateLimitConfig
+
     /** Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults. */
     var webhookLimitsConfig by OrganizationTable.webhookLimitsConfig
     var featureFlags by OrganizationTable.featureFlags
@@ -81,6 +84,9 @@ class OrganizationEntity(
     var supportAccessModeUpdatedAt by OrganizationTable.supportAccessModeUpdatedAt
     var supportAccessModeUpdatedById by OrganizationTable.supportAccessModeUpdatedById
     val supportAccessRequests by SupportAccessRequestEntity referrersOn SupportAccessRequestTable.organizationId
+    val mcpToolPolicies by McpToolPolicyEntity referrersOn McpToolPolicyTable.organizationId
+    val mcpPolicy by McpOrganizationPolicyEntity optionalBackReferencedOn McpOrganizationPolicyTable.organizationId
+    val mcpClientBlocks by McpClientBlockEntity referrersOn McpClientBlockTable.organizationId
 
     /** When true, members without MFA are locked out of the dashboard and CLI until they set it up. */
     var mfaRequired by OrganizationTable.mfaRequired

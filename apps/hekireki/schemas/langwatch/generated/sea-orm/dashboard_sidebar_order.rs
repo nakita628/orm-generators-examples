@@ -1,0 +1,58 @@
+use chrono::SubsecRound;
+use sea_orm::entity::prelude::*;
+use sea_orm::Set;
+use serde::{Deserialize, Serialize};
+
+/// One member's own order of a product sidebar's Dashboards section in one organization.
+#[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
+#[sea_orm(table_name = "DashboardSidebarOrder")]
+pub struct Model {
+    #[sea_orm(primary_key, auto_increment = false)]
+    #[sea_orm(column_type = "Text")]
+    pub id: String,
+    #[sea_orm(column_name = "userId", column_type = "Text")]
+    pub user_id: String,
+    #[sea_orm(column_name = "organizationId", column_type = "Text")]
+    pub organization_id: String,
+    /// The product whose sidebar section this orders: llm-ops, me, gateway or governance.
+    #[sea_orm(column_name = "homeProduct", column_type = "Text")]
+    pub home_product: String,
+    /// Board ids in the member's order; a board not named lists after them, by name.
+    #[sea_orm(
+        column_name = "dashboardIds",
+        column_type = "Array(RcOrArc::new(ColumnType::Text))"
+    )]
+    pub dashboard_ids: Vec<String>,
+    #[sea_orm(
+        column_name = "createdAt",
+        column_type = "custom(\"timestamp(3)\")",
+        default_expr = "Expr::current_timestamp()"
+    )]
+    pub created_at: DateTime,
+    #[sea_orm(
+        column_name = "updatedAt",
+        column_type = "custom(\"timestamp(3)\")",
+        default_expr = "Expr::current_timestamp()"
+    )]
+    pub updated_at: DateTime,
+}
+
+#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+pub enum Relation {}
+
+#[async_trait::async_trait]
+impl ActiveModelBehavior for ActiveModel {
+    async fn before_save<C>(mut self, _db: &C, insert: bool) -> Result<Self, DbErr>
+    where
+        C: ConnectionTrait,
+    {
+        let now = chrono::Utc::now().trunc_subsecs(3);
+        if insert && self.created_at.is_not_set() {
+            self.created_at = Set(now.naive_utc());
+        }
+        if !self.updated_at.is_set() {
+            self.updated_at = Set(now.naive_utc());
+        }
+        Ok(self)
+    }
+}

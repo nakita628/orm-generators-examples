@@ -14,6 +14,10 @@ CREATE TYPE "OAuthClientKind" AS ENUM ('PREREGISTERED', 'CIMD', 'DCR');
 
 CREATE TYPE "OrganizationAccessTokenType" AS ENUM ('USER', 'SYSTEM');
 
+CREATE TYPE "McpConfirmationMode" AS ENUM ('ASK', 'SKIP');
+
+CREATE TYPE "McpClientBlockScope" AS ENUM ('CONNECTION', 'ORGANIZATION_CLIENT');
+
 CREATE TYPE "OrgMemberRole" AS ENUM ('ADMIN', 'MEMBER');
 
 CREATE TYPE "ApiKeyIssuer" AS ENUM ('USER', 'SYSTEM');
@@ -32,7 +36,7 @@ CREATE TYPE "OidcSigningKeyStatus" AS ENUM ('STAGED', 'ACTIVE', 'RETIRED');
 
 CREATE TYPE "OidcSigningKeyPurpose" AS ENUM ('EXTERNAL_OIDC', 'INTERNAL_RUN');
 
-CREATE TYPE "TaskTriggerSource" AS ENUM ('STANDARD', 'SCHEDULED', 'AGENT', 'WEBHOOK');
+CREATE TYPE "TaskTriggerSource" AS ENUM ('STANDARD', 'SCHEDULED', 'AGENT', 'WEBHOOK', 'BUFFERED');
 
 CREATE TYPE "TaskExecutionMode" AS ENUM ('STANDARD', 'SANDBOX');
 
@@ -157,6 +161,8 @@ CREATE TABLE "User" (
     "mfaLastUsedCode" TEXT,
     "sessionDuration" INTEGER NOT NULL DEFAULT 31556952,
     "nextSessionEnd" TIMESTAMP(3),
+    "sessionsValidAfter" TIMESTAMP(3),
+    "revokedSessions" TIMESTAMP(3)[] DEFAULT ARRAY[]::TIMESTAMP(3)[],
     "invitationCodeId" TEXT,
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
@@ -292,6 +298,7 @@ CREATE TABLE "Organization" (
     "realtimeRateLimiterConfig" JSONB,
     "batchRateLimitConfig" JSONB,
     "batchQueueConcurrencyConfig" JSONB,
+    "bufferRateLimitConfig" JSONB,
     "webhookLimitsConfig" JSONB,
     "featureFlags" JSONB,
     "maximumProjectCount" INTEGER NOT NULL DEFAULT 25,
@@ -305,6 +312,44 @@ CREATE TABLE "Organization" (
     "mfaStepUpWindowMinutes" INTEGER NOT NULL DEFAULT 5,
 
     CONSTRAINT "Organization_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "McpToolPolicy" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "toolName" TEXT NOT NULL,
+    "mode" "McpConfirmationMode" NOT NULL,
+    "updatedById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "McpToolPolicy_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "McpOrganizationPolicy" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "allowMcp" BOOLEAN NOT NULL DEFAULT true,
+    "allowConnections" BOOLEAN NOT NULL DEFAULT true,
+    "allowPersonalTokens" BOOLEAN NOT NULL DEFAULT true,
+    "updatedById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "McpOrganizationPolicy_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "McpClientBlock" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "scope" "McpClientBlockScope" NOT NULL,
+    "userId" TEXT,
+    "oauthClientId" TEXT NOT NULL,
+    "scopeKey" TEXT NOT NULL,
+    "blockedById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "McpClientBlock_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "OrgMember" (
@@ -364,6 +409,7 @@ CREATE TABLE "RuntimeEnvironment" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "builtInEnvironmentVariableOverrides" JSONB,
+    "skewProtectionThresholds" JSONB,
     "tunnelId" TEXT,
     "currentSessionId" TEXT,
 
@@ -779,6 +825,7 @@ CREATE TABLE "SessionRun" (
     "runId" TEXT NOT NULL,
     "reason" TEXT NOT NULL,
     "triggeredAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "handover" JSONB,
 
     CONSTRAINT "SessionRun_pkey" PRIMARY KEY ("id")
 );
@@ -1377,6 +1424,18 @@ CREATE TABLE "WorkerDeployment" (
     CONSTRAINT "WorkerDeployment_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "WorkerDeploymentMachine" (
+    "id" TEXT NOT NULL,
+    "deploymentId" TEXT NOT NULL,
+    "machineId" TEXT NOT NULL,
+    "imageReference" TEXT NOT NULL,
+    "templateKey" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "WorkerDeploymentMachine_pkey" PRIMARY KEY ("id")
+);
+
 CREATE TABLE "WorkerDeploymentPromotion" (
     "id" TEXT NOT NULL,
     "label" TEXT NOT NULL,
@@ -1424,6 +1483,21 @@ CREATE TABLE "TaskScheduleInstance" (
     "nextScheduledTimestamp" TIMESTAMP(3),
 
     CONSTRAINT "TaskScheduleInstance_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "SkewProtectionThresholdChange" (
+    "id" TEXT NOT NULL,
+    "environmentId" TEXT NOT NULL,
+    "taskIdentifier" TEXT,
+    "kind" TEXT NOT NULL,
+    "version" TEXT NOT NULL,
+    "currentVersion" TEXT,
+    "source" TEXT NOT NULL,
+    "userId" TEXT,
+    "apiKeyName" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "SkewProtectionThresholdChange_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "RuntimeEnvironmentSession" (
@@ -1972,6 +2046,22 @@ CREATE INDEX "OrganizationAccessToken_organizationId_type_createdAt_idx" ON "Org
 
 CREATE UNIQUE INDEX "Organization_slug_key" ON "Organization"("slug");
 
+CREATE INDEX "McpToolPolicy_updatedById_idx" ON "McpToolPolicy"("updatedById");
+
+CREATE UNIQUE INDEX "McpToolPolicy_organizationId_toolName_key" ON "McpToolPolicy"("organizationId", "toolName");
+
+CREATE UNIQUE INDEX "McpOrganizationPolicy_organizationId_key" ON "McpOrganizationPolicy"("organizationId");
+
+CREATE INDEX "McpOrganizationPolicy_updatedById_idx" ON "McpOrganizationPolicy"("updatedById");
+
+CREATE INDEX "McpClientBlock_userId_idx" ON "McpClientBlock"("userId");
+
+CREATE INDEX "McpClientBlock_oauthClientId_idx" ON "McpClientBlock"("oauthClientId");
+
+CREATE INDEX "McpClientBlock_blockedById_idx" ON "McpClientBlock"("blockedById");
+
+CREATE UNIQUE INDEX "McpClientBlock_organizationId_oauthClientId_scopeKey_key" ON "McpClientBlock"("organizationId", "oauthClientId", "scopeKey");
+
 CREATE INDEX "OrgMember_userId_idx" ON "OrgMember"("userId");
 
 CREATE UNIQUE INDEX "OrgMember_organizationId_userId_key" ON "OrgMember"("organizationId", "userId");
@@ -2103,6 +2193,8 @@ CREATE UNIQUE INDEX "Session_friendlyId_key" ON "Session"("friendlyId");
 CREATE INDEX "Session_expiresAt_idx" ON "Session"("expiresAt");
 
 CREATE INDEX "Session_currentRunId_idx" ON "Session"("currentRunId");
+
+CREATE INDEX "Session_runtimeEnvironmentId_taskIdentifier_idx" ON "Session"("runtimeEnvironmentId", "taskIdentifier");
 
 CREATE UNIQUE INDEX "Session_runtimeEnvironmentId_externalId_key" ON "Session"("runtimeEnvironmentId", "externalId");
 
@@ -2276,6 +2368,8 @@ CREATE UNIQUE INDEX "WorkerDeployment_projectId_shortCode_key" ON "WorkerDeploym
 
 CREATE UNIQUE INDEX "WorkerDeployment_environmentId_version_key" ON "WorkerDeployment"("environmentId", "version");
 
+CREATE UNIQUE INDEX "WorkerDeploymentMachine_deploymentId_machineId_key" ON "WorkerDeploymentMachine"("deploymentId", "machineId");
+
 CREATE UNIQUE INDEX "WorkerDeploymentPromotion_environmentId_label_key" ON "WorkerDeploymentPromotion"("environmentId", "label");
 
 CREATE UNIQUE INDEX "TaskSchedule_friendlyId_key" ON "TaskSchedule"("friendlyId");
@@ -2291,6 +2385,8 @@ CREATE INDEX "TaskScheduleInstance_environmentId_idx" ON "TaskScheduleInstance"(
 CREATE INDEX "TaskScheduleInstance_projectId_active_idx" ON "TaskScheduleInstance"("projectId", "active");
 
 CREATE UNIQUE INDEX "TaskScheduleInstance_taskScheduleId_environmentId_key" ON "TaskScheduleInstance"("taskScheduleId", "environmentId");
+
+CREATE INDEX "SkewProtectionThresholdChange_environmentId_createdAt_idx" ON "SkewProtectionThresholdChange"("environmentId", "createdAt" DESC);
 
 CREATE UNIQUE INDEX "ProjectAlertChannel_friendlyId_key" ON "ProjectAlertChannel"("friendlyId");
 
@@ -2431,6 +2527,22 @@ ALTER TABLE "OAuthRefreshToken" ADD CONSTRAINT "OAuthRefreshToken_personalAccess
 ALTER TABLE "OAuthRefreshToken" ADD CONSTRAINT "OAuthRefreshToken_oauthClientId_fkey" FOREIGN KEY ("oauthClientId") REFERENCES "OAuthClient"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "OrganizationAccessToken" ADD CONSTRAINT "OrganizationAccessToken_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "McpToolPolicy" ADD CONSTRAINT "McpToolPolicy_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "McpToolPolicy" ADD CONSTRAINT "McpToolPolicy_updatedById_fkey" FOREIGN KEY ("updatedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "McpOrganizationPolicy" ADD CONSTRAINT "McpOrganizationPolicy_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "McpOrganizationPolicy" ADD CONSTRAINT "McpOrganizationPolicy_updatedById_fkey" FOREIGN KEY ("updatedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "McpClientBlock" ADD CONSTRAINT "McpClientBlock_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "McpClientBlock" ADD CONSTRAINT "McpClientBlock_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "McpClientBlock" ADD CONSTRAINT "McpClientBlock_oauthClientId_fkey" FOREIGN KEY ("oauthClientId") REFERENCES "OAuthClient"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "McpClientBlock" ADD CONSTRAINT "McpClientBlock_blockedById_fkey" FOREIGN KEY ("blockedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "OrgMember" ADD CONSTRAINT "OrgMember_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -2644,6 +2756,8 @@ ALTER TABLE "WorkerDeployment" ADD CONSTRAINT "WorkerDeployment_workerId_fkey" F
 
 ALTER TABLE "WorkerDeployment" ADD CONSTRAINT "WorkerDeployment_triggeredById_fkey" FOREIGN KEY ("triggeredById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+ALTER TABLE "WorkerDeploymentMachine" ADD CONSTRAINT "WorkerDeploymentMachine_deploymentId_fkey" FOREIGN KEY ("deploymentId") REFERENCES "WorkerDeployment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "WorkerDeploymentPromotion" ADD CONSTRAINT "WorkerDeploymentPromotion_deploymentId_fkey" FOREIGN KEY ("deploymentId") REFERENCES "WorkerDeployment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "WorkerDeploymentPromotion" ADD CONSTRAINT "WorkerDeploymentPromotion_environmentId_fkey" FOREIGN KEY ("environmentId") REFERENCES "RuntimeEnvironment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -2655,6 +2769,8 @@ ALTER TABLE "TaskScheduleInstance" ADD CONSTRAINT "TaskScheduleInstance_taskSche
 ALTER TABLE "TaskScheduleInstance" ADD CONSTRAINT "TaskScheduleInstance_environmentId_fkey" FOREIGN KEY ("environmentId") REFERENCES "RuntimeEnvironment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "TaskScheduleInstance" ADD CONSTRAINT "TaskScheduleInstance_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "SkewProtectionThresholdChange" ADD CONSTRAINT "SkewProtectionThresholdChange_environmentId_fkey" FOREIGN KEY ("environmentId") REFERENCES "RuntimeEnvironment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "RuntimeEnvironmentSession" ADD CONSTRAINT "RuntimeEnvironmentSession_environmentId_fkey" FOREIGN KEY ("environmentId") REFERENCES "RuntimeEnvironment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -2794,6 +2910,9 @@ ALTER TABLE "_completedWaitpoints" ADD CONSTRAINT "_completedWaitpoints_B_fkey" 
 | [OAuthRefreshToken](#model-OAuthRefreshToken)                             | `OAuthRefreshToken`               |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [OrganizationAccessToken](#model-OrganizationAccessToken)                 | `OrganizationAccessToken`         |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [Organization](#model-Organization)                                       | `Organization`                    |                                                                                                                                                                                                                                                                                                                                                                                              |
+| [McpToolPolicy](#model-McpToolPolicy)                                     | `McpToolPolicy`                   | Per-organization choice of whether a remote MCP write tool asks for confirmation. No row means ASK.                                                                                                                                                                                                                                                                                          |
+| [McpOrganizationPolicy](#model-McpOrganizationPolicy)                     | `McpOrganizationPolicy`           | Per-organization switches for remote MCP access. No row means everything is allowed.                                                                                                                                                                                                                                                                                                         |
+| [McpClientBlock](#model-McpClientBlock)                                   | `McpClientBlock`                  | An OAuth client blocked from an organization's MCP access, for one member or for everyone. scopeKey is the userId for CONNECTION and "*" for ORGANIZATION_CLIENT (a CHECK enforces it).                                                                                                                                                                                                      |
 | [OrgMember](#model-OrgMember)                                             | `OrgMember`                       |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [OrgMemberInvite](#model-OrgMemberInvite)                                 | `OrgMemberInvite`                 |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [RuntimeEnvironment](#model-RuntimeEnvironment)                           | `RuntimeEnvironment`              |                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -2847,9 +2966,11 @@ ALTER TABLE "_completedWaitpoints" ADD CONSTRAINT "_completedWaitpoints_B_fkey" 
 | [Checkpoint](#model-Checkpoint)                                           | `Checkpoint`                      |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [CheckpointRestoreEvent](#model-CheckpointRestoreEvent)                   | `CheckpointRestoreEvent`          |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [WorkerDeployment](#model-WorkerDeployment)                               | `WorkerDeployment`                |                                                                                                                                                                                                                                                                                                                                                                                              |
+| [WorkerDeploymentMachine](#model-WorkerDeploymentMachine)                 | `WorkerDeploymentMachine`         | The image of a machine from defineMachine() that a deployment built, and its microVM template                                                                                                                                                                                                                                                                                                |
 | [WorkerDeploymentPromotion](#model-WorkerDeploymentPromotion)             | `WorkerDeploymentPromotion`       |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [TaskSchedule](#model-TaskSchedule)                                       | `TaskSchedule`                    | Schedules can be attached to tasks to trigger them on a schedule                                                                                                                                                                                                                                                                                                                             |
 | [TaskScheduleInstance](#model-TaskScheduleInstance)                       | `TaskScheduleInstance`            | An instance links a schedule with an environment                                                                                                                                                                                                                                                                                                                                             |
+| [SkewProtectionThresholdChange](#model-SkewProtectionThresholdChange)     | `SkewProtectionThresholdChange`   | One row per change to a skew protection threshold (the environment's, or one task's): set, moved or cleared. Written in the same transaction as the change. Read by the Deployments History popover.                                                                                                                                                                                         |
 | [RuntimeEnvironmentSession](#model-RuntimeEnvironmentSession)             | `RuntimeEnvironmentSession`       |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [ProjectAlertChannel](#model-ProjectAlertChannel)                         | `ProjectAlertChannel`             |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [ProjectAlert](#model-ProjectAlert)                                       | `ProjectAlert`                    |                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -2884,6 +3005,8 @@ ALTER TABLE "_completedWaitpoints" ADD CONSTRAINT "_completedWaitpoints_B_fkey" 
 | [AuthenticationMethod](#enum-AuthenticationMethod)                       | `AuthenticationMethod`            |                                                                                   |
 | [OAuthClientKind](#enum-OAuthClientKind)                                 | `OAuthClientKind`                 |                                                                                   |
 | [OrganizationAccessTokenType](#enum-OrganizationAccessTokenType)         | `OrganizationAccessTokenType`     |                                                                                   |
+| [McpConfirmationMode](#enum-McpConfirmationMode)                         | `McpConfirmationMode`             |                                                                                   |
+| [McpClientBlockScope](#enum-McpClientBlockScope)                         | `McpClientBlockScope`             |                                                                                   |
 | [OrgMemberRole](#enum-OrgMemberRole)                                     | `OrgMemberRole`                   |                                                                                   |
 | [ApiKeyIssuer](#enum-ApiKeyIssuer)                                       | `ApiKeyIssuer`                    |                                                                                   |
 | [RuntimeEnvironmentType](#enum-RuntimeEnvironmentType)                   | `RuntimeEnvironmentType`          |                                                                                   |
@@ -2979,6 +3102,8 @@ ALTER TABLE "_completedWaitpoints" ADD CONSTRAINT "_completedWaitpoints_B_fkey" 
 | `mfaLastUsedCode`           | `String`                                             | NULL                                                |              | Hash of the last used code to prevent replay attacks                                                                                                                                                                                                                                                                                                                                                                          |
 | `sessionDuration`           | `Int`                                                | NOT NULL                                            | `31556952`   | Maximum session lifetime in seconds for this user. Default = 1 year (Gregorian). May be further restricted by Organization.maxSessionDuration on any of the user's orgs.                                                                                                                                                                                                                                                      |
 | `nextSessionEnd`            | `DateTime`                                           | NULL                                                |              | Absolute timestamp at which the user's current session must end. Written at login (and any time the effective duration is recomputed) and shortened when an admin lowers an org cap. Read on requireUser / getUser; null is treated as "no enforced deadline" (legacy sessions from before this shipped). Read-on-demand has zero per-request DB cost — the value piggybacks on the User fetch that requireUser already does. |
+| `sessionsValidAfter`        | `DateTime`                                           | NULL                                                |              | Sessions issued before this are ended, except the one that set it.                                                                                                                                                                                                                                                                                                                                                            |
+| `revokedSessions`           | `DateTime[]`                                         | NOT NULL                                            | `[]`         | Issue times of sessions that were signed out.                                                                                                                                                                                                                                                                                                                                                                                 |
 | `invitationCodeId`          | `String`                                             | NULL → [InvitationCode.id](#model-InvitationCode)   |              |                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 #### References
@@ -2990,6 +3115,10 @@ ALTER TABLE "_completedWaitpoints" ADD CONSTRAINT "_completedWaitpoints_B_fkey" 
 
 - `id` ← [MfaBackupCode.userId](#model-MfaBackupCode) (one-to-many)
 - `id` ← [PersonalAccessToken.userId](#model-PersonalAccessToken) (one-to-many)
+- `id` ← [McpToolPolicy.updatedById](#model-McpToolPolicy) (one-to-many, on delete SetNull, on update Cascade)
+- `id` ← [McpOrganizationPolicy.updatedById](#model-McpOrganizationPolicy) (one-to-many, on delete SetNull, on update Cascade)
+- `id` ← [McpClientBlock.userId](#model-McpClientBlock) (one-to-many, on delete Cascade, on update Cascade)
+- `id` ← [McpClientBlock.blockedById](#model-McpClientBlock) (one-to-many, on delete SetNull, on update Cascade)
 - `id` ← [OrgMember.userId](#model-OrgMember) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [OrgMemberInvite.inviterId](#model-OrgMemberInvite) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [ApiKey.createdByUserId](#model-ApiKey) (one-to-many, on delete SetNull, on update Cascade)
@@ -3035,6 +3164,8 @@ CREATE TABLE "User" (
     "mfaLastUsedCode" TEXT,
     "sessionDuration" INTEGER NOT NULL DEFAULT 31556952,
     "nextSessionEnd" TIMESTAMP(3),
+    "sessionsValidAfter" TIMESTAMP(3),
+    "revokedSessions" TIMESTAMP(3)[] DEFAULT ARRAY[]::TIMESTAMP(3)[],
     "invitationCodeId" TEXT,
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
@@ -3086,6 +3217,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -3142,6 +3275,10 @@ await prisma.user.findMany({
     platformNotifications: true,
     platformNotificationInteractions: true,
     environmentVariableIgnores: true,
+    mcpToolPolicies: true,
+    mcpPoliciesUpdated: true,
+    mcpClientBlocks: true,
+    mcpClientBlocksMade: true,
   },
 });
 ```
@@ -3174,6 +3311,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -3561,6 +3700,73 @@ WHERE
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."McpToolPolicy"."id",
+  "public"."McpToolPolicy"."organizationId",
+  "public"."McpToolPolicy"."toolName",
+  "public"."McpToolPolicy"."mode"::text,
+  "public"."McpToolPolicy"."updatedById",
+  "public"."McpToolPolicy"."createdAt",
+  "public"."McpToolPolicy"."updatedAt"
+FROM
+  "public"."McpToolPolicy"
+WHERE
+  "public"."McpToolPolicy"."updatedById" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."McpOrganizationPolicy"."id",
+  "public"."McpOrganizationPolicy"."organizationId",
+  "public"."McpOrganizationPolicy"."allowMcp",
+  "public"."McpOrganizationPolicy"."allowConnections",
+  "public"."McpOrganizationPolicy"."allowPersonalTokens",
+  "public"."McpOrganizationPolicy"."updatedById",
+  "public"."McpOrganizationPolicy"."createdAt",
+  "public"."McpOrganizationPolicy"."updatedAt"
+FROM
+  "public"."McpOrganizationPolicy"
+WHERE
+  "public"."McpOrganizationPolicy"."updatedById" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."McpClientBlock"."id",
+  "public"."McpClientBlock"."organizationId",
+  "public"."McpClientBlock"."scope"::text,
+  "public"."McpClientBlock"."userId",
+  "public"."McpClientBlock"."oauthClientId",
+  "public"."McpClientBlock"."scopeKey",
+  "public"."McpClientBlock"."blockedById",
+  "public"."McpClientBlock"."createdAt"
+FROM
+  "public"."McpClientBlock"
+WHERE
+  "public"."McpClientBlock"."userId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."McpClientBlock"."id",
+  "public"."McpClientBlock"."organizationId",
+  "public"."McpClientBlock"."scope"::text,
+  "public"."McpClientBlock"."userId",
+  "public"."McpClientBlock"."oauthClientId",
+  "public"."McpClientBlock"."scopeKey",
+  "public"."McpClientBlock"."blockedById",
+  "public"."McpClientBlock"."createdAt"
+FROM
+  "public"."McpClientBlock"
+WHERE
+  "public"."McpClientBlock"."blockedById" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -3597,6 +3803,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -3632,7 +3840,8 @@ INSERT INTO
     "isOnHostedRepoWaitlist",
     "marketingEmails",
     "confirmedBasicDetails",
-    "sessionDuration"
+    "sessionDuration",
+    "revokedSessions"
   )
 VALUES
   (
@@ -3647,7 +3856,8 @@ VALUES
     $9,
     $10,
     $11,
-    $12
+    $12,
+    $13
   )
 RETURNING
   "public"."User"."id",
@@ -3676,8 +3886,10 @@ RETURNING
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
--- params: ["<cuid(1)>","example","GITHUB",false,"<now()>","<now()>",false,false,false,true,false,"31556952"]
+-- params: ["<cuid(1)>","example","GITHUB",false,"<now()>","<now()>",false,false,false,true,false,"31556952",[]]
 ```
 
 **update**: Update a row
@@ -3723,6 +3935,8 @@ RETURNING
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
@@ -3767,6 +3981,8 @@ RETURNING
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 -- params: ["example"]
 ```
@@ -3913,6 +4129,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -4145,6 +4363,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -4773,6 +4993,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -5030,6 +5252,7 @@ RETURNING
 - `id` ← [AuthorizationCode.oauthClientId](#model-AuthorizationCode) (one-to-many, on delete Cascade)
 - `id` ← [PersonalAccessToken.oauthClientId](#model-PersonalAccessToken) (one-to-many, on delete Restrict)
 - `id` ← [OAuthRefreshToken.oauthClientId](#model-OAuthRefreshToken) (one-to-many, on delete Cascade)
+- `id` ← [McpClientBlock.oauthClientId](#model-McpClientBlock) (one-to-many, on delete Cascade, on update Cascade)
 
 #### Definition
 
@@ -5117,7 +5340,12 @@ FROM
 
 ```ts
 await prisma.oAuthClient.findMany({
-  include: { authorizationCodes: true, personalAccessTokens: true, refreshTokens: true },
+  include: {
+    authorizationCodes: true,
+    personalAccessTokens: true,
+    refreshTokens: true,
+    mcpClientBlocks: true,
+  },
 });
 ```
 
@@ -5206,6 +5434,23 @@ FROM
   "public"."OAuthRefreshToken"
 WHERE
   "public"."OAuthRefreshToken"."oauthClientId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."McpClientBlock"."id",
+  "public"."McpClientBlock"."organizationId",
+  "public"."McpClientBlock"."scope"::text,
+  "public"."McpClientBlock"."userId",
+  "public"."McpClientBlock"."oauthClientId",
+  "public"."McpClientBlock"."scopeKey",
+  "public"."McpClientBlock"."blockedById",
+  "public"."McpClientBlock"."createdAt"
+FROM
+  "public"."McpClientBlock"
+WHERE
+  "public"."McpClientBlock"."oauthClientId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -5830,6 +6075,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -6020,6 +6266,7 @@ RETURNING
 | `realtimeRateLimiterConfig`      | `Json`                                         | NULL            |              |                                                                                                                                                                                                                                                                                                |
 | `batchRateLimitConfig`           | `Json`                                         | NULL            |              |                                                                                                                                                                                                                                                                                                |
 | `batchQueueConcurrencyConfig`    | `Json`                                         | NULL            |              |                                                                                                                                                                                                                                                                                                |
+| `bufferRateLimitConfig`          | `Json`                                         | NULL            |              | Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults.                                                                                                                                                                                     |
 | `webhookLimitsConfig`            | `Json`                                         | NULL            |              | Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults.                                                                                                                                           |
 | `featureFlags`                   | `Json`                                         | NULL            |              |                                                                                                                                                                                                                                                                                                |
 | `maximumProjectCount`            | `Int`                                          | NOT NULL        | `25`         |                                                                                                                                                                                                                                                                                                |
@@ -6035,6 +6282,9 @@ RETURNING
 #### Referenced by
 
 - `id` ← [OrganizationAccessToken.organizationId](#model-OrganizationAccessToken) (one-to-many)
+- `id` ← [McpToolPolicy.organizationId](#model-McpToolPolicy) (one-to-many, on delete Cascade, on update Cascade)
+- `id` ← [McpOrganizationPolicy.organizationId](#model-McpOrganizationPolicy) (one-to-one, on delete Cascade, on update Cascade)
+- `id` ← [McpClientBlock.organizationId](#model-McpClientBlock) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [OrgMember.organizationId](#model-OrgMember) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [OrgMemberInvite.organizationId](#model-OrgMemberInvite) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [RuntimeEnvironment.organizationId](#model-RuntimeEnvironment) (one-to-many, on delete Cascade, on update Cascade)
@@ -6077,6 +6327,7 @@ CREATE TABLE "Organization" (
     "realtimeRateLimiterConfig" JSONB,
     "batchRateLimitConfig" JSONB,
     "batchQueueConcurrencyConfig" JSONB,
+    "bufferRateLimitConfig" JSONB,
     "webhookLimitsConfig" JSONB,
     "featureFlags" JSONB,
     "maximumProjectCount" INTEGER NOT NULL DEFAULT 25,
@@ -6129,6 +6380,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -6192,6 +6444,9 @@ await prisma.organization.findMany({
     platformNotifications: true,
     errorGroupStates: true,
     supportAccessRequests: true,
+    mcpToolPolicies: true,
+    mcpPolicy: true,
+    mcpClientBlocks: true,
   },
 });
 ```
@@ -6221,6 +6476,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -6270,6 +6526,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -6595,6 +6852,56 @@ WHERE
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."McpToolPolicy"."id",
+  "public"."McpToolPolicy"."organizationId",
+  "public"."McpToolPolicy"."toolName",
+  "public"."McpToolPolicy"."mode"::text,
+  "public"."McpToolPolicy"."updatedById",
+  "public"."McpToolPolicy"."createdAt",
+  "public"."McpToolPolicy"."updatedAt"
+FROM
+  "public"."McpToolPolicy"
+WHERE
+  "public"."McpToolPolicy"."organizationId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."McpOrganizationPolicy"."id",
+  "public"."McpOrganizationPolicy"."organizationId",
+  "public"."McpOrganizationPolicy"."allowMcp",
+  "public"."McpOrganizationPolicy"."allowConnections",
+  "public"."McpOrganizationPolicy"."allowPersonalTokens",
+  "public"."McpOrganizationPolicy"."updatedById",
+  "public"."McpOrganizationPolicy"."createdAt",
+  "public"."McpOrganizationPolicy"."updatedAt"
+FROM
+  "public"."McpOrganizationPolicy"
+WHERE
+  "public"."McpOrganizationPolicy"."organizationId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."McpClientBlock"."id",
+  "public"."McpClientBlock"."organizationId",
+  "public"."McpClientBlock"."scope"::text,
+  "public"."McpClientBlock"."userId",
+  "public"."McpClientBlock"."oauthClientId",
+  "public"."McpClientBlock"."scopeKey",
+  "public"."McpClientBlock"."blockedById",
+  "public"."McpClientBlock"."createdAt"
+FROM
+  "public"."McpClientBlock"
+WHERE
+  "public"."McpClientBlock"."organizationId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -6628,6 +6935,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -6726,6 +7034,7 @@ RETURNING
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -6780,6 +7089,7 @@ RETURNING
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -6831,6 +7141,7 @@ RETURNING
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -6842,6 +7153,1075 @@ RETURNING
   "public"."Organization"."mfaRequired",
   "public"."Organization"."mfaStepUpActions",
   "public"."Organization"."mfaStepUpWindowMinutes"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-McpToolPolicy"></a>
+
+### McpToolPolicy
+
+Per-organization choice of whether a remote MCP write tool asks for confirmation. No row means ASK.
+
+![McpToolPolicy and the models it relates to](tables/McpToolPolicy.svg)
+
+| Field            | Type                                               | Constraints                                       | Default      | Description |
+| ---------------- | -------------------------------------------------- | ------------------------------------------------- | ------------ | ----------- |
+| `id`             | `String`                                           | PK NOT NULL                                       | `cuid(1)`    |             |
+| `organizationId` | `String`                                           | NOT NULL → [Organization.id](#model-Organization) |              |             |
+| `toolName`       | `String`                                           | NOT NULL                                          |              |             |
+| `mode`           | [`McpConfirmationMode`](#enum-McpConfirmationMode) | NOT NULL                                          |              |             |
+| `updatedById`    | `String`                                           | NULL → [User.id](#model-User)                     |              |             |
+| `createdAt`      | `DateTime`                                         | NOT NULL                                          | `now()`      |             |
+| `updatedAt`      | `DateTime`                                         | NOT NULL                                          | `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([updatedById])`
+- `@@unique([organizationId, toolName])`
+
+#### References
+
+- `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade, on update Cascade)
+- `updatedById` → [User.id](#model-User) (many-to-one, on delete SetNull, on update Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "McpToolPolicy" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "toolName" TEXT NOT NULL,
+    "mode" "McpConfirmationMode" NOT NULL,
+    "updatedById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "McpToolPolicy_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "McpToolPolicy_updatedById_idx" ON "McpToolPolicy"("updatedById");
+
+CREATE UNIQUE INDEX "McpToolPolicy_organizationId_toolName_key" ON "McpToolPolicy"("organizationId", "toolName");
+
+ALTER TABLE "McpToolPolicy" ADD CONSTRAINT "McpToolPolicy_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "McpToolPolicy" ADD CONSTRAINT "McpToolPolicy_updatedById_fkey" FOREIGN KEY ("updatedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.mcpToolPolicy.findMany();
+```
+
+```sql
+SELECT
+  "public"."McpToolPolicy"."id",
+  "public"."McpToolPolicy"."organizationId",
+  "public"."McpToolPolicy"."toolName",
+  "public"."McpToolPolicy"."mode"::text,
+  "public"."McpToolPolicy"."updatedById",
+  "public"."McpToolPolicy"."createdAt",
+  "public"."McpToolPolicy"."updatedAt"
+FROM
+  "public"."McpToolPolicy"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.mcpToolPolicy.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."McpToolPolicy"."id"
+    FROM
+      "public"."McpToolPolicy"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.mcpToolPolicy.findMany({ include: { organization: true, updatedBy: true } });
+```
+
+```sql
+SELECT
+  "public"."McpToolPolicy"."id",
+  "public"."McpToolPolicy"."organizationId",
+  "public"."McpToolPolicy"."toolName",
+  "public"."McpToolPolicy"."mode"::text,
+  "public"."McpToolPolicy"."updatedById",
+  "public"."McpToolPolicy"."createdAt",
+  "public"."McpToolPolicy"."updatedAt"
+FROM
+  "public"."McpToolPolicy"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Organization"."id",
+  "public"."Organization"."slug",
+  "public"."Organization"."title",
+  "public"."Organization"."maximumExecutionTimePerRunInMs",
+  "public"."Organization"."maximumConcurrencyLimit",
+  "public"."Organization"."maximumSchedulesLimit",
+  "public"."Organization"."maximumDevQueueSize",
+  "public"."Organization"."maximumDeployedQueueSize",
+  "public"."Organization"."createdAt",
+  "public"."Organization"."updatedAt",
+  "public"."Organization"."deletedAt",
+  "public"."Organization"."companySize",
+  "public"."Organization"."onboardingData",
+  "public"."Organization"."avatar",
+  "public"."Organization"."runsEnabled",
+  "public"."Organization"."v3Enabled",
+  "public"."Organization"."v2Enabled",
+  "public"."Organization"."v2MarqsEnabled",
+  "public"."Organization"."hasRequestedV3",
+  "public"."Organization"."apiRateLimiterConfig",
+  "public"."Organization"."realtimeRateLimiterConfig",
+  "public"."Organization"."batchRateLimitConfig",
+  "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
+  "public"."Organization"."webhookLimitsConfig",
+  "public"."Organization"."featureFlags",
+  "public"."Organization"."maximumProjectCount",
+  "public"."Organization"."maxSessionDuration",
+  "public"."Organization"."streamBasinName",
+  "public"."Organization"."supportAccessMode"::text,
+  "public"."Organization"."supportAccessModeUpdatedAt",
+  "public"."Organization"."supportAccessModeUpdatedById",
+  "public"."Organization"."mfaRequired",
+  "public"."Organization"."mfaStepUpActions",
+  "public"."Organization"."mfaStepUpWindowMinutes"
+FROM
+  "public"."Organization"
+WHERE
+  "public"."Organization"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organizationId of the rows above>","0"]
+
+SELECT
+  "public"."User"."id",
+  "public"."User"."email",
+  "public"."User"."pendingEmail",
+  "public"."User"."authenticationMethod"::text,
+  "public"."User"."authenticationProfile",
+  "public"."User"."authenticationExtraParams",
+  "public"."User"."authIdentifier",
+  "public"."User"."displayName",
+  "public"."User"."name",
+  "public"."User"."avatarUrl",
+  "public"."User"."admin",
+  "public"."User"."dashboardPreferences",
+  "public"."User"."createdAt",
+  "public"."User"."updatedAt",
+  "public"."User"."isOnCloudWaitlist",
+  "public"."User"."featureCloud",
+  "public"."User"."isOnHostedRepoWaitlist",
+  "public"."User"."marketingEmails",
+  "public"."User"."confirmedBasicDetails",
+  "public"."User"."referralSource",
+  "public"."User"."onboardingData",
+  "public"."User"."mfaEnabledAt",
+  "public"."User"."mfaSecretReferenceId",
+  "public"."User"."mfaLastUsedCode",
+  "public"."User"."sessionDuration",
+  "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
+  "public"."User"."invitationCodeId"
+FROM
+  "public"."User"
+WHERE
+  "public"."User"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<updatedById of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.mcpToolPolicy.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."McpToolPolicy"."id",
+  "public"."McpToolPolicy"."organizationId",
+  "public"."McpToolPolicy"."toolName",
+  "public"."McpToolPolicy"."mode"::text,
+  "public"."McpToolPolicy"."updatedById",
+  "public"."McpToolPolicy"."createdAt",
+  "public"."McpToolPolicy"."updatedAt"
+FROM
+  "public"."McpToolPolicy"
+WHERE
+  (
+    "public"."McpToolPolicy"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.mcpToolPolicy.create({
+  data: { organizationId: "example", toolName: "example", mode: "ASK" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."McpToolPolicy" (
+    "id",
+    "organizationId",
+    "toolName",
+    "mode",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    CAST($4::text AS "public"."McpConfirmationMode"),
+    $5,
+    $6
+  )
+RETURNING
+  "public"."McpToolPolicy"."id",
+  "public"."McpToolPolicy"."organizationId",
+  "public"."McpToolPolicy"."toolName",
+  "public"."McpToolPolicy"."mode"::text,
+  "public"."McpToolPolicy"."updatedById",
+  "public"."McpToolPolicy"."createdAt",
+  "public"."McpToolPolicy"."updatedAt"
+-- params: ["<cuid(1)>","example","example","ASK","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.mcpToolPolicy.update({ where: { id: "example" }, data: { toolName: "example" } });
+```
+
+```sql
+UPDATE "public"."McpToolPolicy"
+SET
+  "toolName" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."McpToolPolicy"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."McpToolPolicy"."id",
+  "public"."McpToolPolicy"."organizationId",
+  "public"."McpToolPolicy"."toolName",
+  "public"."McpToolPolicy"."mode"::text,
+  "public"."McpToolPolicy"."updatedById",
+  "public"."McpToolPolicy"."createdAt",
+  "public"."McpToolPolicy"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.mcpToolPolicy.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."McpToolPolicy"
+WHERE
+  (
+    "public"."McpToolPolicy"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."McpToolPolicy"."id",
+  "public"."McpToolPolicy"."organizationId",
+  "public"."McpToolPolicy"."toolName",
+  "public"."McpToolPolicy"."mode"::text,
+  "public"."McpToolPolicy"."updatedById",
+  "public"."McpToolPolicy"."createdAt",
+  "public"."McpToolPolicy"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-McpOrganizationPolicy"></a>
+
+### McpOrganizationPolicy
+
+Per-organization switches for remote MCP access. No row means everything is allowed.
+
+![McpOrganizationPolicy and the models it relates to](tables/McpOrganizationPolicy.svg)
+
+| Field                 | Type       | Constraints                                              | Default      | Description |
+| --------------------- | ---------- | -------------------------------------------------------- | ------------ | ----------- |
+| `id`                  | `String`   | PK NOT NULL                                              | `cuid(1)`    |             |
+| `organizationId`      | `String`   | UNIQUE NOT NULL → [Organization.id](#model-Organization) |              |             |
+| `allowMcp`            | `Boolean`  | NOT NULL                                                 | `true`       |             |
+| `allowConnections`    | `Boolean`  | NOT NULL                                                 | `true`       |             |
+| `allowPersonalTokens` | `Boolean`  | NOT NULL                                                 | `true`       |             |
+| `updatedById`         | `String`   | NULL → [User.id](#model-User)                            |              |             |
+| `createdAt`           | `DateTime` | NOT NULL                                                 | `now()`      |             |
+| `updatedAt`           | `DateTime` | NOT NULL                                                 | `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([updatedById])`
+
+#### References
+
+- `organizationId` → [Organization.id](#model-Organization) (one-to-one, on delete Cascade, on update Cascade)
+- `updatedById` → [User.id](#model-User) (many-to-one, on delete SetNull, on update Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "McpOrganizationPolicy" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "allowMcp" BOOLEAN NOT NULL DEFAULT true,
+    "allowConnections" BOOLEAN NOT NULL DEFAULT true,
+    "allowPersonalTokens" BOOLEAN NOT NULL DEFAULT true,
+    "updatedById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "McpOrganizationPolicy_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "McpOrganizationPolicy_organizationId_key" ON "McpOrganizationPolicy"("organizationId");
+
+CREATE INDEX "McpOrganizationPolicy_updatedById_idx" ON "McpOrganizationPolicy"("updatedById");
+
+ALTER TABLE "McpOrganizationPolicy" ADD CONSTRAINT "McpOrganizationPolicy_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "McpOrganizationPolicy" ADD CONSTRAINT "McpOrganizationPolicy_updatedById_fkey" FOREIGN KEY ("updatedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.mcpOrganizationPolicy.findMany();
+```
+
+```sql
+SELECT
+  "public"."McpOrganizationPolicy"."id",
+  "public"."McpOrganizationPolicy"."organizationId",
+  "public"."McpOrganizationPolicy"."allowMcp",
+  "public"."McpOrganizationPolicy"."allowConnections",
+  "public"."McpOrganizationPolicy"."allowPersonalTokens",
+  "public"."McpOrganizationPolicy"."updatedById",
+  "public"."McpOrganizationPolicy"."createdAt",
+  "public"."McpOrganizationPolicy"."updatedAt"
+FROM
+  "public"."McpOrganizationPolicy"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.mcpOrganizationPolicy.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."McpOrganizationPolicy"."id"
+    FROM
+      "public"."McpOrganizationPolicy"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.mcpOrganizationPolicy.findMany({ include: { organization: true, updatedBy: true } });
+```
+
+```sql
+SELECT
+  "public"."McpOrganizationPolicy"."id",
+  "public"."McpOrganizationPolicy"."organizationId",
+  "public"."McpOrganizationPolicy"."allowMcp",
+  "public"."McpOrganizationPolicy"."allowConnections",
+  "public"."McpOrganizationPolicy"."allowPersonalTokens",
+  "public"."McpOrganizationPolicy"."updatedById",
+  "public"."McpOrganizationPolicy"."createdAt",
+  "public"."McpOrganizationPolicy"."updatedAt"
+FROM
+  "public"."McpOrganizationPolicy"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Organization"."id",
+  "public"."Organization"."slug",
+  "public"."Organization"."title",
+  "public"."Organization"."maximumExecutionTimePerRunInMs",
+  "public"."Organization"."maximumConcurrencyLimit",
+  "public"."Organization"."maximumSchedulesLimit",
+  "public"."Organization"."maximumDevQueueSize",
+  "public"."Organization"."maximumDeployedQueueSize",
+  "public"."Organization"."createdAt",
+  "public"."Organization"."updatedAt",
+  "public"."Organization"."deletedAt",
+  "public"."Organization"."companySize",
+  "public"."Organization"."onboardingData",
+  "public"."Organization"."avatar",
+  "public"."Organization"."runsEnabled",
+  "public"."Organization"."v3Enabled",
+  "public"."Organization"."v2Enabled",
+  "public"."Organization"."v2MarqsEnabled",
+  "public"."Organization"."hasRequestedV3",
+  "public"."Organization"."apiRateLimiterConfig",
+  "public"."Organization"."realtimeRateLimiterConfig",
+  "public"."Organization"."batchRateLimitConfig",
+  "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
+  "public"."Organization"."webhookLimitsConfig",
+  "public"."Organization"."featureFlags",
+  "public"."Organization"."maximumProjectCount",
+  "public"."Organization"."maxSessionDuration",
+  "public"."Organization"."streamBasinName",
+  "public"."Organization"."supportAccessMode"::text,
+  "public"."Organization"."supportAccessModeUpdatedAt",
+  "public"."Organization"."supportAccessModeUpdatedById",
+  "public"."Organization"."mfaRequired",
+  "public"."Organization"."mfaStepUpActions",
+  "public"."Organization"."mfaStepUpWindowMinutes"
+FROM
+  "public"."Organization"
+WHERE
+  "public"."Organization"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organizationId of the rows above>","0"]
+
+SELECT
+  "public"."User"."id",
+  "public"."User"."email",
+  "public"."User"."pendingEmail",
+  "public"."User"."authenticationMethod"::text,
+  "public"."User"."authenticationProfile",
+  "public"."User"."authenticationExtraParams",
+  "public"."User"."authIdentifier",
+  "public"."User"."displayName",
+  "public"."User"."name",
+  "public"."User"."avatarUrl",
+  "public"."User"."admin",
+  "public"."User"."dashboardPreferences",
+  "public"."User"."createdAt",
+  "public"."User"."updatedAt",
+  "public"."User"."isOnCloudWaitlist",
+  "public"."User"."featureCloud",
+  "public"."User"."isOnHostedRepoWaitlist",
+  "public"."User"."marketingEmails",
+  "public"."User"."confirmedBasicDetails",
+  "public"."User"."referralSource",
+  "public"."User"."onboardingData",
+  "public"."User"."mfaEnabledAt",
+  "public"."User"."mfaSecretReferenceId",
+  "public"."User"."mfaLastUsedCode",
+  "public"."User"."sessionDuration",
+  "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
+  "public"."User"."invitationCodeId"
+FROM
+  "public"."User"
+WHERE
+  "public"."User"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<updatedById of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.mcpOrganizationPolicy.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."McpOrganizationPolicy"."id",
+  "public"."McpOrganizationPolicy"."organizationId",
+  "public"."McpOrganizationPolicy"."allowMcp",
+  "public"."McpOrganizationPolicy"."allowConnections",
+  "public"."McpOrganizationPolicy"."allowPersonalTokens",
+  "public"."McpOrganizationPolicy"."updatedById",
+  "public"."McpOrganizationPolicy"."createdAt",
+  "public"."McpOrganizationPolicy"."updatedAt"
+FROM
+  "public"."McpOrganizationPolicy"
+WHERE
+  (
+    "public"."McpOrganizationPolicy"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.mcpOrganizationPolicy.create({ data: { organizationId: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."McpOrganizationPolicy" (
+    "id",
+    "organizationId",
+    "allowMcp",
+    "allowConnections",
+    "allowPersonalTokens",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7)
+RETURNING
+  "public"."McpOrganizationPolicy"."id",
+  "public"."McpOrganizationPolicy"."organizationId",
+  "public"."McpOrganizationPolicy"."allowMcp",
+  "public"."McpOrganizationPolicy"."allowConnections",
+  "public"."McpOrganizationPolicy"."allowPersonalTokens",
+  "public"."McpOrganizationPolicy"."updatedById",
+  "public"."McpOrganizationPolicy"."createdAt",
+  "public"."McpOrganizationPolicy"."updatedAt"
+-- params: ["<cuid(1)>","example",true,true,true,"<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.mcpOrganizationPolicy.update({ where: { id: "example" }, data: { allowMcp: true } });
+```
+
+```sql
+UPDATE "public"."McpOrganizationPolicy"
+SET
+  "allowMcp" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."McpOrganizationPolicy"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."McpOrganizationPolicy"."id",
+  "public"."McpOrganizationPolicy"."organizationId",
+  "public"."McpOrganizationPolicy"."allowMcp",
+  "public"."McpOrganizationPolicy"."allowConnections",
+  "public"."McpOrganizationPolicy"."allowPersonalTokens",
+  "public"."McpOrganizationPolicy"."updatedById",
+  "public"."McpOrganizationPolicy"."createdAt",
+  "public"."McpOrganizationPolicy"."updatedAt"
+-- params: [true,{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.mcpOrganizationPolicy.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."McpOrganizationPolicy"
+WHERE
+  (
+    "public"."McpOrganizationPolicy"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."McpOrganizationPolicy"."id",
+  "public"."McpOrganizationPolicy"."organizationId",
+  "public"."McpOrganizationPolicy"."allowMcp",
+  "public"."McpOrganizationPolicy"."allowConnections",
+  "public"."McpOrganizationPolicy"."allowPersonalTokens",
+  "public"."McpOrganizationPolicy"."updatedById",
+  "public"."McpOrganizationPolicy"."createdAt",
+  "public"."McpOrganizationPolicy"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-McpClientBlock"></a>
+
+### McpClientBlock
+
+An OAuth client blocked from an organization's MCP access, for one member or for everyone.
+scopeKey is the userId for CONNECTION and "*" for ORGANIZATION_CLIENT (a CHECK enforces it).
+
+![McpClientBlock and the models it relates to](tables/McpClientBlock.svg)
+
+| Field            | Type                                               | Constraints                                       | Default   | Description |
+| ---------------- | -------------------------------------------------- | ------------------------------------------------- | --------- | ----------- |
+| `id`             | `String`                                           | PK NOT NULL                                       | `cuid(1)` |             |
+| `organizationId` | `String`                                           | NOT NULL → [Organization.id](#model-Organization) |           |             |
+| `scope`          | [`McpClientBlockScope`](#enum-McpClientBlockScope) | NOT NULL                                          |           |             |
+| `userId`         | `String`                                           | NULL → [User.id](#model-User)                     |           |             |
+| `oauthClientId`  | `String`                                           | NOT NULL → [OAuthClient.id](#model-OAuthClient)   |           |             |
+| `scopeKey`       | `String`                                           | NOT NULL                                          |           |             |
+| `blockedById`    | `String`                                           | NULL → [User.id](#model-User)                     |           |             |
+| `createdAt`      | `DateTime`                                         | NOT NULL                                          | `now()`   |             |
+
+#### Indexes
+
+- `@@index([userId])`
+- `@@index([oauthClientId])`
+- `@@index([blockedById])`
+- `@@unique([organizationId, oauthClientId, scopeKey])`
+
+#### References
+
+- `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade, on update Cascade)
+- `userId` → [User.id](#model-User) (many-to-one, on delete Cascade, on update Cascade)
+- `oauthClientId` → [OAuthClient.id](#model-OAuthClient) (many-to-one, on delete Cascade, on update Cascade)
+- `blockedById` → [User.id](#model-User) (many-to-one, on delete SetNull, on update Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "McpClientBlock" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "scope" "McpClientBlockScope" NOT NULL,
+    "userId" TEXT,
+    "oauthClientId" TEXT NOT NULL,
+    "scopeKey" TEXT NOT NULL,
+    "blockedById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "McpClientBlock_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "McpClientBlock_userId_idx" ON "McpClientBlock"("userId");
+
+CREATE INDEX "McpClientBlock_oauthClientId_idx" ON "McpClientBlock"("oauthClientId");
+
+CREATE INDEX "McpClientBlock_blockedById_idx" ON "McpClientBlock"("blockedById");
+
+CREATE UNIQUE INDEX "McpClientBlock_organizationId_oauthClientId_scopeKey_key" ON "McpClientBlock"("organizationId", "oauthClientId", "scopeKey");
+
+ALTER TABLE "McpClientBlock" ADD CONSTRAINT "McpClientBlock_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "McpClientBlock" ADD CONSTRAINT "McpClientBlock_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "McpClientBlock" ADD CONSTRAINT "McpClientBlock_oauthClientId_fkey" FOREIGN KEY ("oauthClientId") REFERENCES "OAuthClient"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "McpClientBlock" ADD CONSTRAINT "McpClientBlock_blockedById_fkey" FOREIGN KEY ("blockedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.mcpClientBlock.findMany();
+```
+
+```sql
+SELECT
+  "public"."McpClientBlock"."id",
+  "public"."McpClientBlock"."organizationId",
+  "public"."McpClientBlock"."scope"::text,
+  "public"."McpClientBlock"."userId",
+  "public"."McpClientBlock"."oauthClientId",
+  "public"."McpClientBlock"."scopeKey",
+  "public"."McpClientBlock"."blockedById",
+  "public"."McpClientBlock"."createdAt"
+FROM
+  "public"."McpClientBlock"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.mcpClientBlock.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."McpClientBlock"."id"
+    FROM
+      "public"."McpClientBlock"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.mcpClientBlock.findMany({
+  include: { organization: true, user: true, oauthClient: true, blockedBy: true },
+});
+```
+
+```sql
+SELECT
+  "public"."McpClientBlock"."id",
+  "public"."McpClientBlock"."organizationId",
+  "public"."McpClientBlock"."scope"::text,
+  "public"."McpClientBlock"."userId",
+  "public"."McpClientBlock"."oauthClientId",
+  "public"."McpClientBlock"."scopeKey",
+  "public"."McpClientBlock"."blockedById",
+  "public"."McpClientBlock"."createdAt"
+FROM
+  "public"."McpClientBlock"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Organization"."id",
+  "public"."Organization"."slug",
+  "public"."Organization"."title",
+  "public"."Organization"."maximumExecutionTimePerRunInMs",
+  "public"."Organization"."maximumConcurrencyLimit",
+  "public"."Organization"."maximumSchedulesLimit",
+  "public"."Organization"."maximumDevQueueSize",
+  "public"."Organization"."maximumDeployedQueueSize",
+  "public"."Organization"."createdAt",
+  "public"."Organization"."updatedAt",
+  "public"."Organization"."deletedAt",
+  "public"."Organization"."companySize",
+  "public"."Organization"."onboardingData",
+  "public"."Organization"."avatar",
+  "public"."Organization"."runsEnabled",
+  "public"."Organization"."v3Enabled",
+  "public"."Organization"."v2Enabled",
+  "public"."Organization"."v2MarqsEnabled",
+  "public"."Organization"."hasRequestedV3",
+  "public"."Organization"."apiRateLimiterConfig",
+  "public"."Organization"."realtimeRateLimiterConfig",
+  "public"."Organization"."batchRateLimitConfig",
+  "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
+  "public"."Organization"."webhookLimitsConfig",
+  "public"."Organization"."featureFlags",
+  "public"."Organization"."maximumProjectCount",
+  "public"."Organization"."maxSessionDuration",
+  "public"."Organization"."streamBasinName",
+  "public"."Organization"."supportAccessMode"::text,
+  "public"."Organization"."supportAccessModeUpdatedAt",
+  "public"."Organization"."supportAccessModeUpdatedById",
+  "public"."Organization"."mfaRequired",
+  "public"."Organization"."mfaStepUpActions",
+  "public"."Organization"."mfaStepUpWindowMinutes"
+FROM
+  "public"."Organization"
+WHERE
+  "public"."Organization"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organizationId of the rows above>","0"]
+
+SELECT
+  "public"."User"."id",
+  "public"."User"."email",
+  "public"."User"."pendingEmail",
+  "public"."User"."authenticationMethod"::text,
+  "public"."User"."authenticationProfile",
+  "public"."User"."authenticationExtraParams",
+  "public"."User"."authIdentifier",
+  "public"."User"."displayName",
+  "public"."User"."name",
+  "public"."User"."avatarUrl",
+  "public"."User"."admin",
+  "public"."User"."dashboardPreferences",
+  "public"."User"."createdAt",
+  "public"."User"."updatedAt",
+  "public"."User"."isOnCloudWaitlist",
+  "public"."User"."featureCloud",
+  "public"."User"."isOnHostedRepoWaitlist",
+  "public"."User"."marketingEmails",
+  "public"."User"."confirmedBasicDetails",
+  "public"."User"."referralSource",
+  "public"."User"."onboardingData",
+  "public"."User"."mfaEnabledAt",
+  "public"."User"."mfaSecretReferenceId",
+  "public"."User"."mfaLastUsedCode",
+  "public"."User"."sessionDuration",
+  "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
+  "public"."User"."invitationCodeId"
+FROM
+  "public"."User"
+WHERE
+  "public"."User"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<userId of the rows above>","0"]
+
+SELECT
+  "public"."OAuthClient"."id",
+  "public"."OAuthClient"."kind"::text,
+  "public"."OAuthClient"."clientId",
+  "public"."OAuthClient"."metadataUrl",
+  "public"."OAuthClient"."displayName",
+  "public"."OAuthClient"."selfReportedName",
+  "public"."OAuthClient"."redirectUris",
+  "public"."OAuthClient"."dedupeKey",
+  "public"."OAuthClient"."metadataExpiresAt",
+  "public"."OAuthClient"."lastUsedAt",
+  "public"."OAuthClient"."createdAt",
+  "public"."OAuthClient"."updatedAt"
+FROM
+  "public"."OAuthClient"
+WHERE
+  "public"."OAuthClient"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<oauthClientId of the rows above>","0"]
+
+SELECT
+  "public"."User"."id",
+  "public"."User"."email",
+  "public"."User"."pendingEmail",
+  "public"."User"."authenticationMethod"::text,
+  "public"."User"."authenticationProfile",
+  "public"."User"."authenticationExtraParams",
+  "public"."User"."authIdentifier",
+  "public"."User"."displayName",
+  "public"."User"."name",
+  "public"."User"."avatarUrl",
+  "public"."User"."admin",
+  "public"."User"."dashboardPreferences",
+  "public"."User"."createdAt",
+  "public"."User"."updatedAt",
+  "public"."User"."isOnCloudWaitlist",
+  "public"."User"."featureCloud",
+  "public"."User"."isOnHostedRepoWaitlist",
+  "public"."User"."marketingEmails",
+  "public"."User"."confirmedBasicDetails",
+  "public"."User"."referralSource",
+  "public"."User"."onboardingData",
+  "public"."User"."mfaEnabledAt",
+  "public"."User"."mfaSecretReferenceId",
+  "public"."User"."mfaLastUsedCode",
+  "public"."User"."sessionDuration",
+  "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
+  "public"."User"."invitationCodeId"
+FROM
+  "public"."User"
+WHERE
+  "public"."User"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<blockedById of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.mcpClientBlock.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."McpClientBlock"."id",
+  "public"."McpClientBlock"."organizationId",
+  "public"."McpClientBlock"."scope"::text,
+  "public"."McpClientBlock"."userId",
+  "public"."McpClientBlock"."oauthClientId",
+  "public"."McpClientBlock"."scopeKey",
+  "public"."McpClientBlock"."blockedById",
+  "public"."McpClientBlock"."createdAt"
+FROM
+  "public"."McpClientBlock"
+WHERE
+  (
+    "public"."McpClientBlock"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.mcpClientBlock.create({
+  data: {
+    organizationId: "example",
+    scope: "CONNECTION",
+    oauthClientId: "example",
+    scopeKey: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."McpClientBlock" (
+    "id",
+    "organizationId",
+    "scope",
+    "oauthClientId",
+    "scopeKey",
+    "createdAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    CAST($3::text AS "public"."McpClientBlockScope"),
+    $4,
+    $5,
+    $6
+  )
+RETURNING
+  "public"."McpClientBlock"."id",
+  "public"."McpClientBlock"."organizationId",
+  "public"."McpClientBlock"."scope"::text,
+  "public"."McpClientBlock"."userId",
+  "public"."McpClientBlock"."oauthClientId",
+  "public"."McpClientBlock"."scopeKey",
+  "public"."McpClientBlock"."blockedById",
+  "public"."McpClientBlock"."createdAt"
+-- params: ["<cuid(1)>","example","CONNECTION","example","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.mcpClientBlock.update({ where: { id: "example" }, data: { scope: "CONNECTION" } });
+```
+
+```sql
+UPDATE "public"."McpClientBlock"
+SET
+  "scope" = CAST($1::text AS "public"."McpClientBlockScope")
+WHERE
+  (
+    "public"."McpClientBlock"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."McpClientBlock"."id",
+  "public"."McpClientBlock"."organizationId",
+  "public"."McpClientBlock"."scope"::text,
+  "public"."McpClientBlock"."userId",
+  "public"."McpClientBlock"."oauthClientId",
+  "public"."McpClientBlock"."scopeKey",
+  "public"."McpClientBlock"."blockedById",
+  "public"."McpClientBlock"."createdAt"
+-- params: ["CONNECTION","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.mcpClientBlock.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."McpClientBlock"
+WHERE
+  (
+    "public"."McpClientBlock"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."McpClientBlock"."id",
+  "public"."McpClientBlock"."organizationId",
+  "public"."McpClientBlock"."scope"::text,
+  "public"."McpClientBlock"."userId",
+  "public"."McpClientBlock"."oauthClientId",
+  "public"."McpClientBlock"."scopeKey",
+  "public"."McpClientBlock"."blockedById",
+  "public"."McpClientBlock"."createdAt"
 -- params: ["example"]
 ```
 
@@ -7004,6 +8384,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -7050,6 +8431,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -7089,6 +8472,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -7376,6 +8760,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -7422,6 +8807,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -7570,39 +8957,40 @@ RETURNING
 
 ![RuntimeEnvironment and the models it relates to](tables/RuntimeEnvironment.svg)
 
-| Field                                 | Type                                                     | Constraints                                                             | Default       | Description                                                                                                                                                                                                  |
-| ------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                                  | `String`                                                 | PK NOT NULL                                                             | `cuid(1)`     |                                                                                                                                                                                                              |
-| `slug`                                | `String`                                                 | NOT NULL                                                                |               |                                                                                                                                                                                                              |
-| `apiKey`                              | `String`                                                 | UNIQUE NOT NULL                                                         |               |                                                                                                                                                                                                              |
-| `rootApiKeyHiddenAt`                  | `DateTime`                                               | NULL                                                                    |               | Non-null prevents the root API key from being returned to users.                                                                                                                                             |
-| `rootKeyInjectionDisabledAt`          | `DateTime`                                               | NULL                                                                    |               | Non-null disables automatic root key injection into new deployed attempts.                                                                                                                                   |
-| `pkApiKey`                            | `String`                                                 | UNIQUE NOT NULL                                                         |               | @deprecated was for v2                                                                                                                                                                                       |
-| `type`                                | [`RuntimeEnvironmentType`](#enum-RuntimeEnvironmentType) | NOT NULL                                                                | `DEVELOPMENT` |                                                                                                                                                                                                              |
-| `isBranchableEnvironment`             | `Boolean`                                                | NOT NULL                                                                | `false`       | If true, this environment has branches and is treated differently in the dashboard/API NB: this flag is NOT used for Development branches, instead (type, parentEnvironmentId) = (DEVELOPMENT, NULL) is used |
-| `branchName`                          | `String`                                                 | NULL                                                                    |               |                                                                                                                                                                                                              |
-| `parentEnvironmentId`                 | `String`                                                 | NULL → [RuntimeEnvironment.id](#model-RuntimeEnvironment)               |               |                                                                                                                                                                                                              |
-| `previewAutoArchiveAfterDays`         | `Int`                                                    | NULL                                                                    |               | Only configured on the PREVIEW root. Null disables automatic archiving.                                                                                                                                      |
-| `previewAutoArchiveExcludedBranches`  | `String[]`                                               | NOT NULL                                                                | `[]`          |                                                                                                                                                                                                              |
-| `previewAutoArchiveNextCheckAt`       | `DateTime`                                               | NULL                                                                    |               | Durable per-project cleanup progress. Null next-check disables scheduling.                                                                                                                                   |
-| `previewAutoArchiveCursorCreatedAt`   | `DateTime`                                               | NULL                                                                    |               |                                                                                                                                                                                                              |
-| `previewAutoArchiveCursorId`          | `String`                                                 | NULL                                                                    |               |                                                                                                                                                                                                              |
-| `git`                                 | `Json`                                                   | NULL                                                                    |               |                                                                                                                                                                                                              |
-| `archivedAt`                          | `DateTime`                                               | NULL                                                                    |               | When set API calls will fail                                                                                                                                                                                 |
-| `shortcode`                           | `String`                                                 | NOT NULL                                                                |               | A memorable code for the environment                                                                                                                                                                         |
-| `maximumConcurrencyLimit`             | `Int`                                                    | NOT NULL                                                                | `5`           |                                                                                                                                                                                                              |
-| `concurrencyLimitBurstFactor`         | `Decimal` `@db.Decimal(4, 2)`                            | NOT NULL                                                                | `2`           |                                                                                                                                                                                                              |
-| `paused`                              | `Boolean`                                                | NOT NULL                                                                | `false`       |                                                                                                                                                                                                              |
-| `pauseSource`                         | [`EnvironmentPauseSource`](#enum-EnvironmentPauseSource) | NULL                                                                    |               |                                                                                                                                                                                                              |
-| `autoEnableInternalSources`           | `Boolean`                                                | NOT NULL                                                                | `true`        |                                                                                                                                                                                                              |
-| `organizationId`                      | `String`                                                 | NOT NULL → [Organization.id](#model-Organization)                       |               |                                                                                                                                                                                                              |
-| `projectId`                           | `String`                                                 | NOT NULL → [Project.id](#model-Project)                                 |               |                                                                                                                                                                                                              |
-| `orgMemberId`                         | `String`                                                 | NULL → [OrgMember.id](#model-OrgMember)                                 |               |                                                                                                                                                                                                              |
-| `createdAt`                           | `DateTime`                                               | NOT NULL                                                                | `now()`       |                                                                                                                                                                                                              |
-| `updatedAt`                           | `DateTime`                                               | NOT NULL                                                                | `@updatedAt`  |                                                                                                                                                                                                              |
-| `builtInEnvironmentVariableOverrides` | `Json`                                                   | NULL                                                                    |               | Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT                                                                    |
-| `tunnelId`                            | `String`                                                 | NULL                                                                    |               |                                                                                                                                                                                                              |
-| `currentSessionId`                    | `String`                                                 | NULL → [RuntimeEnvironmentSession.id](#model-RuntimeEnvironmentSession) |               |                                                                                                                                                                                                              |
+| Field                                 | Type                                                     | Constraints                                                             | Default       | Description                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                  | `String`                                                 | PK NOT NULL                                                             | `cuid(1)`     |                                                                                                                                                                                                                                                                                                                                                                      |
+| `slug`                                | `String`                                                 | NOT NULL                                                                |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `apiKey`                              | `String`                                                 | UNIQUE NOT NULL                                                         |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `rootApiKeyHiddenAt`                  | `DateTime`                                               | NULL                                                                    |               | Non-null prevents the root API key from being returned to users.                                                                                                                                                                                                                                                                                                     |
+| `rootKeyInjectionDisabledAt`          | `DateTime`                                               | NULL                                                                    |               | Non-null disables automatic root key injection into new deployed attempts.                                                                                                                                                                                                                                                                                           |
+| `pkApiKey`                            | `String`                                                 | UNIQUE NOT NULL                                                         |               | @deprecated was for v2                                                                                                                                                                                                                                                                                                                                               |
+| `type`                                | [`RuntimeEnvironmentType`](#enum-RuntimeEnvironmentType) | NOT NULL                                                                | `DEVELOPMENT` |                                                                                                                                                                                                                                                                                                                                                                      |
+| `isBranchableEnvironment`             | `Boolean`                                                | NOT NULL                                                                | `false`       | If true, this environment has branches and is treated differently in the dashboard/API NB: this flag is NOT used for Development branches, instead (type, parentEnvironmentId) = (DEVELOPMENT, NULL) is used                                                                                                                                                         |
+| `branchName`                          | `String`                                                 | NULL                                                                    |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `parentEnvironmentId`                 | `String`                                                 | NULL → [RuntimeEnvironment.id](#model-RuntimeEnvironment)               |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `previewAutoArchiveAfterDays`         | `Int`                                                    | NULL                                                                    |               | Only configured on the PREVIEW root. Null disables automatic archiving.                                                                                                                                                                                                                                                                                              |
+| `previewAutoArchiveExcludedBranches`  | `String[]`                                               | NOT NULL                                                                | `[]`          |                                                                                                                                                                                                                                                                                                                                                                      |
+| `previewAutoArchiveNextCheckAt`       | `DateTime`                                               | NULL                                                                    |               | Durable per-project cleanup progress. Null next-check disables scheduling.                                                                                                                                                                                                                                                                                           |
+| `previewAutoArchiveCursorCreatedAt`   | `DateTime`                                               | NULL                                                                    |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `previewAutoArchiveCursorId`          | `String`                                                 | NULL                                                                    |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `git`                                 | `Json`                                                   | NULL                                                                    |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `archivedAt`                          | `DateTime`                                               | NULL                                                                    |               | When set API calls will fail                                                                                                                                                                                                                                                                                                                                         |
+| `shortcode`                           | `String`                                                 | NOT NULL                                                                |               | A memorable code for the environment                                                                                                                                                                                                                                                                                                                                 |
+| `maximumConcurrencyLimit`             | `Int`                                                    | NOT NULL                                                                | `5`           |                                                                                                                                                                                                                                                                                                                                                                      |
+| `concurrencyLimitBurstFactor`         | `Decimal` `@db.Decimal(4, 2)`                            | NOT NULL                                                                | `2`           |                                                                                                                                                                                                                                                                                                                                                                      |
+| `paused`                              | `Boolean`                                                | NOT NULL                                                                | `false`       |                                                                                                                                                                                                                                                                                                                                                                      |
+| `pauseSource`                         | [`EnvironmentPauseSource`](#enum-EnvironmentPauseSource) | NULL                                                                    |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `autoEnableInternalSources`           | `Boolean`                                                | NOT NULL                                                                | `true`        |                                                                                                                                                                                                                                                                                                                                                                      |
+| `organizationId`                      | `String`                                                 | NOT NULL → [Organization.id](#model-Organization)                       |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `projectId`                           | `String`                                                 | NOT NULL → [Project.id](#model-Project)                                 |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `orgMemberId`                         | `String`                                                 | NULL → [OrgMember.id](#model-OrgMember)                                 |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `createdAt`                           | `DateTime`                                               | NOT NULL                                                                | `now()`       |                                                                                                                                                                                                                                                                                                                                                                      |
+| `updatedAt`                           | `DateTime`                                               | NOT NULL                                                                | `@updatedAt`  |                                                                                                                                                                                                                                                                                                                                                                      |
+| `builtInEnvironmentVariableOverrides` | `Json`                                                   | NULL                                                                    |               | Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT                                                                                                                                                                                                                            |
+| `skewProtectionThresholds`            | `Json`                                                   | NULL                                                                    |               | The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with T = { version, setAt, setBy? }. Null when none is set. A session on a version before its threshold (the higher of the environment's and its task's) moves to the current deployment the next time it's used. Read on every session append, through the authenticated environment. |
+| `tunnelId`                            | `String`                                                 | NULL                                                                    |               |                                                                                                                                                                                                                                                                                                                                                                      |
+| `currentSessionId`                    | `String`                                                 | NULL → [RuntimeEnvironmentSession.id](#model-RuntimeEnvironmentSession) |               |                                                                                                                                                                                                                                                                                                                                                                      |
 
 #### Indexes
 
@@ -7646,6 +9034,7 @@ RETURNING
 - `id` ← [WorkerDeployment.environmentId](#model-WorkerDeployment) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [WorkerDeploymentPromotion.environmentId](#model-WorkerDeploymentPromotion) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [TaskScheduleInstance.environmentId](#model-TaskScheduleInstance) (one-to-many, on delete Cascade, on update Cascade)
+- `id` ← [SkewProtectionThresholdChange.environmentId](#model-SkewProtectionThresholdChange) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [RuntimeEnvironmentSession.environmentId](#model-RuntimeEnvironmentSession) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [ProjectAlert.environmentId](#model-ProjectAlert) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [BulkActionGroup.environmentId](#model-BulkActionGroup) (one-to-many, on delete Cascade, on update Cascade)
@@ -7687,6 +9076,7 @@ CREATE TABLE "RuntimeEnvironment" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "builtInEnvironmentVariableOverrides" JSONB,
+    "skewProtectionThresholds" JSONB,
     "tunnelId" TEXT,
     "currentSessionId" TEXT,
 
@@ -7758,6 +9148,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -7804,6 +9195,7 @@ await prisma.runtimeEnvironment.findMany({
     organization: true,
     project: true,
     orgMember: true,
+    skewProtectionThresholdChanges: true,
     backgroundWorkers: true,
     backgroundWorkerTasks: true,
     taskRuns: true,
@@ -7868,6 +9260,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -7938,6 +9331,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -7978,6 +9372,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -8012,6 +9407,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -8074,6 +9470,25 @@ WHERE
 OFFSET
   $2
 -- params: ["<orgMemberId of the rows above>","0"]
+
+SELECT
+  "public"."SkewProtectionThresholdChange"."id",
+  "public"."SkewProtectionThresholdChange"."environmentId",
+  "public"."SkewProtectionThresholdChange"."taskIdentifier",
+  "public"."SkewProtectionThresholdChange"."kind",
+  "public"."SkewProtectionThresholdChange"."version",
+  "public"."SkewProtectionThresholdChange"."currentVersion",
+  "public"."SkewProtectionThresholdChange"."source",
+  "public"."SkewProtectionThresholdChange"."userId",
+  "public"."SkewProtectionThresholdChange"."apiKeyName",
+  "public"."SkewProtectionThresholdChange"."createdAt"
+FROM
+  "public"."SkewProtectionThresholdChange"
+WHERE
+  "public"."SkewProtectionThresholdChange"."environmentId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
 
 SELECT
   "public"."BackgroundWorker"."id",
@@ -8834,6 +10249,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -8934,6 +10350,7 @@ RETURNING
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 -- params: ["<cuid(1)>","example","example","example","DEVELOPMENT",false,[],"example","5","2.00",false,true,"example","example","<now()>","<now()>"]
@@ -8985,6 +10402,7 @@ RETURNING
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
@@ -9033,6 +10451,7 @@ RETURNING
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 -- params: ["example"]
@@ -9237,6 +10656,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -9274,6 +10694,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -9603,6 +11025,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -9985,6 +11408,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -10108,6 +11532,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -11232,6 +12657,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -11514,6 +12940,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -11846,6 +13273,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -12827,6 +14256,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -13886,6 +15316,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -13962,6 +15393,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -14832,6 +16264,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -17348,6 +18781,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -17549,6 +18983,7 @@ from ClickHouse, not Postgres, so only point-lookup indexes live here.
 
 - `@@index([expiresAt])`
 - `@@index([currentRunId])`
+- `@@index([runtimeEnvironmentId, taskIdentifier])`
 - `@@unique([runtimeEnvironmentId, externalId])`
 
 #### Referenced by
@@ -17590,6 +19025,8 @@ CREATE UNIQUE INDEX "Session_friendlyId_key" ON "Session"("friendlyId");
 CREATE INDEX "Session_expiresAt_idx" ON "Session"("expiresAt");
 
 CREATE INDEX "Session_currentRunId_idx" ON "Session"("currentRunId");
+
+CREATE INDEX "Session_runtimeEnvironmentId_taskIdentifier_idx" ON "Session"("runtimeEnvironmentId", "taskIdentifier");
 
 CREATE UNIQUE INDEX "Session_runtimeEnvironmentId_externalId_key" ON "Session"("runtimeEnvironmentId", "externalId");
 ```
@@ -17702,7 +19139,8 @@ SELECT
   "public"."SessionRun"."sessionId",
   "public"."SessionRun"."runId",
   "public"."SessionRun"."reason",
-  "public"."SessionRun"."triggeredAt"
+  "public"."SessionRun"."triggeredAt",
+  "public"."SessionRun"."handover"
 FROM
   "public"."SessionRun"
 WHERE
@@ -17930,13 +19368,14 @@ FK to TaskRun so run pruning is independent.
 
 ![SessionRun and the models it relates to](tables/SessionRun.svg)
 
-| Field         | Type       | Constraints                             | Default   | Description                                                                                                                |
-| ------------- | ---------- | --------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `id`          | `String`   | PK NOT NULL                             | `cuid(1)` |                                                                                                                            |
-| `sessionId`   | `String`   | NOT NULL → [Session.id](#model-Session) |           |                                                                                                                            |
-| `runId`       | `String`   | UNIQUE NOT NULL                         |           | TaskRun.id (no FK — runs may be archived independently of session history)                                                 |
-| `reason`      | `String`   | NOT NULL                                |           | One of: "initial" \| "continuation" \| "upgrade" \| "manual". Plain string for forward-compat with future trigger reasons. |
-| `triggeredAt` | `DateTime` | NOT NULL                                | `now()`   |                                                                                                                            |
+| Field         | Type       | Constraints                             | Default   | Description                                                                                                                 |
+| ------------- | ---------- | --------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | `String`   | PK NOT NULL                             | `cuid(1)` |                                                                                                                             |
+| `sessionId`   | `String`   | NOT NULL → [Session.id](#model-Session) |           |                                                                                                                             |
+| `runId`       | `String`   | UNIQUE NOT NULL                         |           | TaskRun.id (no FK — runs may be archived independently of session history)                                                  |
+| `reason`      | `String`   | NOT NULL                                |           | One of: "initial" \| "continuation" \| "upgrade" \| "manual". Plain string for forward-compat with future trigger reasons.  |
+| `triggeredAt` | `DateTime` | NOT NULL                                | `now()`   |                                                                                                                             |
+| `handover`    | `Json`     | NULL                                    |           | Set when this run continues a reply the previous run handed over mid-turn: `{ afterSteps, messageId?, thresholdVersion? }`. |
 
 #### Indexes
 
@@ -17956,6 +19395,7 @@ CREATE TABLE "SessionRun" (
     "runId" TEXT NOT NULL,
     "reason" TEXT NOT NULL,
     "triggeredAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "handover" JSONB,
 
     CONSTRAINT "SessionRun_pkey" PRIMARY KEY ("id")
 );
@@ -17984,7 +19424,8 @@ SELECT
   "public"."SessionRun"."sessionId",
   "public"."SessionRun"."runId",
   "public"."SessionRun"."reason",
-  "public"."SessionRun"."triggeredAt"
+  "public"."SessionRun"."triggeredAt",
+  "public"."SessionRun"."handover"
 FROM
   "public"."SessionRun"
 WHERE
@@ -18029,7 +19470,8 @@ SELECT
   "public"."SessionRun"."sessionId",
   "public"."SessionRun"."runId",
   "public"."SessionRun"."reason",
-  "public"."SessionRun"."triggeredAt"
+  "public"."SessionRun"."triggeredAt",
+  "public"."SessionRun"."handover"
 FROM
   "public"."SessionRun"
 WHERE
@@ -18082,7 +19524,8 @@ SELECT
   "public"."SessionRun"."sessionId",
   "public"."SessionRun"."runId",
   "public"."SessionRun"."reason",
-  "public"."SessionRun"."triggeredAt"
+  "public"."SessionRun"."triggeredAt",
+  "public"."SessionRun"."handover"
 FROM
   "public"."SessionRun"
 WHERE
@@ -18121,7 +19564,8 @@ RETURNING
   "public"."SessionRun"."sessionId",
   "public"."SessionRun"."runId",
   "public"."SessionRun"."reason",
-  "public"."SessionRun"."triggeredAt"
+  "public"."SessionRun"."triggeredAt",
+  "public"."SessionRun"."handover"
 -- params: ["<cuid(1)>","example","example","example","<now()>"]
 ```
 
@@ -18145,7 +19589,8 @@ RETURNING
   "public"."SessionRun"."sessionId",
   "public"."SessionRun"."runId",
   "public"."SessionRun"."reason",
-  "public"."SessionRun"."triggeredAt"
+  "public"."SessionRun"."triggeredAt",
+  "public"."SessionRun"."handover"
 -- params: ["example","example"]
 ```
 
@@ -18167,7 +19612,8 @@ RETURNING
   "public"."SessionRun"."sessionId",
   "public"."SessionRun"."runId",
   "public"."SessionRun"."reason",
-  "public"."SessionRun"."triggeredAt"
+  "public"."SessionRun"."triggeredAt",
+  "public"."SessionRun"."handover"
 -- params: ["example"]
 ```
 
@@ -18720,6 +20166,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -21075,6 +22522,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -21825,6 +23273,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -22627,6 +24076,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -23151,6 +24601,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -23227,6 +24678,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -23731,6 +25183,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -25199,6 +26652,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -25691,6 +27145,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -26961,6 +28416,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -29200,6 +30656,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -29542,6 +30999,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -29594,6 +31052,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -30091,6 +31551,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -30631,6 +32092,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -30917,6 +32379,7 @@ RETURNING
 #### Referenced by
 
 - `id` ← [WorkerInstance.deploymentId](#model-WorkerInstance) (one-to-many, on delete SetNull, on update Cascade)
+- `id` ← [WorkerDeploymentMachine.deploymentId](#model-WorkerDeploymentMachine) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [WorkerDeploymentPromotion.deploymentId](#model-WorkerDeploymentPromotion) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [ProjectAlert.workerDeploymentId](#model-ProjectAlert) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [IntegrationDeployment.deploymentId](#model-IntegrationDeployment) (one-to-many, on delete SetNull, on update Cascade)
@@ -31085,6 +32548,7 @@ await prisma.workerDeployment.findMany({
     worker: true,
     triggeredBy: true,
     promotions: true,
+    machines: true,
     alerts: true,
     workerInstance: true,
     integrationDeployments: true,
@@ -31198,6 +32662,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -31260,6 +32725,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -31278,6 +32745,22 @@ FROM
   "public"."WorkerDeploymentPromotion"
 WHERE
   "public"."WorkerDeploymentPromotion"."deploymentId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."WorkerDeploymentMachine"."id",
+  "public"."WorkerDeploymentMachine"."deploymentId",
+  "public"."WorkerDeploymentMachine"."machineId",
+  "public"."WorkerDeploymentMachine"."imageReference",
+  "public"."WorkerDeploymentMachine"."templateKey",
+  "public"."WorkerDeploymentMachine"."createdAt",
+  "public"."WorkerDeploymentMachine"."updatedAt"
+FROM
+  "public"."WorkerDeploymentMachine"
+WHERE
+  "public"."WorkerDeploymentMachine"."deploymentId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -31613,6 +33096,290 @@ RETURNING
 
 </details>
 
+<a id="model-WorkerDeploymentMachine"></a>
+
+### WorkerDeploymentMachine
+
+The image of a machine from defineMachine() that a deployment built, and its microVM template
+
+![WorkerDeploymentMachine and the models it relates to](tables/WorkerDeploymentMachine.svg)
+
+| Field            | Type       | Constraints                                               | Default      | Description                                                                         |
+| ---------------- | ---------- | --------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------- |
+| `id`             | `String`   | PK NOT NULL                                               | `cuid(1)`    |                                                                                     |
+| `deploymentId`   | `String`   | NOT NULL → [WorkerDeployment.id](#model-WorkerDeployment) |              |                                                                                     |
+| `machineId`      | `String`   | NOT NULL                                                  |              | The id given to defineMachine(), e.g. "coding-box"                                  |
+| `imageReference` | `String`   | NOT NULL                                                  |              | Pinned by digest                                                                    |
+| `templateKey`    | `String`   | NULL                                                      |              | Key of the microVM template prebuilt from this image, set when the builder succeeds |
+| `createdAt`      | `DateTime` | NOT NULL                                                  | `now()`      |                                                                                     |
+| `updatedAt`      | `DateTime` | NOT NULL                                                  | `@updatedAt` |                                                                                     |
+
+#### Indexes
+
+- `@@unique([deploymentId, machineId])`
+
+#### References
+
+- `deploymentId` → [WorkerDeployment.id](#model-WorkerDeployment) (many-to-one, on delete Cascade, on update Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "WorkerDeploymentMachine" (
+    "id" TEXT NOT NULL,
+    "deploymentId" TEXT NOT NULL,
+    "machineId" TEXT NOT NULL,
+    "imageReference" TEXT NOT NULL,
+    "templateKey" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "WorkerDeploymentMachine_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "WorkerDeploymentMachine_deploymentId_machineId_key" ON "WorkerDeploymentMachine"("deploymentId", "machineId");
+
+ALTER TABLE "WorkerDeploymentMachine" ADD CONSTRAINT "WorkerDeploymentMachine_deploymentId_fkey" FOREIGN KEY ("deploymentId") REFERENCES "WorkerDeployment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.workerDeploymentMachine.findMany();
+```
+
+```sql
+SELECT
+  "public"."WorkerDeploymentMachine"."id",
+  "public"."WorkerDeploymentMachine"."deploymentId",
+  "public"."WorkerDeploymentMachine"."machineId",
+  "public"."WorkerDeploymentMachine"."imageReference",
+  "public"."WorkerDeploymentMachine"."templateKey",
+  "public"."WorkerDeploymentMachine"."createdAt",
+  "public"."WorkerDeploymentMachine"."updatedAt"
+FROM
+  "public"."WorkerDeploymentMachine"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.workerDeploymentMachine.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."WorkerDeploymentMachine"."id"
+    FROM
+      "public"."WorkerDeploymentMachine"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.workerDeploymentMachine.findMany({ include: { deployment: true } });
+```
+
+```sql
+SELECT
+  "public"."WorkerDeploymentMachine"."id",
+  "public"."WorkerDeploymentMachine"."deploymentId",
+  "public"."WorkerDeploymentMachine"."machineId",
+  "public"."WorkerDeploymentMachine"."imageReference",
+  "public"."WorkerDeploymentMachine"."templateKey",
+  "public"."WorkerDeploymentMachine"."createdAt",
+  "public"."WorkerDeploymentMachine"."updatedAt"
+FROM
+  "public"."WorkerDeploymentMachine"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."WorkerDeployment"."id",
+  "public"."WorkerDeployment"."contentHash",
+  "public"."WorkerDeployment"."friendlyId",
+  "public"."WorkerDeployment"."shortCode",
+  "public"."WorkerDeployment"."version",
+  "public"."WorkerDeployment"."runtime",
+  "public"."WorkerDeployment"."runtimeVersion",
+  "public"."WorkerDeployment"."cliVersion",
+  "public"."WorkerDeployment"."imageReference",
+  "public"."WorkerDeployment"."imagePlatform",
+  "public"."WorkerDeployment"."templateKey",
+  "public"."WorkerDeployment"."indexObjectKey",
+  "public"."WorkerDeployment"."indexSha256",
+  "public"."WorkerDeployment"."indexFormatVersion",
+  "public"."WorkerDeployment"."externalBuildData",
+  "public"."WorkerDeployment"."buildServerMetadata",
+  "public"."WorkerDeployment"."buildEnvVars",
+  "public"."WorkerDeployment"."status"::text,
+  "public"."WorkerDeployment"."type"::text,
+  "public"."WorkerDeployment"."projectId",
+  "public"."WorkerDeployment"."environmentId",
+  "public"."WorkerDeployment"."workerId",
+  "public"."WorkerDeployment"."triggeredById",
+  "public"."WorkerDeployment"."triggeredVia",
+  "public"."WorkerDeployment"."commitSHA",
+  "public"."WorkerDeployment"."externalId",
+  "public"."WorkerDeployment"."initiatedByCredential"::text,
+  "public"."WorkerDeployment"."startedAt",
+  "public"."WorkerDeployment"."installedAt",
+  "public"."WorkerDeployment"."builtAt",
+  "public"."WorkerDeployment"."deployedAt",
+  "public"."WorkerDeployment"."failedAt",
+  "public"."WorkerDeployment"."errorData",
+  "public"."WorkerDeployment"."canceledAt",
+  "public"."WorkerDeployment"."canceledReason",
+  "public"."WorkerDeployment"."supersededById",
+  "public"."WorkerDeployment"."git",
+  "public"."WorkerDeployment"."createdAt",
+  "public"."WorkerDeployment"."updatedAt"
+FROM
+  "public"."WorkerDeployment"
+WHERE
+  "public"."WorkerDeployment"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<deploymentId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.workerDeploymentMachine.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."WorkerDeploymentMachine"."id",
+  "public"."WorkerDeploymentMachine"."deploymentId",
+  "public"."WorkerDeploymentMachine"."machineId",
+  "public"."WorkerDeploymentMachine"."imageReference",
+  "public"."WorkerDeploymentMachine"."templateKey",
+  "public"."WorkerDeploymentMachine"."createdAt",
+  "public"."WorkerDeploymentMachine"."updatedAt"
+FROM
+  "public"."WorkerDeploymentMachine"
+WHERE
+  (
+    "public"."WorkerDeploymentMachine"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.workerDeploymentMachine.create({
+  data: { deploymentId: "example", machineId: "example", imageReference: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."WorkerDeploymentMachine" (
+    "id",
+    "deploymentId",
+    "machineId",
+    "imageReference",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."WorkerDeploymentMachine"."id",
+  "public"."WorkerDeploymentMachine"."deploymentId",
+  "public"."WorkerDeploymentMachine"."machineId",
+  "public"."WorkerDeploymentMachine"."imageReference",
+  "public"."WorkerDeploymentMachine"."templateKey",
+  "public"."WorkerDeploymentMachine"."createdAt",
+  "public"."WorkerDeploymentMachine"."updatedAt"
+-- params: ["<cuid(1)>","example","example","example","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.workerDeploymentMachine.update({
+  where: { id: "example" },
+  data: { machineId: "example" },
+});
+```
+
+```sql
+UPDATE "public"."WorkerDeploymentMachine"
+SET
+  "machineId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."WorkerDeploymentMachine"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."WorkerDeploymentMachine"."id",
+  "public"."WorkerDeploymentMachine"."deploymentId",
+  "public"."WorkerDeploymentMachine"."machineId",
+  "public"."WorkerDeploymentMachine"."imageReference",
+  "public"."WorkerDeploymentMachine"."templateKey",
+  "public"."WorkerDeploymentMachine"."createdAt",
+  "public"."WorkerDeploymentMachine"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.workerDeploymentMachine.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."WorkerDeploymentMachine"
+WHERE
+  (
+    "public"."WorkerDeploymentMachine"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."WorkerDeploymentMachine"."id",
+  "public"."WorkerDeploymentMachine"."deploymentId",
+  "public"."WorkerDeploymentMachine"."machineId",
+  "public"."WorkerDeploymentMachine"."imageReference",
+  "public"."WorkerDeploymentMachine"."templateKey",
+  "public"."WorkerDeploymentMachine"."createdAt",
+  "public"."WorkerDeploymentMachine"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-WorkerDeploymentPromotion"></a>
 
 ### WorkerDeploymentPromotion
@@ -31801,6 +33568,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -32535,6 +34303,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -32699,6 +34468,308 @@ RETURNING
 
 </details>
 
+<a id="model-SkewProtectionThresholdChange"></a>
+
+### SkewProtectionThresholdChange
+
+One row per change to a skew protection threshold (the environment's, or one task's): set,
+moved or cleared. Written in the same transaction as the change. Read by the Deployments
+History popover.
+
+![SkewProtectionThresholdChange and the models it relates to](tables/SkewProtectionThresholdChange.svg)
+
+| Field            | Type       | Constraints                                                   | Default   | Description                                                                         |
+| ---------------- | ---------- | ------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------- |
+| `id`             | `String`   | PK NOT NULL                                                   | `cuid(1)` |                                                                                     |
+| `environmentId`  | `String`   | NOT NULL → [RuntimeEnvironment.id](#model-RuntimeEnvironment) |           |                                                                                     |
+| `taskIdentifier` | `String`   | NULL                                                          |           | The task whose threshold changed. Null for the environment's threshold.             |
+| `kind`           | `String`   | NOT NULL                                                      |           | "set" \| "cleared" \| "cleared-by-rollback"                                         |
+| `version`        | `String`   | NOT NULL                                                      |           | The threshold version the row is about (for a clear, the version that was cleared). |
+| `currentVersion` | `String`   | NULL                                                          |           | The current deployment's version when the change was made.                          |
+| `source`         | `String`   | NOT NULL                                                      |           | "dashboard" \| "api" \| "rollback" \| "migrated"                                    |
+| `userId`         | `String`   | NULL                                                          |           |                                                                                     |
+| `apiKeyName`     | `String`   | NULL                                                          |           |                                                                                     |
+| `createdAt`      | `DateTime` | NOT NULL                                                      | `now()`   |                                                                                     |
+
+#### Indexes
+
+- `@@index([environmentId, createdAt])`
+
+#### References
+
+- `environmentId` → [RuntimeEnvironment.id](#model-RuntimeEnvironment) (many-to-one, on delete Cascade, on update Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "SkewProtectionThresholdChange" (
+    "id" TEXT NOT NULL,
+    "environmentId" TEXT NOT NULL,
+    "taskIdentifier" TEXT,
+    "kind" TEXT NOT NULL,
+    "version" TEXT NOT NULL,
+    "currentVersion" TEXT,
+    "source" TEXT NOT NULL,
+    "userId" TEXT,
+    "apiKeyName" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "SkewProtectionThresholdChange_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "SkewProtectionThresholdChange_environmentId_createdAt_idx" ON "SkewProtectionThresholdChange"("environmentId", "createdAt" DESC);
+
+ALTER TABLE "SkewProtectionThresholdChange" ADD CONSTRAINT "SkewProtectionThresholdChange_environmentId_fkey" FOREIGN KEY ("environmentId") REFERENCES "RuntimeEnvironment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.skewProtectionThresholdChange.findMany();
+```
+
+```sql
+SELECT
+  "public"."SkewProtectionThresholdChange"."id",
+  "public"."SkewProtectionThresholdChange"."environmentId",
+  "public"."SkewProtectionThresholdChange"."taskIdentifier",
+  "public"."SkewProtectionThresholdChange"."kind",
+  "public"."SkewProtectionThresholdChange"."version",
+  "public"."SkewProtectionThresholdChange"."currentVersion",
+  "public"."SkewProtectionThresholdChange"."source",
+  "public"."SkewProtectionThresholdChange"."userId",
+  "public"."SkewProtectionThresholdChange"."apiKeyName",
+  "public"."SkewProtectionThresholdChange"."createdAt"
+FROM
+  "public"."SkewProtectionThresholdChange"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.skewProtectionThresholdChange.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."SkewProtectionThresholdChange"."id"
+    FROM
+      "public"."SkewProtectionThresholdChange"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.skewProtectionThresholdChange.findMany({ include: { environment: true } });
+```
+
+```sql
+SELECT
+  "public"."SkewProtectionThresholdChange"."id",
+  "public"."SkewProtectionThresholdChange"."environmentId",
+  "public"."SkewProtectionThresholdChange"."taskIdentifier",
+  "public"."SkewProtectionThresholdChange"."kind",
+  "public"."SkewProtectionThresholdChange"."version",
+  "public"."SkewProtectionThresholdChange"."currentVersion",
+  "public"."SkewProtectionThresholdChange"."source",
+  "public"."SkewProtectionThresholdChange"."userId",
+  "public"."SkewProtectionThresholdChange"."apiKeyName",
+  "public"."SkewProtectionThresholdChange"."createdAt"
+FROM
+  "public"."SkewProtectionThresholdChange"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."RuntimeEnvironment"."id",
+  "public"."RuntimeEnvironment"."slug",
+  "public"."RuntimeEnvironment"."apiKey",
+  "public"."RuntimeEnvironment"."rootApiKeyHiddenAt",
+  "public"."RuntimeEnvironment"."rootKeyInjectionDisabledAt",
+  "public"."RuntimeEnvironment"."pkApiKey",
+  "public"."RuntimeEnvironment"."type"::text,
+  "public"."RuntimeEnvironment"."isBranchableEnvironment",
+  "public"."RuntimeEnvironment"."branchName",
+  "public"."RuntimeEnvironment"."parentEnvironmentId",
+  "public"."RuntimeEnvironment"."previewAutoArchiveAfterDays",
+  "public"."RuntimeEnvironment"."previewAutoArchiveExcludedBranches",
+  "public"."RuntimeEnvironment"."previewAutoArchiveNextCheckAt",
+  "public"."RuntimeEnvironment"."previewAutoArchiveCursorCreatedAt",
+  "public"."RuntimeEnvironment"."previewAutoArchiveCursorId",
+  "public"."RuntimeEnvironment"."git",
+  "public"."RuntimeEnvironment"."archivedAt",
+  "public"."RuntimeEnvironment"."shortcode",
+  "public"."RuntimeEnvironment"."maximumConcurrencyLimit",
+  "public"."RuntimeEnvironment"."concurrencyLimitBurstFactor",
+  "public"."RuntimeEnvironment"."paused",
+  "public"."RuntimeEnvironment"."pauseSource"::text,
+  "public"."RuntimeEnvironment"."autoEnableInternalSources",
+  "public"."RuntimeEnvironment"."organizationId",
+  "public"."RuntimeEnvironment"."projectId",
+  "public"."RuntimeEnvironment"."orgMemberId",
+  "public"."RuntimeEnvironment"."createdAt",
+  "public"."RuntimeEnvironment"."updatedAt",
+  "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
+  "public"."RuntimeEnvironment"."tunnelId",
+  "public"."RuntimeEnvironment"."currentSessionId"
+FROM
+  "public"."RuntimeEnvironment"
+WHERE
+  "public"."RuntimeEnvironment"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<environmentId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.skewProtectionThresholdChange.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."SkewProtectionThresholdChange"."id",
+  "public"."SkewProtectionThresholdChange"."environmentId",
+  "public"."SkewProtectionThresholdChange"."taskIdentifier",
+  "public"."SkewProtectionThresholdChange"."kind",
+  "public"."SkewProtectionThresholdChange"."version",
+  "public"."SkewProtectionThresholdChange"."currentVersion",
+  "public"."SkewProtectionThresholdChange"."source",
+  "public"."SkewProtectionThresholdChange"."userId",
+  "public"."SkewProtectionThresholdChange"."apiKeyName",
+  "public"."SkewProtectionThresholdChange"."createdAt"
+FROM
+  "public"."SkewProtectionThresholdChange"
+WHERE
+  (
+    "public"."SkewProtectionThresholdChange"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.skewProtectionThresholdChange.create({
+  data: { environmentId: "example", kind: "example", version: "example", source: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."SkewProtectionThresholdChange" (
+    "id",
+    "environmentId",
+    "kind",
+    "version",
+    "source",
+    "createdAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."SkewProtectionThresholdChange"."id",
+  "public"."SkewProtectionThresholdChange"."environmentId",
+  "public"."SkewProtectionThresholdChange"."taskIdentifier",
+  "public"."SkewProtectionThresholdChange"."kind",
+  "public"."SkewProtectionThresholdChange"."version",
+  "public"."SkewProtectionThresholdChange"."currentVersion",
+  "public"."SkewProtectionThresholdChange"."source",
+  "public"."SkewProtectionThresholdChange"."userId",
+  "public"."SkewProtectionThresholdChange"."apiKeyName",
+  "public"."SkewProtectionThresholdChange"."createdAt"
+-- params: ["<cuid(1)>","example","example","example","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.skewProtectionThresholdChange.update({
+  where: { id: "example" },
+  data: { taskIdentifier: "example" },
+});
+```
+
+```sql
+UPDATE "public"."SkewProtectionThresholdChange"
+SET
+  "taskIdentifier" = $1
+WHERE
+  (
+    "public"."SkewProtectionThresholdChange"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."SkewProtectionThresholdChange"."id",
+  "public"."SkewProtectionThresholdChange"."environmentId",
+  "public"."SkewProtectionThresholdChange"."taskIdentifier",
+  "public"."SkewProtectionThresholdChange"."kind",
+  "public"."SkewProtectionThresholdChange"."version",
+  "public"."SkewProtectionThresholdChange"."currentVersion",
+  "public"."SkewProtectionThresholdChange"."source",
+  "public"."SkewProtectionThresholdChange"."userId",
+  "public"."SkewProtectionThresholdChange"."apiKeyName",
+  "public"."SkewProtectionThresholdChange"."createdAt"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.skewProtectionThresholdChange.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."SkewProtectionThresholdChange"
+WHERE
+  (
+    "public"."SkewProtectionThresholdChange"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."SkewProtectionThresholdChange"."id",
+  "public"."SkewProtectionThresholdChange"."environmentId",
+  "public"."SkewProtectionThresholdChange"."taskIdentifier",
+  "public"."SkewProtectionThresholdChange"."kind",
+  "public"."SkewProtectionThresholdChange"."version",
+  "public"."SkewProtectionThresholdChange"."currentVersion",
+  "public"."SkewProtectionThresholdChange"."source",
+  "public"."SkewProtectionThresholdChange"."userId",
+  "public"."SkewProtectionThresholdChange"."apiKeyName",
+  "public"."SkewProtectionThresholdChange"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-RuntimeEnvironmentSession"></a>
 
 ### RuntimeEnvironmentSession
@@ -32842,6 +34913,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -32882,6 +34954,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -33635,6 +35708,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -34367,6 +36441,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -35127,6 +37202,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -35164,6 +37240,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -36763,6 +38841,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -37761,6 +39840,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -38375,6 +40455,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -38411,6 +40493,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -38713,6 +40797,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -38759,6 +40844,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -38795,6 +40882,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -39128,6 +41217,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -39204,6 +41294,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -39241,6 +41332,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -39858,6 +41951,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -39931,6 +42025,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -41186,6 +43282,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -41219,6 +43317,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -41668,6 +43767,8 @@ SELECT
   "public"."User"."mfaLastUsedCode",
   "public"."User"."sessionDuration",
   "public"."User"."nextSessionEnd",
+  "public"."User"."sessionsValidAfter",
+  "public"."User"."revokedSessions",
   "public"."User"."invitationCodeId"
 FROM
   "public"."User"
@@ -42011,6 +44112,7 @@ SELECT
   "public"."Organization"."realtimeRateLimiterConfig",
   "public"."Organization"."batchRateLimitConfig",
   "public"."Organization"."batchQueueConcurrencyConfig",
+  "public"."Organization"."bufferRateLimitConfig",
   "public"."Organization"."webhookLimitsConfig",
   "public"."Organization"."featureFlags",
   "public"."Organization"."maximumProjectCount",
@@ -42087,6 +44189,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -42444,6 +44547,7 @@ SELECT
   "public"."RuntimeEnvironment"."createdAt",
   "public"."RuntimeEnvironment"."updatedAt",
   "public"."RuntimeEnvironment"."builtInEnvironmentVariableOverrides",
+  "public"."RuntimeEnvironment"."skewProtectionThresholds",
   "public"."RuntimeEnvironment"."tunnelId",
   "public"."RuntimeEnvironment"."currentSessionId"
 FROM
@@ -42895,6 +44999,32 @@ CREATE TYPE "OAuthClientKind" AS ENUM ('PREREGISTERED', 'CIMD', 'DCR');
 CREATE TYPE "OrganizationAccessTokenType" AS ENUM ('USER', 'SYSTEM');
 ```
 
+<a id="enum-McpConfirmationMode"></a>
+
+### McpConfirmationMode
+
+- `ASK`
+- `SKIP`
+
+#### Definition
+
+```sql
+CREATE TYPE "McpConfirmationMode" AS ENUM ('ASK', 'SKIP');
+```
+
+<a id="enum-McpClientBlockScope"></a>
+
+### McpClientBlockScope
+
+- `CONNECTION`
+- `ORGANIZATION_CLIENT`
+
+#### Definition
+
+```sql
+CREATE TYPE "McpClientBlockScope" AS ENUM ('CONNECTION', 'ORGANIZATION_CLIENT');
+```
+
 <a id="enum-OrgMemberRole"></a>
 
 ### OrgMemberRole
@@ -43025,11 +45155,12 @@ CREATE TYPE "OidcSigningKeyPurpose" AS ENUM ('EXTERNAL_OIDC', 'INTERNAL_RUN');
 - `SCHEDULED`
 - `AGENT`
 - `WEBHOOK`
+- `BUFFERED`
 
 #### Definition
 
 ```sql
-CREATE TYPE "TaskTriggerSource" AS ENUM ('STANDARD', 'SCHEDULED', 'AGENT', 'WEBHOOK');
+CREATE TYPE "TaskTriggerSource" AS ENUM ('STANDARD', 'SCHEDULED', 'AGENT', 'WEBHOOK', 'BUFFERED');
 ```
 
 <a id="enum-TaskExecutionMode"></a>

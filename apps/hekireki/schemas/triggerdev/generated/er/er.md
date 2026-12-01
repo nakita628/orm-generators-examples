@@ -10,6 +10,14 @@ erDiagram
     PersonalAccessToken ||--o{ OAuthRefreshToken : "(id) - (personalAccessTokenId)"
     OAuthClient ||--o{ OAuthRefreshToken : "(id) - (oauthClientId)"
     Organization ||--o{ OrganizationAccessToken : "(id) - (organizationId)"
+    Organization ||--o{ McpToolPolicy : "(id) - (organizationId)"
+    User |o--o{ McpToolPolicy : "(id) - (updatedById)"
+    Organization ||--o| McpOrganizationPolicy : "(id) - (organizationId)"
+    User |o--o{ McpOrganizationPolicy : "(id) - (updatedById)"
+    Organization ||--o{ McpClientBlock : "(id) - (organizationId)"
+    User |o--o{ McpClientBlock : "(id) - (userId)"
+    OAuthClient ||--o{ McpClientBlock : "(id) - (oauthClientId)"
+    User |o--o{ McpClientBlock : "(id) - (blockedById)"
     Organization ||--o{ OrgMember : "(id) - (organizationId)"
     User ||--o{ OrgMember : "(id) - (userId)"
     Organization ||--o{ OrgMemberInvite : "(id) - (organizationId)"
@@ -116,12 +124,14 @@ erDiagram
     RuntimeEnvironment ||--o{ WorkerDeployment : "(id) - (environmentId)"
     BackgroundWorker |o--o| WorkerDeployment : "(id) - (workerId)"
     User |o--o{ WorkerDeployment : "(id) - (triggeredById)"
+    WorkerDeployment ||--o{ WorkerDeploymentMachine : "(id) - (deploymentId)"
     WorkerDeployment ||--o{ WorkerDeploymentPromotion : "(id) - (deploymentId)"
     RuntimeEnvironment ||--o{ WorkerDeploymentPromotion : "(id) - (environmentId)"
     Project ||--o{ TaskSchedule : "(id) - (projectId)"
     TaskSchedule ||--o{ TaskScheduleInstance : "(id) - (taskScheduleId)"
     RuntimeEnvironment ||--o{ TaskScheduleInstance : "(id) - (environmentId)"
     Project ||--o{ TaskScheduleInstance : "(id) - (projectId)"
+    RuntimeEnvironment ||--o{ SkewProtectionThresholdChange : "(id) - (environmentId)"
     RuntimeEnvironment ||--o{ RuntimeEnvironmentSession : "(id) - (environmentId)"
     OrganizationIntegration |o--o{ ProjectAlertChannel : "(id) - (integrationId)"
     Project ||--o{ ProjectAlertChannel : "(id) - (projectId)"
@@ -206,6 +216,8 @@ erDiagram
         string mfaLastUsedCode "Hash of the last used code to prevent replay attacks"
         int sessionDuration "Maximum session lifetime in seconds for this user. Default = 1 year (Gregorian). May be further restricted by Organization.maxSessionDuration on any of the user's orgs."
         datetime nextSessionEnd "Absolute timestamp at which the user's current session must end. Written at login (and any time the effective duration is recomputed) and shortened when an admin lowers an org cap. Read on requireUser / getUser; null is treated as #quot;no enforced deadline#quot; (legacy sessions from before this shipped). Read-on-demand has zero per-request DB cost — the value piggybacks on the User fetch that requireUser already does."
+        datetime sessionsValidAfter "Sessions issued before this are ended, except the one that set it."
+        datetime[] revokedSessions "Issue times of sessions that were signed out."
         string invitationCodeId FK
     }
     MfaBackupCode {
@@ -317,6 +329,7 @@ erDiagram
         json realtimeRateLimiterConfig
         json batchRateLimitConfig
         json batchQueueConcurrencyConfig
+        json bufferRateLimitConfig "Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults."
         json webhookLimitsConfig "Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults."
         json featureFlags
         int maximumProjectCount
@@ -328,6 +341,35 @@ erDiagram
         boolean mfaRequired "When true, members without MFA are locked out of the dashboard and CLI until they set it up."
         string[] mfaStepUpActions "Dashboard actions that need an MFA check within the step-up window (see MfaStepUpAction in the webapp)."
         int mfaStepUpWindowMinutes
+    }
+    McpToolPolicy {
+        string id PK
+        string organizationId FK, UK
+        string toolName UK
+        mcpconfirmationmode mode
+        string updatedById FK
+        datetime createdAt
+        datetime updatedAt
+    }
+    McpOrganizationPolicy {
+        string id PK
+        string organizationId FK, UK
+        boolean allowMcp
+        boolean allowConnections
+        boolean allowPersonalTokens
+        string updatedById FK
+        datetime createdAt
+        datetime updatedAt
+    }
+    McpClientBlock {
+        string id PK
+        string organizationId FK, UK
+        mcpclientblockscope scope
+        string userId FK
+        string oauthClientId FK, UK
+        string scopeKey UK
+        string blockedById FK
+        datetime createdAt
     }
     OrgMember {
         string id PK
@@ -380,6 +422,7 @@ erDiagram
         datetime createdAt
         datetime updatedAt
         json builtInEnvironmentVariableOverrides "Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT"
+        json skewProtectionThresholds "The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with T = { version, setAt, setBy? }. Null when none is set. A session on a version before its threshold (the higher of the environment's and its task's) moves to the current deployment the next time it's used. Read on every session append, through the authenticated environment."
         string tunnelId
         string currentSessionId FK
     }
@@ -728,6 +771,7 @@ erDiagram
         string runId UK "TaskRun.id (no FK — runs may be archived independently of session history)"
         string reason "One of: #quot;initial#quot; | #quot;continuation#quot; | #quot;upgrade#quot; | #quot;manual#quot;. Plain string for forward-compat with future trigger reasons."
         datetime triggeredAt
+        json handover "Set when this run continues a reply the previous run handed over mid-turn: `{ afterSteps, messageId?, thresholdVersion? }`."
     }
     TaskRun {
         string id PK
@@ -1242,6 +1286,15 @@ erDiagram
         datetime createdAt
         datetime updatedAt
     }
+    WorkerDeploymentMachine {
+        string id PK
+        string deploymentId FK, UK
+        string machineId UK "The id given to defineMachine(), e.g. #quot;coding-box#quot;"
+        string imageReference "Pinned by digest"
+        string templateKey "Key of the microVM template prebuilt from this image, set when the builder succeeds"
+        datetime createdAt
+        datetime updatedAt
+    }
     WorkerDeploymentPromotion {
         string id PK
         string label UK "This is the promotion label, e.g. #quot;current#quot;"
@@ -1281,6 +1334,18 @@ erDiagram
         boolean active
         datetime lastScheduledTimestamp "@deprecated stop writing 2026-04-30; engine derives from cron + exactScheduleTime. Drop in follow-up."
         datetime nextScheduledTimestamp "@deprecated stop writing 2026-04-30; engine derives from cron + now(). Drop in follow-up."
+    }
+    SkewProtectionThresholdChange {
+        string id PK
+        string environmentId FK
+        string taskIdentifier "The task whose threshold changed. Null for the environment's threshold."
+        string kind "#quot;set#quot; | #quot;cleared#quot; | #quot;cleared-by-rollback#quot;"
+        string version "The threshold version the row is about (for a clear, the version that was cleared)."
+        string currentVersion "The current deployment's version when the change was made."
+        string source "#quot;dashboard#quot; | #quot;api#quot; | #quot;rollback#quot; | #quot;migrated#quot;"
+        string userId
+        string apiKeyName
+        datetime createdAt
     }
     RuntimeEnvironmentSession {
         string id PK

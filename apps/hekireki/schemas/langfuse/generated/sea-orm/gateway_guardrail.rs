@@ -1,4 +1,5 @@
 use super::gateway_guardrail_action::GatewayGuardrailAction;
+use super::gateway_guardrail_scope::GatewayGuardrailScope;
 use super::gateway_guardrail_type::GatewayGuardrailType;
 use chrono::SubsecRound;
 use sea_orm::entity::prelude::*;
@@ -18,10 +19,16 @@ pub struct Model {
     #[sea_orm(default_value = "REGEX")]
     pub r#type: GatewayGuardrailType,
     pub action: GatewayGuardrailAction,
+    #[sea_orm(default_value = "LAST_TURN")]
+    pub scope: GatewayGuardrailScope,
     #[sea_orm(column_type = "JsonBinary", default_value = "{}")]
     pub config: Json,
     #[sea_orm(column_name = "encrypted_credentials", column_type = "Text")]
     pub encrypted_credential: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub external_id: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub redaction_label: Option<String>,
     #[sea_orm(column_type = "Text")]
     pub created_by: Option<String>,
     #[sea_orm(

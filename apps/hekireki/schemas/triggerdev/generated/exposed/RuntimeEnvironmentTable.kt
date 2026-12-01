@@ -93,6 +93,14 @@ object RuntimeEnvironmentTable : IdTable<String>("\"RuntimeEnvironment\"") {
 
     /** Allows us to customize the built-in environment variables for a specific environment, like TRIGGER_OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT */
     val builtInEnvironmentVariableOverrides = jsonb<String>("builtInEnvironmentVariableOverrides", { it }, { it }).nullable()
+
+    /**
+     * The skew protection thresholds: { environment?: T, tasks?: { <task id>: T } } with
+     * T = { version, setAt, setBy? }. Null when none is set. A session on a version before its
+     * threshold (the higher of the environment's and its task's) moves to the current deployment
+     * the next time it's used. Read on every session append, through the authenticated environment.
+     */
+    val skewProtectionThresholds = jsonb<String>("skewProtectionThresholds", { it }, { it }).nullable()
     val tunnelId = text("tunnelId").nullable()
     val currentSessionId =
         optReference(

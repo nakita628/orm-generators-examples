@@ -31,6 +31,8 @@ defmodule Postiz.Organization do
           buyer_organization: [Postiz.MessagesGroup.t()],
           notifications: [Postiz.Notifications.t()],
           plugs: [Postiz.Plugs.t()],
+          automations: [Postiz.Automation.t()],
+          automation_runs: [Postiz.AutomationRun.t()],
           post: [Postiz.Post.t()],
           submitted_post: [Postiz.Post.t()],
           sets: [Postiz.Sets.t()],
@@ -67,6 +69,8 @@ defmodule Postiz.Organization do
     has_many(:buyer_organization, Postiz.MessagesGroup, foreign_key: :buyer_organization_id)
     has_many(:notifications, Postiz.Notifications, foreign_key: :organization_id)
     has_many(:plugs, Postiz.Plugs, foreign_key: :organization_id)
+    has_many(:automations, Postiz.Automation, foreign_key: :organization_id)
+    has_many(:automation_runs, Postiz.AutomationRun, foreign_key: :organization_id)
     has_many(:post, Postiz.Post, foreign_key: :organization_id)
     has_many(:submitted_post, Postiz.Post, foreign_key: :submitted_for_organization_id)
     has_many(:sets, Postiz.Sets, foreign_key: :organization_id)

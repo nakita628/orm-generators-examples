@@ -34,6 +34,7 @@ class IntegrationEntity(
     var customerId by IntegrationTable.customerId
     var rootInternalId by IntegrationTable.rootInternalId
     var additionalSettings by IntegrationTable.additionalSettings
+    var scopes by IntegrationTable.scopes
     val exisingPlugData by ExisingPlugDataEntity referrersOn ExisingPlugDataTable.integrationId
     var customer by CustomerEntity optionalReferencedOn IntegrationTable.customerId
     var organization by OrganizationEntity referencedOn IntegrationTable.organizationId

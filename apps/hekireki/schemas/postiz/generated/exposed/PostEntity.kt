@@ -25,6 +25,7 @@ class PostEntity(
     var parentPostId by PostTable.parentPostId
     var releaseId by PostTable.releaseId
     var releaseURL by PostTable.releaseURL
+    var automationId by PostTable.automationId
     var settings by PostTable.settings
     var image by PostTable.image
     var submittedForOrderId by PostTable.submittedForOrderId

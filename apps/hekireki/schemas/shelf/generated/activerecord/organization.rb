@@ -71,4 +71,5 @@ class Organization < ApplicationRecord
   has_many :role_change_logs, foreign_key: "organizationId", inverse_of: :organization, dependent: :restrict_with_error
   has_many :team_member_notes, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :activity_events, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
+  has_many :problem_reports, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
 end

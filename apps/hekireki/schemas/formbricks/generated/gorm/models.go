@@ -1237,6 +1237,7 @@ type Organization struct {
 	RetentionRuns         []RetentionRun         `gorm:"foreignKey:OrganizationID;constraint:RetentionRun_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	RetentionNotices      []RetentionNotice      `gorm:"foreignKey:OrganizationID;constraint:RetentionNotice_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	McpGrants             []McpGrantOrganization `gorm:"foreignKey:OrganizationID;constraint:McpGrantOrganization_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	MemberAttributeKeys   []MemberAttributeKey   `gorm:"foreignKey:OrganizationID;constraint:MemberAttributeKey_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Billing               *OrganizationBilling   `gorm:"foreignKey:OrganizationID;constraint:OrganizationBilling_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
@@ -1318,16 +1319,123 @@ func (*OrganizationBilling) BeforeUpdate(tx *gorm.DB) error {
 // @property accepted - Whether the user has accepted the membership
 // @property role - User's role within the organization (owner, manager, member, billing)
 type Membership struct {
-	UserID         string        `gorm:"column:userId;primaryKey" json:"userId"`
-	OrganizationID string        `gorm:"column:organizationId;primaryKey;index:Membership_organizationId_idx" json:"organizationId"`
-	Accepted       bool          `gorm:"column:accepted;default:false;not null" json:"accepted"`
-	Role           string        `gorm:"column:role;default:'member';not null" json:"role"`
-	Organization   *Organization `gorm:"belongsTo"`
-	User           *User         `gorm:"belongsTo"`
+	UserID          string                 `gorm:"column:userId;primaryKey" json:"userId"`
+	OrganizationID  string                 `gorm:"column:organizationId;primaryKey;index:Membership_organizationId_idx" json:"organizationId"`
+	Accepted        bool                   `gorm:"column:accepted;default:false;not null" json:"accepted"`
+	Role            string                 `gorm:"column:role;default:'member';not null" json:"role"`
+	Organization    *Organization          `gorm:"belongsTo"`
+	User            *User                  `gorm:"belongsTo"`
+	AttributeValues []MemberAttributeValue `gorm:"foreignKey:UserID,OrganizationID;references:UserID,OrganizationID;constraint:MemberAttributeValue_userId_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Membership) TableName() string {
 	return "Membership"
+}
+
+// A Member attribute key (ENG-7468): one entry of an organization-wide list that Owners and Managers
+// define, such as Country. Dashboard Viewer access matches a Feedback Record field against a viewer's
+// values for a key. The built-in Email attribute is never stored: it is read from the login email.
+//
+// @property key - The identifier used in Dashboard Viewer access and CSV columns. Never changes.
+// @property label - The name shown as a column and field label
+type MemberAttributeKey struct {
+	ID                    string                             `gorm:"column:id;primaryKey" json:"id"`
+	CreatedAt             DateTime                           `gorm:"column:created_at;index:MemberAttributeKey_organizationId_created_at_idx,priority:2;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt             DateTime                           `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	OrganizationID        string                             `gorm:"column:organizationId;uniqueIndex:MemberAttributeKey_organizationId_key_key,priority:1;index:MemberAttributeKey_organizationId_created_at_idx,priority:1;not null" json:"organizationId"`
+	Key                   string                             `gorm:"column:key;uniqueIndex:MemberAttributeKey_organizationId_key_key,priority:2;not null" json:"key"`
+	Label                 string                             `gorm:"column:label;not null" json:"label"`
+	Description           *string                            `gorm:"column:description" json:"description"`
+	Organization          *Organization                      `gorm:"belongsTo"`
+	Values                []MemberAttributeValue             `gorm:"foreignKey:AttributeKeyID;constraint:MemberAttributeValue_attributeKeyId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	InviteValues          []InviteAttributeValue             `gorm:"foreignKey:AttributeKeyID;constraint:InviteAttributeValue_attributeKeyId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	DashboardViewerAccess []FeedbackDirectoryViewerCondition `gorm:"foreignKey:AttributeKeyID;constraint:FeedbackDirectoryViewerCondition_attributeKeyId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+}
+
+func (MemberAttributeKey) TableName() string {
+	return "MemberAttributeKey"
+}
+
+func (m *MemberAttributeKey) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*MemberAttributeKey) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// One value of one Member attribute for one membership. A member holds several values for a key as
+// several rows ("Sweden", "Norway"). Deleted with the membership or the key.
+//
+// @property value - Stored as entered (trimmed). Matching ignores case and surrounding spaces.
+// @property normalizedValue - `lower(trim(value))`, unique per member and key, so "sweden" next to
+// "Sweden" is one value
+type MemberAttributeValue struct {
+	ID              string              `gorm:"column:id;primaryKey" json:"id"`
+	CreatedAt       DateTime            `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	AttributeKeyID  string              `gorm:"column:attributeKeyId;uniqueIndex:MemberAttributeValue_attributeKeyId_userId_normalizedValue_key,priority:1;index:MemberAttributeValue_attributeKeyId_normalizedValue_idx,priority:1;not null" json:"attributeKeyId"`
+	UserID          string              `gorm:"column:userId;uniqueIndex:MemberAttributeValue_attributeKeyId_userId_normalizedValue_key,priority:2;index:MemberAttributeValue_userId_organizationId_idx,priority:1;not null" json:"userId"`
+	OrganizationID  string              `gorm:"column:organizationId;index:MemberAttributeValue_userId_organizationId_idx,priority:2;not null" json:"organizationId"`
+	Value           string              `gorm:"column:value;not null" json:"value"`
+	NormalizedValue string              `gorm:"column:normalizedValue;uniqueIndex:MemberAttributeValue_attributeKeyId_userId_normalizedValue_key,priority:3;index:MemberAttributeValue_attributeKeyId_normalizedValue_idx,priority:2;not null" json:"normalizedValue"`
+	AttributeKey    *MemberAttributeKey `gorm:"foreignKey:AttributeKeyID;belongsTo"`
+	Membership      *Membership         `gorm:"foreignKey:UserID,OrganizationID;references:UserID,OrganizationID;belongsTo"`
+}
+
+func (MemberAttributeValue) TableName() string {
+	return "MemberAttributeValue"
+}
+
+func (m *MemberAttributeValue) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+// Member attribute values an invite carries. Copied onto the membership when the person accepts.
+type InviteAttributeValue struct {
+	ID              string              `gorm:"column:id;primaryKey" json:"id"`
+	CreatedAt       DateTime            `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	InviteID        string              `gorm:"column:inviteId;uniqueIndex:InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key,priority:1;not null" json:"inviteId"`
+	AttributeKeyID  string              `gorm:"column:attributeKeyId;uniqueIndex:InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key,priority:2;index:InviteAttributeValue_attributeKeyId_idx;not null" json:"attributeKeyId"`
+	Value           string              `gorm:"column:value;not null" json:"value"`
+	NormalizedValue string              `gorm:"column:normalizedValue;uniqueIndex:InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key,priority:3;not null" json:"normalizedValue"`
+	Invite          *Invite             `gorm:"belongsTo"`
+	AttributeKey    *MemberAttributeKey `gorm:"foreignKey:AttributeKeyID;belongsTo"`
+}
+
+func (InviteAttributeValue) TableName() string {
+	return "InviteAttributeValue"
+}
+
+func (m *InviteAttributeValue) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
 }
 
 // Represents pending invitations to join an organization.
@@ -1344,19 +1452,20 @@ func (Membership) TableName() string {
 // @property role - Intended role for the invited user
 // @property teamIds - Teams the user will be added to upon acceptance
 type Invite struct {
-	ID             string             `gorm:"column:id;primaryKey" json:"id"`
-	Email          string             `gorm:"column:email;index:Invite_email_organizationId_idx,priority:1;not null" json:"email"`
-	Name           *string            `gorm:"column:name" json:"name"`
-	OrganizationID string             `gorm:"column:organizationId;index:Invite_email_organizationId_idx,priority:2;index:Invite_organizationId_idx;not null" json:"organizationId"`
-	CreatorID      string             `gorm:"column:creatorId;not null" json:"creatorId"`
-	AcceptorID     *string            `gorm:"column:acceptorId" json:"acceptorId"`
-	CreatedAt      DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	ExpiresAt      DateTime           `gorm:"column:expiresAt;type:timestamp(3);not null" json:"expiresAt"`
-	Role           string             `gorm:"column:role;default:'member';not null" json:"role"`
-	TeamIds        ScalarList[string] `gorm:"column:teamIds;type:text[]" json:"teamIds"`
-	Organization   *Organization      `gorm:"belongsTo"`
-	Creator        *User              `gorm:"foreignKey:CreatorID;belongsTo"`
-	Acceptor       *User              `gorm:"foreignKey:AcceptorID;belongsTo"`
+	ID              string                 `gorm:"column:id;primaryKey" json:"id"`
+	Email           string                 `gorm:"column:email;index:Invite_email_organizationId_idx,priority:1;not null" json:"email"`
+	Name            *string                `gorm:"column:name" json:"name"`
+	OrganizationID  string                 `gorm:"column:organizationId;index:Invite_email_organizationId_idx,priority:2;index:Invite_organizationId_idx;not null" json:"organizationId"`
+	CreatorID       string                 `gorm:"column:creatorId;not null" json:"creatorId"`
+	AcceptorID      *string                `gorm:"column:acceptorId" json:"acceptorId"`
+	CreatedAt       DateTime               `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	ExpiresAt       DateTime               `gorm:"column:expiresAt;type:timestamp(3);not null" json:"expiresAt"`
+	Role            string                 `gorm:"column:role;default:'member';not null" json:"role"`
+	TeamIds         ScalarList[string]     `gorm:"column:teamIds;type:text[]" json:"teamIds"`
+	Organization    *Organization          `gorm:"belongsTo"`
+	Creator         *User                  `gorm:"foreignKey:CreatorID;belongsTo"`
+	Acceptor        *User                  `gorm:"foreignKey:AcceptorID;belongsTo"`
+	AttributeValues []InviteAttributeValue `gorm:"foreignKey:InviteID;constraint:InviteAttributeValue_inviteId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Invite) TableName() string {
@@ -2094,6 +2203,29 @@ func (*User) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
+// Singleton row recording that the instance's initial setup has happened (ENG-7313).
+//
+// "Fresh instance" used to be derived from `user.count() === 0`, which re-arms the unauthenticated
+// administrator sign-up whenever the last user deletes their account. Once this row exists the
+// instance is never fresh again, whatever the user count. The fixed `id` is what keeps it a
+// singleton: a second insert collides on the primary key.
+type InstanceSetup struct {
+	ID          string   `gorm:"column:id;primaryKey" json:"id"`
+	CompletedAt DateTime `gorm:"column:completedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"completedAt"`
+}
+
+func (InstanceSetup) TableName() string {
+	return "InstanceSetup"
+}
+
+func (m *InstanceSetup) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CompletedAt.IsZero() {
+		m.CompletedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
 // Defines a segment of contacts based on attributes.
 // Used for targeting surveys to specific user groups.
 //
@@ -2317,14 +2449,22 @@ func (m *SurveyEmbeddedData) BeforeCreate(_ *gorm.DB) error {
 // @property teamUsers - Users who are part of this team
 // @property workspaceTeams - Workspaces this team has access to
 type Team struct {
-	ID             string          `gorm:"column:id;primaryKey" json:"id"`
-	CreatedAt      DateTime        `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt      DateTime        `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
-	Name           string          `gorm:"column:name;uniqueIndex:Team_organizationId_name_key,priority:2;not null" json:"name"`
-	OrganizationID string          `gorm:"column:organizationId;uniqueIndex:Team_organizationId_name_key,priority:1;not null" json:"organizationId"`
-	Organization   *Organization   `gorm:"belongsTo"`
-	TeamUsers      []TeamUser      `gorm:"foreignKey:TeamID;constraint:TeamUser_teamId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	WorkspaceTeams []WorkspaceTeam `gorm:"foreignKey:TeamID;constraint:WorkspaceTeam_teamId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ID             string   `gorm:"column:id;primaryKey" json:"id"`
+	CreatedAt      DateTime `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt      DateTime `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	Name           string   `gorm:"column:name;uniqueIndex:Team_organizationId_name_key,priority:2;not null" json:"name"`
+	OrganizationID string   `gorm:"column:organizationId;uniqueIndex:Team_organizationId_name_key,priority:1;not null" json:"organizationId"`
+	// Whether the team's Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the
+	// limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and
+	// reaches no dashboard, rather than silently widening to every dashboard (fail closed).
+	DashboardLimited bool            `gorm:"column:dashboardLimited;default:false;not null" json:"dashboardLimited"`
+	Organization     *Organization   `gorm:"belongsTo"`
+	TeamUsers        []TeamUser      `gorm:"foreignKey:TeamID;constraint:TeamUser_teamId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	WorkspaceTeams   []WorkspaceTeam `gorm:"foreignKey:TeamID;constraint:WorkspaceTeam_teamId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	// The dashboards this team's Dashboard Viewers are limited to (ENG-7469). None means every dashboard
+	// of the team's workspaces. A limit only narrows the team's own workspace grant (D5).
+	DashboardLimits []TeamDashboard     `gorm:"foreignKey:TeamID;constraint:TeamDashboard_teamId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	PageLimits      []DashboardPageTeam `gorm:"foreignKey:TeamID;constraint:DashboardPageTeam_teamId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Team) TableName() string {
@@ -2349,6 +2489,29 @@ func (*Team) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// One dashboard a team's Dashboard Viewers are limited to. Only dashboards of the team's workspaces
+// count: a row whose dashboard's workspace no longer grants the team is ignored by SpiceDB (ADR-0060)
+// and removed when that grant is removed.
+type TeamDashboard struct {
+	CreatedAt   DateTime   `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	TeamID      string     `gorm:"column:teamId;primaryKey" json:"teamId"`
+	DashboardID string     `gorm:"column:dashboardId;primaryKey;index:TeamDashboard_dashboardId_idx" json:"dashboardId"`
+	Team        *Team      `gorm:"belongsTo"`
+	Dashboard   *Dashboard `gorm:"belongsTo"`
+}
+
+func (TeamDashboard) TableName() string {
+	return "TeamDashboard"
+}
+
+func (m *TeamDashboard) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
 	}
 	return nil
 }
@@ -2551,6 +2714,8 @@ type Dashboard struct {
 	Workspace   *Workspace        `gorm:"belongsTo"`
 	Creator     *User             `gorm:"foreignKey:CreatedBy;belongsTo"`
 	Widgets     []DashboardWidget `gorm:"foreignKey:DashboardID;constraint:DashboardWidget_dashboardId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Pages       []DashboardPage   `gorm:"foreignKey:DashboardID;constraint:DashboardPage_dashboardId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	TeamLimits  []TeamDashboard   `gorm:"foreignKey:DashboardID;constraint:TeamDashboard_dashboardId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Dashboard) TableName() string {
@@ -2579,24 +2744,98 @@ func (*Dashboard) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
-// Represents a chart widget on a dashboard.
-// Widgets are positioned using a grid layout system.
+// A Dashboard page (ENG-7467): a tab of a dashboard. Every dashboard has at least one. A page can be
+// limited to selected teams; with no limit it is open to everyone who can open its dashboard. Limits
+// bind Dashboard Viewers only and are enforced in SpiceDB (ADR-0060).
 //
-// @property id - Unique identifier for the widget
-// @property dashboard - The dashboard this widget belongs to
-// @property chart - The chart displayed in this widget (chart name is used for display)
+// @property order - Sort key of the tab, ascending
+// @property teamLimited - Whether the page is limited to its `teamLimits` teams. Stays true when the
+// page is limited to no team, as when its last limited team is deleted: such a
+// page is open to no Dashboard Viewer, never reopened to all of them.
+type DashboardPage struct {
+	ID          string              `gorm:"column:id;primaryKey" json:"id"`
+	CreatedAt   DateTime            `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt   DateTime            `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	DashboardID string              `gorm:"column:dashboardId;index:DashboardPage_dashboardId_order_idx,priority:1;not null" json:"dashboardId"`
+	Name        string              `gorm:"column:name;not null" json:"name"`
+	Order       int                 `gorm:"column:order;index:DashboardPage_dashboardId_order_idx,priority:2;size:32;default:0;not null" json:"order"`
+	TeamLimited bool                `gorm:"column:teamLimited;default:false;not null" json:"teamLimited"`
+	Dashboard   *Dashboard          `gorm:"belongsTo"`
+	Widgets     []DashboardWidget   `gorm:"foreignKey:PageID;constraint:DashboardWidget_pageId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	TeamLimits  []DashboardPageTeam `gorm:"foreignKey:PageID;constraint:DashboardPageTeam_pageId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (DashboardPage) TableName() string {
+	return "DashboardPage"
+}
+
+func (m *DashboardPage) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*DashboardPage) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// One team a Dashboard page is limited to.
+type DashboardPageTeam struct {
+	CreatedAt DateTime       `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	PageID    string         `gorm:"column:pageId;primaryKey" json:"pageId"`
+	TeamID    string         `gorm:"column:teamId;primaryKey;index:DashboardPageTeam_teamId_idx" json:"teamId"`
+	Page      *DashboardPage `gorm:"foreignKey:PageID;belongsTo"`
+	Team      *Team          `gorm:"belongsTo"`
+}
+
+func (DashboardPageTeam) TableName() string {
+	return "DashboardPageTeam"
+}
+
+func (m *DashboardPageTeam) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+// A Widget: one block on one Dashboard page — a chart's placement, or a layout block (image, text,
+// separator). Widgets are positioned on the page's 12-column grid.
+//
+// @property kind - What the widget shows. Only `chart` widgets reference a chart.
+// @property chart - The chart a `chart` widget shows. A chart sits on a page at most once, but can sit
+// on several pages of one dashboard.
+// @property content - [DashboardWidgetContent] An image or text widget's own content; null otherwise
 // @property layout - Grid layout configuration (x, y, width, height)
-// @property order - Display order within the dashboard
+// @property order - Display order within the page
 type DashboardWidget struct {
 	ID          string   `gorm:"column:id;primaryKey" json:"id"`
 	CreatedAt   DateTime `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
 	UpdatedAt   DateTime `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
-	DashboardID string   `gorm:"column:dashboardId;uniqueIndex:DashboardWidget_dashboardId_chartId_key,priority:1;index:DashboardWidget_dashboardId_order_idx,priority:1;not null" json:"dashboardId"`
-	ChartID     string   `gorm:"column:chartId;uniqueIndex:DashboardWidget_dashboardId_chartId_key,priority:2;not null" json:"chartId"`
+	DashboardID string   `gorm:"column:dashboardId;index:DashboardWidget_dashboardId_order_idx,priority:1;not null" json:"dashboardId"`
+	PageID      string   `gorm:"column:pageId;uniqueIndex:DashboardWidget_pageId_chartId_key,priority:1;not null" json:"pageId"`
+	Kind        string   `gorm:"column:kind;default:'chart';not null" json:"kind"`
+	ChartID     *string  `gorm:"column:chartId;uniqueIndex:DashboardWidget_pageId_chartId_key,priority:2;index:DashboardWidget_chartId_idx" json:"chartId"`
+	// [DashboardWidgetContent]
+	Content datatypes.JSON `gorm:"column:content" json:"content"`
 	// [WidgetLayout] - Grid layout: { x, y, w, h }
-	Layout    datatypes.JSON `gorm:"column:layout;default:'{\"x\":0,\"y\":0,\"w\":4,\"h\":3}';not null" json:"layout"`
+	Layout    datatypes.JSON `gorm:"column:layout;default:'{\"x\":0,\"y\":0,\"w\":4,\"h\":12}';not null" json:"layout"`
 	Order     int            `gorm:"column:order;index:DashboardWidget_dashboardId_order_idx,priority:2;size:32;default:0;not null" json:"order"`
 	Dashboard *Dashboard     `gorm:"belongsTo"`
+	Page      *DashboardPage `gorm:"foreignKey:PageID;belongsTo"`
 	Chart     *Chart         `gorm:"belongsTo"`
 }
 
@@ -2888,16 +3127,20 @@ func (m *FeedbackSourceFieldMapping) BeforeCreate(tx *gorm.DB) error {
 // @property organization - The parent organization
 // @property workspaces - Workspaces assigned to this directory
 type FeedbackDirectory struct {
-	ID              string                       `gorm:"column:id;primaryKey" json:"id"`
-	CreatedAt       DateTime                     `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt       DateTime                     `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
-	Name            string                       `gorm:"column:name;uniqueIndex:FeedbackDirectory_organizationId_name_key,priority:2;not null" json:"name"`
-	IsArchived      bool                         `gorm:"column:isArchived;default:false;not null" json:"isArchived"`
-	OrganizationID  string                       `gorm:"column:organizationId;uniqueIndex:FeedbackDirectory_organizationId_name_key,priority:1;not null" json:"organizationId"`
-	Organization    *Organization                `gorm:"belongsTo"`
-	Workspaces      []FeedbackDirectoryWorkspace `gorm:"foreignKey:FeedbackDirectoryID;constraint:FeedbackDirectoryWorkspace_feedbackDirectoryId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	FeedbackSources []FeedbackSource             `gorm:"foreignKey:FeedbackDirectoryID;constraint:FeedbackSource_feedbackDirectoryId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Charts          []Chart                      `gorm:"foreignKey:FeedbackDirectoryID;constraint:Chart_feedbackDirectoryId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	ID             string   `gorm:"column:id;primaryKey" json:"id"`
+	CreatedAt      DateTime `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt      DateTime `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	Name           string   `gorm:"column:name;uniqueIndex:FeedbackDirectory_organizationId_name_key,priority:2;not null" json:"name"`
+	IsArchived     bool     `gorm:"column:isArchived;default:false;not null" json:"isArchived"`
+	OrganizationID string   `gorm:"column:organizationId;uniqueIndex:FeedbackDirectory_organizationId_name_key,priority:1;not null" json:"organizationId"`
+	// How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any").
+	ViewerAccessJoin string                       `gorm:"column:viewerAccessJoin;default:'all';not null" json:"viewerAccessJoin"`
+	Organization     *Organization                `gorm:"belongsTo"`
+	Workspaces       []FeedbackDirectoryWorkspace `gorm:"foreignKey:FeedbackDirectoryID;constraint:FeedbackDirectoryWorkspace_feedbackDirectoryId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	FeedbackSources  []FeedbackSource             `gorm:"foreignKey:FeedbackDirectoryID;constraint:FeedbackSource_feedbackDirectoryId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Charts           []Chart                      `gorm:"foreignKey:FeedbackDirectoryID;constraint:Chart_feedbackDirectoryId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	// Dashboard Viewer access (ENG-7476, ADR-0061): with no conditions, Dashboard Viewers see every record.
+	ViewerAccessConditions []FeedbackDirectoryViewerCondition `gorm:"foreignKey:FeedbackDirectoryID;constraint:FeedbackDirectoryViewerCondition_feedbackDirectoryId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (FeedbackDirectory) TableName() string {
@@ -2922,6 +3165,38 @@ func (*FeedbackDirectory) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// One condition of a Feedback Dataset's Dashboard Viewer access: the record field `field` equals one of
+// the viewer's values for the Member attribute (ADR-0061). `field` names a string field of the Feedback
+// Record itself or an embedded-data key. A key in use cannot be deleted (`onDelete: Restrict`).
+//
+// @property field - A Feedback Record string field id, or `ed:<key>` for an embedded-data key
+// @property attributeKey - The Member attribute matched against; null means the built-in Email
+type FeedbackDirectoryViewerCondition struct {
+	ID                  string              `gorm:"column:id;primaryKey" json:"id"`
+	CreatedAt           DateTime            `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	FeedbackDirectoryID string              `gorm:"column:feedbackDirectoryId;index:FeedbackDirectoryViewerCondition_feedbackDirectoryId_order_idx,priority:1;not null" json:"feedbackDirectoryId"`
+	Field               string              `gorm:"column:field;not null" json:"field"`
+	AttributeKeyID      *string             `gorm:"column:attributeKeyId;index:FeedbackDirectoryViewerCondition_attributeKeyId_idx" json:"attributeKeyId"`
+	Order               int                 `gorm:"column:order;index:FeedbackDirectoryViewerCondition_feedbackDirectoryId_order_idx,priority:2;size:32;default:0;not null" json:"order"`
+	FeedbackDirectory   *FeedbackDirectory  `gorm:"belongsTo"`
+	AttributeKey        *MemberAttributeKey `gorm:"foreignKey:AttributeKeyID;belongsTo"`
+}
+
+func (FeedbackDirectoryViewerCondition) TableName() string {
+	return "FeedbackDirectoryViewerCondition"
+}
+
+func (m *FeedbackDirectoryViewerCondition) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
 	}
 	return nil
 }

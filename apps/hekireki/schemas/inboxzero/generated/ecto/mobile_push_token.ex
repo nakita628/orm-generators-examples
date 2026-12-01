@@ -19,7 +19,7 @@ defmodule InboxZero.MobilePushToken do
   schema "MobilePushToken" do
     field(:id, :string, primary_key: true)
     field(:token, :string)
-    field(:platform, Ecto.Enum, values: [ANDROID: "android", IOS: "ios"])
+    field(:platform, Ecto.Enum, values: [ANDROID: "android", IOS: "ios", MACOS: "macos"])
     field(:token_type, Ecto.Enum, values: [EXPO: "expo", APNS: "apns", FCM: "fcm"], default: :EXPO, source: :tokenType)
     field(:app_version, :string, source: :appVersion)
     field(:user_id, :string, source: :userId)

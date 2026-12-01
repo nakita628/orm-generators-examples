@@ -46,6 +46,9 @@ erDiagram
     MessagesGroup ||--o{ Messages : "(id) - (groupId)"
     Integration ||--o{ Plugs : "(id) - (integrationId)"
     Organization ||--o{ Plugs : "(id) - (organizationId)"
+    Organization ||--o{ Automation : "(id) - (organizationId)"
+    Automation ||--o{ AutomationRun : "(id) - (automationId)"
+    Organization ||--o{ AutomationRun : "(id) - (organizationId)"
     Integration ||--o{ ExisingPlugData : "(id) - (integrationId)"
     Integration ||--o{ IntegrationsWebhooks : "(id) - (integrationId)"
     Webhooks ||--o{ IntegrationsWebhooks : "(id) - (webhookId)"
@@ -305,6 +308,7 @@ erDiagram
         string customerId FK
         string rootInternalId
         string additionalSettings
+        string scopes
     }
     Signatures {
         string id PK
@@ -346,6 +350,7 @@ erDiagram
         string parentPostId FK
         string releaseId
         string releaseURL
+        string automationId
         string settings
         string image
         string submittedForOrderId FK
@@ -420,6 +425,46 @@ erDiagram
         string data
         string integrationId FK, UK
         boolean activated
+    }
+    Automation {
+        string id PK
+        string organizationId FK
+        string name
+        string platform
+        string data
+        string[] channels
+        boolean activated
+        datetime createdAt
+        datetime updatedAt
+        datetime deletedAt
+    }
+    AutomationRun {
+        string id PK
+        string organizationId FK
+        string automationId FK, UK
+        string integrationId UK
+        string platform
+        string accountId
+        string postId
+        string releaseId UK
+        string eventId UK
+        string senderId UK
+        string senderName
+        string text
+        automationrunstatus status
+        string reason
+        string replyId
+        string messageId
+        string recipientId
+        datetime createdAt
+        datetime updatedAt
+    }
+    AutomationOptOut {
+        string id PK
+        string platform UK
+        string accountId UK
+        string senderId UK
+        datetime createdAt
     }
     ExisingPlugData {
         string id PK

@@ -11,7 +11,7 @@ class BackgroundWorkerTask < ApplicationRecord
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 
-  enum :triggerSource, { standard: "STANDARD", scheduled: "SCHEDULED", agent: "AGENT", webhook: "WEBHOOK" },
+  enum :triggerSource, { standard: "STANDARD", scheduled: "SCHEDULED", agent: "AGENT", webhook: "WEBHOOK", buffered: "BUFFERED" },
        default: :standard, validate: true
   enum :executionMode, { standard: "STANDARD", sandbox: "SANDBOX" }, default: :standard, prefix: true, validate: true
 

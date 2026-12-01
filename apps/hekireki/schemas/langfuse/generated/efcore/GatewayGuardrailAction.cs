@@ -14,4 +14,7 @@ public enum GatewayGuardrailAction
 
     [PgName("REDACT")]
     Redact,
+
+    [PgName("ENFORCE")]
+    Enforce,
 }

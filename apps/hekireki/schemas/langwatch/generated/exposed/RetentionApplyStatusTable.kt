@@ -1,6 +1,7 @@
 package langwatch.models
 
 import org.jetbrains.exposed.v1.core.dao.id.IdTable
+import org.jetbrains.exposed.v1.json.jsonb
 
 object RetentionApplyStatusTable : IdTable<String>("\"RetentionApplyStatus\"") {
     override val id = text("id").entityId()
@@ -11,6 +12,9 @@ object RetentionApplyStatusTable : IdTable<String>("\"RetentionApplyStatus\"") {
     val appliedAt = double("appliedAt").nullable()
     val raisedAt = double("raisedAt").nullable()
     val shortenedAt = double("shortenedAt").nullable()
+
+    /** Per category, the latest change that kept fewer days; null on rows folded before it existed. */
+    val shortenedAtByCategory = jsonb<String>("shortenedAtByCategory", { it }, { it }).nullable()
     val createdAt = double("createdAt")
     val updatedAt = double("updatedAt")
     val occurredAt = double("occurredAt")

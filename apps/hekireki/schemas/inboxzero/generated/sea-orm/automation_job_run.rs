@@ -22,6 +22,8 @@ pub struct Model {
     pub scheduled_for: DateTime,
     #[sea_orm(column_name = "processedAt", column_type = "custom(\"timestamp(3)\")")]
     pub processed_at: Option<DateTime>,
+    #[sea_orm(default_value = 0)]
+    pub attempts: i32,
     #[sea_orm(column_name = "outboundMessage", column_type = "Text")]
     pub outbound_message: Option<String>,
     #[sea_orm(column_name = "providerMessageId", column_type = "Text")]

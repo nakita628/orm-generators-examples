@@ -110,6 +110,7 @@ type User struct {
 	AuditsCreated              []AuditSession           `gorm:"foreignKey:CreatedByID;constraint:AuditSession_createdById_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	AssetImports               []AssetImport            `gorm:"foreignKey:CreatedByID;constraint:AssetImport_createdById_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	AuditAssignments           []AuditAssignment        `gorm:"foreignKey:UserID;constraint:AuditAssignment_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ProblemReports             []ProblemReport          `gorm:"foreignKey:ReporterID;constraint:ProblemReport_reporterId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	AuditAssetsScanned         []AuditAsset             `gorm:"foreignKey:ScannedByID;constraint:AuditAsset_scannedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	AuditScans                 []AuditScan              `gorm:"foreignKey:ScannedByID;constraint:AuditScan_scannedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	AuditImagesUploaded        []AuditImage             `gorm:"foreignKey:UploadedByID;constraint:AuditImage_uploadedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
@@ -286,6 +287,7 @@ type Asset struct {
 	QrCodes              []Qr                    `gorm:"foreignKey:AssetID;constraint:Qr_assetId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	Barcodes             []Barcode               `gorm:"foreignKey:AssetID;constraint:Barcode_assetId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	Reports              []ReportFound           `gorm:"foreignKey:AssetID;constraint:ReportFound_assetId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ProblemReports       []ProblemReport         `gorm:"foreignKey:AssetID;constraint:ProblemReport_assetId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	CustomFields         []AssetCustomFieldValue `gorm:"foreignKey:AssetID;constraint:AssetCustomFieldValue_assetId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	BookingAssets        []BookingAsset          `gorm:"foreignKey:AssetID;constraint:BookingAsset_assetId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	ConsumptionLogs      []ConsumptionLog        `gorm:"foreignKey:AssetID;constraint:ConsumptionLog_assetId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -675,15 +677,16 @@ func (*Tag) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type Note struct {
-	ID        string   `gorm:"column:id;primaryKey" json:"id"`
-	Content   string   `gorm:"column:content;not null" json:"content"`
-	Type      string   `gorm:"column:type;default:'COMMENT';not null" json:"type"`
-	CreatedAt DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt DateTime `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
-	UserID    *string  `gorm:"column:userId;index:Note_userId_idx" json:"userId"`
-	AssetID   string   `gorm:"column:assetId;index:Note_assetId_idx;not null" json:"assetId"`
-	User      *User    `gorm:"belongsTo"`
-	Asset     *Asset   `gorm:"belongsTo"`
+	ID            string         `gorm:"column:id;primaryKey" json:"id"`
+	Content       string         `gorm:"column:content;not null" json:"content"`
+	Type          string         `gorm:"column:type;default:'COMMENT';not null" json:"type"`
+	CreatedAt     DateTime       `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt     DateTime       `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	UserID        *string        `gorm:"column:userId;index:Note_userId_idx" json:"userId"`
+	AssetID       string         `gorm:"column:assetId;index:Note_assetId_idx;not null" json:"assetId"`
+	User          *User          `gorm:"belongsTo"`
+	Asset         *Asset         `gorm:"belongsTo"`
+	ProblemReport *ProblemReport `gorm:"foreignKey:NoteID;constraint:ProblemReport_noteId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Note) TableName() string {
@@ -941,6 +944,47 @@ func (m *ReportFound) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (*ReportFound) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type ProblemReport struct {
+	ID             string        `gorm:"column:id;primaryKey" json:"id"`
+	Content        string        `gorm:"column:content;not null" json:"content"`
+	CreatedAt      DateTime      `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt      DateTime      `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	AssetID        string        `gorm:"column:assetId;index:ProblemReport_assetId_idx;not null" json:"assetId"`
+	OrganizationID string        `gorm:"column:organizationId;index:ProblemReport_organizationId_idx;not null" json:"organizationId"`
+	ReporterID     *string       `gorm:"column:reporterId;index:ProblemReport_reporterId_idx" json:"reporterId"`
+	NoteID         string        `gorm:"column:noteId;uniqueIndex:ProblemReport_noteId_key;not null" json:"noteId"`
+	Asset          *Asset        `gorm:"belongsTo"`
+	Organization   *Organization `gorm:"belongsTo"`
+	Reporter       *User         `gorm:"foreignKey:ReporterID;belongsTo"`
+	Note           *Note         `gorm:"belongsTo"`
+}
+
+func (ProblemReport) TableName() string {
+	return "ProblemReport"
+}
+
+func (m *ProblemReport) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*ProblemReport) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
@@ -1238,6 +1282,7 @@ type Organization struct {
 	RoleChangeLogs            []RoleChangeLog      `gorm:"foreignKey:OrganizationID;constraint:RoleChangeLog_organizationId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	TeamMemberNotes           []TeamMemberNote     `gorm:"foreignKey:OrganizationID;constraint:TeamMemberNote_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	ActivityEvents            []ActivityEvent      `gorm:"foreignKey:OrganizationID;constraint:ActivityEvent_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ProblemReports            []ProblemReport      `gorm:"foreignKey:OrganizationID;constraint:ProblemReport_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	WorkingHours              *WorkingHours        `gorm:"foreignKey:OrganizationID;constraint:WorkingHours_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	BookingSettings           *BookingSettings     `gorm:"foreignKey:OrganizationID;constraint:BookingSettings_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }

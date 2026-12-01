@@ -42,6 +42,7 @@ object PostTable : IdTable<String>("\"Post\"") {
         )
     val releaseId = text("releaseId").nullable()
     val releaseURL = text("releaseURL").nullable()
+    val automationId = text("automationId").nullable()
     val settings = text("settings").nullable()
     val image = text("image").nullable()
     val submittedForOrderId =
@@ -105,5 +106,6 @@ object PostTable : IdTable<String>("\"Post\"") {
         index("\"Post_lastMessageId_idx\"", false, lastMessageId)
         index("\"Post_createdAt_idx\"", false, createdAt)
         index("\"Post_integrationId_idx\"", false, integrationId)
+        index("\"Post_releaseId_idx\"", false, releaseId)
     }
 }

@@ -15,7 +15,10 @@ class DigestSubscriptionEntity(
 
     var unsubscribedAt by DigestSubscriptionTable.unsubscribedAt
 
-    /** The send whose unsubscribe link or one-click header the person used. */
+    /**
+     * The send whose unsubscribe link or one-click header the person used; the Profile switch writes
+     * `settings` here.
+     */
     var unsubscribedFromSendId by DigestSubscriptionTable.unsubscribedFromSendId
     var updatedAt by DigestSubscriptionTable.updatedAt
 

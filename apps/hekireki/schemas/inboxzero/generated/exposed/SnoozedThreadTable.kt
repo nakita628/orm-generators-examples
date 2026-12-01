@@ -2,7 +2,9 @@ package inboxzero.models
 
 import io.github.thibaultmeyer.cuid.CUID
 import org.jetbrains.exposed.v1.core.ReferenceOption
+import org.jetbrains.exposed.v1.core.TextColumnType
 import org.jetbrains.exposed.v1.core.dao.id.IdTable
+import org.jetbrains.exposed.v1.json.jsonb
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -16,6 +18,19 @@ object SnoozedThreadTable : IdTable<String>("\"SnoozedThread\"") {
             SnoozedThreadStatus.PENDING,
         )
     val clientMutationId = text("clientMutationId").nullable()
+    val clientMutationPayloadHash = text("clientMutationPayloadHash").nullable()
+    val archiveStarted = bool("archiveStarted").default(false)
+    val archiveClaimedAt = pgTimestamp("archiveClaimedAt", 3).nullable()
+    val pendingArchiveMessageId = text("pendingArchiveMessageId").nullable()
+    val pendingArchiveDispatchedAt = pgTimestamp("pendingArchiveDispatchedAt", 3).nullable()
+    val archiveFolderId = text("archiveFolderId").nullable()
+    val inboxFolderId = text("inboxFolderId").nullable()
+    val restoreMessageIds = array("restoreMessageIds", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
+    val targetOutcomes = jsonb<String>("targetOutcomes", { it }, { it }).nullable()
+    val pendingRollbackMessageIds = array("pendingRollbackMessageIds", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
+    val rollbackDispatchedAt = pgTimestamp("rollbackDispatchedAt", 3).nullable()
+    val rollbackArchiveObservedIds =
+        array("rollbackArchiveObservedIds", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val emailAccountId =
         reference(
             "emailAccountId",

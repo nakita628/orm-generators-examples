@@ -31,6 +31,10 @@ pub struct Model {
         default_expr = "Expr::current_timestamp()"
     )]
     pub triggered_at: DateTime,
+    /// Set when this run continues a reply the previous run handed over mid-turn:
+    /// `{ afterSteps, messageId?, thresholdVersion? }`.
+    #[sea_orm(column_type = "JsonBinary")]
+    pub handover: Option<Json>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

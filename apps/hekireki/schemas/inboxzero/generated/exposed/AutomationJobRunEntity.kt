@@ -13,6 +13,7 @@ class AutomationJobRunEntity(
     var status by AutomationJobRunTable.status
     var scheduledFor by AutomationJobRunTable.scheduledFor
     var processedAt by AutomationJobRunTable.processedAt
+    var attempts by AutomationJobRunTable.attempts
     var outboundMessage by AutomationJobRunTable.outboundMessage
     var providerMessageId by AutomationJobRunTable.providerMessageId
     var error by AutomationJobRunTable.error

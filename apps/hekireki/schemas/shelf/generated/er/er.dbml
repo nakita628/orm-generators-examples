@@ -428,6 +428,7 @@ Enum ActivityAction {
   ASSET_ARCHIVED
   ASSET_UNARCHIVED
   ASSET_DELETED
+  ASSET_PROBLEM_REPORTED
   CUSTODY_ASSIGNED
   CUSTODY_RELEASED
   BOOKING_CREATED
@@ -803,6 +804,17 @@ Table ReportFound {
   updatedAt DateTime [not null]
   assetId String
   kitId String
+}
+
+Table ProblemReport {
+  id String [pk]
+  content String [not null]
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [not null]
+  assetId String [not null]
+  organizationId String [not null]
+  reporterId String
+  noteId String [unique, not null]
 }
 
 Table Scan {
@@ -1743,6 +1755,14 @@ Ref Barcode_organizationId_fk: Barcode.organizationId > Organization.id [delete:
 Ref ReportFound_assetId_fk: ReportFound.assetId > Asset.id [delete: cascade, update: cascade]
 
 Ref ReportFound_kitId_fk: ReportFound.kitId > Kit.id [delete: cascade, update: cascade]
+
+Ref ProblemReport_assetId_fk: ProblemReport.assetId > Asset.id [delete: cascade, update: cascade]
+
+Ref ProblemReport_organizationId_fk: ProblemReport.organizationId > Organization.id [delete: cascade, update: cascade]
+
+Ref ProblemReport_reporterId_fk: ProblemReport.reporterId > User.id [delete: set null, update: cascade]
+
+Ref ProblemReport_noteId_fk: ProblemReport.noteId - Note.id [delete: cascade, update: cascade]
 
 Ref Scan_userId_fk: Scan.userId > User.id [delete: set null]
 

@@ -18,6 +18,7 @@ defmodule Langfuse.GatewayAiConnection do
           base_url: String.t() | nil,
           extra_headers: String.t() | nil,
           extra_header_keys: [String.t()],
+          external_id: String.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           organization: Langfuse.Organization.t() | nil
@@ -37,6 +38,7 @@ defmodule Langfuse.GatewayAiConnection do
     field(:base_url, :string)
     field(:extra_headers, :string)
     field(:extra_header_keys, {:array, :string})
+    field(:external_id, :string)
     belongs_to(:organization, Langfuse.Organization, foreign_key: :organization_id, type: :string)
     timestamps(inserted_at_source: :created_at)
   end

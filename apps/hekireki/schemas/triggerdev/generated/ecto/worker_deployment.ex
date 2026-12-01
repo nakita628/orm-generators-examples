@@ -45,6 +45,7 @@ defmodule Trigger.WorkerDeployment do
           worker: Trigger.BackgroundWorker.t() | nil,
           triggered_by: Trigger.User.t() | nil,
           promotions: [Trigger.WorkerDeploymentPromotion.t()],
+          machines: [Trigger.WorkerDeploymentMachine.t()],
           alerts: [Trigger.ProjectAlert.t()],
           worker_instance: [Trigger.WorkerInstance.t()],
           integration_deployments: [Trigger.IntegrationDeployment.t()]
@@ -101,6 +102,7 @@ defmodule Trigger.WorkerDeployment do
     belongs_to(:worker, Trigger.BackgroundWorker, foreign_key: :worker_id, define_field: false, type: :string)
     belongs_to(:triggered_by, Trigger.User, foreign_key: :triggered_by_id, define_field: false, type: :string)
     has_many(:promotions, Trigger.WorkerDeploymentPromotion, foreign_key: :deployment_id, references: :id)
+    has_many(:machines, Trigger.WorkerDeploymentMachine, foreign_key: :deployment_id, references: :id)
     has_many(:alerts, Trigger.ProjectAlert, foreign_key: :worker_deployment_id, references: :id)
     has_many(:worker_instance, Trigger.WorkerInstance, foreign_key: :deployment_id, references: :id)
     has_many(:integration_deployments, Trigger.IntegrationDeployment, foreign_key: :deployment_id, references: :id)

@@ -46,6 +46,11 @@ pub struct Model {
     pub cancellation_reason: Option<String>,
     #[sea_orm(column_name = "idempotencyToken", column_type = "Text")]
     pub idempotency_token: Option<String>,
+    #[sea_orm(
+        column_name = "rescheduleClaimedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub reschedule_claimed_at: Option<DateTime>,
     #[sea_orm(column_name = "bookingLinkId", column_type = "Text")]
     pub booking_link_id: String,
     #[sea_orm(column_name = "emailAccountId", column_type = "Text")]

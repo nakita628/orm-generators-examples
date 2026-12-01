@@ -4,12 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $maximumSchedulesLimit This is deprecated and will be removed in the future
  * @property bool $v2Enabled @deprecated
  * @property bool $v2MarqsEnabled @deprecated
  * @property bool $hasRequestedV3 @deprecated
+ * @property mixed $bufferRateLimitConfig Buffered tasks ingest rate limit (RateLimiterConfig), applied per environment. Null uses the env defaults.
  * @property mixed $webhookLimitsConfig Webhook limits from the org's plan or the back office: { maxWaitersPerEnvironment, maxWaitersPerEndpoint, concurrency }. Null uses the env defaults.
  * @property int|null $maxSessionDuration Maximum session lifetime in seconds for members of this organization.
  * When set, caps each member's User.sessionDuration. The most restrictive cap across
@@ -57,6 +59,7 @@ class Organization extends Model
         'realtimeRateLimiterConfig',
         'batchRateLimitConfig',
         'batchQueueConcurrencyConfig',
+        'bufferRateLimitConfig',
         'webhookLimitsConfig',
         'featureFlags',
         'maximumProjectCount',
@@ -103,6 +106,7 @@ class Organization extends Model
         'realtimeRateLimiterConfig' => 'array',
         'batchRateLimitConfig' => 'array',
         'batchQueueConcurrencyConfig' => 'array',
+        'bufferRateLimitConfig' => 'array',
         'webhookLimitsConfig' => 'array',
         'featureFlags' => 'array',
         'maximumProjectCount' => 'integer',
@@ -113,6 +117,11 @@ class Organization extends Model
         'mfaStepUpActions' => AsPrismaList::class,
         'mfaStepUpWindowMinutes' => 'integer',
     ];
+
+    public function mcpPolicy(): HasOne
+    {
+        return $this->hasOne(McpOrganizationPolicy::class, 'organizationId');
+    }
 
     public function environments(): HasMany
     {
@@ -187,5 +196,15 @@ class Organization extends Model
     public function supportAccessRequests(): HasMany
     {
         return $this->hasMany(SupportAccessRequest::class, 'organizationId');
+    }
+
+    public function mcpToolPolicies(): HasMany
+    {
+        return $this->hasMany(McpToolPolicy::class, 'organizationId');
+    }
+
+    public function mcpClientBlocks(): HasMany
+    {
+        return $this->hasMany(McpClientBlock::class, 'organizationId');
     }
 }

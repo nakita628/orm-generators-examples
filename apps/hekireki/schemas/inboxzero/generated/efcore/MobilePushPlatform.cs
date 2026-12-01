@@ -11,4 +11,7 @@ public enum MobilePushPlatform
 
     [PgName("ios")]
     Ios,
+
+    [PgName("macos")]
+    Macos,
 }

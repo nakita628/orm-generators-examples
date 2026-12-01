@@ -1,3 +1,4 @@
+# shortenedAtByCategory:: Per category, the latest change that kept fewer days; null on rows folded before it existed.
 class RetentionApplyStatus < ApplicationRecord
   self.table_name = "RetentionApplyStatus"
 

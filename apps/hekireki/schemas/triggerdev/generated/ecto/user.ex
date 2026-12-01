@@ -28,6 +28,8 @@ defmodule Trigger.User do
           mfa_last_used_code: String.t() | nil,
           session_duration: integer(),
           next_session_end: DateTime.t() | nil,
+          sessions_valid_after: DateTime.t() | nil,
+          revoked_sessions: [DateTime.t()],
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           mfa_secret_reference: Trigger.SecretReference.t() | nil,
@@ -47,7 +49,11 @@ defmodule Trigger.User do
           metrics_dashboards: [Trigger.MetricsDashboard.t()],
           platform_notifications: [Trigger.PlatformNotification.t()],
           platform_notification_interactions: [Trigger.PlatformNotificationInteraction.t()],
-          environment_variable_ignores: [Trigger.EnvironmentVariableIgnore.t()]
+          environment_variable_ignores: [Trigger.EnvironmentVariableIgnore.t()],
+          mcp_tool_policies: [Trigger.McpToolPolicy.t()],
+          mcp_policies_updated: [Trigger.McpOrganizationPolicy.t()],
+          mcp_client_blocks: [Trigger.McpClientBlock.t()],
+          mcp_client_blocks_made: [Trigger.McpClientBlock.t()]
         }
 
   schema "User" do
@@ -88,6 +94,10 @@ defmodule Trigger.User do
     # shipped). Read-on-demand has zero per-request DB cost — the value
     # piggybacks on the User fetch that requireUser already does.
     field(:next_session_end, Trigger.PrismaDateTime, source: :nextSessionEnd)
+    # Sessions issued before this are ended, except the one that set it.
+    field(:sessions_valid_after, Trigger.PrismaDateTime, source: :sessionsValidAfter)
+    # Issue times of sessions that were signed out.
+    field(:revoked_sessions, {:array, Trigger.PrismaDateTime}, source: :revokedSessions)
     field(:mfa_secret_reference_id, :string, source: :mfaSecretReferenceId)
     field(:invitation_code_id, :string, source: :invitationCodeId)
     belongs_to(:mfa_secret_reference, Trigger.SecretReference, foreign_key: :mfa_secret_reference_id, define_field: false, type: :string)
@@ -108,6 +118,10 @@ defmodule Trigger.User do
     has_many(:platform_notifications, Trigger.PlatformNotification, foreign_key: :user_id, references: :id)
     has_many(:platform_notification_interactions, Trigger.PlatformNotificationInteraction, foreign_key: :user_id, references: :id)
     has_many(:environment_variable_ignores, Trigger.EnvironmentVariableIgnore, foreign_key: :created_by_id, references: :id)
+    has_many(:mcp_tool_policies, Trigger.McpToolPolicy, foreign_key: :updated_by_id, references: :id)
+    has_many(:mcp_policies_updated, Trigger.McpOrganizationPolicy, foreign_key: :updated_by_id, references: :id)
+    has_many(:mcp_client_blocks, Trigger.McpClientBlock, foreign_key: :user_id, references: :id)
+    has_many(:mcp_client_blocks_made, Trigger.McpClientBlock, foreign_key: :blocked_by_id, references: :id)
     timestamps(inserted_at_source: :createdAt, updated_at_source: :updatedAt)
   end
 end

@@ -1,3 +1,4 @@
+use super::dashboard_viewer_access_join::DashboardViewerAccessJoin;
 use chrono::SubsecRound;
 use sea_orm::entity::prelude::*;
 use sea_orm::Set;
@@ -30,6 +31,9 @@ pub struct Model {
     pub is_archived: bool,
     #[sea_orm(column_name = "organizationId", column_type = "Text")]
     pub organization_id: String,
+    /// How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any").
+    #[sea_orm(column_name = "viewerAccessJoin", default_value = "all")]
+    pub viewer_access_join: DashboardViewerAccessJoin,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -48,6 +52,8 @@ pub enum Relation {
     FeedbackSources,
     #[sea_orm(has_many = "super::chart::Entity")]
     Charts,
+    #[sea_orm(has_many = "super::feedback_directory_viewer_condition::Entity")]
+    ViewerAccessConditions,
 }
 
 impl Related<super::organization::Entity> for Entity {
@@ -71,6 +77,12 @@ impl Related<super::feedback_source::Entity> for Entity {
 impl Related<super::chart::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Charts.def()
+    }
+}
+
+impl Related<super::feedback_directory_viewer_condition::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ViewerAccessConditions.def()
     }
 }
 

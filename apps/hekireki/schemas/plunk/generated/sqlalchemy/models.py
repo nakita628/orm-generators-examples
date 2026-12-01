@@ -37,6 +37,8 @@ class User(Base):
     password: Mapped[Optional[str]]
     type: Mapped[str] = mapped_column(Enum("PASSWORD", "GOOGLE_OAUTH", "GITHUB_OAUTH", name="AuthMethod"))
     email_verified: Mapped[bool] = mapped_column("emailVerified", default=False, server_default=text("false"))
+    terms_accepted_at: Mapped[Optional[datetime]] = mapped_column("termsAcceptedAt")
+    terms_version: Mapped[Optional[str]] = mapped_column("termsVersion")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
 

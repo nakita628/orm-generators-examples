@@ -33,6 +33,7 @@ object GatewayAiConnectionTable : IdTable<String>("gateway_ai_connections") {
     val baseURL = text("base_url").nullable()
     val extraHeaders = text("extra_headers").nullable()
     val extraHeaderKeys = array("extra_header_keys", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
+    val externalId = text("external_id").nullable()
     val createdAt = pgTimestamp("created_at", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val updatedAt = pgTimestamp("updated_at", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     override val primaryKey = PrimaryKey(id, name = "gateway_ai_connections_pkey")
