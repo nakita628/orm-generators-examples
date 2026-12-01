@@ -8708,7 +8708,7 @@ func (*AgentRegistryEntry) BeforeUpdate(tx *gorm.DB) error {
 type AgentRegistryEvent struct {
 	ID                 string         `gorm:"column:id;primaryKey" json:"id"`
 	OrganizationID     string         `gorm:"column:organizationId;uniqueIndex:AgentRegistryEvent_organizationId_sequence_key,priority:1;index:AgentRegistryEvent_organizationId_deliveryRecordedAt_idx,priority:1;index:AgentRegistryEvent_organizationId_entryId_idx,priority:1;not null" json:"organizationId"`
-	Sequence           int64          `gorm:"column:sequence;uniqueIndex:AgentRegistryEvent_organizationId_sequence_key,priority:2;not null" json:"sequence"`
+	Sequence           int64          `gorm:"column:sequence;autoIncrement;uniqueIndex:AgentRegistryEvent_organizationId_sequence_key,priority:2;not null" json:"sequence"`
 	Type               string         `gorm:"column:type;not null" json:"type"`
 	EntryID            string         `gorm:"column:entryId;index:AgentRegistryEvent_organizationId_entryId_idx,priority:2;not null" json:"entryId"`
 	FromVersion        *int           `gorm:"column:fromVersion;size:32" json:"fromVersion"`

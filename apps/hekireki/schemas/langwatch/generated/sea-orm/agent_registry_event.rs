@@ -12,6 +12,7 @@ pub struct Model {
     pub id: String,
     #[sea_orm(column_name = "organizationId", column_type = "Text")]
     pub organization_id: String,
+    #[sea_orm(column_type = "custom(\"bigserial\")")]
     pub sequence: i64,
     #[sea_orm(column_type = "Text")]
     pub r#type: String,

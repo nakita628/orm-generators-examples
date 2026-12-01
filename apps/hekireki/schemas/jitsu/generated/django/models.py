@@ -11,7 +11,47 @@ from django.db.backends.base.base import BaseDatabaseWrapper
 from django.utils import timezone
 
 
+class NativeDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
+
+class _UtcInstant(models.Func):
+    template = "%(expressions)s"
+    output_field = models.DateTimeField()
+
+    def as_postgresql(self, compiler: Any, connection: BaseDatabaseWrapper, **extra_context: Any) -> Any:
+        return self.as_sql(compiler, connection, template="(%(expressions)s AT TIME ZONE 'UTC')", **extra_context)
+
+
 class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
     def get_db_prep_value(self, value: Any, connection: BaseDatabaseWrapper, prepared: bool = False) -> Any:
         if not prepared:
             value = self.get_prep_value(value)
@@ -30,6 +70,10 @@ class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
         if timezone.is_naive(value):
             value = value.replace(tzinfo=dt_timezone.utc)
         return value if settings.USE_TZ else timezone.make_naive(value, timezone.get_default_timezone())
+
+    def get_transform(self, lookup_name: str) -> Any:
+        transform = super().get_transform(lookup_name)
+        return None if transform is None else lambda lhs: transform(_UtcInstant(lhs))
 
 
 class UtcAutoNowDateTimeField(UtcDateTimeField):
@@ -86,7 +130,7 @@ class ReverseSyncExtraction(models.TextChoices):
 
 class EmailLog(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    time = UtcDateTimeField(default=now_milliseconds)
+    time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     email = models.JSONField()
     error = models.TextField(null=True)
     preview_url = models.TextField(null=True, db_column="previewUrl")
@@ -99,9 +143,9 @@ class EmailLog(models.Model):
 
 class UserPreferences(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     user = models.ForeignKey("UserProfile", on_delete=models.RESTRICT, related_name="user_preferences", db_column="userId", db_index=False)
     workspace = models.ForeignKey("Workspace", on_delete=models.SET_NULL, related_name="preferences", db_column="workspaceId", null=True, db_index=False)
@@ -118,9 +162,9 @@ class UserProfile(models.Model):
     name = models.TextField()
     email = models.TextField()
     admin = models.BooleanField(null=True, default=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     login_provider = models.TextField(db_column="loginProvider")
     external_username = models.TextField(null=True, db_column="externalUsername")
@@ -139,9 +183,9 @@ class UserProfile(models.Model):
 
 class UserPassword(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     user = models.OneToOneField("UserProfile", on_delete=models.RESTRICT, related_name="password", db_column="userId")
     hash = models.TextField()
@@ -154,9 +198,9 @@ class UserPassword(models.Model):
 
 class Workspace(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     name = models.TextField()
     deleted = models.BooleanField(default=False)
@@ -177,9 +221,9 @@ class Workspace(models.Model):
 
 class WorkspaceOptions(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     workspace = models.ForeignKey("Workspace", on_delete=models.RESTRICT, related_name="workspace_options", db_column="workspaceId", db_index=False)
     namespace = models.TextField()
@@ -196,9 +240,9 @@ class WorkspaceOptions(models.Model):
 class WorkspaceAccess(models.Model):
     pk = models.CompositePrimaryKey("user_id", "workspace_id")
     workspace = models.ForeignKey("Workspace", on_delete=models.RESTRICT, related_name="workspace_access", db_column="workspaceId", db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     user = models.ForeignKey("UserProfile", on_delete=models.RESTRICT, related_name="workspace_access", db_column="userId", db_index=False)
     role = models.TextField(choices=WorkspaceRole.choices, default=WorkspaceRole.owner)
@@ -212,7 +256,7 @@ class WorkspaceUserProperties(models.Model):
     pk = models.CompositePrimaryKey("workspace_id", "user_id")
     workspace = models.ForeignKey("Workspace", on_delete=models.RESTRICT, related_name="workspace_user_properties", db_column="workspaceId", db_index=False)
     user = models.ForeignKey("UserProfile", on_delete=models.RESTRICT, related_name="workspace_user_properties", db_column="userId", db_index=False)
-    last_used = UtcDateTimeField(db_column="lastUsed", default=now_milliseconds)
+    last_used = UtcDateTimeField(db_column_type="timestamp(3)", db_column="lastUsed", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
 
     class Meta:
@@ -221,18 +265,18 @@ class WorkspaceUserProperties(models.Model):
 
 class UserApiToken(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
-    last_used = UtcDateTimeField(null=True, db_column="lastUsed")
+    last_used = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsed")
     """@zod.custom(z.coerce.date())"""
     hint = models.TextField()
     hash = models.TextField()
     user = models.ForeignKey("UserProfile", on_delete=models.RESTRICT, related_name="tokens", db_column="userId", db_index=False)
     type = models.TextField(null=True)
     name = models.TextField(null=True)
-    expires_at = UtcDateTimeField(null=True, db_column="expiresAt")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiresAt")
     """@zod.custom(z.coerce.date())"""
     workspace_id = models.TextField(null=True, db_column="workspaceId")
     role = models.TextField(null=True)
@@ -245,9 +289,9 @@ class UserApiToken(models.Model):
 
 class OAuthClient(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     client_secret_hash = models.TextField(db_column="clientSecretHash")
     name = models.TextField()
@@ -261,7 +305,7 @@ class OAuthClient(models.Model):
 class KvStoreEntry(models.Model):
     key = models.TextField(primary_key=True, default=None)
     value = models.JSONField()
-    expires_at = UtcDateTimeField(null=True)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     """@zod.custom(z.coerce.date())"""
 
     class Meta:
@@ -274,12 +318,12 @@ class KvStoreEntry(models.Model):
 
 class OAuthAccessToken(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    last_used = UtcDateTimeField(null=True, db_column="lastUsed")
+    last_used = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsed")
     """@zod.custom(z.coerce.date())"""
     hash = models.TextField()
-    expires_at = UtcDateTimeField(db_column="expiresAt")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
     """@zod.custom(z.coerce.date())"""
     refresh_token = models.ForeignKey("UserApiToken", on_delete=models.RESTRICT, related_name="access_tokens", db_column="refreshTokenId", db_index=False)
 
@@ -295,9 +339,9 @@ class InvitationToken(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     workspace_id = models.TextField(db_column="workspaceId")
     email = models.TextField()
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     token = models.TextField()
     used_by = models.TextField(null=True, db_column="usedBy")
@@ -311,9 +355,9 @@ class InvitationToken(models.Model):
 class ConfigurationObject(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     deleted = models.BooleanField(null=True, default=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     type = models.TextField()
     workspace = models.ForeignKey("Workspace", on_delete=models.RESTRICT, related_name="configuration_object", db_column="workspaceId", db_index=False)
@@ -330,9 +374,9 @@ class ConfigurationObject(models.Model):
 class ConfigurationObjectLink(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     deleted = models.BooleanField(null=True, default=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     type = models.TextField(null=True, default="push")
     data = models.JSONField(null=True)
@@ -355,9 +399,9 @@ class ConnectorPackage(models.Model):
     package_type = models.TextField(db_column="packageType", default="airbyte")
     meta = models.JSONField(null=True)
     logo_svg = models.BinaryField(null=True, db_column="logoSvg")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     objects = AutoNowQuerySet.as_manager()
 
@@ -367,7 +411,7 @@ class ConnectorPackage(models.Model):
 
 class AuditLog(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    timestamp = UtcDateTimeField(default=now_milliseconds)
+    timestamp = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
     type = models.TextField()
     severity = models.TextField(null=True, default="info")
@@ -391,9 +435,9 @@ class AuditLog(models.Model):
 
 class GlobalProps(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     name = models.TextField()
     value = models.JSONField(null=True)
@@ -408,7 +452,7 @@ class SourceSpec(models.Model):
     package = models.TextField()
     version = models.TextField()
     specs = models.JSONField(null=True)
-    timestamp = models.DateTimeField(default=now_milliseconds)
+    timestamp = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
     error = models.TextField(null=True)
 
@@ -422,7 +466,7 @@ class SourceCheck(models.Model):
     key = models.TextField(primary_key=True, default=None)
     status = models.TextField()
     description = models.TextField(null=True)
-    timestamp = models.DateTimeField(default=now_milliseconds)
+    timestamp = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
 
     class Meta:
@@ -435,7 +479,7 @@ class SourceCatalog(models.Model):
     version = models.TextField()
     key = models.TextField()
     catalog = models.JSONField(null=True)
-    timestamp = models.DateTimeField(default=now_milliseconds)
+    timestamp = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
     status = models.TextField()
     description = models.TextField(null=True)
@@ -493,7 +537,7 @@ class SourceState(models.Model):
     sync_id = models.TextField()
     stream = models.TextField()
     state = models.JSONField()
-    timestamp = models.DateTimeField(default=now_milliseconds)
+    timestamp = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
 
     class Meta:
@@ -505,9 +549,9 @@ class SourceTask(models.Model):
     task_id = models.TextField(primary_key=True, default=None)
     package = models.TextField()
     version = models.TextField()
-    started_at = models.DateTimeField(default=now_milliseconds)
+    started_at = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = models.DateTimeField(default=now_milliseconds)
+    updated_at = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
     started_by = models.JSONField(null=True)
     status = models.TextField()
@@ -531,7 +575,7 @@ class TaskLog(models.Model):
     message = models.TextField()
     sync_id = models.TextField()
     task_id = models.TextField()
-    timestamp = models.DateTimeField(default=now_milliseconds)
+    timestamp = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
 
     class Meta:
@@ -547,9 +591,9 @@ class ProfileBuilder(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     name = models.TextField()
     deleted = models.BooleanField(null=True, default=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     workspace = models.ForeignKey("Workspace", on_delete=models.RESTRICT, related_name="profile_builders", db_column="workspaceId", db_index=False)
     intermediate_storage_credentials = models.JSONField(db_column="intermediateStorageCredentials")
@@ -564,9 +608,9 @@ class ProfileBuilder(models.Model):
 
 class ProfileBuilderFunction(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     profile_builder = models.ForeignKey("ProfileBuilder", on_delete=models.RESTRICT, related_name="functions", db_column="profileBuilderId", db_index=False)
     function = models.ForeignKey("ConfigurationObject", on_delete=models.RESTRICT, related_name="profile_builder_function", db_column="functionId", db_index=False)
@@ -582,9 +626,9 @@ class ProfileBuilderState(models.Model):
     profile_builder_version = models.IntegerField(db_column="profileBuilderVersion")
     instance_index = models.IntegerField(db_column="instanceIndex")
     total_instances = models.IntegerField(db_column="totalInstances")
-    started_at = UtcDateTimeField(db_column="startedAt")
-    updated_at = UtcDateTimeField(db_column="updatedAt")
-    last_timestamp = UtcDateTimeField(null=True, db_column="lastTimestamp")
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startedAt")
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt")
+    last_timestamp = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastTimestamp")
     processed_users = models.IntegerField(db_column="processedUsers")
     total_users = models.IntegerField(db_column="totalUsers")
     error_users = models.IntegerField(db_column="errorUsers")
@@ -596,7 +640,7 @@ class ProfileBuilderState(models.Model):
 
 class ProfileBuilderState2(models.Model):
     profile_builder_id = models.TextField(primary_key=True, db_column="profileBuilderId", default=None)
-    updated_at = UtcDateTimeField(db_column="updatedAt")
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt")
     full_rebuild_info = models.JSONField(null=True, db_column="fullRebuildInfo")
     queues_info = models.JSONField(null=True, db_column="queuesInfo")
     metrics = models.JSONField(null=True)
@@ -611,10 +655,10 @@ class StatusChange(models.Model):
     actor_id = models.TextField(db_column="actorId")
     type = models.TextField()
     table_name = models.TextField(db_column="tableName")
-    timestamp = models.DateTimeField(default=now_milliseconds)
+    timestamp = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
     status = models.TextField()
-    started_at = UtcDateTimeField(db_column="startedAt")
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startedAt")
     counts = models.IntegerField(default=0)
     description = models.TextField(null=True)
     queue_size = models.IntegerField(db_column="queueSize", default=0)
@@ -635,9 +679,9 @@ class NotificationState(models.Model):
     type = models.TextField()
     table_name = models.TextField(db_column="tableName")
     channel_id = models.TextField(db_column="channelId")
-    flapping_since = models.DateTimeField(null=True, db_column="flappingSince")
+    flapping_since = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="flappingSince")
     """@zod.custom(z.coerce.date())"""
-    last_notification = models.DateTimeField(db_column="lastNotification")
+    last_notification = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="lastNotification")
     """@zod.custom(z.coerce.date())"""
     status_change_id = models.BigIntegerField(db_column="statusChangeId")
     error = models.TextField(null=True)
@@ -654,7 +698,7 @@ class Notification(models.Model):
     table_name = models.TextField(db_column="tableName")
     channel_id = models.TextField(db_column="channelId")
     status_change_id = models.BigIntegerField(db_column="statusChangeId")
-    timestamp = models.DateTimeField(default=now_milliseconds)
+    timestamp = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
     status = models.TextField()
     error = models.TextField(null=True)
@@ -669,9 +713,9 @@ class Notification(models.Model):
 
 class OidcProvider(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     name = models.TextField()
     issuer = models.TextField()
@@ -702,9 +746,9 @@ class OidcProvider(models.Model):
 
 class OidcLoginGroup(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     """@zod.custom(z.coerce.date())"""
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     """@zod.custom(z.coerce.date())"""
     workspace = models.ForeignKey("Workspace", on_delete=models.RESTRICT, related_name="oidc_login_groups", db_column="workspaceId", db_index=False)
     oidc_provider = models.ForeignKey("OidcProvider", on_delete=models.RESTRICT, related_name="oidc_login_groups", db_column="oidcProviderId", db_index=False)
@@ -779,8 +823,8 @@ class FunctionsServer(models.Model):
     connections = ArrayField(models.TextField())
     empty_connections = ArrayField(models.TextField(), db_column="emptyConnections")
     profile_builders = ArrayField(models.TextField(), db_column="profileBuilders")
-    created_at = models.DateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = models.DateTimeField(null=True, db_column="updatedAt")
+    created_at = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="updatedAt")
 
     class Meta:
         db_table = "FunctionsServer"
@@ -789,9 +833,9 @@ class FunctionsServer(models.Model):
 class RateLimitCounter(models.Model):
     pk = models.CompositePrimaryKey("bucket_key", "window_start")
     bucket_key = models.TextField(db_column="bucketKey")
-    window_start = models.DateTimeField(db_column="windowStart")
+    window_start = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="windowStart")
     count = models.IntegerField(default=0)
-    expires_at = models.DateTimeField(db_column="expiresAt")
+    expires_at = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="expiresAt")
 
     class Meta:
         db_table = "RateLimitCounter"

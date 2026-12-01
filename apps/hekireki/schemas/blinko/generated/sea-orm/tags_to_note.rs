@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "tagsToNote")]
 pub struct Model {
+    #[sea_orm(column_type = "custom(\"serial\")")]
     pub id: i32,
     #[sea_orm(primary_key, auto_increment = false)]
     #[sea_orm(column_name = "noteId", default_value = 0)]

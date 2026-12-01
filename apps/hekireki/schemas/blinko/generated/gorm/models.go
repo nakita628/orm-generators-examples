@@ -244,7 +244,7 @@ func (*Tag) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type TagsToNote struct {
-	ID     int    `gorm:"column:id;size:32;not null" json:"id"`
+	ID     int    `gorm:"column:id;autoIncrement;size:32;not null" json:"id"`
 	NoteID int    `gorm:"column:noteId;primaryKey;size:32;default:0" json:"noteId"`
 	TagID  int    `gorm:"column:tagId;primaryKey;size:32;default:0" json:"tagId"`
 	Note   *Notes `gorm:"foreignKey:NoteID;belongsTo"`

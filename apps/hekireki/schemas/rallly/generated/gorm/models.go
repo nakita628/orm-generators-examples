@@ -342,7 +342,7 @@ func (*ScheduledEventInvite) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type InstanceSettings struct {
-	ID                      int            `gorm:"column:id;primaryKey;size:32" json:"id"`
+	ID                      int            `gorm:"column:id;primaryKey;autoIncrement:false;size:32;default:1" json:"id"`
 	DisableUserRegistration bool           `gorm:"column:disable_user_registration;default:false;not null" json:"disable_user_registration"`
 	InstanceID              string         `gorm:"column:instance_id;uniqueIndex:instance_settings_instance_id_key;type:uuid;default:gen_random_uuid();not null" json:"instance_id"`
 	AppName                 *string        `gorm:"column:app_name" json:"app_name"`

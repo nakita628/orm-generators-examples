@@ -12,7 +12,30 @@ from django.db.backends.base.base import BaseDatabaseWrapper
 from django.utils import timezone
 
 
+class _UtcInstant(models.Func):
+    template = "%(expressions)s"
+    output_field = models.DateTimeField()
+
+    def as_postgresql(self, compiler: Any, connection: BaseDatabaseWrapper, **extra_context: Any) -> Any:
+        return self.as_sql(compiler, connection, template="(%(expressions)s AT TIME ZONE 'UTC')", **extra_context)
+
+
 class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
     def get_db_prep_value(self, value: Any, connection: BaseDatabaseWrapper, prepared: bool = False) -> Any:
         if not prepared:
             value = self.get_prep_value(value)
@@ -31,6 +54,10 @@ class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
         if timezone.is_naive(value):
             value = value.replace(tzinfo=dt_timezone.utc)
         return value if settings.USE_TZ else timezone.make_naive(value, timezone.get_default_timezone())
+
+    def get_transform(self, lookup_name: str) -> Any:
+        transform = super().get_transform(lookup_name)
+        return None if transform is None else lambda lhs: transform(_UtcInstant(lhs))
 
 
 class UtcAutoNowDateTimeField(UtcDateTimeField):
@@ -307,13 +334,13 @@ class User(models.Model):
     id = models.AutoField(primary_key=True)
     name = models.TextField(null=True)
     email = models.TextField(unique=True)
-    email_verified = UtcDateTimeField(null=True, db_column="emailVerified")
+    email_verified = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="emailVerified")
     password = models.TextField(null=True)
     source = models.TextField(null=True)
     signature = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
-    last_signed_in = UtcDateTimeField(db_column="lastSignedIn", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    last_signed_in = UtcDateTimeField(db_column_type="timestamp(3)", db_column="lastSignedIn", default=now_milliseconds)
     roles = EnumArrayField(models.TextField(choices=Role.choices), db_enum="\"Role\"", default=user_roles_default)
     identity_provider = models.TextField(choices=IdentityProvider.choices, db_column="identityProvider", default=IdentityProvider.DOCUMENSO)
     avatar_image = models.ForeignKey("AvatarImage", on_delete=models.SET_NULL, related_name="user", db_column="avatarImageId", null=True, db_index=False)
@@ -343,7 +370,7 @@ class TeamProfile(models.Model):
 class UserSecurityAuditLog(models.Model):
     id = models.AutoField(primary_key=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="security_audit_logs", db_column="userId", db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     type = models.TextField(choices=UserSecurityAuditLogType.choices)
     user_agent = models.TextField(null=True, db_column="userAgent")
     ip_address = models.TextField(null=True, db_column="ipAddress")
@@ -355,8 +382,8 @@ class UserSecurityAuditLog(models.Model):
 class PasswordResetToken(models.Model):
     id = models.AutoField(primary_key=True)
     token = models.TextField(unique=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    expiry = UtcDateTimeField()
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    expiry = UtcDateTimeField(db_column_type="timestamp(3)")
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="password_reset_tokens", db_column="userId", db_index=False)
 
     class Meta:
@@ -367,9 +394,9 @@ class Passkey(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="passkeys", db_column="userId", db_index=False)
     name = models.TextField()
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcDateTimeField(db_column="updatedAt", default=now_milliseconds)
-    last_used_at = UtcDateTimeField(null=True, db_column="lastUsedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", default=now_milliseconds)
+    last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
     credential_id = models.BinaryField(db_column="credentialId")
     """@zod.custom.use(z.instanceof(Uint8Array))"""
     credential_public_key = models.BinaryField(db_column="credentialPublicKey")
@@ -386,8 +413,8 @@ class Passkey(models.Model):
 class AnonymousVerificationToken(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     token = models.TextField(unique=True)
-    expires_at = UtcDateTimeField(db_column="expiresAt")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
 
     class Meta:
         db_table = "AnonymousVerificationToken"
@@ -399,8 +426,8 @@ class VerificationToken(models.Model):
     identifier = models.TextField()
     token = models.TextField(unique=True)
     completed = models.BooleanField(default=False)
-    expires = UtcDateTimeField()
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    expires = UtcDateTimeField(db_column_type="timestamp(3)")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     metadata = models.JSONField(null=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="verification_tokens", db_column="userId", db_index=False)
 
@@ -414,8 +441,8 @@ class Webhook(models.Model):
     event_triggers = EnumArrayField(models.TextField(choices=WebhookTriggerEvents.choices), db_enum="\"WebhookTriggerEvents\"", db_column="eventTriggers")
     secret = models.TextField(null=True)
     enabled = models.BooleanField(default=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="webhooks", db_column="userId", db_index=False)
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="webhooks", db_column="teamId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -433,7 +460,7 @@ class WebhookCall(models.Model):
     response_code = models.IntegerField(db_column="responseCode")
     response_headers = models.JSONField(null=True, db_column="responseHeaders")
     response_body = models.JSONField(null=True, db_column="responseBody")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     webhook = models.ForeignKey("Webhook", on_delete=models.CASCADE, related_name="webhook_calls", db_column="webhookId", db_index=False)
 
     class Meta:
@@ -445,9 +472,9 @@ class ApiToken(models.Model):
     name = models.TextField()
     token = models.TextField(unique=True)
     algorithm = models.TextField(choices=ApiTokenAlgorithm.choices, default=ApiTokenAlgorithm.SHA512)
-    expires = UtcDateTimeField(null=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    last_used_at = UtcDateTimeField(null=True, db_column="lastUsedAt")
+    expires = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="api_tokens", db_column="userId", null=True, db_index=False)
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="api_tokens", db_column="teamId", db_index=False)
 
@@ -460,9 +487,9 @@ class Subscription(models.Model):
     status = models.TextField(choices=SubscriptionStatus.choices, default=SubscriptionStatus.INACTIVE)
     plan_id = models.TextField(unique=True, db_column="planId")
     price_id = models.TextField(db_column="priceId")
-    period_end = UtcDateTimeField(null=True, db_column="periodEnd")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    period_end = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="periodEnd")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     cancel_at_period_end = models.BooleanField(db_column="cancelAtPeriodEnd", default=False)
     customer_id = models.TextField(db_column="customerId")
     organisation = models.OneToOneField("Organisation", on_delete=models.CASCADE, related_name="subscription", db_column="organisationId")
@@ -479,8 +506,8 @@ class SubscriptionClaim(models.Model):
     """@zod.import(["import { ZClaimFlagsSchema, ZRateLimitArraySchema } from '@documenso/lib/types/subscription';"])"""
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     locked = models.BooleanField(default=False)
     team_count = models.IntegerField(db_column="teamCount")
@@ -511,8 +538,8 @@ class OrganisationClaim(models.Model):
     """@zod.import(["import { ZClaimFlagsSchema, ZRateLimitArraySchema } from '@documenso/lib/types/subscription';"])"""
 
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     original_subscription_claim_id = models.TextField(null=True, db_column="originalSubscriptionClaimId")
     team_count = models.IntegerField(db_column="teamCount")
     member_count = models.IntegerField(db_column="memberCount")
@@ -540,8 +567,8 @@ class OrganisationClaim(models.Model):
 
 class OrganisationMonthlyStat(models.Model):
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     organisation = models.ForeignKey("Organisation", on_delete=models.CASCADE, related_name="monthly_stats", db_column="organisationId", db_index=False)
     period = models.TextField()
     """UTC calendar month in `YYYY-MM` form, e.g. "2026-05"."""
@@ -563,7 +590,7 @@ class OrganisationMonthlyStat(models.Model):
 
 class Account(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="accounts", db_column="userId", db_index=False)
     type = models.TextField()
     provider = models.TextField()
@@ -592,9 +619,9 @@ class Session(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="sessions", db_column="userId", db_index=False)
     ip_address = models.TextField(null=True, db_column="ipAddress")
     user_agent = models.TextField(null=True, db_column="userAgent")
-    expires_at = UtcDateTimeField(db_column="expiresAt")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     is_embed = models.BooleanField(db_column="isEmbed", default=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -610,8 +637,8 @@ class AuthHandoff(models.Model):
     id = models.TextField(primary_key=True, default=None)
     type = models.TextField()
     payload = models.TextField()
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    expires_at = UtcDateTimeField(db_column="expiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
 
     class Meta:
         db_table = "AuthHandoff"
@@ -627,8 +654,8 @@ class Folder(models.Model):
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="folders", db_column="teamId", db_index=False)
     pinned = models.BooleanField(default=False)
     parent = models.ForeignKey("self", on_delete=models.CASCADE, related_name="subfolders", db_column="parentId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     visibility = models.TextField(choices=DocumentVisibility.choices, default=DocumentVisibility.EVERYONE)
     type = models.TextField(choices=FolderType.choices)
     objects = AutoNowQuerySet.as_manager()
@@ -651,10 +678,10 @@ class Envelope(models.Model):
     external_id = models.TextField(null=True, db_column="externalId")
     """@zod.string.describe("A custom external ID you can use to identify the document.")"""
     type = models.TextField(choices=EnvelopeType.choices)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
-    completed_at = UtcDateTimeField(null=True, db_column="completedAt")
-    deleted_at = UtcDateTimeField(null=True, db_column="deletedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
+    deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deletedAt")
     title = models.TextField()
     status = models.TextField(choices=DocumentStatus.choices, default=DocumentStatus.DRAFT)
     source = models.TextField(choices=DocumentSource.choices)
@@ -712,7 +739,7 @@ class EnvelopeItem(models.Model):
 class DocumentAuditLog(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     envelope = models.ForeignKey("Envelope", on_delete=models.SET_NULL, related_name="audit_logs", db_column="envelopeId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     type = models.TextField()
     data = models.JSONField()
     name = models.TextField(null=True)
@@ -775,8 +802,8 @@ class EnvelopeAttachment(models.Model):
     """[EnvelopeAttachmentType] @zod.custom.use(ZEnvelopeAttachmentTypeSchema)"""
     label = models.TextField()
     data = models.TextField()
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     envelope = models.ForeignKey("Envelope", on_delete=models.CASCADE, related_name="envelope_attachments", db_column="envelopeId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -795,14 +822,14 @@ class Recipient(models.Model):
     email = models.CharField(max_length=255)
     name = models.CharField(max_length=255, default="")
     token = models.TextField()
-    document_deleted_at = UtcDateTimeField(null=True, db_column="documentDeletedAt")
-    expired = UtcDateTimeField(null=True)
-    expires_at = UtcDateTimeField(null=True, db_column="expiresAt")
-    expiration_notified_at = UtcDateTimeField(null=True, db_column="expirationNotifiedAt")
-    sent_at = UtcDateTimeField(null=True, db_column="sentAt")
-    signed_at = UtcDateTimeField(null=True, db_column="signedAt")
-    last_reminder_sent_at = UtcDateTimeField(null=True, db_column="lastReminderSentAt")
-    next_reminder_at = UtcDateTimeField(null=True, db_column="nextReminderAt")
+    document_deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="documentDeletedAt")
+    expired = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiresAt")
+    expiration_notified_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expirationNotifiedAt")
+    sent_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="sentAt")
+    signed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="signedAt")
+    last_reminder_sent_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastReminderSentAt")
+    next_reminder_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="nextReminderAt")
     reminder_count = models.IntegerField(db_column="reminderCount", default=0)
     auth_options = models.JSONField(null=True, db_column="authOptions")
     """[RecipientAuthOptions] @zod.custom.use(ZRecipientAuthOptionsSchema)"""
@@ -902,7 +929,7 @@ class DataContent(models.Model):
 
 class Signature(models.Model):
     id = models.AutoField(primary_key=True)
-    created = UtcDateTimeField(default=now_milliseconds)
+    created = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     recipient = models.ForeignKey("Recipient", on_delete=models.CASCADE, related_name="signatures", db_column="recipientId", db_index=False)
     field = models.OneToOneField("Field", on_delete=models.CASCADE, related_name="signature", db_column="fieldId")
     signature_image_as_base64 = models.TextField(null=True, db_column="signatureImageAsBase64")
@@ -941,10 +968,10 @@ class CscCredential(models.Model):
     """Service-scope access token, symmetric-encrypted at the application layer
     before persistence. Nullable until the service-scope OAuth callback runs.
     """
-    service_token_expires_at = UtcDateTimeField(null=True, db_column="serviceTokenExpiresAt")
+    service_token_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="serviceTokenExpiresAt")
     recipient = models.OneToOneField("Recipient", on_delete=models.CASCADE, related_name="csc_credential", db_column="recipientId")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -964,7 +991,7 @@ class CscSession(models.Model):
     """Denormalised envelope id for ergonomic lookups. No FK relation — cleanup
     flows through the Recipient cascade.
     """
-    signing_time = UtcDateTimeField(db_column="signingTime")
+    signing_time = UtcDateTimeField(db_column_type="timestamp(3)", db_column="signingTime")
     """Pinned at prep time; stable across overlay re-renders so the captured
     signedAttrs digest matches the bytes the TSP signs.
     """
@@ -979,8 +1006,8 @@ class CscSession(models.Model):
     """Populated by the credential-scope OAuth callback. Both nullable at row
     creation; set together when the SAD is exchanged.
     """
-    sad_expires_at = UtcDateTimeField(null=True, db_column="sadExpiresAt")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    sad_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="sadExpiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     recipient = models.OneToOneField("Recipient", on_delete=models.CASCADE, related_name="csc_session", db_column="recipientId")
 
     class Meta:
@@ -992,8 +1019,8 @@ class DocumentShareLink(models.Model):
     email = models.TextField()
     slug = models.TextField(unique=True)
     envelope = models.ForeignKey("Envelope", on_delete=models.CASCADE, related_name="share_links", db_column="envelopeId", db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1005,8 +1032,8 @@ class DocumentShareLink(models.Model):
 
 class Organisation(models.Model):
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     type = models.TextField(choices=OrganisationType.choices)
     name = models.TextField()
     url = models.TextField(unique=True)
@@ -1028,8 +1055,8 @@ class Organisation(models.Model):
 
 class OrganisationMember(models.Model):
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="organisation_member", db_column="userId", db_index=False)
     organisation = models.ForeignKey("Organisation", on_delete=models.CASCADE, related_name="members", db_column="organisationId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -1046,7 +1073,7 @@ class OrganisationMember(models.Model):
 
 class OrganisationMemberInvite(models.Model):
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     email = models.TextField()
     token = models.TextField(unique=True)
     status = models.TextField(choices=OrganisationMemberInviteStatus.choices, default=OrganisationMemberInviteStatus.PENDING)
@@ -1184,7 +1211,7 @@ class Team(models.Model):
     id = models.AutoField(primary_key=True)
     name = models.TextField()
     url = models.TextField(unique=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     avatar_image = models.ForeignKey("AvatarImage", on_delete=models.SET_NULL, related_name="team", db_column="avatarImageId", null=True, db_index=False)
     organisation = models.ForeignKey("Organisation", on_delete=models.CASCADE, related_name="teams", db_column="organisationId", db_index=False)
     team_global_settings = models.OneToOneField("TeamGlobalSettings", on_delete=models.CASCADE, related_name="team", db_column="teamGlobalSettingsId")
@@ -1199,7 +1226,7 @@ class Team(models.Model):
 
 class TeamEmail(models.Model):
     team = models.OneToOneField("Team", on_delete=models.CASCADE, related_name="team_email", primary_key=True, db_column="teamId")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     name = models.TextField()
     email = models.TextField(unique=True)
 
@@ -1213,8 +1240,8 @@ class TeamEmailVerification(models.Model):
     email = models.TextField()
     token = models.TextField(unique=True)
     completed = models.BooleanField(default=False)
-    expires_at = UtcDateTimeField(db_column="expiresAt")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
 
     class Meta:
         db_table = "TeamEmailVerification"
@@ -1224,7 +1251,7 @@ class TemplateDirectLink(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     envelope = models.OneToOneField("Envelope", on_delete=models.CASCADE, related_name="direct_link", db_column="envelopeId")
     token = models.TextField(unique=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     enabled = models.BooleanField()
     direct_template_recipient_id = models.IntegerField(db_column="directTemplateRecipientId")
 
@@ -1237,7 +1264,7 @@ class SiteSettings(models.Model):
     enabled = models.BooleanField(default=False)
     data = models.JSONField()
     last_modified_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="site_settings", db_column="lastModifiedByUserId", null=True, db_index=False)
-    last_modified_at = UtcDateTimeField(db_column="lastModifiedAt", default=now_milliseconds)
+    last_modified_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="lastModifiedAt", default=now_milliseconds)
 
     class Meta:
         db_table = "SiteSettings"
@@ -1252,10 +1279,10 @@ class BackgroundJob(models.Model):
     job_id = models.TextField(db_column="jobId")
     name = models.TextField()
     version = models.TextField()
-    submitted_at = UtcDateTimeField(db_column="submittedAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
-    completed_at = UtcDateTimeField(null=True, db_column="completedAt")
-    last_retried_at = UtcDateTimeField(null=True, db_column="lastRetriedAt")
+    submitted_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="submittedAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
+    last_retried_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastRetriedAt")
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1269,9 +1296,9 @@ class BackgroundJobTask(models.Model):
     result = models.JSONField(null=True)
     retried = models.IntegerField(default=0)
     max_retries = models.IntegerField(db_column="maxRetries", default=3)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
-    completed_at = UtcDateTimeField(null=True, db_column="completedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
     background_job = models.ForeignKey("BackgroundJob", on_delete=models.CASCADE, related_name="tasks", db_column="jobId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1289,14 +1316,14 @@ class AvatarImage(models.Model):
 
 class EmailDomain(models.Model):
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     status = models.TextField(choices=EmailDomainStatus.choices, default=EmailDomainStatus.PENDING)
     selector = models.TextField(unique=True)
     domain = models.TextField(unique=True)
     public_key = models.TextField(db_column="publicKey")
     private_key = models.TextField(db_column="privateKey")
-    last_verified_at = UtcDateTimeField(null=True, db_column="lastVerifiedAt")
+    last_verified_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastVerifiedAt")
     organisation = models.ForeignKey("Organisation", on_delete=models.CASCADE, related_name="email_domains", db_column="organisationId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1306,8 +1333,8 @@ class EmailDomain(models.Model):
 
 class OrganisationEmail(models.Model):
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     email = models.TextField(unique=True)
     email_name = models.TextField(db_column="emailName")
     email_domain = models.ForeignKey("EmailDomain", on_delete=models.CASCADE, related_name="emails", db_column="emailDomainId", db_index=False)
@@ -1320,8 +1347,8 @@ class OrganisationEmail(models.Model):
 
 class EmailTransport(models.Model):
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     type = models.TextField(choices=EmailTransportType.choices)
     from_name = models.TextField(db_column="fromName")
@@ -1362,8 +1389,8 @@ class EmbedSignature(models.Model):
     """
 
     key = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     organisation = models.ForeignKey("Organisation", on_delete=models.CASCADE, related_name="embed_signatures", db_column="organisationId", db_index=False)
     recipient_id = models.IntegerField(db_column="recipientId")
     """Last writer. Not a relation so the row survives document deletion and
@@ -1384,9 +1411,9 @@ class RateLimit(models.Model):
     pk = models.CompositePrimaryKey("key", "action", "bucket")
     key = models.TextField()
     action = models.TextField()
-    bucket = UtcDateTimeField()
+    bucket = UtcDateTimeField(db_column_type="timestamp(3)")
     count = models.IntegerField(default=1)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
 
     class Meta:
         db_table = "RateLimit"
@@ -1399,8 +1426,8 @@ class AdminRule(models.Model):
     """@zod.import(["import { ZAdminRuleDefinitionSchema, ZAdminRuleTriggerSchema } from '@documenso/lib/types/admin-rules';"])"""
 
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     description = models.TextField(null=True)
     mode = models.TextField(choices=AdminRuleMode.choices)
@@ -1427,7 +1454,7 @@ class AdminRuleMatch(models.Model):
     """@zod.import(["import { ZAdminRuleContextSchema, ZAdminRuleActionRunsSchema, ZAdminRuleTriggerSchema } from '@documenso/lib/types/admin-rules';"])"""
 
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     mode = models.TextField(choices=AdminRuleMode.choices)
     trigger = models.TextField()
     """[AdminRuleTrigger] @zod.custom.use(ZAdminRuleTriggerSchema)"""
@@ -1452,8 +1479,8 @@ class AdminTag(models.Model):
     """@zod.import(["import { ZAdminTagTypeSchema } from '@documenso/lib/types/admin-tags';"])"""
 
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     type = models.TextField()
     """[AdminTagType] @zod.custom.use(ZAdminTagTypeSchema)"""
     description = models.TextField()

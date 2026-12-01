@@ -125,7 +125,7 @@ func (*HostLocation) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type CalVideoSettings struct {
-	EventTypeID                          int        `gorm:"column:eventTypeId;primaryKey;size:32" json:"eventTypeId"`
+	EventTypeID                          int        `gorm:"column:eventTypeId;primaryKey;autoIncrement:false;size:32" json:"eventTypeId"`
 	DisableRecordingForOrganizer         bool       `gorm:"column:disableRecordingForOrganizer;default:false;not null" json:"disableRecordingForOrganizer"`
 	DisableRecordingForGuests            bool       `gorm:"column:disableRecordingForGuests;default:false;not null" json:"disableRecordingForGuests"`
 	EnableAutomaticTranscription         bool       `gorm:"column:enableAutomaticTranscription;default:false;not null" json:"enableAutomaticTranscription"`
@@ -421,7 +421,7 @@ func (*DestinationCalendar) BeforeUpdate(tx *gorm.DB) error {
 
 type UserPassword struct {
 	Hash   string `gorm:"column:hash;not null" json:"hash"`
-	UserID int    `gorm:"column:userId;primaryKey;uniqueIndex:UserPassword_userId_key;size:32" json:"userId"`
+	UserID int    `gorm:"column:userId;primaryKey;autoIncrement:false;uniqueIndex:UserPassword_userId_key;size:32" json:"userId"`
 	User   *User  `gorm:"belongsTo"`
 }
 
@@ -1481,7 +1481,7 @@ func (m *Feedback) BeforeCreate(tx *gorm.DB) error {
 
 type Deployment struct {
 	// This is a single row table, so we use a fixed id
-	ID   int     `gorm:"column:id;primaryKey;size:32" json:"id"`
+	ID   int     `gorm:"column:id;primaryKey;autoIncrement:false;size:32;default:1" json:"id"`
 	Logo *string `gorm:"column:logo" json:"logo"`
 	// @zod.import(["import { DeploymentTheme } from '../../zod-utils'"]).custom.use(DeploymentTheme)
 	Theme                   datatypes.JSON `gorm:"column:theme" json:"theme"`
@@ -1733,7 +1733,7 @@ func (AccessCode) TableName() string {
 }
 
 type BookingDenormalized struct {
-	ID             int       `gorm:"column:id;primaryKey;uniqueIndex:BookingDenormalized_id_key;size:32" json:"id"`
+	ID             int       `gorm:"column:id;primaryKey;autoIncrement:false;uniqueIndex:BookingDenormalized_id_key;size:32" json:"id"`
 	UID            string    `gorm:"column:uid;not null" json:"uid"`
 	EventTypeID    *int      `gorm:"column:eventTypeId;index:BookingDenormalized_eventTypeId_idx;size:32" json:"eventTypeId"`
 	Title          string    `gorm:"column:title;not null" json:"title"`
@@ -2166,7 +2166,7 @@ func (*Task) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type ManagedOrganization struct {
-	ManagedOrganizationID int      `gorm:"column:managedOrganizationId;primaryKey;uniqueIndex:ManagedOrganization_managedOrganizationId_key;uniqueIndex:ManagedOrganization_managerOrganizationId_managedOrganizati_key,priority:2;size:32" json:"managedOrganizationId"`
+	ManagedOrganizationID int      `gorm:"column:managedOrganizationId;primaryKey;autoIncrement:false;uniqueIndex:ManagedOrganization_managedOrganizationId_key;uniqueIndex:ManagedOrganization_managerOrganizationId_managedOrganizati_key,priority:2;size:32" json:"managedOrganizationId"`
 	ManagerOrganizationID int      `gorm:"column:managerOrganizationId;uniqueIndex:ManagedOrganization_managerOrganizationId_managedOrganizati_key,priority:1;index:ManagedOrganization_managerOrganizationId_idx;size:32;not null" json:"managerOrganizationId"`
 	CreatedAt             DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	ManagedOrganization   *Team    `gorm:"foreignKey:ManagedOrganizationID;belongsTo"`
@@ -2186,7 +2186,7 @@ func (m *ManagedOrganization) BeforeCreate(tx *gorm.DB) error {
 }
 
 type PlatformBilling struct {
-	ID                int               `gorm:"column:id;primaryKey;uniqueIndex:PlatformBilling_id_key;size:32" json:"id"`
+	ID                int               `gorm:"column:id;primaryKey;autoIncrement:false;uniqueIndex:PlatformBilling_id_key;size:32" json:"id"`
 	CustomerID        string            `gorm:"column:customerId;not null" json:"customerId"`
 	SubscriptionID    *string           `gorm:"column:subscriptionId" json:"subscriptionId"`
 	PriceID           *string           `gorm:"column:priceId" json:"priceId"`
@@ -3404,7 +3404,7 @@ func (*AttributeSyncFieldMapping) BeforeUpdate(tx *gorm.DB) error {
 // BookingTimeStatus is a database view: read it, do not write to it, and do not pass it to
 // AutoMigrate, which would create a table of that name.
 type BookingTimeStatus struct {
-	ID             int       `gorm:"column:id;primaryKey;uniqueIndex:BookingTimeStatus_id_key;size:32" json:"id"`
+	ID             int       `gorm:"column:id;primaryKey;autoIncrement:false;uniqueIndex:BookingTimeStatus_id_key;size:32" json:"id"`
 	UID            *string   `gorm:"column:uid" json:"uid"`
 	EventTypeID    *int      `gorm:"column:eventTypeId;size:32" json:"eventTypeId"`
 	Title          *string   `gorm:"column:title" json:"title"`
@@ -3436,7 +3436,7 @@ func (BookingTimeStatus) TableName() string {
 // BookingTimeStatusDenormalized is a database view: read it, do not write to it, and do not pass it to
 // AutoMigrate, which would create a table of that name.
 type BookingTimeStatusDenormalized struct {
-	ID             int       `gorm:"column:id;primaryKey;uniqueIndex:BookingTimeStatusDenormalized_id_key;size:32" json:"id"`
+	ID             int       `gorm:"column:id;primaryKey;autoIncrement:false;uniqueIndex:BookingTimeStatusDenormalized_id_key;size:32" json:"id"`
 	UID            string    `gorm:"column:uid;not null" json:"uid"`
 	EventTypeID    *int      `gorm:"column:eventTypeId;size:32" json:"eventTypeId"`
 	Title          string    `gorm:"column:title;not null" json:"title"`

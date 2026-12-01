@@ -140,7 +140,7 @@ func (Operation) TableName() string {
 }
 
 type UserSyncState struct {
-	UserID                     int            `gorm:"column:user_id;primaryKey;size:32" json:"user_id"`
+	UserID                     int            `gorm:"column:user_id;primaryKey;autoIncrement:false;size:32" json:"user_id"`
 	LastSeq                    int            `gorm:"column:last_seq;size:32;default:0;not null" json:"last_seq"`
 	LastSnapshotSeq            *int           `gorm:"column:last_snapshot_seq;size:32" json:"last_snapshot_seq"`
 	SnapshotData               []byte         `gorm:"column:snapshot_data" json:"snapshot_data"`
@@ -178,7 +178,7 @@ func (SyncDevice) TableName() string {
 // Public half of the user's capture key. The row outlives switching the
 // feature off: `disabledAt` stops a stale device re-registering that key.
 type CaptureKey struct {
-	UserID int `gorm:"column:user_id;primaryKey;size:32" json:"user_id"`
+	UserID int `gorm:"column:user_id;primaryKey;autoIncrement:false;size:32" json:"user_id"`
 	// Base64 SPKI DER of an ECDH P-256 public key.
 	PublicKey   string `gorm:"column:public_key;not null" json:"public_key"`
 	Fingerprint string `gorm:"column:fingerprint;not null" json:"fingerprint"`
@@ -235,7 +235,7 @@ func (CaptureItem) TableName() string {
 }
 
 type CaptureConnectCode struct {
-	UserID       int    `gorm:"column:user_id;primaryKey;size:32" json:"user_id"`
+	UserID       int    `gorm:"column:user_id;primaryKey;autoIncrement:false;size:32" json:"user_id"`
 	CodeHash     string `gorm:"column:code_hash;uniqueIndex:capture_connect_codes_code_hash_key;not null" json:"code_hash"`
 	TokenVersion int    `gorm:"column:token_version;size:32;not null" json:"token_version"`
 	ExpiresAt    int64  `gorm:"column:expires_at;not null" json:"expires_at"`

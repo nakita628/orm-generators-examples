@@ -1373,7 +1373,7 @@ func (m *Team) BeforeCreate(tx *gorm.DB) error {
 }
 
 type TeamEmail struct {
-	TeamID    int      `gorm:"column:teamId;primaryKey;uniqueIndex:TeamEmail_teamId_key;size:32" json:"teamId"`
+	TeamID    int      `gorm:"column:teamId;primaryKey;autoIncrement:false;uniqueIndex:TeamEmail_teamId_key;size:32" json:"teamId"`
 	CreatedAt DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	Name      string   `gorm:"column:name;not null" json:"name"`
 	Email     string   `gorm:"column:email;uniqueIndex:TeamEmail_email_key;not null" json:"email"`
@@ -1393,7 +1393,7 @@ func (m *TeamEmail) BeforeCreate(tx *gorm.DB) error {
 }
 
 type TeamEmailVerification struct {
-	TeamID    int      `gorm:"column:teamId;primaryKey;uniqueIndex:TeamEmailVerification_teamId_key;size:32" json:"teamId"`
+	TeamID    int      `gorm:"column:teamId;primaryKey;autoIncrement:false;uniqueIndex:TeamEmailVerification_teamId_key;size:32" json:"teamId"`
 	Name      string   `gorm:"column:name;not null" json:"name"`
 	Email     string   `gorm:"column:email;not null" json:"email"`
 	Token     string   `gorm:"column:token;uniqueIndex:TeamEmailVerification_token_key;not null" json:"token"`

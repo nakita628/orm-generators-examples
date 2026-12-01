@@ -11,7 +11,47 @@ from django.db.backends.base.base import BaseDatabaseWrapper
 from django.utils import timezone
 
 
+class NativeDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
+
+class _UtcInstant(models.Func):
+    template = "%(expressions)s"
+    output_field = models.DateTimeField()
+
+    def as_postgresql(self, compiler: Any, connection: BaseDatabaseWrapper, **extra_context: Any) -> Any:
+        return self.as_sql(compiler, connection, template="(%(expressions)s AT TIME ZONE 'UTC')", **extra_context)
+
+
 class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
     def get_db_prep_value(self, value: Any, connection: BaseDatabaseWrapper, prepared: bool = False) -> Any:
         if not prepared:
             value = self.get_prep_value(value)
@@ -31,6 +71,10 @@ class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
             value = value.replace(tzinfo=dt_timezone.utc)
         return value if settings.USE_TZ else timezone.make_naive(value, timezone.get_default_timezone())
 
+    def get_transform(self, lookup_name: str) -> Any:
+        transform = super().get_transform(lookup_name)
+        return None if transform is None else lambda lhs: transform(_UtcInstant(lhs))
+
 
 class UtcAutoNowDateTimeField(UtcDateTimeField):
     def stamp(self) -> datetime:
@@ -44,7 +88,7 @@ class UtcAutoNowDateTimeField(UtcDateTimeField):
         return value
 
 
-class AutoNowDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+class AutoNowDateTimeField(NativeDateTimeField):
     def stamp(self) -> datetime:
         return now_milliseconds()
 
@@ -148,11 +192,11 @@ class Space(models.Model):
     name = models.TextField()
     avatar = models.TextField(null=True)
     credit = models.IntegerField(null=True)
-    deleted_time = UtcDateTimeField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
     last_modified_by = models.TextField(null=True)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     is_template = models.BooleanField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -171,16 +215,16 @@ class DataDbConnection(models.Model):
     status = models.TextField(choices=DataDbConnectionStatus.choices, default=DataDbConnectionStatus.pending)
     schema_version = models.TextField(null=True)
     capabilities = models.JSONField(null=True)
-    last_validated_at = UtcDateTimeField(null=True)
+    last_validated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     last_error = models.TextField(null=True)
     health_state = models.TextField(choices=DataDbConnectionHealthState.choices, default=DataDbConnectionHealthState.healthy)
     health_reason = models.TextField(null=True)
-    health_changed_at = UtcDateTimeField(null=True)
-    last_health_check_at = UtcDateTimeField(null=True)
+    health_changed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    last_health_check_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     consecutive_health_failures = models.IntegerField(default=0)
     created_by = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -194,10 +238,10 @@ class SpaceDataDbBinding(models.Model):
     mode = models.TextField(choices=SpaceDataDbBindingMode.choices, default=SpaceDataDbBindingMode.default)
     state = models.TextField(choices=SpaceDataDbBindingState.choices, default=SpaceDataDbBindingState.ready)
     created_by = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
-    last_history_flushed_at = UtcDateTimeField(null=True)
-    last_removal_flushed_at = UtcDateTimeField(null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
+    last_history_flushed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    last_removal_flushed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -221,11 +265,11 @@ class SpaceDataDbMigrationJob(models.Model):
     copy_stats = models.JSONField(null=True)
     validation_stats = models.JSONField(null=True)
     last_error = models.TextField(null=True)
-    started_at = UtcDateTimeField(null=True)
-    completed_at = UtcDateTimeField(null=True)
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     created_by = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -249,11 +293,11 @@ class BaseDataDbMoveJob(models.Model):
     copy_stats = models.JSONField(null=True)
     validation_stats = models.JSONField(null=True)
     last_error = models.TextField(null=True)
-    started_at = UtcDateTimeField(null=True)
-    completed_at = UtcDateTimeField(null=True)
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     created_by = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -270,7 +314,7 @@ class PinResource(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     type = models.TextField()
     resource_id = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
     order = models.FloatField()
 
@@ -293,11 +337,11 @@ class Base(models.Model):
     schema_pass = models.TextField(null=True)
     v2_enabled = models.BooleanField(default=False)
     provision_state = models.TextField(choices=ProvisionState.choices, default=ProvisionState.ready)
-    deleted_time = UtcDateTimeField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
     last_modified_by = models.TextField(null=True)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -323,9 +367,9 @@ class TableMeta(models.Model):
     actor_storage_version = models.IntegerField(default=0)
     version = models.IntegerField()
     order = models.FloatField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
-    deleted_time = UtcDateTimeField(null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     created_by = models.TextField()
     last_modified_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -434,9 +478,9 @@ class Field(models.Model):
     table = models.ForeignKey("TableMeta", on_delete=models.RESTRICT, related_name="fields", db_index=False)
     order = models.FloatField()
     version = models.IntegerField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
-    deleted_time = UtcDateTimeField(null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     created_by = models.TextField()
     last_modified_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -464,8 +508,8 @@ class DomainEventOutbox(models.Model):
     storage_epoch = models.IntegerField(null=True)
     unpublished = models.BooleanField(default=True)
     settled = models.TextField(null=True)
-    settled_at = UtcDateTimeField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    settled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "domain_event_outbox"
@@ -482,10 +526,10 @@ class DomainEventDelivery(models.Model):
     attempts = models.IntegerField(default=0)
     max_attempts = models.IntegerField(default=12)
     lease_token = models.TextField(null=True)
-    lease_expires_at = models.DateTimeField(null=True)
-    next_attempt_at = models.DateTimeField(default=now_milliseconds)
+    lease_expires_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True)
+    next_attempt_at = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds)
     last_error = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "domain_event_delivery"
@@ -498,7 +542,7 @@ class DomainEventInbox(models.Model):
     pk = models.CompositePrimaryKey("consumer_id", "event_id")
     consumer_id = models.TextField()
     event_id = models.TextField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "domain_event_inbox"
@@ -548,8 +592,8 @@ class ComputedUpdateOutbox(models.Model):
     status = models.TextField()
     attempts = models.IntegerField(default=0)
     max_attempts = models.IntegerField(default=8)
-    next_run_at = UtcDateTimeField(default=now_milliseconds)
-    locked_at = UtcDateTimeField(null=True)
+    next_run_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    locked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     locked_by = models.TextField(null=True)
     last_error = models.TextField(null=True)
     estimated_complexity = models.IntegerField(default=0)
@@ -562,12 +606,12 @@ class ComputedUpdateOutbox(models.Model):
     affected_table_ids = ArrayField(models.TextField(), default=list)
     affected_field_ids = ArrayField(models.TextField(), default=list)
     sync_max_level = models.IntegerField(null=True)
-    source_changed_at = UtcDateTimeField(null=True)
+    source_changed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     stage_depth = models.IntegerField(default=0)
     predecessor_task_id = models.TextField(null=True)
     dead_letter_restore_version = models.IntegerField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -649,8 +693,8 @@ class ComputedUpdateDeadLetter(models.Model):
     status = models.TextField()
     attempts = models.IntegerField(default=0)
     max_attempts = models.IntegerField(default=8)
-    next_run_at = UtcDateTimeField()
-    locked_at = UtcDateTimeField(null=True)
+    next_run_at = UtcDateTimeField(db_column_type="timestamp(3)")
+    locked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     locked_by = models.TextField(null=True)
     last_error = models.TextField(null=True)
     estimated_complexity = models.IntegerField(default=0)
@@ -663,13 +707,13 @@ class ComputedUpdateDeadLetter(models.Model):
     affected_table_ids = ArrayField(models.TextField(), default=list)
     affected_field_ids = ArrayField(models.TextField(), default=list)
     sync_max_level = models.IntegerField(null=True)
-    source_changed_at = UtcDateTimeField(null=True)
+    source_changed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     stage_depth = models.IntegerField(default=0)
     predecessor_task_id = models.TextField(null=True)
     trace_data = models.JSONField(null=True)
-    failed_at = UtcDateTimeField()
-    created_at = UtcDateTimeField()
-    updated_at = UtcDateTimeField()
+    failed_at = UtcDateTimeField(db_column_type="timestamp(3)")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)")
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)")
     delete_authorized_txid = models.BigIntegerField(null=True)
 
     class Meta:
@@ -724,10 +768,10 @@ class ComputedUpdateRunHistory(models.Model):
     estimated_complexity = models.IntegerField(default=0)
     attempts = models.IntegerField(default=0)
     outcome = models.TextField()
-    source_changed_at = UtcDateTimeField(null=True)
-    enqueued_at = UtcDateTimeField()
-    started_at = UtcDateTimeField(null=True)
-    completed_at = UtcDateTimeField()
+    source_changed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    enqueued_at = UtcDateTimeField(db_column_type="timestamp(3)")
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    completed_at = UtcDateTimeField(db_column_type="timestamp(3)")
     duration_ms = models.IntegerField(default=0)
 
     class Meta:
@@ -744,12 +788,12 @@ class ComputedUpdatePauseScope(models.Model):
     id = models.TextField(primary_key=True, default=None)
     scope_type = models.TextField()
     scope_id = models.TextField()
-    paused_at = UtcDateTimeField(default=now_milliseconds)
+    paused_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     paused_by = models.TextField(null=True)
-    resume_at = UtcDateTimeField(null=True)
+    resume_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     reason = models.TextField(null=True)
     write_policy = models.TextField(default="allow_bounded")
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -776,13 +820,13 @@ class ComputedFieldActivity(models.Model):
     estimated_complexity = models.BigIntegerField(default=0)
     estimated_dirty_records = models.BigIntegerField(default=0)
     has_all_target_records = models.BooleanField(default=False)
-    queued_at = UtcDateTimeField(null=True)
-    started_at = UtcDateTimeField(null=True)
-    last_completed_at = UtcDateTimeField(null=True)
+    queued_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    last_completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     last_duration_ms = models.IntegerField(null=True)
     last_error = models.JSONField(null=True)
     extensions = models.JSONField(null=True)
-    updated_at = UtcDateTimeField(default=now_milliseconds)
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "computed_field_activity"
@@ -803,7 +847,7 @@ class ComputedTableActivity(models.Model):
     estimated_complexity = models.BigIntegerField(default=0)
     recent_completions = models.JSONField(default=list)
     generation = models.BigIntegerField(default=0)
-    updated_at = UtcDateTimeField(default=now_milliseconds)
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "computed_table_activity"
@@ -821,7 +865,7 @@ class ComputedTaskFieldRef(models.Model):
     table_id = models.TextField()
     base_id = models.TextField()
     was_processing = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "computed_task_field_ref"
@@ -848,9 +892,9 @@ class View(models.Model):
     enable_share = models.BooleanField(null=True)
     share_id = models.TextField(null=True, unique=True)
     share_meta = models.TextField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
-    deleted_time = UtcDateTimeField(null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     created_by = models.TextField()
     last_modified_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -870,7 +914,7 @@ class Ops(models.Model):
     doc_type = models.TextField()
     version = models.IntegerField()
     operation = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
 
     class Meta:
@@ -887,7 +931,7 @@ class Reference(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     from_field_id = models.TextField()
     to_field_id = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "reference"
@@ -913,12 +957,12 @@ class User(models.Model):
     is_trial_used = models.BooleanField(null=True)
     lang = models.TextField(null=True)
     notify_meta = models.TextField(null=True)
-    last_sign_time = UtcDateTimeField(null=True)
-    deactivated_time = UtcDateTimeField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    deleted_time = UtcDateTimeField(null=True)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
-    permanent_deleted_time = UtcDateTimeField(null=True)
+    last_sign_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    deactivated_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
+    permanent_deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     ref_meta = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -933,7 +977,7 @@ class Account(models.Model):
     provider = models.TextField()
     provider_id = models.TextField()
     connection_id = models.TextField(default="")
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "account"
@@ -951,8 +995,8 @@ class Attachments(models.Model):
     path = models.TextField()
     width = models.IntegerField(null=True)
     height = models.IntegerField(null=True)
-    deleted_time = UtcDateTimeField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
     last_modified_by = models.TextField(null=True)
     thumbnail_path = models.TextField(null=True)
@@ -969,10 +1013,10 @@ class AttachmentsTable(models.Model):
     table_id = models.TextField()
     record_id = models.TextField()
     field_id = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
     last_modified_by = models.TextField(null=True)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -992,8 +1036,8 @@ class Collaborator(models.Model):
     principal_id = models.TextField()
     principal_type = models.TextField()
     created_by = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     last_modified_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1015,12 +1059,12 @@ class Invitation(models.Model):
     type = models.TextField()
     role = models.TextField()
     invitation_code = models.TextField()
-    expired_time = UtcDateTimeField(null=True)
+    expired_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     created_by = models.TextField(db_column="create_by")
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     last_modified_by = models.TextField(null=True)
-    deleted_time = UtcDateTimeField(null=True)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1039,7 +1083,7 @@ class InvitationRecord(models.Model):
     type = models.TextField()
     inviter = models.TextField()
     accepter = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "invitation_record"
@@ -1060,7 +1104,7 @@ class Notification(models.Model):
     severity = models.TextField(default="info")
     url_path = models.TextField(null=True)
     is_read = models.BooleanField(default=False)
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
 
     class Meta:
@@ -1082,10 +1126,10 @@ class AccessToken(models.Model):
     sign = models.TextField()
     client_id = models.TextField(null=True)
     has_full_access = models.BooleanField(null=True)
-    expired_time = UtcDateTimeField()
-    last_used_time = UtcDateTimeField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    expired_time = UtcDateTimeField(db_column_type="timestamp(3)")
+    last_used_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1099,8 +1143,8 @@ class AccessToken(models.Model):
 class Setting(models.Model):
     name = models.TextField(primary_key=True, default=None)
     content = models.TextField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     created_by = models.TextField()
     last_modified_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -1120,8 +1164,8 @@ class OAuthApp(models.Model):
     scopes = models.TextField(null=True)
     allow_device_flow = models.BooleanField(default=False)
     dynamic_registration = models.BooleanField(default=False)
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     created_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -1133,7 +1177,7 @@ class OAuthAppAuthorized(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     o_auth_app = models.ForeignKey("OAuthApp", on_delete=models.CASCADE, related_name="authorized", to_field="client_id", db_column="client_id", db_index=False)
     user_id = models.TextField()
-    authorized_time = UtcDateTimeField()
+    authorized_time = UtcDateTimeField(db_column_type="timestamp(3)")
 
     class Meta:
         db_table = "oauth_app_authorized"
@@ -1147,9 +1191,9 @@ class OAuthAppSecret(models.Model):
     o_auth_app = models.ForeignKey("OAuthApp", on_delete=models.CASCADE, related_name="secrets", to_field="client_id", db_column="client_id", db_index=False)
     secret = models.TextField(unique=True)
     masked_secret = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    last_used_time = UtcDateTimeField(null=True)
+    last_used_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
 
     class Meta:
         db_table = "oauth_app_secret"
@@ -1160,8 +1204,8 @@ class OAuthAppToken(models.Model):
     o_auth_app = models.ForeignKey("OAuthApp", on_delete=models.CASCADE, related_name="tokens", to_field="client_id", db_column="client_id", db_index=False)
     o_auth_app_secret = models.ForeignKey("OAuthAppSecret", on_delete=models.CASCADE, related_name="tokens", db_column="app_secret_id", null=True, db_index=False)
     refresh_token_sign = models.TextField(unique=True)
-    expired_time = UtcDateTimeField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    expired_time = UtcDateTimeField(db_column_type="timestamp(3)")
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
 
     class Meta:
@@ -1178,7 +1222,7 @@ class RecordHistory(models.Model):
     field_id = models.TextField()
     before = models.TextField()
     after = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
     actor_type = models.TextField(null=True)
     actor_id = models.TextField(null=True)
@@ -1196,7 +1240,7 @@ class Trash(models.Model):
     resource_type = models.TextField()
     resource_id = models.TextField()
     parent_id = models.TextField(null=True)
-    deleted_time = UtcDateTimeField(default=now_milliseconds)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     deleted_by = models.TextField()
 
     class Meta:
@@ -1211,7 +1255,7 @@ class TableTrash(models.Model):
     table_id = models.TextField()
     resource_type = models.TextField()
     snapshot = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
 
     class Meta:
@@ -1226,12 +1270,12 @@ class RecordTrash(models.Model):
     table_id = models.TextField()
     record_id = models.TextField()
     snapshot = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
     reason = models.TextField(default="deleted")
-    record_created_time = UtcDateTimeField(null=True)
+    record_created_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     record_created_by = models.TextField(null=True)
-    record_last_modified_time = UtcDateTimeField(null=True)
+    record_last_modified_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     record_last_modified_by = models.TextField(null=True)
     operation_id = models.TextField(null=True)
 
@@ -1247,7 +1291,7 @@ class RecordRemovalTombstone(models.Model):
     table_id = models.TextField()
     record_id = models.TextField()
     type = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "record_removal_tombstone"
@@ -1271,8 +1315,8 @@ class Plugin(models.Model):
     i18n = models.TextField(null=True)
     config = models.TextField(null=True)
     plugin_user = models.TextField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     created_by = models.TextField()
     last_modified_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -1289,9 +1333,9 @@ class PluginInstall(models.Model):
     position_id = models.TextField()
     position = models.TextField()
     storage = models.TextField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     last_modified_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1309,10 +1353,10 @@ class Dashboard(models.Model):
     base_id = models.TextField()
     layout = models.TextField(null=True)
     created_by = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     last_modified_by = models.TextField(null=True)
-    deleted_time = UtcDateTimeField(null=True)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1329,10 +1373,10 @@ class Comment(models.Model):
     quote_id = models.TextField(null=True, db_column="quote_Id")
     content = models.TextField(null=True)
     reaction = models.TextField(null=True)
-    deleted_time = UtcDateTimeField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1347,7 +1391,7 @@ class CommentSubscription(models.Model):
     table_id = models.TextField()
     record_id = models.TextField()
     created_by = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "comment_subscription"
@@ -1365,8 +1409,8 @@ class Integration(models.Model):
     config = models.TextField()
     type = models.TextField()
     enable = models.BooleanField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1382,8 +1426,8 @@ class PluginPanel(models.Model):
     table = models.ForeignKey("TableMeta", on_delete=models.CASCADE, related_name="plugin_panel", db_index=False)
     layout = models.TextField(null=True)
     created_by = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     last_modified_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1396,9 +1440,9 @@ class PluginContextMenu(models.Model):
     table = models.ForeignKey("TableMeta", on_delete=models.CASCADE, related_name="plugin_context_menu", db_index=False)
     plugin_install_id = models.TextField(unique=True)
     order = models.FloatField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     last_modified_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1412,7 +1456,7 @@ class UserLastVisit(models.Model):
     resource_type = models.TextField()
     resource_id = models.TextField()
     parent_resource_id = models.TextField()
-    last_visit_time = UtcDateTimeField(default=now_milliseconds)
+    last_visit_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "user_last_visit"
@@ -1429,8 +1473,8 @@ class UserBaseOrder(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="base_orders", db_index=False)
     base = models.ForeignKey("Base", on_delete=models.CASCADE, related_name="user_orders", db_index=False)
     order = models.FloatField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1452,9 +1496,9 @@ class Template(models.Model):
     description = models.TextField(null=True)
     markdown_description = models.TextField(null=True)
     category_id = ArrayField(models.TextField())
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     last_modified_by = models.TextField(null=True)
     is_system = models.BooleanField(null=True)
     is_published = models.BooleanField(null=True)
@@ -1483,9 +1527,9 @@ class Template(models.Model):
 class TemplateCategory(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     name = models.TextField(unique=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     last_modified_by = models.TextField(null=True)
     order = models.FloatField()
     parent_id = models.TextField(null=True)
@@ -1505,8 +1549,8 @@ class Task(models.Model):
     type = models.TextField()
     status = models.TextField()
     snapshot = models.TextField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     created_by = models.TextField()
     last_modified_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -1528,9 +1572,9 @@ class TaskRun(models.Model):
     spent = models.IntegerField(null=True)
     log = models.TextField(null=True)
     error_msg = models.TextField(null=True)
-    started_time = UtcDateTimeField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    started_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1546,7 +1590,7 @@ class TaskReference(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     from_field_id = models.TextField()
     to_field_id = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "task_reference"
@@ -1562,8 +1606,8 @@ class TaskReference(models.Model):
 class Waitlist(models.Model):
     email = models.TextField(primary_key=True, default=None)
     invite = models.BooleanField(null=True)
-    invite_time = UtcDateTimeField(null=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    invite_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "waitlist"
@@ -1576,9 +1620,9 @@ class BaseNode(models.Model):
     resource_type = models.TextField()
     resource_id = models.TextField()
     order = models.FloatField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     last_modified_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1593,11 +1637,11 @@ class BaseNodeFolder(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     base_id = models.TextField()
     name = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     last_modified_by = models.TextField(null=True)
-    deleted_time = UtcDateTimeField(null=True)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1617,9 +1661,9 @@ class BaseShare(models.Model):
     allow_copy = models.BooleanField(null=True)
     allow_edit = models.BooleanField(null=True)
     enabled = models.BooleanField(default=True)
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    last_modified_time = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    last_modified_time = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1637,9 +1681,9 @@ class ShortLink(models.Model):
     code = models.CharField(max_length=32, unique=True)
     type = models.CharField(max_length=32)
     resource_id = models.TextField()
-    created_time = UtcDateTimeField(default=now_milliseconds)
+    created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    deleted_time = UtcDateTimeField(null=True)
+    deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
 
     class Meta:
         db_table = "short_link"

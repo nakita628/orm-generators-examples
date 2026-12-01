@@ -12,7 +12,30 @@ from django.db.backends.base.base import BaseDatabaseWrapper
 from django.utils import timezone
 
 
+class _UtcInstant(models.Func):
+    template = "%(expressions)s"
+    output_field = models.DateTimeField()
+
+    def as_postgresql(self, compiler: Any, connection: BaseDatabaseWrapper, **extra_context: Any) -> Any:
+        return self.as_sql(compiler, connection, template="(%(expressions)s AT TIME ZONE 'UTC')", **extra_context)
+
+
 class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
     def get_db_prep_value(self, value: Any, connection: BaseDatabaseWrapper, prepared: bool = False) -> Any:
         if not prepared:
             value = self.get_prep_value(value)
@@ -31,6 +54,10 @@ class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
         if timezone.is_naive(value):
             value = value.replace(tzinfo=dt_timezone.utc)
         return value if settings.USE_TZ else timezone.make_naive(value, timezone.get_default_timezone())
+
+    def get_transform(self, lookup_name: str) -> Any:
+        transform = super().get_transform(lookup_name)
+        return None if transform is None else lambda lhs: transform(_UtcInstant(lhs))
 
 
 class UtcAutoNowDateTimeField(UtcDateTimeField):
@@ -516,13 +543,13 @@ class Creative(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     type = models.TextField(choices=CreativeType.choices)
     status = models.TextField(choices=CreativeStatus.choices, default=CreativeStatus.draft)
-    published_at = UtcDateTimeField(null=True, db_column="publishedAt")
-    archived_at = UtcDateTimeField(null=True, db_column="archivedAt")
+    published_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="publishedAt")
+    archived_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="archivedAt")
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="creatives", db_column="workspaceId", db_index=False)
     creator = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="creatives", db_column="createdBy", null=True, db_index=False)
     content = models.JSONField()
@@ -532,8 +559,8 @@ class Creative(models.Model):
     show_on = models.TextField(choices=CreativeShowOn.choices, db_column="showOn", default=CreativeShowOn.pageView)
     show_conditions = models.JSONField(null=True, db_column="showConditions")
     display_percentage = models.FloatField(null=True, db_column="displayPercentage")
-    start_at = UtcDateTimeField(null=True, db_column="startAt")
-    end_at = UtcDateTimeField(null=True, db_column="endAt")
+    start_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="startAt")
+    end_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="endAt")
     auto_select_language = models.BooleanField(null=True, db_column="autoSelectLanguage")
     objects = AutoNowQuerySet.as_manager()
 
@@ -588,8 +615,8 @@ class CreativeTrigger(models.Model):
     """Links a creative to the actions that show it (`showOn: action`). Mirrors `SurveyTrigger`."""
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     creative = models.ForeignKey("Creative", on_delete=models.CASCADE, related_name="triggers", db_column="creativeId", db_index=False)
     action_class = models.ForeignKey("ActionClass", on_delete=models.CASCADE, related_name="creative_triggers", db_column="actionClassId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -626,10 +653,10 @@ class OutboundEmailAudit(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=uuid4_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
-    expires_at = UtcDateTimeField(db_column="expiresAt")
-    content_expires_at = UtcDateTimeField(db_column="contentExpiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    content_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="contentExpiresAt")
     environment = models.TextField()
     email_type = models.TextField(db_column="emailType")
     trigger = models.TextField()
@@ -650,11 +677,11 @@ class OutboundEmailAudit(models.Model):
     snapshot_key = models.TextField(null=True, db_column="snapshotKey")
     snapshot_sha256 = models.TextField(null=True, db_column="snapshotSha256")
     status = models.TextField(default="prepared")
-    status_recorded_at = UtcDateTimeField(null=True, db_column="statusRecordedAt")
+    status_recorded_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="statusRecordedAt")
     audit_gap = models.BooleanField(db_column="auditGap", default=False)
-    erasure_requested_at = UtcDateTimeField(null=True, db_column="erasureRequestedAt")
-    erased_at = UtcDateTimeField(null=True, db_column="erasedAt")
-    content_delete_retry_at = UtcDateTimeField(null=True, db_column="contentDeleteRetryAt")
+    erasure_requested_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="erasureRequestedAt")
+    erased_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="erasedAt")
+    content_delete_retry_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="contentDeleteRetryAt")
     content_delete_failures = models.IntegerField(db_column="contentDeleteFailures", default=0)
     objects = AutoNowQuerySet.as_manager()
 
@@ -688,10 +715,10 @@ class OutboundEmailAuditErasureIntent(models.Model):
     user_id = models.TextField(null=True, db_column="userId")
     user_hash = models.TextField(db_column="userHash")
     recipient_mac = models.TextField(db_column="recipientMac")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    activated_at = UtcDateTimeField(null=True, db_column="activatedAt")
-    checked_at = UtcDateTimeField(null=True, db_column="checkedAt")
-    expires_at = UtcDateTimeField(db_column="expiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    activated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="activatedAt")
+    checked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="checkedAt")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
 
     class Meta:
         db_table = "OutboundEmailAuditErasureIntent"
@@ -719,8 +746,8 @@ class Webhook(models.Model):
 
     id = models.TextField(primary_key=True, default=cuid_str)
     name = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     url = models.TextField()
     source = models.TextField(choices=WebhookSource.choices, default=WebhookSource.user)
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="webhooks", db_column="workspaceId", db_index=False)
@@ -749,13 +776,13 @@ class ContactAttribute(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     attribute_key = models.ForeignKey("ContactAttributeKey", on_delete=models.CASCADE, related_name="attributes", db_column="attributeKeyId", db_index=False)
     contact = models.ForeignKey("Contact", on_delete=models.CASCADE, related_name="attributes", db_column="contactId", db_index=False)
     value = models.TextField()
     value_number = models.FloatField(null=True, db_column="valueNumber")
-    value_date = UtcDateTimeField(null=True, db_column="valueDate")
+    value_date = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="valueDate")
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -784,8 +811,8 @@ class ContactAttributeKey(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     is_unique = models.BooleanField(db_column="isUnique", default=False)
     key = models.TextField()
     name = models.TextField(null=True)
@@ -817,8 +844,8 @@ class Contact(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="contacts", db_column="workspaceId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -844,8 +871,8 @@ class Response(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     finished = models.BooleanField(default=False)
     survey = models.ForeignKey("Survey", on_delete=models.CASCADE, related_name="responses", db_column="surveyId", db_index=False)
     contact = models.ForeignKey("Contact", on_delete=models.CASCADE, related_name="responses", db_column="contactId", null=True, db_index=False)
@@ -921,8 +948,8 @@ class Tag(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="tags", db_column="workspaceId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -965,8 +992,8 @@ class Display(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     survey = models.ForeignKey("Survey", on_delete=models.CASCADE, related_name="displays", db_column="surveyId", db_index=False)
     contact = models.ForeignKey("Contact", on_delete=models.CASCADE, related_name="displays", db_column="contactId", null=True, db_index=False)
     creative_id = models.TextField(null=True, db_column="creativeId")
@@ -994,8 +1021,8 @@ class SurveyTrigger(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     survey = models.ForeignKey("Survey", on_delete=models.CASCADE, related_name="triggers", db_column="surveyId", db_index=False)
     action_class = models.ForeignKey("ActionClass", on_delete=models.CASCADE, related_name="survey_triggers", db_column="actionClassId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -1019,8 +1046,8 @@ class SurveyAttributeFilter(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     attribute_key = models.ForeignKey("ContactAttributeKey", on_delete=models.CASCADE, related_name="attribute_filters", db_column="attributeKeyId", db_index=False)
     survey = models.ForeignKey("Survey", on_delete=models.CASCADE, related_name="attribute_filters", db_column="surveyId", db_index=False)
     condition = models.TextField(choices=SurveyAttributeFilterCondition.choices)
@@ -1060,8 +1087,8 @@ class Survey(models.Model):
     """[SurveyVariables]"""
     ownership_initialized = models.BooleanField(db_column="ownershipInitialized", default=False)
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     redirect_url = models.TextField(null=True, db_column="redirectUrl")
     type = models.TextField(choices=SurveyType.choices, default=SurveyType.app)
@@ -1084,7 +1111,7 @@ class Survey(models.Model):
     trigger (a BEFORE trigger overrides whatever an INSERT or UPDATE supplies). Read-only: never put it
     in create/update data.
     """
-    visibility_changed_at = UtcDateTimeField(null=True, db_column="visibilityChangedAt")
+    visibility_changed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="visibilityChangedAt")
     visibility_changed_by_id = models.TextField(null=True, db_column="visibilityChangedById")
     status = models.TextField(choices=SurveyStatus.choices, default=SurveyStatus.draft)
     welcome_card = models.JSONField(db_column="welcomeCard", default=survey_welcome_card_default)
@@ -1104,9 +1131,9 @@ class Survey(models.Model):
     keep_ending_card_open = models.BooleanField(db_column="keepEndingCardOpen", default=False)
     auto_complete = models.IntegerField(null=True, db_column="autoComplete")
     delay = models.IntegerField(default=0)
-    publish_on = UtcDateTimeField(null=True, db_column="publishOn")
-    close_on = UtcDateTimeField(null=True, db_column="closeOn")
-    archived_at = UtcDateTimeField(null=True, db_column="archivedAt")
+    publish_on = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="publishOn")
+    close_on = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="closeOn")
+    archived_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="archivedAt")
     survey_closed_message = models.JSONField(null=True, db_column="surveyClosedMessage")
     """[SurveyClosedMessage]"""
     segment = models.ForeignKey("Segment", on_delete=models.SET_NULL, related_name="surveys", db_column="segmentId", null=True, db_index=False)
@@ -1178,8 +1205,8 @@ class SurveyQuota(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     survey = models.ForeignKey("Survey", on_delete=models.CASCADE, related_name="quotas", db_column="surveyId", db_index=False)
     name = models.TextField()
     limit = models.IntegerField()
@@ -1230,8 +1257,8 @@ class SurveyFollowUp(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     survey = models.ForeignKey("Survey", on_delete=models.CASCADE, related_name="follow_ups", db_column="surveyId", db_index=False)
     name = models.TextField()
     trigger = models.JSONField()
@@ -1257,8 +1284,8 @@ class ActionClass(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     description = models.TextField(null=True)
     type = models.TextField(choices=ActionType.choices)
@@ -1317,8 +1344,8 @@ class DataMigration(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    started_at = UtcDateTimeField(default=now_milliseconds)
-    finished_at = UtcDateTimeField(null=True)
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    finished_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     name = models.TextField(unique=True)
     status = models.TextField(choices=DataMigrationStatus.choices)
 
@@ -1341,8 +1368,8 @@ class Workspace(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     legacy_environment_id = models.TextField(null=True, unique=True, db_column="legacyEnvironmentId")
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="workspaces", db_column="organizationId", db_index=False)
@@ -1394,8 +1421,8 @@ class Organization(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     whitelabel = models.JSONField(default=dict)
     """[OrganizationWhitelabel]"""
@@ -1421,11 +1448,11 @@ class OrganizationBilling(models.Model):
     stripe_customer_id = models.TextField(null=True, unique=True)
     limits = models.JSONField()
     """[OrganizationBillingPlanLimits]"""
-    usage_cycle_anchor = UtcDateTimeField(null=True)
+    usage_cycle_anchor = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     stripe = models.JSONField(null=True)
     """[OrganizationStripeBilling]"""
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1478,8 +1505,8 @@ class Invite(models.Model):
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="invites", db_column="organizationId", db_index=False)
     creator = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="invites_created", db_column="creatorId", db_index=False)
     acceptor = models.ForeignKey("User", on_delete=models.CASCADE, related_name="invites_accepted", db_column="acceptorId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    expires_at = UtcDateTimeField(db_column="expiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
     role = models.TextField(choices=OrganizationRole.choices, default=OrganizationRole.member)
     team_ids = ArrayField(models.TextField(), db_column="teamIds", default=list)
 
@@ -1505,9 +1532,9 @@ class ApiKey(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     created_by = models.TextField(null=True, db_column="createdBy")
-    last_used_at = UtcDateTimeField(null=True, db_column="lastUsedAt")
+    last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
     label = models.TextField()
     hashed_key = models.TextField(db_column="hashedKey")
     lookup_hash = models.TextField(null=True, unique=True, db_column="lookupHash")
@@ -1533,8 +1560,8 @@ class ApiKeyWorkspace(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     api_key = models.ForeignKey("ApiKey", on_delete=models.CASCADE, related_name="api_key_workspaces", db_column="apiKeyId", db_index=False)
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="api_key_workspaces", db_column="workspaceId", db_index=False)
     permission = models.TextField(choices=ApiKeyPermission.choices)
@@ -1563,8 +1590,8 @@ class Account(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="accounts", db_column="userId", db_index=False)
     type = models.TextField(null=True)
     provider = models.TextField()
@@ -1578,8 +1605,8 @@ class Account(models.Model):
     id_token = models.TextField(null=True)
     session_state = models.TextField(null=True)
     password = models.TextField(null=True)
-    access_token_expires_at = UtcDateTimeField(null=True, db_column="accessTokenExpiresAt")
-    refresh_token_expires_at = UtcDateTimeField(null=True, db_column="refreshTokenExpiresAt")
+    access_token_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="accessTokenExpiresAt")
+    refresh_token_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="refreshTokenExpiresAt")
     issuer = models.TextField(null=True)
     """Better Auth 1.7.0 (ENG-2343): the account's identity namespace. 1.7.0 keyed accounts on
     (issuer, accountId) and filtered every lookup on it — findAccountByKey, findAccountOwnerByKey,
@@ -1614,11 +1641,11 @@ class Session(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     session_token = models.TextField(unique=True, db_column="sessionToken")
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="sessions", db_column="userId", db_index=False)
-    expires = UtcDateTimeField()
+    expires = UtcDateTimeField(db_column_type="timestamp(3)")
     ip_address = models.TextField(null=True, db_column="ipAddress")
     user_agent = models.TextField(null=True, db_column="userAgent")
     objects = AutoNowQuerySet.as_manager()
@@ -1636,7 +1663,7 @@ class VerificationToken(models.Model):
     pk = models.CompositePrimaryKey("identifier", "token")
     identifier = models.TextField()
     token = models.TextField()
-    expires = UtcDateTimeField()
+    expires = UtcDateTimeField(db_column_type="timestamp(3)")
 
     class Meta:
         db_table = "VerificationToken"
@@ -1658,7 +1685,7 @@ class TwoFactor(models.Model):
     verified = models.BooleanField(default=True)
     failed_verification_count = models.IntegerField(db_column="failedVerificationCount", default=0)
     """Better Auth 1.6.23+ two-factor brute-force lockout: consecutive failed verification attempts."""
-    locked_until = UtcDateTimeField(null=True, db_column="lockedUntil")
+    locked_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lockedUntil")
     """Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit."""
 
     class Meta:
@@ -1674,8 +1701,8 @@ class Jwks(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     public_key = models.TextField(db_column="publicKey")
     private_key = models.TextField(db_column="privateKey")
-    created_at = UtcDateTimeField(db_column="createdAt")
-    expires_at = UtcDateTimeField(null=True, db_column="expiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiresAt")
     alg = models.TextField(null=True)
     """Better Auth 1.7 (ENG-2343): the JWS algorithm this key signs with, so a keyring can hold more
     than one alg and `getLatestKeyByAlg` can pick the right key per resource.
@@ -1709,8 +1736,8 @@ class OauthClient(models.Model):
     subject_type = models.TextField(null=True, db_column="subjectType")
     scopes = ArrayField(models.TextField(), default=list)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="oauth_clients", db_column="userId", null=True, db_index=False)
-    created_at = UtcDateTimeField(null=True, db_column="createdAt")
-    updated_at = UtcDateTimeField(null=True, db_column="updatedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt")
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt")
     name = models.TextField(null=True)
     uri = models.TextField(null=True)
     icon = models.TextField(null=True)
@@ -1763,8 +1790,8 @@ class OauthAccessToken(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="oauth_access_tokens", db_column="userId", null=True, db_index=False)
     reference_id = models.TextField(null=True, db_column="referenceId")
     refresh = models.ForeignKey("OauthRefreshToken", on_delete=models.CASCADE, related_name="access_tokens", db_column="refreshId", null=True, db_index=False)
-    expires_at = UtcDateTimeField(db_column="expiresAt")
-    created_at = UtcDateTimeField(db_column="createdAt")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
     scopes = ArrayField(models.TextField())
     authorization_code_id = models.TextField(null=True, db_column="authorizationCodeId")
     """Better Auth 1.7 (ENG-2343). `resources` is the RFC 8707 resource set the grant approved — the
@@ -1772,7 +1799,7 @@ class OauthAccessToken(models.Model):
     """
     resources = ArrayField(models.TextField(), default=list)
     requested_user_info_claims = ArrayField(models.TextField(), db_column="requestedUserInfoClaims", default=list)
-    revoked = UtcDateTimeField(null=True)
+    revoked = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     confirmation = models.JSONField(null=True)
 
     class Meta:
@@ -1795,10 +1822,10 @@ class OauthRefreshToken(models.Model):
     session = models.ForeignKey("Session", on_delete=models.SET_NULL, related_name="oauth_refresh_tokens", db_column="sessionId", null=True, db_index=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="oauth_refresh_tokens", db_column="userId", db_index=False)
     reference_id = models.TextField(null=True, db_column="referenceId")
-    expires_at = UtcDateTimeField(db_column="expiresAt")
-    created_at = UtcDateTimeField(db_column="createdAt")
-    revoked = UtcDateTimeField(null=True)
-    auth_time = UtcDateTimeField(null=True, db_column="authTime")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
+    revoked = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    auth_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="authTime")
     scopes = ArrayField(models.TextField())
     authorization_code_id = models.TextField(null=True, db_column="authorizationCodeId")
     """Better Auth 1.7 (ENG-2343). `resources` carries the full original grant so a refresh can narrow
@@ -1806,9 +1833,9 @@ class OauthRefreshToken(models.Model):
     """
     resources = ArrayField(models.TextField(), default=list)
     requested_user_info_claims = ArrayField(models.TextField(), db_column="requestedUserInfoClaims", default=list)
-    rotated_at = UtcDateTimeField(null=True, db_column="rotatedAt")
+    rotated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="rotatedAt")
     rotation_replay_response = models.TextField(null=True, db_column="rotationReplayResponse")
-    rotation_replay_expires_at = UtcDateTimeField(null=True, db_column="rotationReplayExpiresAt")
+    rotation_replay_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="rotationReplayExpiresAt")
     confirmation = models.JSONField(null=True)
 
     class Meta:
@@ -1829,8 +1856,8 @@ class OauthConsent(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="oauth_consents", db_column="userId", null=True, db_index=False)
     reference_id = models.TextField(null=True, db_column="referenceId")
     scopes = ArrayField(models.TextField())
-    created_at = UtcDateTimeField(db_column="createdAt")
-    updated_at = UtcDateTimeField(db_column="updatedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt")
     resources = ArrayField(models.TextField(), default=list)
     """Better Auth 1.7 (ENG-2343). /authorize compares the requested resources against these; without
     them every pre-existing connection is forced back through the consent screen.
@@ -1858,8 +1885,8 @@ class McpGrant(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="mcp_grants", db_column="userId", db_index=False)
     client = models.ForeignKey("OauthClient", on_delete=models.CASCADE, related_name="mcp_grants", to_field="client_id", db_column="clientId", db_index=False)
     access = models.TextField(choices=McpGrantAccess.choices, default=McpGrantAccess.all)
@@ -1923,8 +1950,8 @@ class OauthResource(models.Model):
     custom_claims = models.JSONField(null=True, db_column="customClaims")
     dpop_bound_access_tokens_required = models.BooleanField(null=True, db_column="dpopBoundAccessTokensRequired", default=False)
     disabled = models.BooleanField(null=True, default=False)
-    created_at = UtcDateTimeField(null=True, db_column="createdAt")
-    updated_at = UtcDateTimeField(null=True, db_column="updatedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt")
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt")
     policy_version = models.IntegerField(null=True, db_column="policyVersion", default=1)
     metadata = models.JSONField(null=True)
 
@@ -1943,7 +1970,7 @@ class OauthClientResource(models.Model):
     client = models.ForeignKey("OauthClient", on_delete=models.CASCADE, related_name="resources", to_field="client_id", db_column="clientId", db_index=False)
     resource = models.ForeignKey("OauthResource", on_delete=models.CASCADE, related_name="clients", to_field="identifier", db_column="resourceId", db_index=False)
     metadata = models.JSONField(null=True)
-    created_at = UtcDateTimeField(null=True, db_column="createdAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt")
 
     class Meta:
         db_table = "oauthClientResource"
@@ -1962,7 +1989,7 @@ class OauthClientAssertion(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    expires_at = UtcDateTimeField(db_column="expiresAt")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
 
     class Meta:
         db_table = "oauthClientAssertion"
@@ -1977,10 +2004,10 @@ class PasswordResetToken(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     token_hash = models.TextField(unique=True)
-    expires_at = UtcDateTimeField()
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)")
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="password_reset_token", db_column="userId")
     objects = AutoNowQuerySet.as_manager()
 
@@ -2004,8 +2031,8 @@ class User(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     email = models.TextField(unique=True)
     email_verified = models.BooleanField(default=False)
@@ -2020,14 +2047,14 @@ class User(models.Model):
     """[UserNotificationSettings]"""
     locale = models.TextField(default="en-US")
     """[Locale]"""
-    last_login_at = UtcDateTimeField(null=True, db_column="lastLoginAt")
+    last_login_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastLoginAt")
     is_active = models.BooleanField(db_column="isActive", default=True)
-    reactivated_at = UtcDateTimeField(null=True, db_column="reactivatedAt")
+    reactivated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reactivatedAt")
     """When an admin last reactivated this user. Restarts the members retention clock (ENG-3713)
     without touching `lastLoginAt`, which the member list, usage counts and APIs report as a real
     sign-in.
     """
-    last_active_at = UtcDateTimeField(null=True, db_column="lastActiveAt")
+    last_active_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastActiveAt")
     """When the user last completed a sign-in (`lastActivePlugin`, after any second factor) or renewed a
     session (Better Auth `databaseHooks.session.update`), on the database clock and never moved
     backwards. The members retention clock reads it: sessions are
@@ -2052,8 +2079,8 @@ class Segment(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     title = models.TextField()
     description = models.TextField(null=True)
     is_private = models.BooleanField(db_column="isPrivate", default=True)
@@ -2083,8 +2110,8 @@ class Language(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     code = models.TextField()
     alias = models.TextField(null=True)
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="languages", db_column="workspaceId", db_index=False)
@@ -2142,8 +2169,8 @@ class EmbeddedData(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     key = models.TextField(null=True)
     name = models.TextField()
     description = models.TextField(null=True)
@@ -2217,8 +2244,8 @@ class Team(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="teams", db_column="organizationId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -2240,8 +2267,8 @@ class TeamUser(models.Model):
     """
 
     pk = models.CompositePrimaryKey("team_id", "user_id")
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="team_users", db_column="teamId", db_index=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="team_users", db_column="userId", db_index=False)
     role = models.TextField(choices=TeamUserRole.choices)
@@ -2264,8 +2291,8 @@ class WorkspaceTeam(models.Model):
     """
 
     pk = models.CompositePrimaryKey("workspace_id", "team_id")
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="workspace_teams", db_column="workspaceId", db_index=False)
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="workspace_teams", db_column="teamId", db_index=False)
     permission = models.TextField(choices=WorkspaceTeamPermission.choices, default=WorkspaceTeamPermission.read)
@@ -2293,8 +2320,8 @@ class Chart(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     type = models.TextField(choices=ChartType.choices)
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="charts", db_column="workspaceId", db_index=False)
@@ -2328,8 +2355,8 @@ class EmbeddedFieldLabel(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="embedded_field_labels", db_column="workspaceId", db_index=False)
     key = models.TextField()
     label = models.TextField()
@@ -2356,8 +2383,8 @@ class Dashboard(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="dashboards", db_column="workspaceId", db_index=False)
     creator = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="dashboards", db_column="createdBy", null=True, db_index=False)
@@ -2386,8 +2413,8 @@ class DashboardWidget(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     dashboard = models.ForeignKey("Dashboard", on_delete=models.CASCADE, related_name="widgets", db_column="dashboardId", db_index=False)
     chart = models.ForeignKey("Chart", on_delete=models.CASCADE, related_name="widgets", db_column="chartId", db_index=False)
     layout = models.JSONField(default=dashboard_widget_layout_default)
@@ -2413,8 +2440,8 @@ class DeletionCleanup(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid2_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     kind = models.TextField(choices=DeletionCleanupKind.choices)
     organization_id = models.TextField(db_column="organizationId")
     """Scoping and logs. Not foreign keys: the rows they name are usually gone already."""
@@ -2427,7 +2454,7 @@ class DeletionCleanup(models.Model):
     file_keys = ArrayField(models.TextField(), db_column="fileKeys", default=list)
     """`storageFiles`: the object keys or URLs to delete."""
     attempts = models.IntegerField(default=0)
-    next_attempt_at = UtcDateTimeField(db_column="nextAttemptAt", default=now_milliseconds)
+    next_attempt_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="nextAttemptAt", default=now_milliseconds)
     """Not drained before this, so a late pipeline write can't slip in behind a survey's cleanup."""
     last_error = models.TextField(null=True, db_column="lastError")
     """The last failure: a short code and message, never record or file content."""
@@ -2452,8 +2479,8 @@ class AttachmentExport(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid2_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     survey_id = models.TextField(db_column="surveyId")
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="attachment_exports", db_column="workspaceId", db_index=False)
     requested_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="attachment_exports", db_column="requestedById", null=True, db_index=False)
@@ -2476,9 +2503,9 @@ class AttachmentExport(models.Model):
     storage_key = models.TextField(null=True, db_column="storageKey")
     error_code = models.TextField(null=True, db_column="errorCode")
     """A short code (`stale`, `storage_upload_failed`, …), never a message or file name."""
-    started_at = UtcDateTimeField(null=True, db_column="startedAt")
-    finished_at = UtcDateTimeField(null=True, db_column="finishedAt")
-    expires_at = UtcDateTimeField(null=True, db_column="expiresAt")
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="startedAt")
+    finished_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="finishedAt")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiresAt")
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2507,8 +2534,8 @@ class FeedbackSource(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     type = models.TextField(choices=FeedbackSourceType.choices)
     status = models.TextField(choices=FeedbackSourceStatus.choices, default=FeedbackSourceStatus.active)
@@ -2519,7 +2546,7 @@ class FeedbackSource(models.Model):
     element_scope = models.TextField(choices=FeedbackSourceElementScope.choices, db_column="elementScope", default=FeedbackSourceElementScope.specific)
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="feedback_sources", db_column="workspaceId", db_index=False)
     feedback_directory = models.ForeignKey("FeedbackDirectory", on_delete=models.CASCADE, related_name="feedback_sources", db_column="feedbackDirectoryId", db_index=False)
-    last_sync_at = UtcDateTimeField(null=True)
+    last_sync_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     creator = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="feedback_sources", db_column="created_by", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2548,7 +2575,7 @@ class FeedbackSourceFormbricksMapping(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     feedback_source_id = models.TextField()
     workspace_id = models.TextField(db_column="workspaceId")
     survey_id = models.TextField(db_column="surveyId")
@@ -2579,7 +2606,7 @@ class FeedbackSourceFieldMapping(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     feedback_source_id = models.TextField()
     workspace_id = models.TextField(db_column="workspaceId")
     source_field_id = models.TextField()
@@ -2605,8 +2632,8 @@ class FeedbackDirectory(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     is_archived = models.BooleanField(db_column="isArchived", default=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="feedback_directories", db_column="organizationId", db_index=False)
@@ -2628,8 +2655,8 @@ class FeedbackDirectoryWorkspace(models.Model):
     """
 
     pk = models.CompositePrimaryKey("feedback_directory_id", "workspace_id")
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     feedback_directory = models.ForeignKey("FeedbackDirectory", on_delete=models.CASCADE, related_name="workspaces", db_column="feedbackDirectoryId", db_index=False)
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="feedback_directory_workspaces", db_column="workspaceId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -2647,9 +2674,9 @@ class AuthzedProjectionScopeState(models.Model):
     """
 
     scope = models.TextField(primary_key=True, default=None)
-    ready_at = UtcDateTimeField(null=True, db_column="readyAt")
+    ready_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="readyAt")
     ready_by = models.TextField(null=True, db_column="readyBy")
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2683,16 +2710,16 @@ class AuthzedProjectionOutbox(models.Model):
     """Non-retryable failures attributable to this event alone. The only input to dead-lettering, so
     that a SpiceDB outage of any duration cannot dead-letter events that were never the problem.
     """
-    available_at = UtcDateTimeField(db_column="availableAt", default=now_milliseconds)
-    leased_at = UtcDateTimeField(null=True, db_column="leasedAt")
-    lease_expires_at = UtcDateTimeField(null=True, db_column="leaseExpiresAt")
+    available_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="availableAt", default=now_milliseconds)
+    leased_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="leasedAt")
+    lease_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="leaseExpiresAt")
     lease_owner = models.TextField(null=True, db_column="leaseOwner")
-    processed_at = UtcDateTimeField(null=True, db_column="processedAt")
-    dead_lettered_at = UtcDateTimeField(null=True, db_column="deadLetteredAt")
-    last_attempt_at = UtcDateTimeField(null=True, db_column="lastAttemptAt")
+    processed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="processedAt")
+    dead_lettered_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deadLetteredAt")
+    last_attempt_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastAttemptAt")
     last_error_code = models.TextField(null=True, db_column="lastErrorCode")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2706,13 +2733,13 @@ class OnlineUpgradeState(models.Model):
     completed_phases = ArrayField(models.TextField(), db_column="completedPhases", default=list)
     survey_cursor = models.TextField(null=True, db_column="surveyCursor")
     survey_count = models.BigIntegerField(db_column="surveyCount", default=0)
-    baseline_completed_at = UtcDateTimeField(null=True, db_column="baselineCompletedAt")
-    forward_only_at = UtcDateTimeField(null=True, db_column="forwardOnlyAt")
-    queue_paused_at = UtcDateTimeField(null=True, db_column="queuePausedAt")
-    queue_pause_deadline_at = UtcDateTimeField(null=True, db_column="queuePauseDeadlineAt")
-    queue_resumed_at = UtcDateTimeField(null=True, db_column="queueResumedAt")
-    activated_at = UtcDateTimeField(null=True, db_column="activatedAt")
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    baseline_completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="baselineCompletedAt")
+    forward_only_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="forwardOnlyAt")
+    queue_paused_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="queuePausedAt")
+    queue_pause_deadline_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="queuePauseDeadlineAt")
+    queue_resumed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="queueResumedAt")
+    activated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="activatedAt")
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2734,12 +2761,12 @@ class RetentionPolicy(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid2_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="retention_policies", db_column="organizationId", db_index=False)
     entity = models.TextField(choices=RetentionEntity.choices)
     enabled = models.BooleanField(default=False)
-    enabled_at = UtcDateTimeField(null=True, db_column="enabledAt")
+    enabled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="enabledAt")
     """When the current configuration took effect: the policy was switched on or unpaused, or changed
     in a way that could bring an action earlier (a shorter period or warning, different
     conditions). Lengthening does not move it. The warning always runs in full from here, so no
@@ -2756,7 +2783,7 @@ class RetentionPolicy(models.Model):
     """
     conditions = EnumArrayField(models.TextField(choices=RetentionSurveyCondition.choices), db_enum="\"RetentionSurveyCondition\"", default=list)
     """Surveys policy only."""
-    deferred_at = UtcDateTimeField(null=True, db_column="deferredAt")
+    deferred_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deferredAt")
     """The last night the sweep's time ran out before it reached this policy's organisation, licensed.
     The organisation was due and the sweep was running, so it counts as reached for the gap that
     restarts the warning (`RETENTION_SWEEP_GAP_MS`): a backlog of organisations never restarts warnings.
@@ -2792,16 +2819,16 @@ class RetentionExemption(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid2_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="retention_exemptions", db_column="organizationId", db_index=False)
     entity = models.TextField(choices=RetentionEntity.choices)
     survey = models.ForeignKey("Survey", on_delete=models.CASCADE, related_name="retention_exemptions", db_column="surveyId", null=True, db_index=False)
-    until = UtcDateTimeField()
+    until = UtcDateTimeField(db_column_type="timestamp(3)")
     source = models.TextField(choices=RetentionExemptionSource.choices, default=RetentionExemptionSource.manual)
     reason = models.TextField(null=True)
     """Required for `manual`, absent for `restore` (`RetentionExemption_reason_check`)."""
     created_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="exemptions_created", db_column="createdById", null=True, db_index=False)
-    revoked_at = UtcDateTimeField(null=True, db_column="revokedAt")
+    revoked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="revokedAt")
     revoked_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="exemptions_revoked", db_column="revokedById", null=True, db_index=False)
 
     class Meta:
@@ -2823,8 +2850,8 @@ class RetentionRun(models.Model):
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="retention_runs", db_column="organizationId", db_index=False)
     entity = models.TextField(choices=RetentionEntity.choices)
     kind = models.TextField(choices=RetentionRunKind.choices, default=RetentionRunKind.sweep)
-    started_at = UtcDateTimeField(db_column="startedAt", default=now_milliseconds)
-    finished_at = UtcDateTimeField(null=True, db_column="finishedAt")
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startedAt", default=now_milliseconds)
+    finished_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="finishedAt")
     notified_count = models.IntegerField(db_column="notifiedCount", default=0)
     archived_count = models.IntegerField(db_column="archivedCount", default=0)
     """Archived surveys, or deactivated members."""
@@ -2891,9 +2918,9 @@ class RetentionNotice(models.Model):
     entity = models.TextField(choices=RetentionEntity.choices)
     survey = models.ForeignKey("Survey", on_delete=models.CASCADE, related_name="retention_notices", db_column="surveyId", null=True, db_index=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="retention_notices", db_column="userId", null=True, db_index=False)
-    sent_at = UtcDateTimeField(db_column="sentAt", default=now_milliseconds)
+    sent_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="sentAt", default=now_milliseconds)
     """When the notice was claimed for sending. A claim that never got delivered can be taken over."""
-    delivered_at = UtcDateTimeField(null=True, db_column="deliveredAt")
+    delivered_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deliveredAt")
     """When the notice was handed to the mail transport, or recorded without one (no SMTP). The
     warning only counts from a delivered notice, so a crash between claim and send can't let the
     action run without it.
@@ -2904,7 +2931,7 @@ class RetentionNotice(models.Model):
     """Set by each claim; delivery is recorded only for the claim that sent the email, so a slow sender
     can't mark a newer claim delivered.
     """
-    clock_at = UtcDateTimeField(null=True, db_column="clockAt")
+    clock_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="clockAt")
     """The target's clock the notice was computed for (surveys and members). A notice counts only while
     the target's clock is still this one, so activity between the sweep's read and its claim voids
     it. Null for the responses reminder, which is sent once per survey and follows no one clock, and
@@ -2930,7 +2957,7 @@ class RetentionSurveyRestore(models.Model):
     """
 
     survey = models.OneToOneField("Survey", on_delete=models.CASCADE, related_name="retention_restore", primary_key=True, db_column="surveyId")
-    restored_at = UtcDateTimeField(db_column="restoredAt")
+    restored_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="restoredAt")
 
     class Meta:
         db_table = "RetentionSurveyRestore"
@@ -2938,8 +2965,8 @@ class RetentionSurveyRestore(models.Model):
 
 class Workflow(models.Model):
     id = models.TextField(primary_key=True, default=cuid2_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     name = models.TextField()
     description = models.TextField(null=True)
     status = models.TextField(choices=WorkflowStatus.choices, default=WorkflowStatus.draft)
@@ -2972,7 +2999,7 @@ class WorkflowVersion(models.Model):
     version = models.IntegerField()
     definition = models.JSONField()
     """[WorkflowExecutableDefinition]"""
-    published_at = UtcDateTimeField(db_column="publishedAt", default=now_milliseconds)
+    published_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="publishedAt", default=now_milliseconds)
     publisher = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="workflow_versions_published", db_column="publishedBy", null=True, db_index=False)
 
     class Meta:
@@ -2988,8 +3015,8 @@ class WorkflowVersion(models.Model):
 
 class WorkflowRun(models.Model):
     id = models.TextField(primary_key=True, default=cuid2_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     workflow_id = models.TextField(db_column="workflowId")
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="workflow_runs", db_column="workspaceId", db_index=False)
     workflow_version = models.ForeignKey("WorkflowVersion", on_delete=models.SET_NULL, related_name="runs", db_column="workflowVersionId", null=True, db_index=False)
@@ -3000,19 +3027,19 @@ class WorkflowRun(models.Model):
     is_dry_run = models.BooleanField(db_column="isDryRun", default=False)
     idempotency_key = models.TextField(null=True, db_column="idempotencyKey")
     attempt = models.IntegerField(default=0)
-    next_attempt_at = UtcDateTimeField(null=True, db_column="nextAttemptAt")
-    last_error_at = UtcDateTimeField(null=True, db_column="lastErrorAt")
+    next_attempt_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="nextAttemptAt")
+    last_error_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastErrorAt")
     trigger_payload = models.JSONField(db_column="triggerPayload")
     """[WorkflowTriggerRunPayload]"""
     data = models.JSONField(default=dict)
     """[WorkflowRunData]"""
     error = models.TextField(null=True)
-    dispatched_at = UtcDateTimeField(null=True, db_column="dispatchedAt")
-    started_at = UtcDateTimeField(null=True, db_column="startedAt")
-    finished_at = UtcDateTimeField(null=True, db_column="finishedAt")
+    dispatched_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="dispatchedAt")
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="startedAt")
+    finished_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="finishedAt")
     caller_ip = models.TextField(null=True, db_column="callerIp")
     """The caller's IP for a run started by a Webhook Secret URL call; shown in run detail."""
-    content_deleted_at = UtcDateTimeField(null=True, db_column="contentDeletedAt")
+    content_deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="contentDeletedAt")
     """When the run retention job cleared the run's content (ADR 0044): payload contents, run data, step
     input, output and errors, the run error and the caller IP. Null while the content is kept.
     """
@@ -3050,14 +3077,14 @@ class WorkflowSample(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid2_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     workflow_id = models.TextField(db_column="workflowId")
     workspace_id = models.TextField(db_column="workspaceId")
     source = models.TextField()
     sample = models.JSONField()
     """[WorkflowSampleData]"""
-    last_called_at = UtcDateTimeField(null=True, db_column="lastCalledAt")
+    last_called_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastCalledAt")
     last_caller_ip = models.TextField(null=True, db_column="lastCallerIp")
     objects = AutoNowQuerySet.as_manager()
 
@@ -3084,8 +3111,8 @@ class WorkflowRunLog(models.Model):
     output = models.JSONField(default=dict)
     """[WorkflowRunLogOutput]"""
     error = models.TextField(null=True)
-    started_at = UtcDateTimeField(null=True, db_column="startedAt")
-    finished_at = UtcDateTimeField(null=True, db_column="finishedAt")
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="startedAt")
+    finished_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="finishedAt")
 
     class Meta:
         db_table = "WorkflowRunLog"
@@ -3106,8 +3133,8 @@ class WorkflowSecret(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid2_str)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     workflow_id = models.TextField(db_column="workflowId")
     workspace_id = models.TextField(db_column="workspaceId")
     value = models.TextField()

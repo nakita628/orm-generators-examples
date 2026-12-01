@@ -3,10 +3,45 @@ from typing import Any, TypeVar
 
 import cuid  # type: ignore[import-untyped, unused-ignore]
 from django.db import models
+from django.db.backends.base.base import BaseDatabaseWrapper
 from django.utils import timezone
 
 
-class AutoNowDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+class NativeCharField(models.CharField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
+
+class NativeDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
+
+class AutoNowDateTimeField(NativeDateTimeField):
     def stamp(self) -> datetime:
         return now_milliseconds()
 
@@ -79,7 +114,7 @@ class Session(models.Model):
     device = models.CharField(max_length=20, null=True)
     screen = models.CharField(max_length=11, null=True)
     language = models.CharField(max_length=35, null=True)
-    country = models.CharField(max_length=2, null=True)
+    country = NativeCharField(max_length=2, db_column_type="char(2)", null=True)
     region = models.CharField(max_length=20, null=True)
     city = models.CharField(max_length=50, null=True)
     distinct_id = models.CharField(max_length=50, null=True)

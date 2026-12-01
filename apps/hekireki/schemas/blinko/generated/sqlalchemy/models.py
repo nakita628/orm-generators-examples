@@ -1,4 +1,4 @@
-from sqlalchemy import Dialect, ForeignKey, Index, JSON, MetaData, Numeric, String, Text, TypeDecorator, text
+from sqlalchemy import Dialect, ForeignKey, Index, JSON, MetaData, Numeric, Sequence, String, Text, TypeDecorator, text
 from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from typing import Any, Optional
@@ -171,7 +171,7 @@ class Tag(Base):
 class TagsToNote(Base):
     __tablename__ = "tagsToNote"
 
-    id: Mapped[int]
+    id: Mapped[int] = mapped_column(server_default=Sequence("tagsToNote_id_seq", metadata=Base.metadata).next_value())
     note_id: Mapped[int] = mapped_column("noteId", ForeignKey("notes.id", ondelete="RESTRICT", onupdate="CASCADE", name="tagsToNote_noteId_fkey"), primary_key=True, default=0, server_default=text("0"))
     tag_id: Mapped[int] = mapped_column("tagId", ForeignKey("tag.id", ondelete="RESTRICT", onupdate="CASCADE", name="tagsToNote_tagId_fkey"), primary_key=True, default=0, server_default=text("0"))
 

@@ -13,7 +13,47 @@ from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
+class NativeDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
+
+class _UtcInstant(models.Func):
+    template = "%(expressions)s"
+    output_field = models.DateTimeField()
+
+    def as_postgresql(self, compiler: Any, connection: BaseDatabaseWrapper, **extra_context: Any) -> Any:
+        return self.as_sql(compiler, connection, template="(%(expressions)s AT TIME ZONE 'UTC')", **extra_context)
+
+
 class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
     def get_db_prep_value(self, value: Any, connection: BaseDatabaseWrapper, prepared: bool = False) -> Any:
         if not prepared:
             value = self.get_prep_value(value)
@@ -32,6 +72,10 @@ class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
         if timezone.is_naive(value):
             value = value.replace(tzinfo=dt_timezone.utc)
         return value if settings.USE_TZ else timezone.make_naive(value, timezone.get_default_timezone())
+
+    def get_transform(self, lookup_name: str) -> Any:
+        transform = super().get_transform(lookup_name)
+        return None if transform is None else lambda lhs: transform(_UtcInstant(lhs))
 
 
 class UtcAutoNowDateTimeField(UtcDateTimeField):
@@ -109,14 +153,14 @@ class LiteLLMBudgetTable(models.Model):
     budget_duration = models.TextField(null=True)
     budget_limits = models.JSONField(null=True)
     cap_policy = models.TextField(null=True)
-    budget_reset_at = UtcDateTimeField(null=True)
+    budget_reset_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     budget_reset_count = models.IntegerField(default=0)
     allowed_models = ArrayField(models.TextField(), default=list)
     temp_budget_increase = models.FloatField(null=True)
-    temp_budget_expiry = UtcDateTimeField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    temp_budget_expiry = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -132,9 +176,9 @@ class LiteLLMAppGroupTable(models.Model):
     budget = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.RESTRICT, related_name="app_groups", null=True, db_index=False)
     spend = models.FloatField(default=0)
     spend_reset_window = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -170,9 +214,9 @@ class LiteLLMAppTable(models.Model):
     default_customer_member_budget = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.SET_NULL, related_name="app_default_members", null=True, db_index=False)
     auto_create_customers = models.BooleanField(default=True)
     customer_margin = models.FloatField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -195,7 +239,7 @@ class LiteLLMAppCustomerOrgTable(models.Model):
     tier_budget = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.SET_NULL, related_name="app_org_tiers", null=True, db_index=False)
     budget = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.RESTRICT, related_name="app_org_budgets", null=True, db_index=False)
     budget_override = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.SET_NULL, related_name="app_org_overrides", null=True, db_index=False)
-    budget_override_expires_at = UtcDateTimeField(null=True)
+    budget_override_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     customer_member_budget = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.SET_NULL, related_name="app_org_members", null=True, db_index=False)
 
     class Meta:
@@ -210,7 +254,7 @@ class LiteLLMAppCustomerMemberTable(models.Model):
     spend_reset_window = models.TextField(null=True)
     budget_override = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.SET_NULL, related_name="app_member_overrides", null=True, db_index=False)
     budget = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.RESTRICT, related_name="app_member_budgets", null=True, db_index=False)
-    budget_override_expires_at = UtcDateTimeField(null=True)
+    budget_override_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
 
     class Meta:
         db_table = "LiteLLM_AppCustomerMemberTable"
@@ -223,9 +267,9 @@ class LiteLLMCustomerOrganizationTable(models.Model):
     customer_org_id = models.TextField(primary_key=True, default=uuid4_str)
     alias = models.TextField(null=True)
     default_budget_template = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.SET_NULL, related_name="customer_organization_defaults", null=True, db_index=False)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -244,10 +288,10 @@ class LiteLLMCustomerTeamTable(models.Model):
     parent_org = models.ForeignKey("LiteLLMCustomerOrganizationTable", on_delete=models.RESTRICT, related_name="teams", db_index=False)
     budget = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.SET_NULL, related_name="customer_teams", null=True, db_index=False)
     budget_override = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.RESTRICT, related_name="customer_team_overrides", null=True, db_index=False)
-    budget_override_expires_at = UtcDateTimeField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    budget_override_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -270,10 +314,10 @@ class LiteLLMCustomerMemberTable(models.Model):
     parent_team_ids = ArrayField(models.TextField(), default=list)
     budget = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.RESTRICT, related_name="customer_members", null=True, db_index=False)
     budget_override = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.RESTRICT, related_name="customer_member_overrides", null=True, db_index=False)
-    budget_override_expires_at = UtcDateTimeField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    budget_override_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -292,13 +336,13 @@ class LiteLLMCustomerBudgetIncreaseRequest(models.Model):
     request_id = models.TextField(primary_key=True, default=uuid4_str)
     customer_member = models.ForeignKey("LiteLLMCustomerMemberTable", on_delete=models.CASCADE, related_name="budget_increase_requests", db_index=False)
     requested_max_budget = models.FloatField()
-    expires_at = UtcDateTimeField(null=True)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     reason = models.TextField(null=True)
     status = models.TextField(default="pending_review")
     submitted_by = models.TextField()
-    submitted_at = UtcDateTimeField(default=now_milliseconds)
+    submitted_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     reviewed_by = models.TextField(null=True)
-    reviewed_at = UtcDateTimeField(null=True)
+    reviewed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     review_notes = models.TextField(null=True)
 
     class Meta:
@@ -315,9 +359,9 @@ class LiteLLMCredentialsTable(models.Model):
     display_name = models.TextField(null=True)
     credential_values = models.JSONField()
     credential_info = models.JSONField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -331,9 +375,9 @@ class LiteLLMProxyModelTable(models.Model):
     litellm_params = models.JSONField()
     model_info = models.JSONField(null=True)
     blocked = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -360,9 +404,9 @@ class LiteLLMAgentsTable(models.Model):
     rpm_limit = models.IntegerField(null=True)
     session_tpm_limit = models.IntegerField(null=True)
     session_rpm_limit = models.IntegerField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -381,7 +425,7 @@ class LiteLLMAgentIdentity(models.Model):
     required_roles = ArrayField(models.TextField(), default=list)
     required_scopes = ArrayField(models.TextField(), default=lite_llm_agent_identity_required_scopes_default)
     revision = models.TextField(default=uuid4_str)
-    last_authenticated_at = UtcDateTimeField(null=True)
+    last_authenticated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
 
     class Meta:
         db_table = "LiteLLM_AgentIdentity"
@@ -408,7 +452,7 @@ class LiteLLMRetiredAgentIdentity(models.Model):
 
 class LiteLLMRetiredAgent(models.Model):
     original_agent_id = models.TextField(primary_key=True, default=None)
-    retired_at = UtcDateTimeField(default=now_milliseconds)
+    retired_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_RetiredAgent"
@@ -422,7 +466,7 @@ class LiteLLMVerifiedSubject(models.Model):
     kind = models.TextField(default="human")
     user = models.ForeignKey("LiteLLMUserTable", on_delete=models.CASCADE, related_name="verified_subjects", null=True, db_index=False)
     verified_via = models.TextField(default="sso_interactive")
-    verified_at = UtcDateTimeField(default=now_milliseconds)
+    verified_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_VerifiedSubject"
@@ -443,9 +487,9 @@ class LiteLLMOrganizationTable(models.Model):
     spend = models.FloatField(default=0)
     model_spend = models.JSONField(default=dict)
     object_permission = models.ForeignKey("LiteLLMObjectPermissionTable", on_delete=models.SET_NULL, related_name="organizations", null=True, db_index=False)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -456,9 +500,9 @@ class LiteLLMOrganizationTable(models.Model):
 class LiteLLMModelTable(models.Model):
     id = models.AutoField(primary_key=True)
     model_aliases = models.JSONField(null=True, db_column="aliases")
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -484,10 +528,10 @@ class LiteLLMTeamTable(models.Model):
     rpm_limit = models.BigIntegerField(null=True)
     tpd_limit = models.BigIntegerField(null=True)
     budget_duration = models.TextField(null=True)
-    budget_reset_at = UtcDateTimeField(null=True)
+    budget_reset_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     blocked = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     model_spend = models.JSONField(default=dict)
     model_max_budget = models.JSONField(default=dict)
     router_settings = models.JSONField(null=True, default=dict)
@@ -523,9 +567,9 @@ class LiteLLMProjectTable(models.Model):
     model_tpm_limit = models.JSONField(default=dict)
     blocked = models.BooleanField(default=False)
     object_permission = models.ForeignKey("LiteLLMObjectPermissionTable", on_delete=models.SET_NULL, related_name="projects", null=True, db_index=False)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -552,7 +596,7 @@ class LiteLLMDeletedTeamTable(models.Model):
     rpm_limit = models.BigIntegerField(null=True)
     tpd_limit = models.BigIntegerField(null=True)
     budget_duration = models.TextField(null=True)
-    budget_reset_at = UtcDateTimeField(null=True)
+    budget_reset_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     blocked = models.BooleanField(default=False)
     model_spend = models.JSONField(default=dict)
     model_max_budget = models.JSONField(default=dict)
@@ -562,9 +606,9 @@ class LiteLLMDeletedTeamTable(models.Model):
     policies = ArrayField(models.TextField(), default=list)
     model_id = models.IntegerField(null=True)
     allow_team_guardrail_config = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(null=True)
-    updated_at = UtcDateTimeField(null=True)
-    deleted_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     deleted_by = models.TextField(null=True)
     deleted_by_api_key = models.TextField(null=True)
     litellm_changed_by = models.TextField(null=True)
@@ -592,7 +636,7 @@ class LiteLLMUserTable(models.Model):
     object_permission = models.ForeignKey("LiteLLMObjectPermissionTable", on_delete=models.SET_NULL, related_name="users", null=True, db_index=False)
     password = models.TextField(null=True)
     password_reset_required = models.BooleanField(null=True)
-    last_breach_check_at = UtcDateTimeField(null=True)
+    last_breach_check_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     teams = ArrayField(models.TextField(), default=list)
     user_role = models.TextField(null=True)
     max_budget = models.FloatField(null=True)
@@ -604,13 +648,13 @@ class LiteLLMUserTable(models.Model):
     tpm_limit = models.BigIntegerField(null=True)
     rpm_limit = models.BigIntegerField(null=True)
     budget_duration = models.TextField(null=True)
-    budget_reset_at = UtcDateTimeField(null=True)
+    budget_reset_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     allowed_cache_controls = ArrayField(models.TextField(), default=list)
     policies = ArrayField(models.TextField(), default=list)
     model_spend = models.JSONField(default=dict)
     model_max_budget = models.JSONField(default=dict)
-    created_at = UtcDateTimeField(null=True, default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -648,9 +692,9 @@ class LiteLLMMCPServerTable(models.Model):
     transport = models.TextField(default="sse")
     auth_type = models.TextField(null=True)
     credentials = models.JSONField(null=True, default=dict)
-    created_at = UtcDateTimeField(null=True, default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     updated_by = models.TextField(null=True)
     mcp_info = models.JSONField(null=True, default=dict)
     mcp_access_groups = ArrayField(models.TextField())
@@ -662,7 +706,7 @@ class LiteLLMMCPServerTable(models.Model):
     static_headers = models.JSONField(null=True, default=dict)
     env_vars = models.JSONField(null=True, default=list)
     status = models.TextField(null=True, default="unknown")
-    last_health_check = UtcDateTimeField(null=True)
+    last_health_check = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     health_check_error = models.TextField(null=True)
     command = models.TextField(null=True)
     args = ArrayField(models.TextField(), default=list)
@@ -692,8 +736,8 @@ class LiteLLMMCPServerTable(models.Model):
     events = models.JSONField(null=True)
     approval_status = models.TextField(null=True, default="active")
     submitted_by = models.TextField(null=True)
-    submitted_at = UtcDateTimeField(null=True)
-    reviewed_at = UtcDateTimeField(null=True)
+    submitted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    reviewed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     review_notes = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -709,9 +753,9 @@ class LiteLLMMCPToolsetTable(models.Model):
     toolset_name = models.TextField(unique=True)
     description = models.TextField(null=True)
     tools = models.JSONField(default=list)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -724,8 +768,8 @@ class LiteLLMMCPUserCredentials(models.Model):
     user_id = models.TextField()
     server_id = models.TextField()
     credential_b64 = models.TextField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -741,8 +785,8 @@ class LiteLLMUserProviderCredentials(models.Model):
     credential_name = models.TextField()
     provider = models.TextField()
     credential_b64 = models.TextField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -760,8 +804,8 @@ class LiteLLMMCPUserEnvVars(models.Model):
     user_id = models.TextField()
     server_id = models.TextField()
     values_b64 = models.TextField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -778,8 +822,8 @@ class LiteLLMMCPUserEnvVars(models.Model):
 class LiteLLMMCPServerOAuthClient(models.Model):
     server_id = models.TextField(primary_key=True, default=None)
     credentials = models.JSONField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -789,8 +833,8 @@ class LiteLLMMCPServerOAuthClient(models.Model):
 class LiteLLMSSOIdentityAssertion(models.Model):
     user_id = models.TextField(primary_key=True, default=None)
     assertion_b64 = models.TextField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -805,7 +849,7 @@ class LiteLLMVerificationToken(models.Model):
     soft_budget_cooldown = models.BooleanField(default=False)
     spend = models.FloatField(default=0)
     total_spend = models.FloatField(default=0)
-    expires = UtcDateTimeField(null=True)
+    expires = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     models_field = ArrayField(models.TextField(), db_column="models")
     aliases = models.JSONField(default=dict)
     config = models.JSONField(default=dict)
@@ -823,7 +867,7 @@ class LiteLLMVerificationToken(models.Model):
     tpd_limit = models.BigIntegerField(null=True)
     max_budget = models.FloatField(null=True)
     budget_duration = models.TextField(null=True)
-    budget_reset_at = UtcDateTimeField(null=True)
+    budget_reset_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     allowed_cache_controls = ArrayField(models.TextField(), default=list)
     allowed_routes = ArrayField(models.TextField(), default=list)
     key_type = models.TextField(null=True)
@@ -835,17 +879,17 @@ class LiteLLMVerificationToken(models.Model):
     litellm_budget_table = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.SET_NULL, related_name="keys", db_column="budget_id", null=True, db_index=False)
     litellm_organization_table = models.ForeignKey("LiteLLMOrganizationTable", on_delete=models.SET_NULL, related_name="keys", db_column="organization_id", null=True, db_index=False)
     object_permission = models.ForeignKey("LiteLLMObjectPermissionTable", on_delete=models.SET_NULL, related_name="verification_tokens", null=True, db_index=False)
-    created_at = UtcDateTimeField(null=True, default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     updated_by = models.TextField(null=True)
-    settings_updated_at = UtcDateTimeField(null=True)
-    last_active = UtcDateTimeField(null=True)
+    settings_updated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    last_active = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     rotation_count = models.IntegerField(null=True, default=0)
     auto_rotate = models.BooleanField(null=True, default=False)
     rotation_interval = models.TextField(null=True)
-    last_rotation_at = UtcDateTimeField(null=True)
-    key_rotation_at = UtcDateTimeField(null=True)
+    last_rotation_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    key_rotation_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     budget_limits = models.JSONField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -866,9 +910,9 @@ class LiteLLMJWTKeyMapping(models.Model):
     litellm_verification_token = models.ForeignKey("LiteLLMVerificationToken", on_delete=models.CASCADE, related_name="jwt_key_mappings", db_column="token", db_index=False)
     description = models.TextField(null=True)
     is_active = models.BooleanField(default=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -886,8 +930,8 @@ class LiteLLMDeprecatedVerificationToken(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     token = models.TextField(unique=True)
     active_token_id = models.TextField()
-    revoke_at = UtcDateTimeField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    revoke_at = UtcDateTimeField(db_column_type="timestamp(3)")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_DeprecatedVerificationToken"
@@ -909,7 +953,7 @@ class LiteLLMDeletedVerificationToken(models.Model):
     soft_budget_cooldown = models.BooleanField(default=False)
     spend = models.FloatField(default=0)
     total_spend = models.FloatField(default=0)
-    expires = UtcDateTimeField(null=True)
+    expires = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     models_field = ArrayField(models.TextField(), db_column="models")
     aliases = models.JSONField(default=dict)
     config = models.JSONField(default=dict)
@@ -926,7 +970,7 @@ class LiteLLMDeletedVerificationToken(models.Model):
     tpd_limit = models.BigIntegerField(null=True)
     max_budget = models.FloatField(null=True)
     budget_duration = models.TextField(null=True)
-    budget_reset_at = UtcDateTimeField(null=True)
+    budget_reset_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     allowed_cache_controls = ArrayField(models.TextField(), default=list)
     allowed_routes = ArrayField(models.TextField(), default=list)
     key_type = models.TextField(null=True)
@@ -939,18 +983,18 @@ class LiteLLMDeletedVerificationToken(models.Model):
     budget_id = models.TextField(null=True)
     organization_id = models.TextField(null=True)
     object_permission_id = models.TextField(null=True)
-    created_at = UtcDateTimeField(null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     created_by = models.TextField(null=True)
-    updated_at = UtcDateTimeField(null=True)
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     updated_by = models.TextField(null=True)
-    settings_updated_at = UtcDateTimeField(null=True)
-    last_active = UtcDateTimeField(null=True)
+    settings_updated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    last_active = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     rotation_count = models.IntegerField(null=True, default=0)
     auto_rotate = models.BooleanField(null=True, default=False)
     rotation_interval = models.TextField(null=True)
-    last_rotation_at = UtcDateTimeField(null=True)
-    key_rotation_at = UtcDateTimeField(null=True)
-    deleted_at = UtcDateTimeField(default=now_milliseconds)
+    last_rotation_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    key_rotation_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     deleted_by = models.TextField(null=True)
     deleted_by_api_key = models.TextField(null=True)
     litellm_changed_by = models.TextField(null=True)
@@ -988,9 +1032,9 @@ class LiteLLMModelAccessGroupBudgetTable(models.Model):
     access_group_name = models.TextField(primary_key=True, default=None)
     spend = models.FloatField(default=0)
     litellm_budget_table = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.SET_NULL, related_name="model_access_groups", db_column="budget_id", null=True, db_index=False)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1005,9 +1049,9 @@ class LiteLLMTagTable(models.Model):
     model_info = models.JSONField(null=True)
     spend = models.FloatField(default=0)
     litellm_budget_table = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.SET_NULL, related_name="tags", db_column="budget_id", null=True, db_index=False)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1017,7 +1061,7 @@ class LiteLLMTagTable(models.Model):
 class LiteLLMConfig(models.Model):
     param_name = models.TextField(primary_key=True, default=None)
     param_value = models.JSONField(null=True)
-    last_run_at = UtcDateTimeField(null=True)
+    last_run_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     reload_revision = models.BigIntegerField(default=0)
 
     class Meta:
@@ -1032,10 +1076,10 @@ class LiteLLMSpendLogs(models.Model):
     total_tokens = models.IntegerField(default=0)
     prompt_tokens = models.IntegerField(default=0)
     completion_tokens = models.IntegerField(default=0)
-    start_time = UtcDateTimeField(db_column="startTime")
-    end_time = UtcDateTimeField(db_column="endTime")
+    start_time = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startTime")
+    end_time = UtcDateTimeField(db_column_type="timestamp(3)", db_column="endTime")
     request_duration_ms = models.IntegerField(null=True)
-    completion_start_time = UtcDateTimeField(null=True, db_column="completionStartTime")
+    completion_start_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completionStartTime")
     model = models.TextField(default="")
     model_id = models.TextField(null=True, default="")
     model_group = models.TextField(null=True, default="")
@@ -1059,8 +1103,8 @@ class LiteLLMSpendLogs(models.Model):
     agent_id = models.TextField(null=True)
     proxy_server_request = models.JSONField(null=True, default=dict)
     litellm_call_id = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1080,10 +1124,10 @@ class LiteLLMBudgetWindowSpend(models.Model):
     entity_type = models.TextField()
     entity_id = models.TextField()
     window_duration = models.TextField()
-    window_start = UtcDateTimeField()
+    window_start = UtcDateTimeField(db_column_type="timestamp(3)")
     spend = models.FloatField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1092,8 +1136,8 @@ class LiteLLMBudgetWindowSpend(models.Model):
 
 class LiteLLMErrorLogs(models.Model):
     request_id = models.TextField(primary_key=True, default=uuid4_str)
-    start_time = UtcDateTimeField(db_column="startTime")
-    end_time = UtcDateTimeField(db_column="endTime")
+    start_time = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startTime")
+    end_time = UtcDateTimeField(db_column_type="timestamp(3)", db_column="endTime")
     api_base = models.TextField(default="")
     model_group = models.TextField(default="")
     litellm_model_name = models.TextField(default="")
@@ -1138,8 +1182,8 @@ class LiteLLMOrganizationMembership(models.Model):
     user_role = models.TextField(null=True)
     spend = models.FloatField(null=True, default=0)
     litellm_budget_table = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.SET_NULL, related_name="organization_membership", db_column="budget_id", null=True, db_index=False)
-    created_at = UtcDateTimeField(null=True, default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1153,11 +1197,11 @@ class LiteLLMInvitationLink(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     lite_llm_user_table_user = models.ForeignKey("LiteLLMUserTable", on_delete=models.RESTRICT, related_name="invitations_user", db_column="user_id", db_index=False)
     is_accepted = models.BooleanField(default=False)
-    accepted_at = UtcDateTimeField(null=True)
-    expires_at = UtcDateTimeField()
-    created_at = UtcDateTimeField()
+    accepted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)")
     lite_llm_user_table_created = models.ForeignKey("LiteLLMUserTable", on_delete=models.RESTRICT, related_name="invitations_created", db_column="created_by", db_index=False)
-    updated_at = UtcDateTimeField()
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)")
     lite_llm_user_table_updated = models.ForeignKey("LiteLLMUserTable", on_delete=models.RESTRICT, related_name="invitations_updated", db_column="updated_by", db_index=False)
 
     class Meta:
@@ -1166,7 +1210,7 @@ class LiteLLMInvitationLink(models.Model):
 
 class LiteLLMAuditLog(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
-    updated_at = UtcDateTimeField(default=now_milliseconds)
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     changed_by = models.TextField(default="")
     changed_by_api_key = models.TextField(default="")
     action = models.TextField()
@@ -1206,8 +1250,8 @@ class LiteLLMDailyUserSpend(models.Model):
     failed_requests = models.BigIntegerField(default=0)
     total_response_time_ms = models.BigIntegerField(default=0)
     timed_requests = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1251,8 +1295,8 @@ class LiteLLMDailyGlobalSpend(models.Model):
     failed_requests = models.BigIntegerField(default=0)
     total_response_time_ms = models.BigIntegerField(default=0)
     timed_requests = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1292,8 +1336,8 @@ class LiteLLMDailyOrganizationSpend(models.Model):
     failed_requests = models.BigIntegerField(default=0)
     total_response_time_ms = models.BigIntegerField(default=0)
     timed_requests = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1344,8 +1388,8 @@ class LiteLLMDailyCustomerMemberSpend(models.Model):
     failed_requests = models.BigIntegerField(default=0)
     total_response_time_ms = models.BigIntegerField(default=0)
     timed_requests = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1388,8 +1432,8 @@ class LiteLLMDailyEndUserSpend(models.Model):
     failed_requests = models.BigIntegerField(default=0)
     total_response_time_ms = models.BigIntegerField(default=0)
     timed_requests = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1434,8 +1478,8 @@ class LiteLLMDailyAgentSpend(models.Model):
     failed_requests = models.BigIntegerField(default=0)
     total_response_time_ms = models.BigIntegerField(default=0)
     timed_requests = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1481,8 +1525,8 @@ class LiteLLMDailyTeamSpend(models.Model):
     total_response_time_ms = models.BigIntegerField(default=0)
     timed_requests = models.BigIntegerField(default=0)
     ptu_flat_cost = models.FloatField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1528,8 +1572,8 @@ class LiteLLMDailyTagSpend(models.Model):
     failed_requests = models.BigIntegerField(default=0)
     total_response_time_ms = models.BigIntegerField(default=0)
     timed_requests = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1550,8 +1594,8 @@ class LiteLLMDailyTagSpend(models.Model):
 class LiteLLMProxyWorkerHeartbeat(models.Model):
     worker_id = models.TextField(primary_key=True, default=None)
     hostname = models.TextField()
-    started_at = UtcDateTimeField(default=now_milliseconds)
-    last_heartbeat_at = UtcDateTimeField(default=now_milliseconds)
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_heartbeat_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_ProxyWorkerHeartbeat"
@@ -1561,8 +1605,8 @@ class LiteLLMCronJob(models.Model):
     cronjob_id = models.TextField(primary_key=True, default=cuid_str)
     pod_id = models.TextField()
     status = models.TextField(choices=JobStatus.choices, default=JobStatus.INACTIVE)
-    last_updated = UtcDateTimeField(default=now_milliseconds)
-    ttl = UtcDateTimeField()
+    last_updated = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    ttl = UtcDateTimeField(db_column_type="timestamp(3)")
 
     class Meta:
         db_table = "LiteLLM_CronJob"
@@ -1573,13 +1617,13 @@ class LiteLLMScheduledJobRun(models.Model):
     job_name = models.TextField()
     lock_group = models.TextField()
     schedule = models.TextField()
-    scheduled_for = models.DateTimeField()
+    scheduled_for = NativeDateTimeField(db_column_type="timestamptz(3)")
     status = models.TextField(choices=ScheduledJobRunStatus.choices, default=ScheduledJobRunStatus.PENDING)
     claimed_by = models.TextField(null=True)
-    claimed_at = models.DateTimeField(null=True)
-    lease_expires_at = models.DateTimeField(null=True)
-    finished_at = models.DateTimeField(null=True)
-    created_at = models.DateTimeField(default=now_milliseconds)
+    claimed_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True)
+    lease_expires_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True)
+    finished_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True)
+    created_at = NativeDateTimeField(db_column_type="timestamptz(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_ScheduledJobRun"
@@ -1597,10 +1641,10 @@ class LiteLLMManagedFileTable(models.Model):
     flat_model_file_ids = ArrayField(models.TextField(), default=list)
     storage_backend = models.TextField(null=True)
     storage_url = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
     team_id = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1622,7 +1666,7 @@ class LiteLLMManagedObjectTable(models.Model):
     file_purpose = models.TextField()
     status = models.TextField(null=True)
     batch_processed = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
     team_id = models.TextField(null=True)
     org_id = models.TextField(null=True)
@@ -1630,7 +1674,7 @@ class LiteLLMManagedObjectTable(models.Model):
     request_tags = models.JSONField(null=True, default=list)
     end_user_id = models.TextField(null=True)
     creator_billing_context = models.JSONField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1646,7 +1690,7 @@ class LiteLLMManagedObjectTable(models.Model):
 class LiteLLMManagedFileContentTable(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     content = models.BinaryField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_ManagedFileContentTable"
@@ -1660,10 +1704,10 @@ class LiteLLMManagedVectorStoreTable(models.Model):
     flat_model_resource_ids = ArrayField(models.TextField(), default=list)
     storage_backend = models.TextField(null=True)
     storage_url = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
     team_id = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1681,8 +1725,8 @@ class LiteLLMManagedVectorStoresTable(models.Model):
     vector_store_name = models.TextField(null=True)
     vector_store_description = models.TextField(null=True)
     vector_store_metadata = models.JSONField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     litellm_credential_name = models.TextField(null=True)
     litellm_params = models.JSONField(null=True)
     team_id = models.TextField(null=True)
@@ -1703,11 +1747,11 @@ class LiteLLMGuardrailsTable(models.Model):
     litellm_params = models.JSONField()
     guardrail_info = models.JSONField(null=True)
     team_id = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     status = models.TextField(default="active")
-    submitted_at = UtcDateTimeField(null=True)
-    reviewed_at = UtcDateTimeField(null=True)
+    submitted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    reviewed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1727,8 +1771,8 @@ class LiteLLMDailyGuardrailMetrics(models.Model):
     flagged_count = models.BigIntegerField(default=0)
     avg_score = models.FloatField(null=True)
     avg_latency_ms = models.FloatField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1749,8 +1793,8 @@ class LiteLLMDailyGuardrailUsageUnits(models.Model):
     units = models.BigIntegerField(default=0)
     cost = models.FloatField(null=True)
     untracked_units = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1770,8 +1814,8 @@ class LiteLLMDailyPolicyMetrics(models.Model):
     flagged_count = models.BigIntegerField(default=0)
     avg_score = models.FloatField(null=True)
     avg_latency_ms = models.FloatField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1787,7 +1831,7 @@ class LiteLLMSpendLogGuardrailIndex(models.Model):
     request_id = models.TextField()
     guardrail_id = models.TextField()
     policy_id = models.TextField(null=True)
-    start_time = UtcDateTimeField()
+    start_time = UtcDateTimeField(db_column_type="timestamp(3)")
 
     class Meta:
         db_table = "LiteLLM_SpendLogGuardrailIndex"
@@ -1801,7 +1845,7 @@ class LiteLLMSpendLogToolIndex(models.Model):
     pk = models.CompositePrimaryKey("request_id", "tool_name")
     request_id = models.TextField()
     tool_name = models.TextField()
-    start_time = UtcDateTimeField()
+    start_time = UtcDateTimeField(db_column_type="timestamp(3)")
 
     class Meta:
         db_table = "LiteLLM_SpendLogToolIndex"
@@ -1818,8 +1862,8 @@ class LiteLLMDailyToolSpend(models.Model):
     spend = models.FloatField(default=0)
     total_tokens = models.BigIntegerField(default=0)
     request_count = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1841,8 +1885,8 @@ class LiteLLMDailyModelUsage(models.Model):
     failed_requests = models.BigIntegerField(default=0)
     total_response_time_ms = models.BigIntegerField(default=0)
     timed_requests = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1860,8 +1904,8 @@ class LiteLLMDailyGatewayRequests(models.Model):
     route = models.TextField()
     successful_requests = models.BigIntegerField(default=0)
     failed_requests = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1878,8 +1922,8 @@ class LiteLLMDailyGatewayFailedRequests(models.Model):
     route = models.TextField()
     status_code = models.IntegerField()
     failed_requests = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1898,8 +1942,8 @@ class LiteLLMDailyRequestErrors(models.Model):
     model_group = models.TextField(default="")
     status_code = models.IntegerField()
     failed_requests = models.BigIntegerField(default=0)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1917,8 +1961,8 @@ class LiteLLMPromptTable(models.Model):
     created_by = models.TextField(null=True)
     litellm_params = models.JSONField()
     prompt_info = models.JSONField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1943,9 +1987,9 @@ class LiteLLMHealthCheckTable(models.Model):
     response_time_ms = models.FloatField(null=True)
     details = models.JSONField(null=True)
     checked_by = models.TextField(null=True)
-    checked_at = UtcDateTimeField(default=now_milliseconds)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    checked_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1963,8 +2007,8 @@ class LiteLLMSearchToolsTable(models.Model):
     search_tool_name = models.TextField(unique=True)
     litellm_params = models.JSONField()
     search_tool_info = models.JSONField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1974,8 +2018,8 @@ class LiteLLMSearchToolsTable(models.Model):
 class LiteLLMSSOConfig(models.Model):
     id = models.TextField(primary_key=True, default="sso_config")
     sso_settings = models.JSONField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1987,9 +2031,9 @@ class LiteLLMManagedVectorStoreIndexTable(models.Model):
     index_name = models.TextField(unique=True)
     litellm_params = models.JSONField()
     index_info = models.JSONField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2000,8 +2044,8 @@ class LiteLLMManagedVectorStoreIndexTable(models.Model):
 class LiteLLMCacheConfig(models.Model):
     id = models.TextField(primary_key=True, default="cache_config")
     cache_settings = models.JSONField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2011,8 +2055,8 @@ class LiteLLMCacheConfig(models.Model):
 class LiteLLMUISettings(models.Model):
     id = models.TextField(primary_key=True, default="ui_settings")
     ui_settings = models.JSONField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2022,8 +2066,8 @@ class LiteLLMUISettings(models.Model):
 class LiteLLMConfigOverrides(models.Model):
     config_type = models.TextField(primary_key=True, default=None)
     config_value = models.JSONField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2041,9 +2085,9 @@ class LiteLLMSkillsTable(models.Model):
     file_name = models.TextField(null=True)
     file_type = models.TextField(null=True)
     metadata = models.JSONField(null=True, default=dict)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2058,17 +2102,17 @@ class LiteLLMPolicyTable(models.Model):
     version_status = models.TextField(default="production")
     parent_version_id = models.TextField(null=True)
     is_latest = models.BooleanField(default=True)
-    published_at = UtcDateTimeField(null=True)
-    production_at = UtcDateTimeField(null=True)
+    published_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    production_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     inherit = models.TextField(null=True)
     description = models.TextField(null=True)
     guardrails_add = ArrayField(models.TextField(), default=list)
     guardrails_remove = ArrayField(models.TextField(), default=list)
     condition = models.JSONField(null=True, default=dict)
     pipeline = models.JSONField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2092,9 +2136,9 @@ class LiteLLMPolicyAttachmentTable(models.Model):
     tags = ArrayField(models.TextField(), default=list)
     priority = models.IntegerField(null=True)
     is_default = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2114,10 +2158,10 @@ class LiteLLMToolTable(models.Model):
     team_id = models.TextField(null=True)
     key_alias = models.TextField(null=True)
     user_agent = models.TextField(null=True)
-    last_used_at = UtcDateTimeField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2142,9 +2186,9 @@ class LiteLLMAccessGroupTable(models.Model):
     access_vector_store_ids = ArrayField(models.TextField(), default=list)
     assigned_team_ids = ArrayField(models.TextField(), default=list)
     assigned_key_ids = ArrayField(models.TextField(), default=list)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2160,8 +2204,8 @@ class LiteLLMClaudeCodePluginTable(models.Model):
     manifest_json = models.TextField(null=True)
     files_json = models.TextField(null=True, default="{}")
     enabled = models.BooleanField(default=True)
-    created_at = UtcDateTimeField(null=True, default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(null=True, auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     created_by = models.TextField(null=True)
     anonymous_download_count = models.BigIntegerField(default=0)
     objects = AutoNowQuerySet.as_manager()
@@ -2176,7 +2220,7 @@ class LiteLLMClaudeCodePluginVersion(models.Model):
     version = models.TextField(null=True)
     description = models.TextField(null=True)
     manifest_json = models.TextField(null=True)
-    published_at = UtcDateTimeField(null=True)
+    published_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     published_by = models.TextField(null=True)
     archive_available = models.BooleanField(default=False)
     content = models.BinaryField(null=True)
@@ -2199,11 +2243,11 @@ class LiteLLMSkillSubmission(models.Model):
     proposal_json = models.TextField()
     archive_content = models.BinaryField(null=True)
     submitted_by = models.TextField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     base_plugin_id = models.TextField(null=True)
-    base_updated_at = UtcDateTimeField(null=True)
+    base_updated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     reviewed_by = models.TextField(null=True)
-    reviewed_at = UtcDateTimeField(null=True)
+    reviewed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     rejection_reason = models.TextField(null=True)
     scan_json = models.TextField(null=True)
 
@@ -2220,7 +2264,7 @@ class LiteLLMSkillSubmission(models.Model):
 class LiteLLMClaudeCodePluginDownload(models.Model):
     id = models.BigAutoField(primary_key=True)
     plugin = models.ForeignKey("LiteLLMClaudeCodePluginTable", on_delete=models.CASCADE, related_name="downloads", db_index=False)
-    downloaded_at = UtcDateTimeField(default=now_milliseconds)
+    downloaded_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     version = models.TextField(null=True)
     digest = models.TextField()
     authenticated = models.BooleanField()
@@ -2252,9 +2296,9 @@ class LiteLLMMemoryTable(models.Model):
     metadata = models.JSONField(null=True)
     user_id = models.TextField(null=True)
     team_id = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2274,7 +2318,7 @@ class LiteLLMAdaptiveRouterState(models.Model):
     alpha = models.FloatField()
     beta = models.FloatField()
     total_samples = models.IntegerField(default=0)
-    last_updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    last_updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2302,7 +2346,7 @@ class LiteLLMAdaptiveRouterSession(models.Model):
     last_processed_turn = models.IntegerField(default=-1)
     clean_credit_awarded = models.BooleanField(default=False)
     terminal_status = models.IntegerField(null=True)
-    last_activity_at = UtcAutoNowDateTimeField(auto_now=True)
+    last_activity_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2321,9 +2365,9 @@ class LiteLLMAutoRouterBaselineComparison(models.Model):
     revision = models.BigIntegerField(default=0)
     published_revision = models.BigIntegerField(default=0)
     history = models.TextField(null=True)
-    attempted_at = UtcDateTimeField(null=True)
+    attempted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     retired = models.BooleanField(default=False)
-    updated_at = UtcDateTimeField(default=now_milliseconds)
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_AutoRouterBaselineComparison"
@@ -2356,8 +2400,8 @@ class LiteLLMAutoRouterSession(models.Model):
     session_id = models.TextField()
     router_name = models.TextField()
     router_type = models.TextField()
-    first_turn_at = UtcDateTimeField()
-    last_turn_at = UtcDateTimeField()
+    first_turn_at = UtcDateTimeField(db_column_type="timestamp(3)")
+    last_turn_at = UtcDateTimeField(db_column_type="timestamp(3)")
     last_model = models.TextField()
     models_field = models.JSONField(db_column="models", default=dict)
     turns = models.IntegerField(default=0)
@@ -2400,8 +2444,8 @@ class LiteLLMAutoRouterUserSession(models.Model):
     session_id = models.TextField()
     router_name = models.TextField()
     router_type = models.TextField()
-    first_turn_at = UtcDateTimeField()
-    last_turn_at = UtcDateTimeField()
+    first_turn_at = UtcDateTimeField(db_column_type="timestamp(3)")
+    last_turn_at = UtcDateTimeField(db_column_type="timestamp(3)")
     last_model = models.TextField()
     models_field = models.JSONField(db_column="models", default=dict)
     turns = models.IntegerField(default=0)
@@ -2475,10 +2519,10 @@ class LiteLLMShadowEvalJob(models.Model):
     shadow_percentage = models.FloatField()
     max_turns = models.IntegerField()
     max_budget = models.FloatField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField(null=True)
-    ends_at = UtcDateTimeField()
-    stopped_at = UtcDateTimeField(null=True)
+    ends_at = UtcDateTimeField(db_column_type="timestamp(3)")
+    stopped_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     stopped_by = models.TextField(null=True)
     rubric = models.TextField(null=True)
     rubric_version = models.IntegerField(null=True)
@@ -2511,7 +2555,7 @@ class LiteLLMShadowEvalAttempt(models.Model):
     real_grade = models.IntegerField(null=True)
     shadow_grade = models.IntegerField(null=True)
     error = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_ShadowEvalAttempt"
@@ -2538,8 +2582,8 @@ class LiteLLMWorkflowRun(models.Model):
     workflow_type = models.TextField()
     status = models.TextField(default="pending")
     created_by = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     input = models.JSONField(null=True)
     output = models.JSONField(null=True)
     metadata = models.JSONField(null=True)
@@ -2562,7 +2606,7 @@ class LiteLLMWorkflowEvent(models.Model):
     step_name = models.TextField()
     sequence_number = models.IntegerField()
     data = models.JSONField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_WorkflowEvent"
@@ -2581,7 +2625,7 @@ class LiteLLMWorkflowMessage(models.Model):
     content = models.TextField()
     sequence_number = models.IntegerField()
     session_id = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_WorkflowMessage"
@@ -2597,10 +2641,10 @@ class LiteLLMBackgroundInteractionSettlement(models.Model):
     interaction_id = models.TextField(primary_key=True, default=None)
     custom_llm_provider = models.TextField()
     create_context = models.JSONField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    claimed_at = UtcDateTimeField(null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    claimed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     claimed_by = models.TextField(null=True)
-    settled_at = UtcDateTimeField(null=True)
+    settled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     outcome = models.TextField(null=True)
 
     class Meta:
@@ -2613,7 +2657,7 @@ class LiteLLMBackgroundInteractionSettlement(models.Model):
 
 class LiteLLMBackgroundResponseSettlement(models.Model):
     response_id = models.TextField(primary_key=True, default=None)
-    settled_at = UtcDateTimeField(default=now_milliseconds)
+    settled_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_BackgroundResponseSettlement"
@@ -2623,8 +2667,8 @@ class LiteLLMBackgroundResponseCreator(models.Model):
     response_id = models.TextField(primary_key=True, default=None)
     upstream_url = models.TextField()
     create_context = models.JSONField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    poll_lease_expires_at = UtcDateTimeField(null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    poll_lease_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
 
     class Meta:
         db_table = "LiteLLM_BackgroundResponseCreator"
@@ -2637,7 +2681,7 @@ class LiteLLMLens(models.Model):
     id = models.TextField(primary_key=True, default=None)
     version = models.IntegerField(default=0)
     data = models.JSONField()
-    due_at = UtcDateTimeField(null=True, db_default=RawSQL("'1970-01-01 00:00:00'::timestamp without time zone", []))
+    due_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_default=RawSQL("'1970-01-01 00:00:00'::timestamp without time zone", []))
 
     class Meta:
         db_table = "LiteLLM_Lens"
@@ -2649,7 +2693,7 @@ class LiteLLMLens(models.Model):
 class LiteLLMLensRun(models.Model):
     id = models.TextField(primary_key=True, default=None)
     lens_id = models.TextField()
-    created_at = UtcDateTimeField()
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)")
     data = models.JSONField()
 
     class Meta:
@@ -2691,7 +2735,7 @@ class LiteLLMLensDataset(models.Model):
     pk = models.CompositePrimaryKey("id", "revision")
     id = models.TextField()
     revision = models.IntegerField()
-    created_at = UtcDateTimeField()
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)")
     data = models.JSONField()
 
     class Meta:
@@ -2712,8 +2756,8 @@ class LiteLLMLensTraceSignal(models.Model):
     trace_ref = models.TextField(default="")
     config_key = models.TextField()
     span_count = models.IntegerField()
-    claimed_until = UtcDateTimeField(null=True)
-    classified_at = UtcDateTimeField(null=True)
+    claimed_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    classified_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     data = models.JSONField()
 
     class Meta:
@@ -2725,7 +2769,7 @@ class LiteLLMTelemetryReport(models.Model):
     window_start = models.FloatField()
     window_end = models.FloatField()
     report = models.JSONField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_TelemetryReport"
@@ -2742,10 +2786,10 @@ class LiteLLMSpendLogDelivery(models.Model):
     accounting_payload = models.JSONField()
     is_batch = models.BooleanField()
     attempts = models.IntegerField(default=0)
-    next_attempt_at = UtcDateTimeField(default=now_milliseconds)
-    applied_at = UtcDateTimeField(null=True)
+    next_attempt_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    applied_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     last_error = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
         db_table = "LiteLLM_SpendLogDelivery"
@@ -2764,9 +2808,9 @@ class LiteLLMSubscriptionAccountTable(models.Model):
     monthly_fee = models.FloatField()
     currency = models.TextField()
     billing_period_start = models.TextField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.TextField()
     objects = AutoNowQuerySet.as_manager()
 
@@ -2784,11 +2828,11 @@ class LiteLLMAlert(models.Model):
     resource_type = models.CharField(max_length=16)
     resource_id = models.CharField(max_length=1024)
     status = models.CharField(max_length=16, default="open")
-    window_start = UtcDateTimeField()
-    window_end = UtcDateTimeField()
+    window_start = UtcDateTimeField(db_column_type="timestamp(3)")
+    window_end = UtcDateTimeField(db_column_type="timestamp(3)")
     evidence = models.JSONField()
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     updated_by = models.CharField(max_length=1024, null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2804,7 +2848,7 @@ class LiteLLMPerformanceAlertState(models.Model):
     alerts_used = models.IntegerField(null=True)
     id = models.IntegerField(primary_key=True)
     owner = models.CharField(max_length=32)
-    next_run_at = models.DateTimeField()
+    next_run_at = NativeDateTimeField(db_column_type="timestamptz(3)")
     day = models.CharField(max_length=10, null=True)
     scope = models.CharField(max_length=16, null=True)
     resume_after = models.CharField(max_length=1024, default="")
@@ -2813,8 +2857,8 @@ class LiteLLMPerformanceAlertState(models.Model):
     skipped = models.IntegerField(default=0)
     start_scope = models.CharField(max_length=16, null=True)
     start_after = models.CharField(max_length=1024, default="")
-    completed_at = UtcDateTimeField(null=True)
-    updated_at = UtcAutoNowDateTimeField(auto_now=True)
+    completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:

@@ -11,7 +11,30 @@ from django.db.backends.base.base import BaseDatabaseWrapper
 from django.utils import timezone
 
 
+class _UtcInstant(models.Func):
+    template = "%(expressions)s"
+    output_field = models.DateTimeField()
+
+    def as_postgresql(self, compiler: Any, connection: BaseDatabaseWrapper, **extra_context: Any) -> Any:
+        return self.as_sql(compiler, connection, template="(%(expressions)s AT TIME ZONE 'UTC')", **extra_context)
+
+
 class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
     def get_db_prep_value(self, value: Any, connection: BaseDatabaseWrapper, prepared: bool = False) -> Any:
         if not prepared:
             value = self.get_prep_value(value)
@@ -30,6 +53,10 @@ class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
         if timezone.is_naive(value):
             value = value.replace(tzinfo=dt_timezone.utc)
         return value if settings.USE_TZ else timezone.make_naive(value, timezone.get_default_timezone())
+
+    def get_transform(self, lookup_name: str) -> Any:
+        transform = super().get_transform(lookup_name)
+        return None if transform is None else lambda lhs: transform(_UtcInstant(lhs))
 
 
 def cuid_str() -> str:
@@ -59,7 +86,7 @@ class User(models.Model):
     locked_until = models.BigIntegerField(null=True)
     token_version = models.IntegerField(default=0)
     terms_accepted_at = models.BigIntegerField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     storage_quota_bytes = models.BigIntegerField(default=104857600)
     storage_used_bytes = models.BigIntegerField(default=0)
 
@@ -79,8 +106,8 @@ class Passkey(models.Model):
     public_key = models.BinaryField()
     counter = models.BigIntegerField(default=0)
     transports = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    last_used_at = UtcDateTimeField(null=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="passkeys", db_index=False)
 
     class Meta:
@@ -98,7 +125,7 @@ class PendingPasskeyRegistration(models.Model):
     public_key = models.BinaryField()
     counter = models.BigIntegerField(default=0)
     transports = models.TextField(null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="pending_passkey_registrations", db_index=False)
 
     class Meta:

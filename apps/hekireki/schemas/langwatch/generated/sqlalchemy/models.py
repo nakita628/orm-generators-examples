@@ -1,4 +1,4 @@
-from sqlalchemy import ARRAY, BigInteger, Dialect, Enum, ForeignKey, ForeignKeyConstraint, Index, Integer, MetaData, Numeric, String, Text, TypeDecorator, text
+from sqlalchemy import ARRAY, BigInteger, Dialect, Enum, ForeignKey, ForeignKeyConstraint, Index, Integer, MetaData, Numeric, Sequence, String, Text, TypeDecorator, text
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from typing import Any, Optional
@@ -6764,7 +6764,7 @@ class AgentRegistryEvent(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: nanoid.generate())
     organization_id: Mapped[str] = mapped_column("organizationId")
-    sequence: Mapped[int] = mapped_column(BigInteger)
+    sequence: Mapped[int] = mapped_column(BigInteger, server_default=Sequence("AgentRegistryEvent_sequence_seq", metadata=Base.metadata).next_value())
     type: Mapped[str]
     entry_id: Mapped[str] = mapped_column("entryId")
     from_version: Mapped[Optional[int]] = mapped_column("fromVersion")

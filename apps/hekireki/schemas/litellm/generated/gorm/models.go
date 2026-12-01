@@ -4228,7 +4228,7 @@ func (*LiteLLMAlert) BeforeUpdate(tx *gorm.DB) error {
 type LiteLLMPerformanceAlertState struct {
 	Enabled     *bool     `gorm:"column:enabled;default:true;not null" json:"enabled"`
 	AlertsUsed  *int      `gorm:"column:alerts_used;size:32" json:"alerts_used"`
-	ID          int       `gorm:"column:id;primaryKey;size:32" json:"id"`
+	ID          int       `gorm:"column:id;primaryKey;autoIncrement:false;size:32" json:"id"`
 	Owner       string    `gorm:"column:owner;type:varchar(32);not null" json:"owner"`
 	NextRunAt   DateTime  `gorm:"column:next_run_at;type:timestamptz(3);not null" json:"next_run_at"`
 	Day         *string   `gorm:"column:day;type:varchar(10)" json:"day"`

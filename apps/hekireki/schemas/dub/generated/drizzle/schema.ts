@@ -502,11 +502,11 @@ export const jacksonStore = mysqlTable(
     iv: varchar('iv', { length: 64 }),
     tag: varchar('tag', { length: 64 }),
     namespace: varchar('namespace', { length: 64 }),
-    createdAt: timestamp('createdAt', { fsp: 0 })
+    createdAt: timestamp('createdAt')
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
       .$defaultFn(utcNow),
-    modifiedAt: timestamp('modifiedAt', { fsp: 0 }),
+    modifiedAt: timestamp('modifiedAt'),
   },
   (table) => [index('_jackson_store_namespace').on(table.namespace)],
 )

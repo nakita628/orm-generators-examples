@@ -961,7 +961,7 @@ public partial class DubContext : DbContext
 
             entity.HasIndex(e => new { e.ProjectId, e.TenantId }, "Link_projectId_tenantId_idx");
 
-            entity.HasIndex(e => new { e.ProjectId, e.Url }, "Link_projectId_url_idx");
+            entity.HasIndex(e => new { e.ProjectId, e.Url }, "Link_projectId_url_idx").HasPrefixLength(0, 500);
 
             entity.HasIndex(e => new { e.ProjectId, e.FolderId, e.Archived, e.CreatedAt }, "Link_projectId_folderId_archived_createdAt_idx").IsDescending(false, false, false, true);
 
@@ -984,7 +984,9 @@ public partial class DubContext : DbContext
             entity.Property(e => e.Key)
                 .HasMaxLength(191)
                 .HasColumnName("key");
-            entity.Property(e => e.Url).HasColumnName("url");
+            entity.Property(e => e.Url)
+                .HasColumnType("longtext")
+                .HasColumnName("url");
             entity.Property(e => e.ShortLink)
                 .HasMaxLength(400)
                 .HasColumnName("shortLink");

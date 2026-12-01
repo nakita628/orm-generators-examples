@@ -10,7 +10,30 @@ from django.db.backends.base.base import BaseDatabaseWrapper
 from django.utils import timezone
 
 
+class _UtcInstant(models.Func):
+    template = "%(expressions)s"
+    output_field = models.DateTimeField()
+
+    def as_postgresql(self, compiler: Any, connection: BaseDatabaseWrapper, **extra_context: Any) -> Any:
+        return self.as_sql(compiler, connection, template="(%(expressions)s AT TIME ZONE 'UTC')", **extra_context)
+
+
 class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
+    def __init__(self, *args: Any, db_column_type: str | None = None, **kwargs: Any) -> None:
+        self.db_column_type = db_column_type
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self) -> Any:
+        name, path, args, kwargs = super().deconstruct()
+        if self.db_column_type is not None:
+            kwargs["db_column_type"] = self.db_column_type
+        return name, path, args, kwargs
+
+    def db_type(self, connection: BaseDatabaseWrapper) -> str | None:
+        if self.db_column_type is not None and connection.vendor == "postgresql":
+            return self.db_column_type
+        return super().db_type(connection)
+
     def get_db_prep_value(self, value: Any, connection: BaseDatabaseWrapper, prepared: bool = False) -> Any:
         if not prepared:
             value = self.get_prep_value(value)
@@ -29,6 +52,10 @@ class UtcDateTimeField(models.DateTimeField):  # type: ignore[type-arg]
         if timezone.is_naive(value):
             value = value.replace(tzinfo=dt_timezone.utc)
         return value if settings.USE_TZ else timezone.make_naive(value, timezone.get_default_timezone())
+
+    def get_transform(self, lookup_name: str) -> Any:
+        transform = super().get_transform(lookup_name)
+        return None if transform is None else lambda lhs: transform(_UtcInstant(lhs))
 
 
 class UtcAutoNowDateTimeField(UtcDateTimeField):
@@ -239,12 +266,12 @@ class User(models.Model):
     email_verified = models.BooleanField(db_column="emailVerified")
     image = models.TextField(null=True)
     locale = models.TextField(null=True, default="fr")
-    created_at = UtcDateTimeField(db_column="createdAt")
-    updated_at = UtcDateTimeField(db_column="updatedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt")
     role = models.TextField(choices=UserRole.choices, null=True, default=UserRole.user)
     banned = models.BooleanField(null=True, default=False)
     ban_reason = models.TextField(null=True, db_column="banReason")
-    ban_expires = UtcDateTimeField(null=True, db_column="banExpires")
+    ban_expires = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="banExpires")
     is_premium = models.BooleanField(null=True, db_column="isPremium", default=False)
     onboarding_preferences = models.JSONField(null=True, db_column="onboardingPreferences")
 
@@ -256,7 +283,7 @@ class UserFavoriteExercise(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="favorite_exercises", db_column="userId", db_index=False)
     exercise = models.ForeignKey("Exercise", on_delete=models.CASCADE, related_name="favorites_by_users", db_column="exerciseId", db_index=False)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -268,10 +295,10 @@ class UserFavoriteExercise(models.Model):
 
 class Session(models.Model):
     id = models.TextField(primary_key=True, default=None)
-    expires_at = UtcDateTimeField(db_column="expiresAt")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
     token = models.TextField(unique=True)
-    created_at = UtcDateTimeField(db_column="createdAt")
-    updated_at = UtcDateTimeField(db_column="updatedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt")
     ip_address = models.TextField(null=True, db_column="ipAddress")
     user_agent = models.TextField(null=True, db_column="userAgent")
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="sessions", db_column="userId", db_index=False)
@@ -289,12 +316,12 @@ class Account(models.Model):
     access_token = models.TextField(null=True, db_column="accessToken")
     refresh_token = models.TextField(null=True, db_column="refreshToken")
     id_token = models.TextField(null=True, db_column="idToken")
-    access_token_expires_at = UtcDateTimeField(null=True, db_column="accessTokenExpiresAt")
-    refresh_token_expires_at = UtcDateTimeField(null=True, db_column="refreshTokenExpiresAt")
+    access_token_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="accessTokenExpiresAt")
+    refresh_token_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="refreshTokenExpiresAt")
     scope = models.TextField(null=True)
     password = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column="createdAt")
-    updated_at = UtcDateTimeField(db_column="updatedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt")
 
     class Meta:
         db_table = "account"
@@ -304,9 +331,9 @@ class Verification(models.Model):
     id = models.TextField(primary_key=True, default=None)
     identifier = models.TextField()
     value = models.TextField()
-    expires_at = UtcDateTimeField(db_column="expiresAt")
-    created_at = UtcDateTimeField(null=True, db_column="createdAt")
-    updated_at = UtcDateTimeField(null=True, db_column="updatedAt")
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt")
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt")
 
     class Meta:
         db_table = "verification"
@@ -318,8 +345,8 @@ class Feedbacks(models.Model):
     message = models.TextField()
     email = models.TextField(null=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="feedbacks", db_column="userId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -338,8 +365,8 @@ class Exercise(models.Model):
     introduction_en = models.TextField(null=True, db_column="introductionEn")
     slug = models.TextField(null=True, unique=True)
     slug_en = models.TextField(null=True, unique=True, db_column="slugEn")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -349,8 +376,8 @@ class Exercise(models.Model):
 class ExerciseAttributeName(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     name = models.TextField(choices=ExerciseAttributeNameEnum.choices, unique=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -361,8 +388,8 @@ class ExerciseAttributeValue(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     attribute_name = models.ForeignKey("ExerciseAttributeName", on_delete=models.RESTRICT, related_name="values", db_column="attributeNameId", db_index=False)
     value = models.TextField(choices=ExerciseAttributeValueEnum.choices)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -377,8 +404,8 @@ class ExerciseAttribute(models.Model):
     exercise = models.ForeignKey("Exercise", on_delete=models.CASCADE, related_name="attributes", db_column="exerciseId", db_index=False)
     attribute_name = models.ForeignKey("ExerciseAttributeName", on_delete=models.RESTRICT, related_name="attributes", db_column="attributeNameId", db_index=False)
     attribute_value = models.ForeignKey("ExerciseAttributeValue", on_delete=models.RESTRICT, related_name="attributes", db_column="attributeValueId", db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -391,8 +418,8 @@ class ExerciseAttribute(models.Model):
 class WorkoutSession(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="workout_session", db_column="userId", db_index=False)
-    started_at = UtcDateTimeField(db_column="startedAt")
-    ended_at = UtcDateTimeField(null=True, db_column="endedAt")
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startedAt")
+    ended_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="endedAt")
     duration = models.IntegerField(null=True)
     muscles = EnumArrayField(models.TextField(choices=ExerciseAttributeValueEnum.choices), db_enum="\"ExerciseAttributeValueEnum\"", default=list)
     rating = models.IntegerField(null=True)
@@ -435,8 +462,8 @@ class SubscriptionPlan(models.Model):
     interval = models.TextField(default="month")
     is_active = models.BooleanField(db_column="isActive", default=True)
     available_regions = ArrayField(models.TextField(), db_column="availableRegions", default=list)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -451,8 +478,8 @@ class PlanProviderMapping(models.Model):
     region = models.TextField(null=True)
     metadata = models.JSONField(null=True)
     is_active = models.BooleanField(db_column="isActive", default=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -471,12 +498,12 @@ class Subscription(models.Model):
     plan = models.ForeignKey("SubscriptionPlan", on_delete=models.RESTRICT, related_name="subscriptions", db_column="planId", db_index=False)
     revenue_cat_user_id = models.TextField(null=True, db_column="revenueCatUserId")
     status = models.TextField(choices=SubscriptionStatus.choices)
-    started_at = UtcDateTimeField(db_column="startedAt")
-    current_period_end = UtcDateTimeField(null=True, db_column="currentPeriodEnd")
-    cancelled_at = UtcDateTimeField(null=True, db_column="cancelledAt")
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startedAt")
+    current_period_end = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="currentPeriodEnd")
+    cancelled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="cancelledAt")
     platform = models.TextField(choices=Platform.choices, null=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -490,13 +517,13 @@ class License(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     key = models.TextField(unique=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="licenses", db_column="userId", null=True, db_index=False)
-    valid_from = UtcDateTimeField(db_column="validFrom", default=now_milliseconds)
-    valid_until = UtcDateTimeField(null=True, db_column="validUntil")
+    valid_from = UtcDateTimeField(db_column_type="timestamp(3)", db_column="validFrom", default=now_milliseconds)
+    valid_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="validUntil")
     max_users = models.IntegerField(null=True, db_column="maxUsers", default=1)
     features = models.JSONField(null=True)
-    activated_at = UtcDateTimeField(null=True, db_column="activatedAt")
-    last_checked_at = UtcDateTimeField(null=True, db_column="lastCheckedAt")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    activated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="activatedAt")
+    last_checked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastCheckedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
 
     class Meta:
         db_table = "licenses"
@@ -505,7 +532,7 @@ class License(models.Model):
 class RevenueCatWebhookEvent(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     event_type = models.TextField(db_column="eventType")
-    event_timestamp = UtcDateTimeField(db_column="eventTimestamp")
+    event_timestamp = UtcDateTimeField(db_column_type="timestamp(3)", db_column="eventTimestamp")
     app_user_id = models.TextField(db_column="appUserId")
     environment = models.TextField()
     product_id = models.TextField(null=True, db_column="productId")
@@ -516,8 +543,8 @@ class RevenueCatWebhookEvent(models.Model):
     processing_error = models.TextField(null=True, db_column="processingError")
     retry_count = models.IntegerField(db_column="retryCount", default=0)
     raw_event_data = models.JSONField(db_column="rawEventData")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -562,8 +589,8 @@ class Program(models.Model):
     is_active = models.BooleanField(db_column="isActive", default=True)
     visibility = models.TextField(choices=ProgramVisibility.choices, default=ProgramVisibility.DRAFT)
     participant_count = models.IntegerField(db_column="participantCount", default=0)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -683,12 +710,12 @@ class UserProgramEnrollment(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="program_enrollments", db_column="userId", db_index=False)
     program = models.ForeignKey("Program", on_delete=models.RESTRICT, related_name="enrollments", db_column="programId", db_index=False)
-    enrolled_at = UtcDateTimeField(db_column="enrolledAt", default=now_milliseconds)
+    enrolled_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="enrolledAt", default=now_milliseconds)
     current_week = models.IntegerField(db_column="currentWeek", default=1)
     current_session = models.IntegerField(db_column="currentSession", default=1)
     completed_sessions = models.IntegerField(db_column="completedSessions", default=0)
     is_active = models.BooleanField(db_column="isActive", default=True)
-    completed_at = UtcDateTimeField(null=True, db_column="completedAt")
+    completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
 
     class Meta:
         db_table = "user_program_enrollments"
@@ -701,8 +728,8 @@ class UserSessionProgress(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     enrollment = models.ForeignKey("UserProgramEnrollment", on_delete=models.CASCADE, related_name="session_progress", db_column="enrollmentId", db_index=False)
     session = models.ForeignKey("ProgramSession", on_delete=models.RESTRICT, related_name="user_progress", db_column="sessionId", db_index=False)
-    started_at = UtcDateTimeField(db_column="startedAt", default=now_milliseconds)
-    completed_at = UtcDateTimeField(null=True, db_column="completedAt")
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startedAt", default=now_milliseconds)
+    completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
     workout_session = models.OneToOneField("WorkoutSession", on_delete=models.SET_NULL, related_name="user_session_progress", db_column="workoutSessionId", null=True)
 
     class Meta:
