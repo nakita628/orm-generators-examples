@@ -99,6 +99,12 @@ CREATE TABLE `auth_challenges` (
 	CONSTRAINT `secret_hash_idx` UNIQUE INDEX(`secretHash`)
 );
 
+CREATE TABLE `checkout_recovery_emails` (
+	`userId` varchar(15) PRIMARY KEY,
+	`checkoutSessionId` varchar(255) NOT NULL,
+	`sentAt` datetime NOT NULL
+);
+
 CREATE TABLE `comments` (
 	`id` varchar(15) PRIMARY KEY,
 	`type` varchar(6) NOT NULL,
@@ -398,7 +404,11 @@ CREATE TABLE `loops_sync_jobs` (
 	`profileHash` varchar(64),
 	`teammateJoinedAt` datetime,
 	`syncedEmail` varchar(255),
-	`lastSyncedAt` datetime
+	`lastSyncedAt` datetime,
+	`payerSubscriptionId` varchar(255),
+	`payerPaidAt` datetime,
+	`payerRenewsAt` datetime,
+	`payerRevision` int
 );
 
 CREATE TABLE `mcp_oauth_clients` (
@@ -560,6 +570,18 @@ CREATE TABLE `organization_invites` (
 	`expiresAt` timestamp
 );
 
+CREATE TABLE `organization_join_requests` (
+	`id` varchar(15) PRIMARY KEY,
+	`organizationId` varchar(15) NOT NULL,
+	`userId` varchar(15) NOT NULL,
+	`status` varchar(16) NOT NULL DEFAULT 'pending',
+	`decidedByUserId` varchar(15),
+	`decidedAt` timestamp,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+	CONSTRAINT `join_request_org_user_idx` UNIQUE INDEX(`organizationId`,`userId`)
+);
+
 CREATE TABLE `organization_members` (
 	`id` varchar(15) PRIMARY KEY,
 	`userId` varchar(15) NOT NULL,
@@ -568,6 +590,21 @@ CREATE TABLE `organization_members` (
 	`hasProSeat` boolean NOT NULL DEFAULT false,
 	`createdAt` timestamp NOT NULL DEFAULT (now()),
 	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE `organization_seat_requests` (
+	`id` varchar(15) PRIMARY KEY,
+	`organizationId` varchar(15) NOT NULL,
+	`userId` varchar(15) NOT NULL,
+	`status` varchar(16) NOT NULL DEFAULT 'pending',
+	`requestedAt` timestamp NOT NULL DEFAULT (now()),
+	`notifiedAt` timestamp,
+	`decidedByUserId` varchar(15),
+	`decidedAt` timestamp,
+	`seatAdded` boolean NOT NULL DEFAULT false,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+	CONSTRAINT `seat_request_org_user_idx` UNIQUE INDEX(`organizationId`,`userId`)
 );
 
 CREATE TABLE `organization_sso` (
@@ -607,7 +644,30 @@ CREATE TABLE `organizations` (
 	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
 	`workosOrganizationId` varchar(255),
 	`workosConnectionId` varchar(255),
+	`discoveryDomain` varchar(255),
+	`discoveryAutoApprove` boolean NOT NULL DEFAULT false,
+	`discoveryEnabledByUserId` varchar(15),
+	`discoveryEnabledAt` timestamp,
 	CONSTRAINT `workos_organization_id_idx` UNIQUE INDEX(`workosOrganizationId`)
+);
+
+CREATE TABLE `payment_recoveries` (
+	`invoiceId` varchar(255) PRIMARY KEY,
+	`userId` varchar(15) NOT NULL,
+	`customerId` varchar(255) NOT NULL,
+	`subscriptionId` varchar(255),
+	`firstFailedAt` datetime NOT NULL,
+	`nextStepAt` datetime,
+	`firstSentAt` datetime,
+	`reminderSentAt` datetime,
+	`finalSentAt` datetime,
+	`leaseUntil` datetime,
+	`clicks` int NOT NULL DEFAULT 0,
+	`lastClickedAt` datetime,
+	`recoveredAt` datetime,
+	`recoveredAfterStep` varchar(16),
+	`closedAt` datetime,
+	`createdAt` timestamp NOT NULL DEFAULT (now())
 );
 
 CREATE TABLE `s3_buckets` (
@@ -736,6 +796,20 @@ CREATE TABLE `storage_objects` (
 	CONSTRAINT `integration_key_hash_idx` UNIQUE INDEX(`integrationId`,`objectKeyHash`)
 );
 
+CREATE TABLE `subscription_retention` (
+	`userId` varchar(15) PRIMARY KEY,
+	`discountOfferedAt` timestamp,
+	`discountClaimedAt` timestamp,
+	`discountRedeemedAt` timestamp,
+	`discountCouponId` varchar(64),
+	`pauseSubscriptionId` varchar(255),
+	`pauseStartsAt` timestamp,
+	`pauseResumesAt` timestamp,
+	`pauseReminderSentAt` timestamp,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP
+);
+
 CREATE TABLE `user_passkeys` (
 	`id` varchar(15) PRIMARY KEY,
 	`userId` varchar(15) NOT NULL,
@@ -777,6 +851,7 @@ CREATE TABLE `users` (
 	`defaultOrgId` varchar(15),
 	`authSessionVersion` int NOT NULL DEFAULT 0,
 	`marketingOrigin` varchar(20) NOT NULL DEFAULT 'unknown',
+	`emailDomain` varchar(255) GENERATED ALWAYS AS (LOWER(TRIM(SUBSTRING_INDEX(`email`, '@', -1)))) STORED,
 	CONSTRAINT `email_idx` UNIQUE INDEX(`email`)
 );
 
@@ -1062,13 +1137,23 @@ CREATE INDEX `invited_by_user_id_idx` ON `organization_invites` (`invitedByUserI
 
 CREATE INDEX `status_idx` ON `organization_invites` (`status`);
 
+CREATE INDEX `join_request_org_status_idx` ON `organization_join_requests` (`organizationId`,`status`);
+
 CREATE INDEX `organization_id_idx` ON `organization_members` (`organizationId`);
 
 CREATE INDEX `user_id_organization_id_idx` ON `organization_members` (`userId`,`organizationId`);
 
+CREATE INDEX `seat_request_org_status_idx` ON `organization_seat_requests` (`organizationId`,`status`,`requestedAt`);
+
+CREATE INDEX `discovery_domain_idx` ON `organizations` (`discoveryDomain`);
+
 CREATE INDEX `owner_id_tombstone_idx` ON `organizations` (`ownerId`,`tombstoneAt`);
 
 CREATE INDEX `custom_domain_idx` ON `organizations` (`customDomain`);
+
+CREATE INDEX `payment_recovery_next_step_idx` ON `payment_recoveries` (`nextStepAt`);
+
+CREATE INDEX `payment_recovery_user_idx` ON `payment_recoveries` (`userId`);
 
 CREATE INDEX `owner_organization_idx` ON `s3_buckets` (`ownerId`,`organizationId`);
 
@@ -1124,7 +1209,11 @@ CREATE INDEX `video_id_idx` ON `storage_objects` (`videoId`);
 
 CREATE INDEX `owner_id_idx` ON `storage_objects` (`ownerId`);
 
+CREATE INDEX `subscription_retention_pause_reminder_idx` ON `subscription_retention` (`pauseReminderSentAt`,`pauseResumesAt`);
+
 CREATE INDEX `user_id_idx` ON `user_passkeys` (`userId`);
+
+CREATE INDEX `email_domain_verified_idx` ON `users` (`emailDomain`,`emailVerified`);
 
 CREATE INDEX `processing_state_retry_video_idx` ON `video_processing_jobs` (`state`,`next_retry_at`,`video_id`);
 
@@ -1195,6 +1284,8 @@ ALTER TABLE `videos` ADD CONSTRAINT `videos_storageIntegrationId_storage_integra
 | ----------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | [users](#table-users)                                                   | `users`                             |                                                                                                                                   |
 | [loopsSyncJobs](#table-loopsSyncJobs)                                   | `loops_sync_jobs`                   |                                                                                                                                   |
+| [checkoutRecoveryEmails](#table-checkoutRecoveryEmails)                 | `checkout_recovery_emails`          |                                                                                                                                   |
+| [paymentRecoveries](#table-paymentRecoveries)                           | `payment_recoveries`                |                                                                                                                                   |
 | [accounts](#table-accounts)                                             | `accounts`                          |                                                                                                                                   |
 | [sessions](#table-sessions)                                             | `sessions`                          |                                                                                                                                   |
 | [verificationTokens](#table-verificationTokens)                         | `verification_tokens`               |                                                                                                                                   |
@@ -1204,6 +1295,9 @@ ALTER TABLE `videos` ADD CONSTRAINT `videos_storageIntegrationId_storage_integra
 | [directoryUsers](#table-directoryUsers)                                 | `directory_users`                   |                                                                                                                                   |
 | [organizationMembers](#table-organizationMembers)                       | `organization_members`              |                                                                                                                                   |
 | [integrationInstallations](#table-integrationInstallations)             | `integration_installations`         |                                                                                                                                   |
+| [organizationJoinRequests](#table-organizationJoinRequests)             | `organization_join_requests`        |                                                                                                                                   |
+| [subscriptionRetention](#table-subscriptionRetention)                   | `subscription_retention`            |                                                                                                                                   |
+| [organizationSeatRequests](#table-organizationSeatRequests)             | `organization_seat_requests`        |                                                                                                                                   |
 | [organizationInvites](#table-organizationInvites)                       | `organization_invites`              |                                                                                                                                   |
 | [folders](#table-folders)                                               | `folders`                           |                                                                                                                                   |
 | [videos](#table-videos)                                                 | `videos`                            |                                                                                                                                   |
@@ -1265,30 +1359,31 @@ ALTER TABLE `videos` ADD CONSTRAINT `videos_storageIntegrationId_storage_integra
 
 ![users and the tables it relates to](tables/users.svg)
 
-| Column                           | Type        | Constraints | Default               | Description |
-| -------------------------------- | ----------- | ----------- | --------------------- | ----------- |
-| `id`                             | `varchar`   | PK NOT NULL |                       |             |
-| `name`                           | `varchar`   | NULL        |                       |             |
-| `lastName`                       | `varchar`   | NULL        |                       |             |
-| `email`                          | `varchar`   | NOT NULL    |                       |             |
-| `emailVerified`                  | `timestamp` | NULL        |                       |             |
-| `image`                          | `varchar`   | NULL        |                       |             |
-| `stripeCustomerId`               | `varchar`   | NULL        |                       |             |
-| `stripeSubscriptionId`           | `varchar`   | NULL        |                       |             |
-| `thirdPartyStripeSubscriptionId` | `varchar`   | NULL        |                       |             |
-| `stripeSubscriptionStatus`       | `varchar`   | NULL        |                       |             |
-| `stripeSubscriptionPriceId`      | `varchar`   | NULL        |                       |             |
-| `preferences`                    | `json`      | NULL        | `.default(null)`      |             |
-| `activeOrganizationId`           | `varchar`   | NULL        |                       |             |
-| `created_at`                     | `timestamp` | NOT NULL    | `.defaultNow()`       |             |
-| `updated_at`                     | `timestamp` | NOT NULL    | `.defaultNow()`       |             |
-| `onboardingSteps`                | `json`      | NULL        |                       |             |
-| `onboarding_completed_at`        | `timestamp` | NULL        |                       |             |
-| `customBucket`                   | `varchar`   | NULL        |                       |             |
-| `inviteQuota`                    | `int`       | NOT NULL    | `.default(1)`         |             |
-| `defaultOrgId`                   | `varchar`   | NULL        |                       |             |
-| `authSessionVersion`             | `int`       | NOT NULL    | `.default(0)`         |             |
-| `marketingOrigin`                | `varchar`   | NOT NULL    | `.default("unknown")` |             |
+| Column                           | Type        | Constraints | Default                | Description |
+| -------------------------------- | ----------- | ----------- | ---------------------- | ----------- |
+| `id`                             | `varchar`   | PK NOT NULL |                        |             |
+| `name`                           | `varchar`   | NULL        |                        |             |
+| `lastName`                       | `varchar`   | NULL        |                        |             |
+| `email`                          | `varchar`   | NOT NULL    |                        |             |
+| `emailVerified`                  | `timestamp` | NULL        |                        |             |
+| `image`                          | `varchar`   | NULL        |                        |             |
+| `stripeCustomerId`               | `varchar`   | NULL        |                        |             |
+| `stripeSubscriptionId`           | `varchar`   | NULL        |                        |             |
+| `thirdPartyStripeSubscriptionId` | `varchar`   | NULL        |                        |             |
+| `stripeSubscriptionStatus`       | `varchar`   | NULL        |                        |             |
+| `stripeSubscriptionPriceId`      | `varchar`   | NULL        |                        |             |
+| `preferences`                    | `json`      | NULL        | `.default(null)`       |             |
+| `activeOrganizationId`           | `varchar`   | NULL        |                        |             |
+| `created_at`                     | `timestamp` | NOT NULL    | `.defaultNow()`        |             |
+| `updated_at`                     | `timestamp` | NOT NULL    | `.defaultNow()`        |             |
+| `onboardingSteps`                | `json`      | NULL        |                        |             |
+| `onboarding_completed_at`        | `timestamp` | NULL        |                        |             |
+| `customBucket`                   | `varchar`   | NULL        |                        |             |
+| `inviteQuota`                    | `int`       | NOT NULL    | `.default(1)`          |             |
+| `defaultOrgId`                   | `varchar`   | NULL        |                        |             |
+| `authSessionVersion`             | `int`       | NOT NULL    | `.default(0)`          |             |
+| `marketingOrigin`                | `varchar`   | NOT NULL    | `.default("unknown")`  |             |
+| `emailDomain`                    | `varchar`   | NULL        | `.generatedAlwaysAs()` |             |
 
 #### Definition
 
@@ -1316,13 +1411,17 @@ CREATE TABLE `users` (
 	`defaultOrgId` varchar(15),
 	`authSessionVersion` int NOT NULL DEFAULT 0,
 	`marketingOrigin` varchar(20) NOT NULL DEFAULT 'unknown',
+	`emailDomain` varchar(255) GENERATED ALWAYS AS (LOWER(TRIM(SUBSTRING_INDEX(`email`, '@', -1)))) STORED,
 	CONSTRAINT `email_idx` UNIQUE INDEX(`email`)
 );
+
+CREATE INDEX `email_domain_verified_idx` ON `users` (`emailDomain`,`emailVerified`);
 ```
 
 #### Indexes
 
 - UNIQUE `email`
+- INDEX `emailDomain`, `emailVerified`
 
 #### Referenced by
 
@@ -1358,7 +1457,7 @@ db.select().from(users);
 ```
 
 ```sql
-select `id`, `name`, `lastName`, `email`, `emailVerified`, `image`, `stripeCustomerId`, `stripeSubscriptionId`, `thirdPartyStripeSubscriptionId`, `stripeSubscriptionStatus`, `stripeSubscriptionPriceId`, `preferences`, `activeOrganizationId`, `created_at`, `updated_at`, `onboardingSteps`, `onboarding_completed_at`, `customBucket`, `inviteQuota`, `defaultOrgId`, `authSessionVersion`, `marketingOrigin`
+select `id`, `name`, `lastName`, `email`, `emailVerified`, `image`, `stripeCustomerId`, `stripeSubscriptionId`, `thirdPartyStripeSubscriptionId`, `stripeSubscriptionStatus`, `stripeSubscriptionPriceId`, `preferences`, `activeOrganizationId`, `created_at`, `updated_at`, `onboardingSteps`, `onboarding_completed_at`, `customBucket`, `inviteQuota`, `defaultOrgId`, `authSessionVersion`, `marketingOrigin`, `emailDomain`
 from `users`
 ```
 
@@ -1380,7 +1479,7 @@ db.query.users.findMany();
 ```
 
 ```sql
-select `d0`.`id` as `id`, `d0`.`name` as `name`, `d0`.`lastName` as `lastName`, `d0`.`email` as `email`, `d0`.`emailVerified` as `emailVerified`, `d0`.`image` as `image`, `d0`.`stripeCustomerId` as `stripeCustomerId`, `d0`.`stripeSubscriptionId` as `stripeSubscriptionId`, `d0`.`thirdPartyStripeSubscriptionId` as `thirdPartyStripeSubscriptionId`, `d0`.`stripeSubscriptionStatus` as `stripeSubscriptionStatus`, `d0`.`stripeSubscriptionPriceId` as `stripeSubscriptionPriceId`, `d0`.`preferences` as `preferences`, `d0`.`activeOrganizationId` as `activeOrganizationId`, `d0`.`created_at` as `created_at`, `d0`.`updated_at` as `updated_at`, `d0`.`onboardingSteps` as `onboardingSteps`, `d0`.`onboarding_completed_at` as `onboarding_completed_at`, `d0`.`customBucket` as `customBucket`, `d0`.`inviteQuota` as `inviteQuota`, `d0`.`defaultOrgId` as `defaultOrgId`, `d0`.`authSessionVersion` as `authSessionVersion`, `d0`.`marketingOrigin` as `marketingOrigin`
+select `d0`.`id` as `id`, `d0`.`name` as `name`, `d0`.`lastName` as `lastName`, `d0`.`email` as `email`, `d0`.`emailVerified` as `emailVerified`, `d0`.`image` as `image`, `d0`.`stripeCustomerId` as `stripeCustomerId`, `d0`.`stripeSubscriptionId` as `stripeSubscriptionId`, `d0`.`thirdPartyStripeSubscriptionId` as `thirdPartyStripeSubscriptionId`, `d0`.`stripeSubscriptionStatus` as `stripeSubscriptionStatus`, `d0`.`stripeSubscriptionPriceId` as `stripeSubscriptionPriceId`, `d0`.`preferences` as `preferences`, `d0`.`activeOrganizationId` as `activeOrganizationId`, `d0`.`created_at` as `created_at`, `d0`.`updated_at` as `updated_at`, `d0`.`onboardingSteps` as `onboardingSteps`, `d0`.`onboarding_completed_at` as `onboarding_completed_at`, `d0`.`customBucket` as `customBucket`, `d0`.`inviteQuota` as `inviteQuota`, `d0`.`defaultOrgId` as `defaultOrgId`, `d0`.`authSessionVersion` as `authSessionVersion`, `d0`.`marketingOrigin` as `marketingOrigin`, `d0`.`emailDomain` as `emailDomain`
 from `users` as `d0`
 ```
 
@@ -1391,7 +1490,7 @@ db.query.users.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select `d0`.`id` as `id`, `d0`.`name` as `name`, `d0`.`lastName` as `lastName`, `d0`.`email` as `email`, `d0`.`emailVerified` as `emailVerified`, `d0`.`image` as `image`, `d0`.`stripeCustomerId` as `stripeCustomerId`, `d0`.`stripeSubscriptionId` as `stripeSubscriptionId`, `d0`.`thirdPartyStripeSubscriptionId` as `thirdPartyStripeSubscriptionId`, `d0`.`stripeSubscriptionStatus` as `stripeSubscriptionStatus`, `d0`.`stripeSubscriptionPriceId` as `stripeSubscriptionPriceId`, `d0`.`preferences` as `preferences`, `d0`.`activeOrganizationId` as `activeOrganizationId`, `d0`.`created_at` as `created_at`, `d0`.`updated_at` as `updated_at`, `d0`.`onboardingSteps` as `onboardingSteps`, `d0`.`onboarding_completed_at` as `onboarding_completed_at`, `d0`.`customBucket` as `customBucket`, `d0`.`inviteQuota` as `inviteQuota`, `d0`.`defaultOrgId` as `defaultOrgId`, `d0`.`authSessionVersion` as `authSessionVersion`, `d0`.`marketingOrigin` as `marketingOrigin`
+select `d0`.`id` as `id`, `d0`.`name` as `name`, `d0`.`lastName` as `lastName`, `d0`.`email` as `email`, `d0`.`emailVerified` as `emailVerified`, `d0`.`image` as `image`, `d0`.`stripeCustomerId` as `stripeCustomerId`, `d0`.`stripeSubscriptionId` as `stripeSubscriptionId`, `d0`.`thirdPartyStripeSubscriptionId` as `thirdPartyStripeSubscriptionId`, `d0`.`stripeSubscriptionStatus` as `stripeSubscriptionStatus`, `d0`.`stripeSubscriptionPriceId` as `stripeSubscriptionPriceId`, `d0`.`preferences` as `preferences`, `d0`.`activeOrganizationId` as `activeOrganizationId`, `d0`.`created_at` as `created_at`, `d0`.`updated_at` as `updated_at`, `d0`.`onboardingSteps` as `onboardingSteps`, `d0`.`onboarding_completed_at` as `onboarding_completed_at`, `d0`.`customBucket` as `customBucket`, `d0`.`inviteQuota` as `inviteQuota`, `d0`.`defaultOrgId` as `defaultOrgId`, `d0`.`authSessionVersion` as `authSessionVersion`, `d0`.`marketingOrigin` as `marketingOrigin`, `d0`.`emailDomain` as `emailDomain`
 from `users` as `d0`
 where `d0`.`id` = ?
 limit ?
@@ -1445,19 +1544,23 @@ Table `loops_sync_jobs`.
 
 ![loopsSyncJobs](tables/loopsSyncJobs.svg)
 
-| Column             | Type       | Constraints | Default       | Description |
-| ------------------ | ---------- | ----------- | ------------- | ----------- |
-| `userId`           | `varchar`  | PK NOT NULL |               |             |
-| `revision`         | `int`      | NOT NULL    | `.default(1)` |             |
-| `nextAttemptAt`    | `datetime` | NOT NULL    |               |             |
-| `leaseToken`       | `varchar`  | NULL        |               |             |
-| `leaseUntil`       | `datetime` | NULL        |               |             |
-| `failures`         | `int`      | NOT NULL    | `.default(0)` |             |
-| `lastError`        | `varchar`  | NULL        |               |             |
-| `profileHash`      | `varchar`  | NULL        |               |             |
-| `teammateJoinedAt` | `datetime` | NULL        |               |             |
-| `syncedEmail`      | `varchar`  | NULL        |               |             |
-| `lastSyncedAt`     | `datetime` | NULL        |               |             |
+| Column                | Type       | Constraints | Default       | Description |
+| --------------------- | ---------- | ----------- | ------------- | ----------- |
+| `userId`              | `varchar`  | PK NOT NULL |               |             |
+| `revision`            | `int`      | NOT NULL    | `.default(1)` |             |
+| `nextAttemptAt`       | `datetime` | NOT NULL    |               |             |
+| `leaseToken`          | `varchar`  | NULL        |               |             |
+| `leaseUntil`          | `datetime` | NULL        |               |             |
+| `failures`            | `int`      | NOT NULL    | `.default(0)` |             |
+| `lastError`           | `varchar`  | NULL        |               |             |
+| `profileHash`         | `varchar`  | NULL        |               |             |
+| `teammateJoinedAt`    | `datetime` | NULL        |               |             |
+| `syncedEmail`         | `varchar`  | NULL        |               |             |
+| `lastSyncedAt`        | `datetime` | NULL        |               |             |
+| `payerSubscriptionId` | `varchar`  | NULL        |               |             |
+| `payerPaidAt`         | `datetime` | NULL        |               |             |
+| `payerRenewsAt`       | `datetime` | NULL        |               |             |
+| `payerRevision`       | `int`      | NULL        |               |             |
 
 #### Definition
 
@@ -1473,7 +1576,11 @@ CREATE TABLE `loops_sync_jobs` (
 	`profileHash` varchar(64),
 	`teammateJoinedAt` datetime,
 	`syncedEmail` varchar(255),
-	`lastSyncedAt` datetime
+	`lastSyncedAt` datetime,
+	`payerSubscriptionId` varchar(255),
+	`payerPaidAt` datetime,
+	`payerRenewsAt` datetime,
+	`payerRevision` int
 );
 
 CREATE INDEX `loops_sync_due_idx` ON `loops_sync_jobs` (`nextAttemptAt`);
@@ -1493,7 +1600,7 @@ db.select().from(loopsSyncJobs);
 ```
 
 ```sql
-select `userId`, `revision`, `nextAttemptAt`, `leaseToken`, `leaseUntil`, `failures`, `lastError`, `profileHash`, `teammateJoinedAt`, `syncedEmail`, `lastSyncedAt`
+select `userId`, `revision`, `nextAttemptAt`, `leaseToken`, `leaseUntil`, `failures`, `lastError`, `profileHash`, `teammateJoinedAt`, `syncedEmail`, `lastSyncedAt`, `payerSubscriptionId`, `payerPaidAt`, `payerRenewsAt`, `payerRevision`
 from `loops_sync_jobs`
 ```
 
@@ -1515,7 +1622,7 @@ db.query.loopsSyncJobs.findMany();
 ```
 
 ```sql
-select `d0`.`userId` as `userId`, `d0`.`revision` as `revision`, `d0`.`nextAttemptAt` as `nextAttemptAt`, `d0`.`leaseToken` as `leaseToken`, `d0`.`leaseUntil` as `leaseUntil`, `d0`.`failures` as `failures`, `d0`.`lastError` as `lastError`, `d0`.`profileHash` as `profileHash`, `d0`.`teammateJoinedAt` as `teammateJoinedAt`, `d0`.`syncedEmail` as `syncedEmail`, `d0`.`lastSyncedAt` as `lastSyncedAt`
+select `d0`.`userId` as `userId`, `d0`.`revision` as `revision`, `d0`.`nextAttemptAt` as `nextAttemptAt`, `d0`.`leaseToken` as `leaseToken`, `d0`.`leaseUntil` as `leaseUntil`, `d0`.`failures` as `failures`, `d0`.`lastError` as `lastError`, `d0`.`profileHash` as `profileHash`, `d0`.`teammateJoinedAt` as `teammateJoinedAt`, `d0`.`syncedEmail` as `syncedEmail`, `d0`.`lastSyncedAt` as `lastSyncedAt`, `d0`.`payerSubscriptionId` as `payerSubscriptionId`, `d0`.`payerPaidAt` as `payerPaidAt`, `d0`.`payerRenewsAt` as `payerRenewsAt`, `d0`.`payerRevision` as `payerRevision`
 from `loops_sync_jobs` as `d0`
 ```
 
@@ -1526,7 +1633,7 @@ db.query.loopsSyncJobs.findFirst({ where: { userId: "userId" } });
 ```
 
 ```sql
-select `d0`.`userId` as `userId`, `d0`.`revision` as `revision`, `d0`.`nextAttemptAt` as `nextAttemptAt`, `d0`.`leaseToken` as `leaseToken`, `d0`.`leaseUntil` as `leaseUntil`, `d0`.`failures` as `failures`, `d0`.`lastError` as `lastError`, `d0`.`profileHash` as `profileHash`, `d0`.`teammateJoinedAt` as `teammateJoinedAt`, `d0`.`syncedEmail` as `syncedEmail`, `d0`.`lastSyncedAt` as `lastSyncedAt`
+select `d0`.`userId` as `userId`, `d0`.`revision` as `revision`, `d0`.`nextAttemptAt` as `nextAttemptAt`, `d0`.`leaseToken` as `leaseToken`, `d0`.`leaseUntil` as `leaseUntil`, `d0`.`failures` as `failures`, `d0`.`lastError` as `lastError`, `d0`.`profileHash` as `profileHash`, `d0`.`teammateJoinedAt` as `teammateJoinedAt`, `d0`.`syncedEmail` as `syncedEmail`, `d0`.`lastSyncedAt` as `lastSyncedAt`, `d0`.`payerSubscriptionId` as `payerSubscriptionId`, `d0`.`payerPaidAt` as `payerPaidAt`, `d0`.`payerRenewsAt` as `payerRenewsAt`, `d0`.`payerRevision` as `payerRevision`
 from `loops_sync_jobs` as `d0`
 where `d0`.`userId` = ?
 limit ?
@@ -1543,8 +1650,8 @@ db.insert(loopsSyncJobs).values({
 ```
 
 ```sql
-insert into `loops_sync_jobs` (`userId`, `revision`, `nextAttemptAt`, `leaseToken`, `leaseUntil`, `failures`, `lastError`, `profileHash`, `teammateJoinedAt`, `syncedEmail`, `lastSyncedAt`)
-values (?, default, ?, default, default, default, default, default, default, default, default)
+insert into `loops_sync_jobs` (`userId`, `revision`, `nextAttemptAt`, `leaseToken`, `leaseUntil`, `failures`, `lastError`, `profileHash`, `teammateJoinedAt`, `syncedEmail`, `lastSyncedAt`, `payerSubscriptionId`, `payerPaidAt`, `payerRenewsAt`, `payerRevision`)
+values (?, default, ?, default, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["userId","2026-01-01 00:00:00.000"]
 ```
 
@@ -1571,6 +1678,280 @@ db.delete(loopsSyncJobs).where(eq(loopsSyncJobs.userId, "userId"));
 delete from `loops_sync_jobs`
 where `loops_sync_jobs`.`userId` = ?
 -- params: ["userId"]
+```
+
+</details>
+
+<a id="table-checkoutRecoveryEmails"></a>
+
+### checkoutRecoveryEmails
+
+Table `checkout_recovery_emails`.
+
+![checkoutRecoveryEmails](tables/checkoutRecoveryEmails.svg)
+
+| Column              | Type       | Constraints | Default | Description |
+| ------------------- | ---------- | ----------- | ------- | ----------- |
+| `userId`            | `varchar`  | PK NOT NULL |         |             |
+| `checkoutSessionId` | `varchar`  | NOT NULL    |         |             |
+| `sentAt`            | `datetime` | NOT NULL    |         |             |
+
+#### Definition
+
+```sql
+CREATE TABLE `checkout_recovery_emails` (
+	`userId` varchar(15) PRIMARY KEY,
+	`checkoutSessionId` varchar(255) NOT NULL,
+	`sentAt` datetime NOT NULL
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of checkoutRecoveryEmails.
+
+```ts
+db.select().from(checkoutRecoveryEmails);
+```
+
+```sql
+select `userId`, `checkoutSessionId`, `sentAt`
+from `checkout_recovery_emails`
+```
+
+**Count**: How many rows checkoutRecoveryEmails has.
+
+```ts
+db.select({ count: count() }).from(checkoutRecoveryEmails);
+```
+
+```sql
+select count(*)
+from `checkout_recovery_emails`
+```
+
+**Find many**: The rows of checkoutRecoveryEmails, through the relational query API.
+
+```ts
+db.query.checkoutRecoveryEmails.findMany();
+```
+
+```sql
+select `d0`.`userId` as `userId`, `d0`.`checkoutSessionId` as `checkoutSessionId`, `d0`.`sentAt` as `sentAt`
+from `checkout_recovery_emails` as `d0`
+```
+
+**Find by primary key**: One row of checkoutRecoveryEmails, through the relational query API.
+
+```ts
+db.query.checkoutRecoveryEmails.findFirst({ where: { userId: "userId" } });
+```
+
+```sql
+select `d0`.`userId` as `userId`, `d0`.`checkoutSessionId` as `checkoutSessionId`, `d0`.`sentAt` as `sentAt`
+from `checkout_recovery_emails` as `d0`
+where `d0`.`userId` = ?
+limit ?
+-- params: ["userId",1]
+```
+
+**Insert**: Adds a row to checkoutRecoveryEmails, giving the columns that have no default.
+
+```ts
+db.insert(checkoutRecoveryEmails).values({
+  userId: "userId",
+  checkoutSessionId: "checkoutSessionId",
+  sentAt: new Date("2026-01-01T00:00:00.000Z"),
+});
+```
+
+```sql
+insert into `checkout_recovery_emails` (`userId`, `checkoutSessionId`, `sentAt`)
+values (?, ?, ?)
+-- params: ["userId","checkoutSessionId","2026-01-01 00:00:00.000"]
+```
+
+**Update**: Changes a row of checkoutRecoveryEmails, found by its primary key.
+
+```ts
+db.update(checkoutRecoveryEmails)
+  .set({ checkoutSessionId: "checkoutSessionId" })
+  .where(eq(checkoutRecoveryEmails.userId, "userId"));
+```
+
+```sql
+update `checkout_recovery_emails`
+set `checkoutSessionId` = ?
+where `checkout_recovery_emails`.`userId` = ?
+-- params: ["checkoutSessionId","userId"]
+```
+
+**Delete**: Deletes a row of checkoutRecoveryEmails, found by its primary key.
+
+```ts
+db.delete(checkoutRecoveryEmails).where(eq(checkoutRecoveryEmails.userId, "userId"));
+```
+
+```sql
+delete from `checkout_recovery_emails`
+where `checkout_recovery_emails`.`userId` = ?
+-- params: ["userId"]
+```
+
+</details>
+
+<a id="table-paymentRecoveries"></a>
+
+### paymentRecoveries
+
+Table `payment_recoveries`.
+
+![paymentRecoveries](tables/paymentRecoveries.svg)
+
+| Column               | Type        | Constraints | Default         | Description |
+| -------------------- | ----------- | ----------- | --------------- | ----------- |
+| `invoiceId`          | `varchar`   | PK NOT NULL |                 |             |
+| `userId`             | `varchar`   | NOT NULL    |                 |             |
+| `customerId`         | `varchar`   | NOT NULL    |                 |             |
+| `subscriptionId`     | `varchar`   | NULL        |                 |             |
+| `firstFailedAt`      | `datetime`  | NOT NULL    |                 |             |
+| `nextStepAt`         | `datetime`  | NULL        |                 |             |
+| `firstSentAt`        | `datetime`  | NULL        |                 |             |
+| `reminderSentAt`     | `datetime`  | NULL        |                 |             |
+| `finalSentAt`        | `datetime`  | NULL        |                 |             |
+| `leaseUntil`         | `datetime`  | NULL        |                 |             |
+| `clicks`             | `int`       | NOT NULL    | `.default(0)`   |             |
+| `lastClickedAt`      | `datetime`  | NULL        |                 |             |
+| `recoveredAt`        | `datetime`  | NULL        |                 |             |
+| `recoveredAfterStep` | `varchar`   | NULL        |                 |             |
+| `closedAt`           | `datetime`  | NULL        |                 |             |
+| `createdAt`          | `timestamp` | NOT NULL    | `.defaultNow()` |             |
+
+#### Definition
+
+```sql
+CREATE TABLE `payment_recoveries` (
+	`invoiceId` varchar(255) PRIMARY KEY,
+	`userId` varchar(15) NOT NULL,
+	`customerId` varchar(255) NOT NULL,
+	`subscriptionId` varchar(255),
+	`firstFailedAt` datetime NOT NULL,
+	`nextStepAt` datetime,
+	`firstSentAt` datetime,
+	`reminderSentAt` datetime,
+	`finalSentAt` datetime,
+	`leaseUntil` datetime,
+	`clicks` int NOT NULL DEFAULT 0,
+	`lastClickedAt` datetime,
+	`recoveredAt` datetime,
+	`recoveredAfterStep` varchar(16),
+	`closedAt` datetime,
+	`createdAt` timestamp NOT NULL DEFAULT (now())
+);
+
+CREATE INDEX `payment_recovery_next_step_idx` ON `payment_recoveries` (`nextStepAt`);
+
+CREATE INDEX `payment_recovery_user_idx` ON `payment_recoveries` (`userId`);
+```
+
+#### Indexes
+
+- INDEX `nextStepAt`
+- INDEX `userId`
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of paymentRecoveries.
+
+```ts
+db.select().from(paymentRecoveries);
+```
+
+```sql
+select `invoiceId`, `userId`, `customerId`, `subscriptionId`, `firstFailedAt`, `nextStepAt`, `firstSentAt`, `reminderSentAt`, `finalSentAt`, `leaseUntil`, `clicks`, `lastClickedAt`, `recoveredAt`, `recoveredAfterStep`, `closedAt`, `createdAt`
+from `payment_recoveries`
+```
+
+**Count**: How many rows paymentRecoveries has.
+
+```ts
+db.select({ count: count() }).from(paymentRecoveries);
+```
+
+```sql
+select count(*)
+from `payment_recoveries`
+```
+
+**Find many**: The rows of paymentRecoveries, through the relational query API.
+
+```ts
+db.query.paymentRecoveries.findMany();
+```
+
+```sql
+select `d0`.`invoiceId` as `invoiceId`, `d0`.`userId` as `userId`, `d0`.`customerId` as `customerId`, `d0`.`subscriptionId` as `subscriptionId`, `d0`.`firstFailedAt` as `firstFailedAt`, `d0`.`nextStepAt` as `nextStepAt`, `d0`.`firstSentAt` as `firstSentAt`, `d0`.`reminderSentAt` as `reminderSentAt`, `d0`.`finalSentAt` as `finalSentAt`, `d0`.`leaseUntil` as `leaseUntil`, `d0`.`clicks` as `clicks`, `d0`.`lastClickedAt` as `lastClickedAt`, `d0`.`recoveredAt` as `recoveredAt`, `d0`.`recoveredAfterStep` as `recoveredAfterStep`, `d0`.`closedAt` as `closedAt`, `d0`.`createdAt` as `createdAt`
+from `payment_recoveries` as `d0`
+```
+
+**Find by primary key**: One row of paymentRecoveries, through the relational query API.
+
+```ts
+db.query.paymentRecoveries.findFirst({ where: { invoiceId: "invoiceId" } });
+```
+
+```sql
+select `d0`.`invoiceId` as `invoiceId`, `d0`.`userId` as `userId`, `d0`.`customerId` as `customerId`, `d0`.`subscriptionId` as `subscriptionId`, `d0`.`firstFailedAt` as `firstFailedAt`, `d0`.`nextStepAt` as `nextStepAt`, `d0`.`firstSentAt` as `firstSentAt`, `d0`.`reminderSentAt` as `reminderSentAt`, `d0`.`finalSentAt` as `finalSentAt`, `d0`.`leaseUntil` as `leaseUntil`, `d0`.`clicks` as `clicks`, `d0`.`lastClickedAt` as `lastClickedAt`, `d0`.`recoveredAt` as `recoveredAt`, `d0`.`recoveredAfterStep` as `recoveredAfterStep`, `d0`.`closedAt` as `closedAt`, `d0`.`createdAt` as `createdAt`
+from `payment_recoveries` as `d0`
+where `d0`.`invoiceId` = ?
+limit ?
+-- params: ["invoiceId",1]
+```
+
+**Insert**: Adds a row to paymentRecoveries, giving the columns that have no default.
+
+```ts
+db.insert(paymentRecoveries).values({
+  invoiceId: "invoiceId",
+  userId: "userId",
+  customerId: "customerId",
+  firstFailedAt: new Date("2026-01-01T00:00:00.000Z"),
+});
+```
+
+```sql
+insert into `payment_recoveries` (`invoiceId`, `userId`, `customerId`, `subscriptionId`, `firstFailedAt`, `nextStepAt`, `firstSentAt`, `reminderSentAt`, `finalSentAt`, `leaseUntil`, `clicks`, `lastClickedAt`, `recoveredAt`, `recoveredAfterStep`, `closedAt`, `createdAt`)
+values (?, ?, ?, default, ?, default, default, default, default, default, default, default, default, default, default, default)
+-- params: ["invoiceId","userId","customerId","2026-01-01 00:00:00.000"]
+```
+
+**Update**: Changes a row of paymentRecoveries, found by its primary key.
+
+```ts
+db.update(paymentRecoveries)
+  .set({ userId: "userId" })
+  .where(eq(paymentRecoveries.invoiceId, "invoiceId"));
+```
+
+```sql
+update `payment_recoveries`
+set `userId` = ?
+where `payment_recoveries`.`invoiceId` = ?
+-- params: ["userId","invoiceId"]
+```
+
+**Delete**: Deletes a row of paymentRecoveries, found by its primary key.
+
+```ts
+db.delete(paymentRecoveries).where(eq(paymentRecoveries.invoiceId, "invoiceId"));
+```
+
+```sql
+delete from `payment_recoveries`
+where `payment_recoveries`.`invoiceId` = ?
+-- params: ["invoiceId"]
 ```
 
 </details>
@@ -1993,24 +2374,28 @@ where `verification_tokens`.`identifier` = ?
 
 ![organizations and the tables it relates to](tables/organizations.svg)
 
-| Column                   | Type        | Constraints                         | Default         | Description |
-| ------------------------ | ----------- | ----------------------------------- | --------------- | ----------- |
-| `id`                     | `varchar`   | PK NOT NULL                         |                 |             |
-| `name`                   | `varchar`   | NOT NULL                            |                 |             |
-| `ownerId`                | `varchar`   | NOT NULL → [users.id](#table-users) |                 |             |
-| `metadata`               | `json`      | NULL                                |                 |             |
-| `tombstoneAt`            | `timestamp` | NULL                                |                 |             |
-| `allowedEmailDomain`     | `varchar`   | NULL                                |                 |             |
-| `defaultVideoVisibility` | `varchar`   | NULL                                |                 |             |
-| `customDomain`           | `varchar`   | NULL                                |                 |             |
-| `domainVerified`         | `timestamp` | NULL                                |                 |             |
-| `settings`               | `json`      | NULL                                |                 |             |
-| `iconUrl`                | `varchar`   | NULL                                |                 |             |
-| `shareableLinkIconUrl`   | `varchar`   | NULL                                |                 |             |
-| `createdAt`              | `timestamp` | NOT NULL                            | `.defaultNow()` |             |
-| `updatedAt`              | `timestamp` | NOT NULL                            | `.defaultNow()` |             |
-| `workosOrganizationId`   | `varchar`   | NULL                                |                 |             |
-| `workosConnectionId`     | `varchar`   | NULL                                |                 |             |
+| Column                     | Type        | Constraints                         | Default           | Description |
+| -------------------------- | ----------- | ----------------------------------- | ----------------- | ----------- |
+| `id`                       | `varchar`   | PK NOT NULL                         |                   |             |
+| `name`                     | `varchar`   | NOT NULL                            |                   |             |
+| `ownerId`                  | `varchar`   | NOT NULL → [users.id](#table-users) |                   |             |
+| `metadata`                 | `json`      | NULL                                |                   |             |
+| `tombstoneAt`              | `timestamp` | NULL                                |                   |             |
+| `allowedEmailDomain`       | `varchar`   | NULL                                |                   |             |
+| `defaultVideoVisibility`   | `varchar`   | NULL                                |                   |             |
+| `customDomain`             | `varchar`   | NULL                                |                   |             |
+| `domainVerified`           | `timestamp` | NULL                                |                   |             |
+| `settings`                 | `json`      | NULL                                |                   |             |
+| `iconUrl`                  | `varchar`   | NULL                                |                   |             |
+| `shareableLinkIconUrl`     | `varchar`   | NULL                                |                   |             |
+| `createdAt`                | `timestamp` | NOT NULL                            | `.defaultNow()`   |             |
+| `updatedAt`                | `timestamp` | NOT NULL                            | `.defaultNow()`   |             |
+| `workosOrganizationId`     | `varchar`   | NULL                                |                   |             |
+| `workosConnectionId`       | `varchar`   | NULL                                |                   |             |
+| `discoveryDomain`          | `varchar`   | NULL                                |                   |             |
+| `discoveryAutoApprove`     | `boolean`   | NOT NULL                            | `.default(false)` |             |
+| `discoveryEnabledByUserId` | `varchar`   | NULL                                |                   |             |
+| `discoveryEnabledAt`       | `timestamp` | NULL                                |                   |             |
 
 #### Definition
 
@@ -2032,8 +2417,14 @@ CREATE TABLE `organizations` (
 	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
 	`workosOrganizationId` varchar(255),
 	`workosConnectionId` varchar(255),
+	`discoveryDomain` varchar(255),
+	`discoveryAutoApprove` boolean NOT NULL DEFAULT false,
+	`discoveryEnabledByUserId` varchar(15),
+	`discoveryEnabledAt` timestamp,
 	CONSTRAINT `workos_organization_id_idx` UNIQUE INDEX(`workosOrganizationId`)
 );
+
+CREATE INDEX `discovery_domain_idx` ON `organizations` (`discoveryDomain`);
 
 CREATE INDEX `owner_id_tombstone_idx` ON `organizations` (`ownerId`,`tombstoneAt`);
 
@@ -2042,6 +2433,7 @@ CREATE INDEX `custom_domain_idx` ON `organizations` (`customDomain`);
 
 #### Indexes
 
+- INDEX `discoveryDomain`
 - INDEX `ownerId`, `tombstoneAt`
 - INDEX `customDomain`
 - UNIQUE `workosOrganizationId`
@@ -2072,7 +2464,7 @@ db.select().from(organizations);
 ```
 
 ```sql
-select `id`, `name`, `ownerId`, `metadata`, `tombstoneAt`, `allowedEmailDomain`, `defaultVideoVisibility`, `customDomain`, `domainVerified`, `settings`, `iconUrl`, `shareableLinkIconUrl`, `createdAt`, `updatedAt`, `workosOrganizationId`, `workosConnectionId`
+select `id`, `name`, `ownerId`, `metadata`, `tombstoneAt`, `allowedEmailDomain`, `defaultVideoVisibility`, `customDomain`, `domainVerified`, `settings`, `iconUrl`, `shareableLinkIconUrl`, `createdAt`, `updatedAt`, `workosOrganizationId`, `workosConnectionId`, `discoveryDomain`, `discoveryAutoApprove`, `discoveryEnabledByUserId`, `discoveryEnabledAt`
 from `organizations`
 ```
 
@@ -2094,7 +2486,7 @@ db.query.organizations.findMany();
 ```
 
 ```sql
-select `d0`.`id` as `id`, `d0`.`name` as `name`, `d0`.`ownerId` as `ownerId`, `d0`.`metadata` as `metadata`, `d0`.`tombstoneAt` as `tombstoneAt`, `d0`.`allowedEmailDomain` as `allowedEmailDomain`, `d0`.`defaultVideoVisibility` as `defaultVideoVisibility`, `d0`.`customDomain` as `customDomain`, `d0`.`domainVerified` as `domainVerified`, `d0`.`settings` as `settings`, `d0`.`iconUrl` as `iconUrl`, `d0`.`shareableLinkIconUrl` as `shareableLinkIconUrl`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`, `d0`.`workosOrganizationId` as `workosOrganizationId`, `d0`.`workosConnectionId` as `workosConnectionId`
+select `d0`.`id` as `id`, `d0`.`name` as `name`, `d0`.`ownerId` as `ownerId`, `d0`.`metadata` as `metadata`, `d0`.`tombstoneAt` as `tombstoneAt`, `d0`.`allowedEmailDomain` as `allowedEmailDomain`, `d0`.`defaultVideoVisibility` as `defaultVideoVisibility`, `d0`.`customDomain` as `customDomain`, `d0`.`domainVerified` as `domainVerified`, `d0`.`settings` as `settings`, `d0`.`iconUrl` as `iconUrl`, `d0`.`shareableLinkIconUrl` as `shareableLinkIconUrl`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`, `d0`.`workosOrganizationId` as `workosOrganizationId`, `d0`.`workosConnectionId` as `workosConnectionId`, `d0`.`discoveryDomain` as `discoveryDomain`, `d0`.`discoveryAutoApprove` as `discoveryAutoApprove`, `d0`.`discoveryEnabledByUserId` as `discoveryEnabledByUserId`, `d0`.`discoveryEnabledAt` as `discoveryEnabledAt`
 from `organizations` as `d0`
 ```
 
@@ -2105,7 +2497,7 @@ db.query.organizations.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select `d0`.`id` as `id`, `d0`.`name` as `name`, `d0`.`ownerId` as `ownerId`, `d0`.`metadata` as `metadata`, `d0`.`tombstoneAt` as `tombstoneAt`, `d0`.`allowedEmailDomain` as `allowedEmailDomain`, `d0`.`defaultVideoVisibility` as `defaultVideoVisibility`, `d0`.`customDomain` as `customDomain`, `d0`.`domainVerified` as `domainVerified`, `d0`.`settings` as `settings`, `d0`.`iconUrl` as `iconUrl`, `d0`.`shareableLinkIconUrl` as `shareableLinkIconUrl`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`, `d0`.`workosOrganizationId` as `workosOrganizationId`, `d0`.`workosConnectionId` as `workosConnectionId`
+select `d0`.`id` as `id`, `d0`.`name` as `name`, `d0`.`ownerId` as `ownerId`, `d0`.`metadata` as `metadata`, `d0`.`tombstoneAt` as `tombstoneAt`, `d0`.`allowedEmailDomain` as `allowedEmailDomain`, `d0`.`defaultVideoVisibility` as `defaultVideoVisibility`, `d0`.`customDomain` as `customDomain`, `d0`.`domainVerified` as `domainVerified`, `d0`.`settings` as `settings`, `d0`.`iconUrl` as `iconUrl`, `d0`.`shareableLinkIconUrl` as `shareableLinkIconUrl`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`, `d0`.`workosOrganizationId` as `workosOrganizationId`, `d0`.`workosConnectionId` as `workosConnectionId`, `d0`.`discoveryDomain` as `discoveryDomain`, `d0`.`discoveryAutoApprove` as `discoveryAutoApprove`, `d0`.`discoveryEnabledByUserId` as `discoveryEnabledByUserId`, `d0`.`discoveryEnabledAt` as `discoveryEnabledAt`
 from `organizations` as `d0`
 where `d0`.`id` = ?
 limit ?
@@ -2119,8 +2511,8 @@ db.insert(organizations).values({ id: "id", name: "name", ownerId: "ownerId" });
 ```
 
 ```sql
-insert into `organizations` (`id`, `name`, `ownerId`, `metadata`, `tombstoneAt`, `allowedEmailDomain`, `defaultVideoVisibility`, `customDomain`, `domainVerified`, `settings`, `iconUrl`, `shareableLinkIconUrl`, `createdAt`, `updatedAt`, `workosOrganizationId`, `workosConnectionId`)
-values (?, ?, ?, default, default, default, default, default, default, default, default, default, default, default, default, default)
+insert into `organizations` (`id`, `name`, `ownerId`, `metadata`, `tombstoneAt`, `allowedEmailDomain`, `defaultVideoVisibility`, `customDomain`, `domainVerified`, `settings`, `iconUrl`, `shareableLinkIconUrl`, `createdAt`, `updatedAt`, `workosOrganizationId`, `workosConnectionId`, `discoveryDomain`, `discoveryAutoApprove`, `discoveryEnabledByUserId`, `discoveryEnabledAt`)
+values (?, ?, ?, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["id","name","ownerId"]
 ```
 
@@ -2855,6 +3247,423 @@ db.delete(integrationInstallations).where(eq(integrationInstallations.id, "id"))
 ```sql
 delete from `integration_installations`
 where `integration_installations`.`id` = ?
+-- params: ["id"]
+```
+
+</details>
+
+<a id="table-organizationJoinRequests"></a>
+
+### organizationJoinRequests
+
+Table `organization_join_requests`.
+
+![organizationJoinRequests](tables/organizationJoinRequests.svg)
+
+| Column            | Type        | Constraints | Default               | Description |
+| ----------------- | ----------- | ----------- | --------------------- | ----------- |
+| `id`              | `varchar`   | PK NOT NULL |                       |             |
+| `organizationId`  | `varchar`   | NOT NULL    |                       |             |
+| `userId`          | `varchar`   | NOT NULL    |                       |             |
+| `status`          | `varchar`   | NOT NULL    | `.default("pending")` |             |
+| `decidedByUserId` | `varchar`   | NULL        |                       |             |
+| `decidedAt`       | `timestamp` | NULL        |                       |             |
+| `createdAt`       | `timestamp` | NOT NULL    | `.defaultNow()`       |             |
+| `updatedAt`       | `timestamp` | NOT NULL    | `.defaultNow()`       |             |
+
+#### Definition
+
+```sql
+CREATE TABLE `organization_join_requests` (
+	`id` varchar(15) PRIMARY KEY,
+	`organizationId` varchar(15) NOT NULL,
+	`userId` varchar(15) NOT NULL,
+	`status` varchar(16) NOT NULL DEFAULT 'pending',
+	`decidedByUserId` varchar(15),
+	`decidedAt` timestamp,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+	CONSTRAINT `join_request_org_user_idx` UNIQUE INDEX(`organizationId`,`userId`)
+);
+
+CREATE INDEX `join_request_org_status_idx` ON `organization_join_requests` (`organizationId`,`status`);
+```
+
+#### Indexes
+
+- UNIQUE `organizationId`, `userId`
+- INDEX `organizationId`, `status`
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of organizationJoinRequests.
+
+```ts
+db.select().from(organizationJoinRequests);
+```
+
+```sql
+select `id`, `organizationId`, `userId`, `status`, `decidedByUserId`, `decidedAt`, `createdAt`, `updatedAt`
+from `organization_join_requests`
+```
+
+**Count**: How many rows organizationJoinRequests has.
+
+```ts
+db.select({ count: count() }).from(organizationJoinRequests);
+```
+
+```sql
+select count(*)
+from `organization_join_requests`
+```
+
+**Find many**: The rows of organizationJoinRequests, through the relational query API.
+
+```ts
+db.query.organizationJoinRequests.findMany();
+```
+
+```sql
+select `d0`.`id` as `id`, `d0`.`organizationId` as `organizationId`, `d0`.`userId` as `userId`, `d0`.`status` as `status`, `d0`.`decidedByUserId` as `decidedByUserId`, `d0`.`decidedAt` as `decidedAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
+from `organization_join_requests` as `d0`
+```
+
+**Find by primary key**: One row of organizationJoinRequests, through the relational query API.
+
+```ts
+db.query.organizationJoinRequests.findFirst({ where: { id: "id" } });
+```
+
+```sql
+select `d0`.`id` as `id`, `d0`.`organizationId` as `organizationId`, `d0`.`userId` as `userId`, `d0`.`status` as `status`, `d0`.`decidedByUserId` as `decidedByUserId`, `d0`.`decidedAt` as `decidedAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
+from `organization_join_requests` as `d0`
+where `d0`.`id` = ?
+limit ?
+-- params: ["id",1]
+```
+
+**Insert**: Adds a row to organizationJoinRequests, giving the columns that have no default.
+
+```ts
+db.insert(organizationJoinRequests).values({
+  id: "id",
+  organizationId: "organizationId",
+  userId: "userId",
+});
+```
+
+```sql
+insert into `organization_join_requests` (`id`, `organizationId`, `userId`, `status`, `decidedByUserId`, `decidedAt`, `createdAt`, `updatedAt`)
+values (?, ?, ?, default, default, default, default, default)
+-- params: ["id","organizationId","userId"]
+```
+
+**Update**: Changes a row of organizationJoinRequests, found by its primary key.
+
+```ts
+db.update(organizationJoinRequests)
+  .set({ organizationId: "organizationId" })
+  .where(eq(organizationJoinRequests.id, "id"));
+```
+
+```sql
+update `organization_join_requests`
+set `organizationId` = ?
+where `organization_join_requests`.`id` = ?
+-- params: ["organizationId","id"]
+```
+
+**Delete**: Deletes a row of organizationJoinRequests, found by its primary key.
+
+```ts
+db.delete(organizationJoinRequests).where(eq(organizationJoinRequests.id, "id"));
+```
+
+```sql
+delete from `organization_join_requests`
+where `organization_join_requests`.`id` = ?
+-- params: ["id"]
+```
+
+</details>
+
+<a id="table-subscriptionRetention"></a>
+
+### subscriptionRetention
+
+Table `subscription_retention`.
+
+![subscriptionRetention](tables/subscriptionRetention.svg)
+
+| Column                | Type        | Constraints | Default         | Description |
+| --------------------- | ----------- | ----------- | --------------- | ----------- |
+| `userId`              | `varchar`   | PK NOT NULL |                 |             |
+| `discountOfferedAt`   | `timestamp` | NULL        |                 |             |
+| `discountClaimedAt`   | `timestamp` | NULL        |                 |             |
+| `discountRedeemedAt`  | `timestamp` | NULL        |                 |             |
+| `discountCouponId`    | `varchar`   | NULL        |                 |             |
+| `pauseSubscriptionId` | `varchar`   | NULL        |                 |             |
+| `pauseStartsAt`       | `timestamp` | NULL        |                 |             |
+| `pauseResumesAt`      | `timestamp` | NULL        |                 |             |
+| `pauseReminderSentAt` | `timestamp` | NULL        |                 |             |
+| `createdAt`           | `timestamp` | NOT NULL    | `.defaultNow()` |             |
+| `updatedAt`           | `timestamp` | NOT NULL    | `.defaultNow()` |             |
+
+#### Definition
+
+```sql
+CREATE TABLE `subscription_retention` (
+	`userId` varchar(15) PRIMARY KEY,
+	`discountOfferedAt` timestamp,
+	`discountClaimedAt` timestamp,
+	`discountRedeemedAt` timestamp,
+	`discountCouponId` varchar(64),
+	`pauseSubscriptionId` varchar(255),
+	`pauseStartsAt` timestamp,
+	`pauseResumesAt` timestamp,
+	`pauseReminderSentAt` timestamp,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE INDEX `subscription_retention_pause_reminder_idx` ON `subscription_retention` (`pauseReminderSentAt`,`pauseResumesAt`);
+```
+
+#### Indexes
+
+- INDEX `pauseReminderSentAt`, `pauseResumesAt`
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of subscriptionRetention.
+
+```ts
+db.select().from(subscriptionRetention);
+```
+
+```sql
+select `userId`, `discountOfferedAt`, `discountClaimedAt`, `discountRedeemedAt`, `discountCouponId`, `pauseSubscriptionId`, `pauseStartsAt`, `pauseResumesAt`, `pauseReminderSentAt`, `createdAt`, `updatedAt`
+from `subscription_retention`
+```
+
+**Count**: How many rows subscriptionRetention has.
+
+```ts
+db.select({ count: count() }).from(subscriptionRetention);
+```
+
+```sql
+select count(*)
+from `subscription_retention`
+```
+
+**Find many**: The rows of subscriptionRetention, through the relational query API.
+
+```ts
+db.query.subscriptionRetention.findMany();
+```
+
+```sql
+select `d0`.`userId` as `userId`, `d0`.`discountOfferedAt` as `discountOfferedAt`, `d0`.`discountClaimedAt` as `discountClaimedAt`, `d0`.`discountRedeemedAt` as `discountRedeemedAt`, `d0`.`discountCouponId` as `discountCouponId`, `d0`.`pauseSubscriptionId` as `pauseSubscriptionId`, `d0`.`pauseStartsAt` as `pauseStartsAt`, `d0`.`pauseResumesAt` as `pauseResumesAt`, `d0`.`pauseReminderSentAt` as `pauseReminderSentAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
+from `subscription_retention` as `d0`
+```
+
+**Find by primary key**: One row of subscriptionRetention, through the relational query API.
+
+```ts
+db.query.subscriptionRetention.findFirst({ where: { userId: "userId" } });
+```
+
+```sql
+select `d0`.`userId` as `userId`, `d0`.`discountOfferedAt` as `discountOfferedAt`, `d0`.`discountClaimedAt` as `discountClaimedAt`, `d0`.`discountRedeemedAt` as `discountRedeemedAt`, `d0`.`discountCouponId` as `discountCouponId`, `d0`.`pauseSubscriptionId` as `pauseSubscriptionId`, `d0`.`pauseStartsAt` as `pauseStartsAt`, `d0`.`pauseResumesAt` as `pauseResumesAt`, `d0`.`pauseReminderSentAt` as `pauseReminderSentAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
+from `subscription_retention` as `d0`
+where `d0`.`userId` = ?
+limit ?
+-- params: ["userId",1]
+```
+
+**Insert**: Adds a row to subscriptionRetention, giving the columns that have no default.
+
+```ts
+db.insert(subscriptionRetention).values({ userId: "userId" });
+```
+
+```sql
+insert into `subscription_retention` (`userId`, `discountOfferedAt`, `discountClaimedAt`, `discountRedeemedAt`, `discountCouponId`, `pauseSubscriptionId`, `pauseStartsAt`, `pauseResumesAt`, `pauseReminderSentAt`, `createdAt`, `updatedAt`)
+values (?, default, default, default, default, default, default, default, default, default, default)
+-- params: ["userId"]
+```
+
+**Update**: Changes a row of subscriptionRetention, found by its primary key.
+
+```ts
+db.update(subscriptionRetention)
+  .set({ discountOfferedAt: new Date("2026-01-01T00:00:00.000Z") })
+  .where(eq(subscriptionRetention.userId, "userId"));
+```
+
+```sql
+update `subscription_retention`
+set `discountOfferedAt` = ?
+where `subscription_retention`.`userId` = ?
+-- params: ["2026-01-01 00:00:00.000","userId"]
+```
+
+**Delete**: Deletes a row of subscriptionRetention, found by its primary key.
+
+```ts
+db.delete(subscriptionRetention).where(eq(subscriptionRetention.userId, "userId"));
+```
+
+```sql
+delete from `subscription_retention`
+where `subscription_retention`.`userId` = ?
+-- params: ["userId"]
+```
+
+</details>
+
+<a id="table-organizationSeatRequests"></a>
+
+### organizationSeatRequests
+
+Table `organization_seat_requests`.
+
+![organizationSeatRequests](tables/organizationSeatRequests.svg)
+
+| Column            | Type        | Constraints | Default               | Description |
+| ----------------- | ----------- | ----------- | --------------------- | ----------- |
+| `id`              | `varchar`   | PK NOT NULL |                       |             |
+| `organizationId`  | `varchar`   | NOT NULL    |                       |             |
+| `userId`          | `varchar`   | NOT NULL    |                       |             |
+| `status`          | `varchar`   | NOT NULL    | `.default("pending")` |             |
+| `requestedAt`     | `timestamp` | NOT NULL    | `.defaultNow()`       |             |
+| `notifiedAt`      | `timestamp` | NULL        |                       |             |
+| `decidedByUserId` | `varchar`   | NULL        |                       |             |
+| `decidedAt`       | `timestamp` | NULL        |                       |             |
+| `seatAdded`       | `boolean`   | NOT NULL    | `.default(false)`     |             |
+| `createdAt`       | `timestamp` | NOT NULL    | `.defaultNow()`       |             |
+| `updatedAt`       | `timestamp` | NOT NULL    | `.defaultNow()`       |             |
+
+#### Definition
+
+```sql
+CREATE TABLE `organization_seat_requests` (
+	`id` varchar(15) PRIMARY KEY,
+	`organizationId` varchar(15) NOT NULL,
+	`userId` varchar(15) NOT NULL,
+	`status` varchar(16) NOT NULL DEFAULT 'pending',
+	`requestedAt` timestamp NOT NULL DEFAULT (now()),
+	`notifiedAt` timestamp,
+	`decidedByUserId` varchar(15),
+	`decidedAt` timestamp,
+	`seatAdded` boolean NOT NULL DEFAULT false,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+	CONSTRAINT `seat_request_org_user_idx` UNIQUE INDEX(`organizationId`,`userId`)
+);
+
+CREATE INDEX `seat_request_org_status_idx` ON `organization_seat_requests` (`organizationId`,`status`,`requestedAt`);
+```
+
+#### Indexes
+
+- UNIQUE `organizationId`, `userId`
+- INDEX `organizationId`, `status`, `requestedAt`
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of organizationSeatRequests.
+
+```ts
+db.select().from(organizationSeatRequests);
+```
+
+```sql
+select `id`, `organizationId`, `userId`, `status`, `requestedAt`, `notifiedAt`, `decidedByUserId`, `decidedAt`, `seatAdded`, `createdAt`, `updatedAt`
+from `organization_seat_requests`
+```
+
+**Count**: How many rows organizationSeatRequests has.
+
+```ts
+db.select({ count: count() }).from(organizationSeatRequests);
+```
+
+```sql
+select count(*)
+from `organization_seat_requests`
+```
+
+**Find many**: The rows of organizationSeatRequests, through the relational query API.
+
+```ts
+db.query.organizationSeatRequests.findMany();
+```
+
+```sql
+select `d0`.`id` as `id`, `d0`.`organizationId` as `organizationId`, `d0`.`userId` as `userId`, `d0`.`status` as `status`, `d0`.`requestedAt` as `requestedAt`, `d0`.`notifiedAt` as `notifiedAt`, `d0`.`decidedByUserId` as `decidedByUserId`, `d0`.`decidedAt` as `decidedAt`, `d0`.`seatAdded` as `seatAdded`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
+from `organization_seat_requests` as `d0`
+```
+
+**Find by primary key**: One row of organizationSeatRequests, through the relational query API.
+
+```ts
+db.query.organizationSeatRequests.findFirst({ where: { id: "id" } });
+```
+
+```sql
+select `d0`.`id` as `id`, `d0`.`organizationId` as `organizationId`, `d0`.`userId` as `userId`, `d0`.`status` as `status`, `d0`.`requestedAt` as `requestedAt`, `d0`.`notifiedAt` as `notifiedAt`, `d0`.`decidedByUserId` as `decidedByUserId`, `d0`.`decidedAt` as `decidedAt`, `d0`.`seatAdded` as `seatAdded`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
+from `organization_seat_requests` as `d0`
+where `d0`.`id` = ?
+limit ?
+-- params: ["id",1]
+```
+
+**Insert**: Adds a row to organizationSeatRequests, giving the columns that have no default.
+
+```ts
+db.insert(organizationSeatRequests).values({
+  id: "id",
+  organizationId: "organizationId",
+  userId: "userId",
+});
+```
+
+```sql
+insert into `organization_seat_requests` (`id`, `organizationId`, `userId`, `status`, `requestedAt`, `notifiedAt`, `decidedByUserId`, `decidedAt`, `seatAdded`, `createdAt`, `updatedAt`)
+values (?, ?, ?, default, default, default, default, default, default, default, default)
+-- params: ["id","organizationId","userId"]
+```
+
+**Update**: Changes a row of organizationSeatRequests, found by its primary key.
+
+```ts
+db.update(organizationSeatRequests)
+  .set({ organizationId: "organizationId" })
+  .where(eq(organizationSeatRequests.id, "id"));
+```
+
+```sql
+update `organization_seat_requests`
+set `organizationId` = ?
+where `organization_seat_requests`.`id` = ?
+-- params: ["organizationId","id"]
+```
+
+**Delete**: Deletes a row of organizationSeatRequests, found by its primary key.
+
+```ts
+db.delete(organizationSeatRequests).where(eq(organizationSeatRequests.id, "id"));
+```
+
+```sql
+delete from `organization_seat_requests`
+where `organization_seat_requests`.`id` = ?
 -- params: ["id"]
 ```
 

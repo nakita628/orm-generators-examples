@@ -52,6 +52,7 @@ CREATE TABLE `anime` (
 	`total_seasons` integer NOT NULL,
 	`total_episodes` integer NOT NULL,
 	`origin_country` text,
+	`original_language` text,
 	`prod_status` text,
 	`vote_average` real,
 	`vote_count` real,
@@ -167,32 +168,33 @@ CREATE TABLE `api_tokens` (
 	`expires_at` integer NOT NULL
 );
 
-CREATE TABLE `book_merge_review` (
-	`book_id` integer PRIMARY KEY,
-	`reviewed_at` text DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
-	CONSTRAINT `fk_book_merge_review_book_id_books_id_fk` FOREIGN KEY (`book_id`) REFERENCES `books`(`id`) ON DELETE CASCADE
-);
-
-CREATE TABLE `book_merge_suggestion` (
+CREATE TABLE `book_curation_edit` (
 	`id` integer PRIMARY KEY AUTOINCREMENT,
-	`target_book_id` integer NOT NULL,
-	`reviewed_at` text,
-	`reason` text NOT NULL,
-	`group_key` text NOT NULL,
+	`book_id` integer NOT NULL,
+	`next_synopsis` text,
+	`previous_synopsis` text,
+	`next_genres` text,
+	`previous_genres` text,
 	`created_at` text DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
-	`confidence` text NOT NULL,
-	`status` text DEFAULT 'pending' NOT NULL,
-	CONSTRAINT `fk_book_merge_suggestion_target_book_id_books_id_fk` FOREIGN KEY (`target_book_id`) REFERENCES `books`(`id`) ON DELETE CASCADE,
-	CONSTRAINT "book_merge_suggestion_status_check" CHECK("status" IN ('pending', 'dismissed')),
-	CONSTRAINT "book_merge_suggestion_confidence_check" CHECK("confidence" IN ('high', 'medium', 'low'))
+	`synopsis_updated` integer DEFAULT false NOT NULL,
+	CONSTRAINT `fk_book_curation_edit_book_id_books_id_fk` FOREIGN KEY (`book_id`) REFERENCES `books`(`id`) ON DELETE CASCADE,
+	CONSTRAINT "book_curation_edit_synopsis_updated_check" CHECK("synopsis_updated" IN (0, 1)),
+	CONSTRAINT "book_curation_edit_next_genres_json_check" CHECK("next_genres" IS NULL OR json_valid("next_genres")),
+	CONSTRAINT "book_curation_edit_previous_genres_json_check" CHECK("previous_genres" IS NULL OR json_valid("previous_genres"))
 );
 
-CREATE TABLE `book_merge_suggestion_book` (
-	`book_id` integer NOT NULL,
-	`suggestion_id` integer NOT NULL,
-	CONSTRAINT `book_merge_suggestion_book_pk` PRIMARY KEY(`suggestion_id`, `book_id`),
-	CONSTRAINT `fk_book_merge_suggestion_book_book_id_books_id_fk` FOREIGN KEY (`book_id`) REFERENCES `books`(`id`) ON DELETE CASCADE,
-	CONSTRAINT `fk_book_merge_suggestion_book_suggestion_id_book_merge_suggestion_id_fk` FOREIGN KEY (`suggestion_id`) REFERENCES `book_merge_suggestion`(`id`) ON DELETE CASCADE
+CREATE TABLE `book_curation_suggestion` (
+	`id` integer PRIMARY KEY AUTOINCREMENT,
+	`kind` text NOT NULL,
+	`dedupe_key` text NOT NULL,
+	`payload` text NOT NULL,
+	`reason` text,
+	`status` text DEFAULT 'pending' NOT NULL,
+	`created_at` text DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
+	`reviewed_at` text,
+	CONSTRAINT "book_curation_suggestion_kind_check" CHECK("kind" IN ('book_merge', 'author_merge')),
+	CONSTRAINT "book_curation_suggestion_status_check" CHECK("status" IN ('pending', 'dismissed')),
+	CONSTRAINT "book_curation_suggestion_payload_json_check" CHECK(json_valid("payload"))
 );
 
 CREATE TABLE `books` (
@@ -462,6 +464,7 @@ CREATE TABLE `import_jobs` (
 	`total_count` integer DEFAULT 0 NOT NULL,
 	`failed_count` integer DEFAULT 0 NOT NULL,
 	`skipped_count` integer DEFAULT 0 NOT NULL,
+	`existing_count` integer DEFAULT 0 NOT NULL,
 	`completed_count` integer DEFAULT 0 NOT NULL,
 	`processed_count` integer DEFAULT 0 NOT NULL,
 	`status` text DEFAULT 'parsing' NOT NULL,
@@ -473,7 +476,7 @@ CREATE TABLE `import_jobs` (
 	CONSTRAINT `fk_import_jobs_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE,
 	CONSTRAINT "import_jobs_counts_nonnegative_check" CHECK(
         "total_count" >= 0 AND "failed_count" >= 0 AND "skipped_count" >= 0
-        AND "completed_count" >= 0 AND "processed_count" >= 0
+        AND "existing_count" >= 0 AND "completed_count" >= 0 AND "processed_count" >= 0
     )
 );
 
@@ -857,6 +860,7 @@ CREATE TABLE `series` (
 	`total_seasons` integer NOT NULL,
 	`total_episodes` integer NOT NULL,
 	`origin_country` text,
+	`original_language` text,
 	`prod_status` text,
 	`vote_average` real,
 	`vote_count` real,
@@ -1181,6 +1185,12 @@ CREATE INDEX `ix_achievement_media_type` ON `achievement` (`media_type`);
 
 CREATE INDEX `ix_achievement_category_sort` ON `achievement` (`category`,`sort_order`);
 
+CREATE INDEX `ix_anime_missing_cover` ON `anime` (`name`) WHERE "anime"."image_cover" = 'default.jpg';
+
+CREATE INDEX `ix_anime_created_by` ON `anime` (`created_by`) WHERE "anime"."created_by" IS NOT NULL;
+
+CREATE INDEX `ix_anime_created_by_multi` ON `anime` (`created_by`) WHERE instr("anime"."created_by", ',') > 0;
+
 CREATE UNIQUE INDEX `ux_anime_actors_media_name` ON `anime_actors` (`media_id`,`name`);
 
 CREATE INDEX `ix_anime_actors_name_media` ON `anime_actors` (`name`,`media_id`);
@@ -1193,11 +1203,19 @@ CREATE INDEX `ix_anime_genre_name_media` ON `anime_genre` (`name`,`media_id`);
 
 CREATE UNIQUE INDEX `ux_anime_list_user_media` ON `anime_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_anime_list_media_id` ON `anime_list` (`media_id`);
+CREATE INDEX `ix_anime_list_media_stats` ON `anime_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_anime_list_user_media_rated` ON `anime_list` (`user_id`,`media_id`) WHERE "anime_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_anime_list_user_status` ON `anime_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_anime_list_media_user_rated` ON `anime_list` (`media_id`,`user_id`) WHERE "anime_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_anime_list_added_at` ON `anime_list` (`added_at`);
+
+CREATE INDEX `ix_anime_list_last_updated` ON `anime_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_anime_list_user_media_rating` ON `anime_list` (`user_id`,`media_id`,`rating`) WHERE "anime_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_anime_list_media_user_rating` ON `anime_list` (`media_id`,`user_id`,`rating`) WHERE "anime_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_anime_list_seasons_redo_high` ON `anime_list_seasons` (`list_id`,`redo`) WHERE "anime_list_seasons"."redo" >= 3;
 
 CREATE UNIQUE INDEX `ux_anime_network_media_name` ON `anime_network` (`media_id`,`name`);
 
@@ -1213,11 +1231,15 @@ CREATE UNIQUE INDEX `ux_api_call_rollup_bucket_provider` ON `api_call_rollup` (`
 
 CREATE UNIQUE INDEX `api_tokens_provider_unique` ON `api_tokens` (`provider`);
 
-CREATE UNIQUE INDEX `ux_book_merge_suggestion_group_key` ON `book_merge_suggestion` (`group_key`);
+CREATE INDEX `ix_book_curation_edit_book_id` ON `book_curation_edit` (`book_id`);
 
-CREATE INDEX `ix_book_merge_suggestion_status_created_at` ON `book_merge_suggestion` (`status`,`created_at`);
+CREATE INDEX `ix_book_curation_edit_created_at` ON `book_curation_edit` (`created_at`);
 
-CREATE INDEX `ix_book_merge_suggestion_book_book_id` ON `book_merge_suggestion_book` (`book_id`);
+CREATE UNIQUE INDEX `ux_book_curation_suggestion_dedupe_key` ON `book_curation_suggestion` (`dedupe_key`);
+
+CREATE INDEX `ix_book_curation_suggestion_kind_status_created_at` ON `book_curation_suggestion` (`kind`,`status`,`created_at`);
+
+CREATE INDEX `ix_books_missing_cover` ON `books` (`name`) WHERE "books"."image_cover" = 'default.jpg';
 
 CREATE UNIQUE INDEX `ux_books_authors_media_name` ON `books_authors` (`media_id`,`name`);
 
@@ -1229,11 +1251,17 @@ CREATE INDEX `ix_books_genre_name_media` ON `books_genre` (`name`,`media_id`);
 
 CREATE UNIQUE INDEX `ux_books_list_user_media` ON `books_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_books_list_media_id` ON `books_list` (`media_id`);
+CREATE INDEX `ix_books_list_media_stats` ON `books_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_books_list_user_media_rated` ON `books_list` (`user_id`,`media_id`) WHERE "books_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_books_list_user_status` ON `books_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_books_list_media_user_rated` ON `books_list` (`media_id`,`user_id`) WHERE "books_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_books_list_added_at` ON `books_list` (`added_at`);
+
+CREATE INDEX `ix_books_list_last_updated` ON `books_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_books_list_user_media_rating` ON `books_list` (`user_id`,`media_id`,`rating`) WHERE "books_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_books_list_media_user_rating` ON `books_list` (`media_id`,`user_id`,`rating`) WHERE "books_list"."rating" IS NOT NULL;
 
 CREATE INDEX `ix_books_tags_tag_list` ON `books_tags` (`tag_id`,`list_id`);
 
@@ -1269,7 +1297,11 @@ CREATE UNIQUE INDEX `ux_feature_votes_feature_user` ON `feature_votes` (`feature
 
 CREATE UNIQUE INDEX `ux_followers_follower_followed` ON `followers` (`follower_id`,`followed_id`);
 
+CREATE INDEX `ix_followers_follower_status_followed` ON `followers` (`follower_id`,`status`,`followed_id`);
+
 CREATE INDEX `ix_followers_followed_status_follower` ON `followers` (`followed_id`,`status`,`follower_id`);
+
+CREATE INDEX `ix_games_missing_cover` ON `games` (`name`) WHERE "games"."image_cover" = 'default.jpg';
 
 CREATE UNIQUE INDEX `ux_games_companies_media_name_roles` ON `games_companies` (`media_id`,`name`,`publisher`,`developer`);
 
@@ -1281,11 +1313,17 @@ CREATE INDEX `ix_games_genre_name_media` ON `games_genre` (`name`,`media_id`);
 
 CREATE UNIQUE INDEX `ux_games_list_user_media` ON `games_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_games_list_media_id` ON `games_list` (`media_id`);
+CREATE INDEX `ix_games_list_media_stats` ON `games_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_games_list_user_media_rated` ON `games_list` (`user_id`,`media_id`) WHERE "games_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_games_list_user_status` ON `games_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_games_list_media_user_rated` ON `games_list` (`media_id`,`user_id`) WHERE "games_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_games_list_added_at` ON `games_list` (`added_at`);
+
+CREATE INDEX `ix_games_list_last_updated` ON `games_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_games_list_user_media_rating` ON `games_list` (`user_id`,`media_id`,`rating`) WHERE "games_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_games_list_media_user_rating` ON `games_list` (`media_id`,`user_id`,`rating`) WHERE "games_list"."rating" IS NOT NULL;
 
 CREATE UNIQUE INDEX `ux_games_platforms_media_name` ON `games_platforms` (`media_id`,`name`);
 
@@ -1313,6 +1351,8 @@ CREATE INDEX `ix_inactive_account_deletion_deletion_scheduled_at` ON `inactive_a
 
 CREATE UNIQUE INDEX `ux_inactive_account_deletion_warning_token_hash` ON `inactive_account_deletion` (`warning_token_hash`);
 
+CREATE INDEX `ix_manga_missing_cover` ON `manga` (`name`) WHERE "manga"."image_cover" = 'default.jpg';
+
 CREATE UNIQUE INDEX `ux_manga_authors_media_name` ON `manga_authors` (`media_id`,`name`);
 
 CREATE INDEX `ix_manga_authors_name_media` ON `manga_authors` (`name`,`media_id`);
@@ -1323,11 +1363,17 @@ CREATE INDEX `ix_manga_genre_name_media` ON `manga_genre` (`name`,`media_id`);
 
 CREATE UNIQUE INDEX `ux_manga_list_user_media` ON `manga_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_manga_list_media_id` ON `manga_list` (`media_id`);
+CREATE INDEX `ix_manga_list_media_stats` ON `manga_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_manga_list_user_media_rated` ON `manga_list` (`user_id`,`media_id`) WHERE "manga_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_manga_list_user_status` ON `manga_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_manga_list_media_user_rated` ON `manga_list` (`media_id`,`user_id`) WHERE "manga_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_manga_list_added_at` ON `manga_list` (`added_at`);
+
+CREATE INDEX `ix_manga_list_last_updated` ON `manga_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_manga_list_user_media_rating` ON `manga_list` (`user_id`,`media_id`,`rating`) WHERE "manga_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_manga_list_media_user_rating` ON `manga_list` (`media_id`,`user_id`,`rating`) WHERE "manga_list"."rating" IS NOT NULL;
 
 CREATE INDEX `ix_manga_tags_tag_list` ON `manga_tags` (`tag_id`,`list_id`);
 
@@ -1347,6 +1393,12 @@ CREATE UNIQUE INDEX `ux_media_tags_user_type_name` ON `media_tags` (`user_id`,`m
 
 CREATE UNIQUE INDEX `ux_mediadle_stats_user_type` ON `mediadle_stats` (`user_id`,`media_type`);
 
+CREATE INDEX `ix_movies_missing_cover` ON `movies` (`name`) WHERE "movies"."image_cover" = 'default.jpg';
+
+CREATE INDEX `ix_movies_director_name` ON `movies` (`director_name`) WHERE "movies"."director_name" IS NOT NULL;
+
+CREATE INDEX `ix_movies_director_multi` ON `movies` (`director_name`) WHERE instr("movies"."director_name", ',') > 0;
+
 CREATE UNIQUE INDEX `ux_movies_actors_media_name` ON `movies_actors` (`media_id`,`name`);
 
 CREATE INDEX `ix_movies_actors_name_media` ON `movies_actors` (`name`,`media_id`);
@@ -1357,11 +1409,17 @@ CREATE INDEX `ix_movies_genre_name_media` ON `movies_genre` (`name`,`media_id`);
 
 CREATE UNIQUE INDEX `ux_movies_list_user_media` ON `movies_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_movies_list_media_id` ON `movies_list` (`media_id`);
+CREATE INDEX `ix_movies_list_media_stats` ON `movies_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_movies_list_user_media_rated` ON `movies_list` (`user_id`,`media_id`) WHERE "movies_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_movies_list_user_status` ON `movies_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_movies_list_media_user_rated` ON `movies_list` (`media_id`,`user_id`) WHERE "movies_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_movies_list_added_at` ON `movies_list` (`added_at`);
+
+CREATE INDEX `ix_movies_list_last_updated` ON `movies_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_movies_list_user_media_rating` ON `movies_list` (`user_id`,`media_id`,`rating`) WHERE "movies_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_movies_list_media_user_rating` ON `movies_list` (`media_id`,`user_id`,`rating`) WHERE "movies_list"."rating" IS NOT NULL;
 
 CREATE INDEX `ix_movies_tags_tag_list` ON `movies_tags` (`tag_id`,`list_id`);
 
@@ -1397,6 +1455,12 @@ CREATE INDEX `oauthRefreshToken_authorizationCodeId_idx` ON `oauth_refresh_token
 
 CREATE UNIQUE INDEX `ux_profile_custom_user_id_key` ON `profile_custom` (`user_id`,`key`);
 
+CREATE INDEX `ix_series_missing_cover` ON `series` (`name`) WHERE "series"."image_cover" = 'default.jpg';
+
+CREATE INDEX `ix_series_created_by` ON `series` (`created_by`) WHERE "series"."created_by" IS NOT NULL;
+
+CREATE INDEX `ix_series_created_by_multi` ON `series` (`created_by`) WHERE instr("series"."created_by", ',') > 0;
+
 CREATE UNIQUE INDEX `ux_series_actors_media_name` ON `series_actors` (`media_id`,`name`);
 
 CREATE INDEX `ix_series_actors_name_media` ON `series_actors` (`name`,`media_id`);
@@ -1409,11 +1473,19 @@ CREATE INDEX `ix_series_genre_name_media` ON `series_genre` (`name`,`media_id`);
 
 CREATE UNIQUE INDEX `ux_series_list_user_media` ON `series_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_series_list_media_id` ON `series_list` (`media_id`);
+CREATE INDEX `ix_series_list_media_stats` ON `series_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_series_list_user_media_rated` ON `series_list` (`user_id`,`media_id`) WHERE "series_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_series_list_user_status` ON `series_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_series_list_media_user_rated` ON `series_list` (`media_id`,`user_id`) WHERE "series_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_series_list_added_at` ON `series_list` (`added_at`);
+
+CREATE INDEX `ix_series_list_last_updated` ON `series_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_series_list_user_media_rating` ON `series_list` (`user_id`,`media_id`,`rating`) WHERE "series_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_series_list_media_user_rating` ON `series_list` (`media_id`,`user_id`,`rating`) WHERE "series_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_series_list_seasons_redo_high` ON `series_list_seasons` (`list_id`,`redo`) WHERE "series_list_seasons"."redo" >= 3;
 
 CREATE UNIQUE INDEX `ux_series_network_media_name` ON `series_network` (`media_id`,`name`);
 
@@ -1459,6 +1531,8 @@ CREATE UNIQUE INDEX `ux_user_media_monthly_activity_bucket` ON `user_media_month
 
 CREATE INDEX `ix_user_media_monthly_activity_user_month_type_activity` ON `user_media_monthly_activity` (`user_id`,`month_bucket`,`media_type`,`last_activity_at`);
 
+CREATE INDEX `ix_user_media_monthly_activity_active_bucket` ON `user_media_monthly_activity` (`month_bucket`,`media_type`,`user_id`,`media_id`,`progress_gained`) WHERE "user_media_monthly_activity"."hidden" = 0 AND "user_media_monthly_activity"."progress_gained" > 0;
+
 CREATE INDEX `ix_user_media_settings_media_type` ON `user_media_settings` (`media_type`);
 
 CREATE UNIQUE INDEX `ux_user_id_media_type` ON `user_media_settings` (`user_id`,`media_type`);
@@ -1470,6 +1544,8 @@ CREATE INDEX `ix_user_media_stats_history_media_type` ON `user_media_stats_histo
 CREATE INDEX `ix_user_media_stats_history_timestamp` ON `user_media_stats_history` (`timestamp`);
 
 CREATE INDEX `ix_user_media_update_media_type_media_id` ON `user_media_update` (`media_type`,`media_id`);
+
+CREATE INDEX `ix_user_media_update_media_type_stats` ON `user_media_update` (`media_type`,`user_id`,`timestamp`,`update_type`,`media_id`);
 
 CREATE INDEX `ix_user_media_update_user_timestamp` ON `user_media_update` (`user_id`,`timestamp`);
 
@@ -1574,9 +1650,8 @@ CREATE UNIQUE INDEX `ux_wcf_runs_user_active` ON `which_came_first_runs` (`user_
 | [inactiveAccountDeletion](#table-inactiveAccountDeletion)   | `inactive_account_deletion`   |                                                                                              |
 | [mediaRefreshLog](#table-mediaRefreshLog)                   | `media_refresh_log`           |                                                                                              |
 | [apiCallRollup](#table-apiCallRollup)                       | `api_call_rollup`             |                                                                                              |
-| [bookMergeSuggestion](#table-bookMergeSuggestion)           | `book_merge_suggestion`       |                                                                                              |
-| [bookMergeSuggestionBook](#table-bookMergeSuggestionBook)   | `book_merge_suggestion_book`  |                                                                                              |
-| [bookMergeReview](#table-bookMergeReview)                   | `book_merge_review`           |                                                                                              |
+| [bookCurationSuggestion](#table-bookCurationSuggestion)     | `book_curation_suggestion`    |                                                                                              |
+| [bookCurationEdit](#table-bookCurationEdit)                 | `book_curation_edit`          |                                                                                              |
 | [featureRequests](#table-featureRequests)                   | `feature_requests`            |                                                                                              |
 | [featureVotes](#table-featureVotes)                         | `feature_votes`               |                                                                                              |
 | [collections](#table-collections)                           | `collections`                 |                                                                                              |
@@ -3557,12 +3632,15 @@ CREATE TABLE `followers` (
 
 CREATE UNIQUE INDEX `ux_followers_follower_followed` ON `followers` (`follower_id`,`followed_id`);
 
+CREATE INDEX `ix_followers_follower_status_followed` ON `followers` (`follower_id`,`status`,`followed_id`);
+
 CREATE INDEX `ix_followers_followed_status_follower` ON `followers` (`followed_id`,`status`,`follower_id`);
 ```
 
 #### Indexes
 
 - UNIQUE `followerId`, `followedId`
+- INDEX `followerId`, `status`, `followedId`
 - INDEX `followedId`, `status`, `followerId`
 
 #### References
@@ -3656,6 +3734,8 @@ CREATE TABLE `user_media_update` (
 
 CREATE INDEX `ix_user_media_update_media_type_media_id` ON `user_media_update` (`media_type`,`media_id`);
 
+CREATE INDEX `ix_user_media_update_media_type_stats` ON `user_media_update` (`media_type`,`user_id`,`timestamp`,`update_type`,`media_id`);
+
 CREATE INDEX `ix_user_media_update_user_timestamp` ON `user_media_update` (`user_id`,`timestamp`);
 
 CREATE INDEX `ix_user_media_update_user_media_kind_timestamp` ON `user_media_update` (`user_id`,`media_type`,`media_id`,`update_type`,`timestamp`);
@@ -3666,6 +3746,7 @@ CREATE INDEX `ix_user_media_update_timestamp` ON `user_media_update` (`timestamp
 #### Indexes
 
 - INDEX `mediaType`, `mediaId`
+- INDEX `mediaType`, `userId`, `timestamp`, `updateType`, `mediaId`
 - INDEX `userId`, `timestamp`
 - INDEX `userId`, `mediaType`, `mediaId`, `updateType`, `timestamp`
 - INDEX `timestamp`
@@ -3821,6 +3902,8 @@ CREATE INDEX `ix_user_media_monthly_activity_user_last_activity` ON `user_media_
 CREATE UNIQUE INDEX `ux_user_media_monthly_activity_bucket` ON `user_media_monthly_activity` (`user_id`,`media_id`,`media_type`,`month_bucket`);
 
 CREATE INDEX `ix_user_media_monthly_activity_user_month_type_activity` ON `user_media_monthly_activity` (`user_id`,`month_bucket`,`media_type`,`last_activity_at`);
+
+CREATE INDEX `ix_user_media_monthly_activity_active_bucket` ON `user_media_monthly_activity` (`month_bucket`,`media_type`,`user_id`,`media_id`,`progress_gained`) WHERE "user_media_monthly_activity"."hidden" = 0 AND "user_media_monthly_activity"."progress_gained" > 0;
 ```
 
 #### Indexes
@@ -3831,6 +3914,7 @@ CREATE INDEX `ix_user_media_monthly_activity_user_month_type_activity` ON `user_
 - INDEX `userId`, `lastActivityAt`
 - UNIQUE `userId`, `mediaId`, `mediaType`, `monthBucket`
 - INDEX `userId`, `monthBucket`, `mediaType`, `lastActivityAt`
+- INDEX `monthBucket`, `mediaType`, `userId`, `mediaId`, `progressGained`
 
 #### References
 
@@ -4527,6 +4611,7 @@ where "api_tokens"."id" = ?
 | `totalSeasons` (`total_seasons`)           | `integer` | NOT NULL        |                                        |             |
 | `totalEpisodes` (`total_episodes`)         | `integer` | NOT NULL        |                                        |             |
 | `originCountry` (`origin_country`)         | `text`    | NULL            |                                        |             |
+| `originalLanguage` (`original_language`)   | `text`    | NULL            |                                        |             |
 | `prodStatus` (`prod_status`)               | `text`    | NULL            |                                        |             |
 | `voteAverage` (`vote_average`)             | `real`    | NULL            |                                        |             |
 | `voteCount` (`vote_count`)                 | `real`    | NULL            |                                        |             |
@@ -4557,6 +4642,7 @@ CREATE TABLE `series` (
 	`total_seasons` integer NOT NULL,
 	`total_episodes` integer NOT NULL,
 	`origin_country` text,
+	`original_language` text,
 	`prod_status` text,
 	`vote_average` real,
 	`vote_count` real,
@@ -4574,7 +4660,19 @@ CREATE TABLE `series` (
 	`added_at` text DEFAULT (CURRENT_TIMESTAMP),
 	`last_api_update` text
 );
+
+CREATE INDEX `ix_series_missing_cover` ON `series` (`name`) WHERE "series"."image_cover" = 'default.jpg';
+
+CREATE INDEX `ix_series_created_by` ON `series` (`created_by`) WHERE "series"."created_by" IS NOT NULL;
+
+CREATE INDEX `ix_series_created_by_multi` ON `series` (`created_by`) WHERE instr("series"."created_by", ',') > 0;
 ```
+
+#### Indexes
+
+- INDEX `name`
+- INDEX `createdBy`
+- INDEX `createdBy`
 
 #### Referenced by
 
@@ -4594,7 +4692,7 @@ db.select().from(series);
 ```
 
 ```sql
-select "backdrop_path", "original_name", "last_air_date", "homepage", "created_by", "duration", "total_seasons", "total_episodes", "origin_country", "prod_status", "vote_average", "vote_count", "popularity", "api_id", "episode_to_air", "season_to_air", "next_episode_to_air", "id", "name", "release_date", "synopsis", "image_cover", "lock_status", "added_at", "last_api_update"
+select "backdrop_path", "original_name", "last_air_date", "homepage", "created_by", "duration", "total_seasons", "total_episodes", "origin_country", "original_language", "prod_status", "vote_average", "vote_count", "popularity", "api_id", "episode_to_air", "season_to_air", "next_episode_to_air", "id", "name", "release_date", "synopsis", "image_cover", "lock_status", "added_at", "last_api_update"
 from "series"
 ```
 
@@ -4616,7 +4714,7 @@ db.query.series.findMany();
 ```
 
 ```sql
-select "d0"."backdrop_path" as "backdropPath", "d0"."original_name" as "originalName", "d0"."last_air_date" as "lastAirDate", "d0"."homepage" as "homepage", "d0"."created_by" as "createdBy", "d0"."duration" as "duration", "d0"."total_seasons" as "totalSeasons", "d0"."total_episodes" as "totalEpisodes", "d0"."origin_country" as "originCountry", "d0"."prod_status" as "prodStatus", "d0"."vote_average" as "voteAverage", "d0"."vote_count" as "voteCount", "d0"."popularity" as "popularity", "d0"."api_id" as "apiId", "d0"."episode_to_air" as "episodeToAir", "d0"."season_to_air" as "seasonToAir", "d0"."next_episode_to_air" as "nextEpisodeToAir", "d0"."id" as "id", "d0"."name" as "name", "d0"."release_date" as "releaseDate", "d0"."synopsis" as "synopsis", "d0"."image_cover" as "imageCover", "d0"."lock_status" as "lockStatus", "d0"."added_at" as "addedAt", "d0"."last_api_update" as "lastApiUpdate"
+select "d0"."backdrop_path" as "backdropPath", "d0"."original_name" as "originalName", "d0"."last_air_date" as "lastAirDate", "d0"."homepage" as "homepage", "d0"."created_by" as "createdBy", "d0"."duration" as "duration", "d0"."total_seasons" as "totalSeasons", "d0"."total_episodes" as "totalEpisodes", "d0"."origin_country" as "originCountry", "d0"."original_language" as "originalLanguage", "d0"."prod_status" as "prodStatus", "d0"."vote_average" as "voteAverage", "d0"."vote_count" as "voteCount", "d0"."popularity" as "popularity", "d0"."api_id" as "apiId", "d0"."episode_to_air" as "episodeToAir", "d0"."season_to_air" as "seasonToAir", "d0"."next_episode_to_air" as "nextEpisodeToAir", "d0"."id" as "id", "d0"."name" as "name", "d0"."release_date" as "releaseDate", "d0"."synopsis" as "synopsis", "d0"."image_cover" as "imageCover", "d0"."lock_status" as "lockStatus", "d0"."added_at" as "addedAt", "d0"."last_api_update" as "lastApiUpdate"
 from "series" as "d0"
 ```
 
@@ -4627,7 +4725,7 @@ db.query.series.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."backdrop_path" as "backdropPath", "d0"."original_name" as "originalName", "d0"."last_air_date" as "lastAirDate", "d0"."homepage" as "homepage", "d0"."created_by" as "createdBy", "d0"."duration" as "duration", "d0"."total_seasons" as "totalSeasons", "d0"."total_episodes" as "totalEpisodes", "d0"."origin_country" as "originCountry", "d0"."prod_status" as "prodStatus", "d0"."vote_average" as "voteAverage", "d0"."vote_count" as "voteCount", "d0"."popularity" as "popularity", "d0"."api_id" as "apiId", "d0"."episode_to_air" as "episodeToAir", "d0"."season_to_air" as "seasonToAir", "d0"."next_episode_to_air" as "nextEpisodeToAir", "d0"."id" as "id", "d0"."name" as "name", "d0"."release_date" as "releaseDate", "d0"."synopsis" as "synopsis", "d0"."image_cover" as "imageCover", "d0"."lock_status" as "lockStatus", "d0"."added_at" as "addedAt", "d0"."last_api_update" as "lastApiUpdate"
+select "d0"."backdrop_path" as "backdropPath", "d0"."original_name" as "originalName", "d0"."last_air_date" as "lastAirDate", "d0"."homepage" as "homepage", "d0"."created_by" as "createdBy", "d0"."duration" as "duration", "d0"."total_seasons" as "totalSeasons", "d0"."total_episodes" as "totalEpisodes", "d0"."origin_country" as "originCountry", "d0"."original_language" as "originalLanguage", "d0"."prod_status" as "prodStatus", "d0"."vote_average" as "voteAverage", "d0"."vote_count" as "voteCount", "d0"."popularity" as "popularity", "d0"."api_id" as "apiId", "d0"."episode_to_air" as "episodeToAir", "d0"."season_to_air" as "seasonToAir", "d0"."next_episode_to_air" as "nextEpisodeToAir", "d0"."id" as "id", "d0"."name" as "name", "d0"."release_date" as "releaseDate", "d0"."synopsis" as "synopsis", "d0"."image_cover" as "imageCover", "d0"."lock_status" as "lockStatus", "d0"."added_at" as "addedAt", "d0"."last_api_update" as "lastApiUpdate"
 from "series" as "d0"
 where "d0"."id" = ?
 limit ?
@@ -4649,8 +4747,8 @@ db.insert(series).values({
 ```
 
 ```sql
-insert into "series" ("backdrop_path", "original_name", "last_air_date", "homepage", "created_by", "duration", "total_seasons", "total_episodes", "origin_country", "prod_status", "vote_average", "vote_count", "popularity", "api_id", "episode_to_air", "season_to_air", "next_episode_to_air", "id", "name", "release_date", "synopsis", "image_cover", "lock_status", "added_at", "last_api_update")
-values (null, null, null, null, null, ?, ?, ?, null, null, null, null, null, ?, null, null, null, ?, ?, null, null, ?, ?, (CURRENT_TIMESTAMP), null)
+insert into "series" ("backdrop_path", "original_name", "last_air_date", "homepage", "created_by", "duration", "total_seasons", "total_episodes", "origin_country", "original_language", "prod_status", "vote_average", "vote_count", "popularity", "api_id", "episode_to_air", "season_to_air", "next_episode_to_air", "id", "name", "release_date", "synopsis", "image_cover", "lock_status", "added_at", "last_api_update")
+values (null, null, null, null, null, ?, ?, ?, null, null, null, null, null, null, ?, null, null, null, ?, ?, null, null, ?, ?, (CURRENT_TIMESTAMP), null)
 -- params: [1,1,1,1,1,"name","imageCover",0]
 ```
 
@@ -4735,19 +4833,28 @@ CREATE TABLE `series_list` (
 
 CREATE UNIQUE INDEX `ux_series_list_user_media` ON `series_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_series_list_media_id` ON `series_list` (`media_id`);
+CREATE INDEX `ix_series_list_media_stats` ON `series_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_series_list_user_media_rated` ON `series_list` (`user_id`,`media_id`) WHERE "series_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_series_list_user_status` ON `series_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_series_list_media_user_rated` ON `series_list` (`media_id`,`user_id`) WHERE "series_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_series_list_added_at` ON `series_list` (`added_at`);
+
+CREATE INDEX `ix_series_list_last_updated` ON `series_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_series_list_user_media_rating` ON `series_list` (`user_id`,`media_id`,`rating`) WHERE "series_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_series_list_media_user_rating` ON `series_list` (`media_id`,`user_id`,`rating`) WHERE "series_list"."rating" IS NOT NULL;
 ```
 
 #### Indexes
 
 - UNIQUE `userId`, `mediaId`
-- INDEX `mediaId`
-- INDEX `userId`, `mediaId`
-- INDEX `mediaId`, `userId`
+- INDEX `mediaId`, `status`, `userId`, `rating`, `favorite`
+- INDEX `userId`, `status`, `mediaId`
+- INDEX `addedAt`
+- INDEX `lastUpdated`, `mediaId`
+- INDEX `userId`, `mediaId`, `rating`
+- INDEX `mediaId`, `userId`, `rating`
 
 #### References
 
@@ -4884,11 +4991,14 @@ CREATE TABLE `series_list_seasons` (
 	CONSTRAINT "series_list_seasons_redo_check" CHECK("redo" >= 0 AND "redo" <= 100),
 	CONSTRAINT "series_list_seasons_rating_check" CHECK("rating" IS NULL OR ("rating" >= 0 AND "rating" <= 10))
 );
+
+CREATE INDEX `ix_series_list_seasons_redo_high` ON `series_list_seasons` (`list_id`,`redo`) WHERE "series_list_seasons"."redo" >= 3;
 ```
 
 #### Indexes
 
 - PRIMARY KEY `listId`, `season`
+- INDEX `listId`, `redo`
 
 #### References
 
@@ -5624,6 +5734,7 @@ where (("series_tags"."list_id" = ?) and ("series_tags"."tag_id" = ?))
 | `totalSeasons` (`total_seasons`)           | `integer` | NOT NULL        |                                        |             |
 | `totalEpisodes` (`total_episodes`)         | `integer` | NOT NULL        |                                        |             |
 | `originCountry` (`origin_country`)         | `text`    | NULL            |                                        |             |
+| `originalLanguage` (`original_language`)   | `text`    | NULL            |                                        |             |
 | `prodStatus` (`prod_status`)               | `text`    | NULL            |                                        |             |
 | `voteAverage` (`vote_average`)             | `real`    | NULL            |                                        |             |
 | `voteCount` (`vote_count`)                 | `real`    | NULL            |                                        |             |
@@ -5654,6 +5765,7 @@ CREATE TABLE `anime` (
 	`total_seasons` integer NOT NULL,
 	`total_episodes` integer NOT NULL,
 	`origin_country` text,
+	`original_language` text,
 	`prod_status` text,
 	`vote_average` real,
 	`vote_count` real,
@@ -5671,7 +5783,19 @@ CREATE TABLE `anime` (
 	`added_at` text DEFAULT (CURRENT_TIMESTAMP),
 	`last_api_update` text
 );
+
+CREATE INDEX `ix_anime_missing_cover` ON `anime` (`name`) WHERE "anime"."image_cover" = 'default.jpg';
+
+CREATE INDEX `ix_anime_created_by` ON `anime` (`created_by`) WHERE "anime"."created_by" IS NOT NULL;
+
+CREATE INDEX `ix_anime_created_by_multi` ON `anime` (`created_by`) WHERE instr("anime"."created_by", ',') > 0;
 ```
+
+#### Indexes
+
+- INDEX `name`
+- INDEX `createdBy`
+- INDEX `createdBy`
 
 #### Referenced by
 
@@ -5691,7 +5815,7 @@ db.select().from(anime);
 ```
 
 ```sql
-select "backdrop_path", "original_name", "last_air_date", "homepage", "created_by", "duration", "total_seasons", "total_episodes", "origin_country", "prod_status", "vote_average", "vote_count", "popularity", "season_to_air", "episode_to_air", "next_episode_to_air", "api_id", "id", "name", "release_date", "synopsis", "image_cover", "lock_status", "added_at", "last_api_update"
+select "backdrop_path", "original_name", "last_air_date", "homepage", "created_by", "duration", "total_seasons", "total_episodes", "origin_country", "original_language", "prod_status", "vote_average", "vote_count", "popularity", "season_to_air", "episode_to_air", "next_episode_to_air", "api_id", "id", "name", "release_date", "synopsis", "image_cover", "lock_status", "added_at", "last_api_update"
 from "anime"
 ```
 
@@ -5713,7 +5837,7 @@ db.query.anime.findMany();
 ```
 
 ```sql
-select "d0"."backdrop_path" as "backdropPath", "d0"."original_name" as "originalName", "d0"."last_air_date" as "lastAirDate", "d0"."homepage" as "homepage", "d0"."created_by" as "createdBy", "d0"."duration" as "duration", "d0"."total_seasons" as "totalSeasons", "d0"."total_episodes" as "totalEpisodes", "d0"."origin_country" as "originCountry", "d0"."prod_status" as "prodStatus", "d0"."vote_average" as "voteAverage", "d0"."vote_count" as "voteCount", "d0"."popularity" as "popularity", "d0"."season_to_air" as "seasonToAir", "d0"."episode_to_air" as "episodeToAir", "d0"."next_episode_to_air" as "nextEpisodeToAir", "d0"."api_id" as "apiId", "d0"."id" as "id", "d0"."name" as "name", "d0"."release_date" as "releaseDate", "d0"."synopsis" as "synopsis", "d0"."image_cover" as "imageCover", "d0"."lock_status" as "lockStatus", "d0"."added_at" as "addedAt", "d0"."last_api_update" as "lastApiUpdate"
+select "d0"."backdrop_path" as "backdropPath", "d0"."original_name" as "originalName", "d0"."last_air_date" as "lastAirDate", "d0"."homepage" as "homepage", "d0"."created_by" as "createdBy", "d0"."duration" as "duration", "d0"."total_seasons" as "totalSeasons", "d0"."total_episodes" as "totalEpisodes", "d0"."origin_country" as "originCountry", "d0"."original_language" as "originalLanguage", "d0"."prod_status" as "prodStatus", "d0"."vote_average" as "voteAverage", "d0"."vote_count" as "voteCount", "d0"."popularity" as "popularity", "d0"."season_to_air" as "seasonToAir", "d0"."episode_to_air" as "episodeToAir", "d0"."next_episode_to_air" as "nextEpisodeToAir", "d0"."api_id" as "apiId", "d0"."id" as "id", "d0"."name" as "name", "d0"."release_date" as "releaseDate", "d0"."synopsis" as "synopsis", "d0"."image_cover" as "imageCover", "d0"."lock_status" as "lockStatus", "d0"."added_at" as "addedAt", "d0"."last_api_update" as "lastApiUpdate"
 from "anime" as "d0"
 ```
 
@@ -5724,7 +5848,7 @@ db.query.anime.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."backdrop_path" as "backdropPath", "d0"."original_name" as "originalName", "d0"."last_air_date" as "lastAirDate", "d0"."homepage" as "homepage", "d0"."created_by" as "createdBy", "d0"."duration" as "duration", "d0"."total_seasons" as "totalSeasons", "d0"."total_episodes" as "totalEpisodes", "d0"."origin_country" as "originCountry", "d0"."prod_status" as "prodStatus", "d0"."vote_average" as "voteAverage", "d0"."vote_count" as "voteCount", "d0"."popularity" as "popularity", "d0"."season_to_air" as "seasonToAir", "d0"."episode_to_air" as "episodeToAir", "d0"."next_episode_to_air" as "nextEpisodeToAir", "d0"."api_id" as "apiId", "d0"."id" as "id", "d0"."name" as "name", "d0"."release_date" as "releaseDate", "d0"."synopsis" as "synopsis", "d0"."image_cover" as "imageCover", "d0"."lock_status" as "lockStatus", "d0"."added_at" as "addedAt", "d0"."last_api_update" as "lastApiUpdate"
+select "d0"."backdrop_path" as "backdropPath", "d0"."original_name" as "originalName", "d0"."last_air_date" as "lastAirDate", "d0"."homepage" as "homepage", "d0"."created_by" as "createdBy", "d0"."duration" as "duration", "d0"."total_seasons" as "totalSeasons", "d0"."total_episodes" as "totalEpisodes", "d0"."origin_country" as "originCountry", "d0"."original_language" as "originalLanguage", "d0"."prod_status" as "prodStatus", "d0"."vote_average" as "voteAverage", "d0"."vote_count" as "voteCount", "d0"."popularity" as "popularity", "d0"."season_to_air" as "seasonToAir", "d0"."episode_to_air" as "episodeToAir", "d0"."next_episode_to_air" as "nextEpisodeToAir", "d0"."api_id" as "apiId", "d0"."id" as "id", "d0"."name" as "name", "d0"."release_date" as "releaseDate", "d0"."synopsis" as "synopsis", "d0"."image_cover" as "imageCover", "d0"."lock_status" as "lockStatus", "d0"."added_at" as "addedAt", "d0"."last_api_update" as "lastApiUpdate"
 from "anime" as "d0"
 where "d0"."id" = ?
 limit ?
@@ -5746,8 +5870,8 @@ db.insert(anime).values({
 ```
 
 ```sql
-insert into "anime" ("backdrop_path", "original_name", "last_air_date", "homepage", "created_by", "duration", "total_seasons", "total_episodes", "origin_country", "prod_status", "vote_average", "vote_count", "popularity", "season_to_air", "episode_to_air", "next_episode_to_air", "api_id", "id", "name", "release_date", "synopsis", "image_cover", "lock_status", "added_at", "last_api_update")
-values (null, null, null, null, null, ?, ?, ?, null, null, null, null, null, null, null, null, ?, ?, ?, null, null, ?, ?, (CURRENT_TIMESTAMP), null)
+insert into "anime" ("backdrop_path", "original_name", "last_air_date", "homepage", "created_by", "duration", "total_seasons", "total_episodes", "origin_country", "original_language", "prod_status", "vote_average", "vote_count", "popularity", "season_to_air", "episode_to_air", "next_episode_to_air", "api_id", "id", "name", "release_date", "synopsis", "image_cover", "lock_status", "added_at", "last_api_update")
+values (null, null, null, null, null, ?, ?, ?, null, null, null, null, null, null, null, null, null, ?, ?, ?, null, null, ?, ?, (CURRENT_TIMESTAMP), null)
 -- params: [1,1,1,1,1,"name","imageCover",0]
 ```
 
@@ -5832,19 +5956,28 @@ CREATE TABLE `anime_list` (
 
 CREATE UNIQUE INDEX `ux_anime_list_user_media` ON `anime_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_anime_list_media_id` ON `anime_list` (`media_id`);
+CREATE INDEX `ix_anime_list_media_stats` ON `anime_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_anime_list_user_media_rated` ON `anime_list` (`user_id`,`media_id`) WHERE "anime_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_anime_list_user_status` ON `anime_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_anime_list_media_user_rated` ON `anime_list` (`media_id`,`user_id`) WHERE "anime_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_anime_list_added_at` ON `anime_list` (`added_at`);
+
+CREATE INDEX `ix_anime_list_last_updated` ON `anime_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_anime_list_user_media_rating` ON `anime_list` (`user_id`,`media_id`,`rating`) WHERE "anime_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_anime_list_media_user_rating` ON `anime_list` (`media_id`,`user_id`,`rating`) WHERE "anime_list"."rating" IS NOT NULL;
 ```
 
 #### Indexes
 
 - UNIQUE `userId`, `mediaId`
-- INDEX `mediaId`
-- INDEX `userId`, `mediaId`
-- INDEX `mediaId`, `userId`
+- INDEX `mediaId`, `status`, `userId`, `rating`, `favorite`
+- INDEX `userId`, `status`, `mediaId`
+- INDEX `addedAt`
+- INDEX `lastUpdated`, `mediaId`
+- INDEX `userId`, `mediaId`, `rating`
+- INDEX `mediaId`, `userId`, `rating`
 
 #### References
 
@@ -5981,11 +6114,14 @@ CREATE TABLE `anime_list_seasons` (
 	CONSTRAINT "anime_list_seasons_redo_check" CHECK("redo" >= 0 AND "redo" <= 100),
 	CONSTRAINT "anime_list_seasons_rating_check" CHECK("rating" IS NULL OR ("rating" >= 0 AND "rating" <= 10))
 );
+
+CREATE INDEX `ix_anime_list_seasons_redo_high` ON `anime_list_seasons` (`list_id`,`redo`) WHERE "anime_list_seasons"."redo" >= 3;
 ```
 
 #### Indexes
 
 - PRIMARY KEY `listId`, `season`
+- INDEX `listId`, `redo`
 
 #### References
 
@@ -6764,7 +6900,19 @@ CREATE TABLE `movies` (
 	`added_at` text DEFAULT (CURRENT_TIMESTAMP),
 	`last_api_update` text
 );
+
+CREATE INDEX `ix_movies_missing_cover` ON `movies` (`name`) WHERE "movies"."image_cover" = 'default.jpg';
+
+CREATE INDEX `ix_movies_director_name` ON `movies` (`director_name`) WHERE "movies"."director_name" IS NOT NULL;
+
+CREATE INDEX `ix_movies_director_multi` ON `movies` (`director_name`) WHERE instr("movies"."director_name", ',') > 0;
 ```
+
+#### Indexes
+
+- INDEX `name`
+- INDEX `directorName`
+- INDEX `directorName`
 
 #### Referenced by
 
@@ -6910,19 +7058,28 @@ CREATE TABLE `movies_list` (
 
 CREATE UNIQUE INDEX `ux_movies_list_user_media` ON `movies_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_movies_list_media_id` ON `movies_list` (`media_id`);
+CREATE INDEX `ix_movies_list_media_stats` ON `movies_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_movies_list_user_media_rated` ON `movies_list` (`user_id`,`media_id`) WHERE "movies_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_movies_list_user_status` ON `movies_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_movies_list_media_user_rated` ON `movies_list` (`media_id`,`user_id`) WHERE "movies_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_movies_list_added_at` ON `movies_list` (`added_at`);
+
+CREATE INDEX `ix_movies_list_last_updated` ON `movies_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_movies_list_user_media_rating` ON `movies_list` (`user_id`,`media_id`,`rating`) WHERE "movies_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_movies_list_media_user_rating` ON `movies_list` (`media_id`,`user_id`,`rating`) WHERE "movies_list"."rating" IS NOT NULL;
 ```
 
 #### Indexes
 
 - UNIQUE `userId`, `mediaId`
-- INDEX `mediaId`
-- INDEX `userId`, `mediaId`
-- INDEX `mediaId`, `userId`
+- INDEX `mediaId`, `status`, `userId`, `rating`, `favorite`
+- INDEX `userId`, `status`, `mediaId`
+- INDEX `addedAt`
+- INDEX `lastUpdated`, `mediaId`
+- INDEX `userId`, `mediaId`, `rating`
+- INDEX `mediaId`, `userId`, `rating`
 
 #### References
 
@@ -7447,7 +7604,13 @@ CREATE TABLE `games` (
 	`added_at` text DEFAULT (CURRENT_TIMESTAMP),
 	`last_api_update` text
 );
+
+CREATE INDEX `ix_games_missing_cover` ON `games` (`name`) WHERE "games"."image_cover" = 'default.jpg';
 ```
+
+#### Indexes
+
+- INDEX `name`
 
 #### Referenced by
 
@@ -7605,19 +7768,28 @@ CREATE TABLE `games_list` (
 
 CREATE UNIQUE INDEX `ux_games_list_user_media` ON `games_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_games_list_media_id` ON `games_list` (`media_id`);
+CREATE INDEX `ix_games_list_media_stats` ON `games_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_games_list_user_media_rated` ON `games_list` (`user_id`,`media_id`) WHERE "games_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_games_list_user_status` ON `games_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_games_list_media_user_rated` ON `games_list` (`media_id`,`user_id`) WHERE "games_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_games_list_added_at` ON `games_list` (`added_at`);
+
+CREATE INDEX `ix_games_list_last_updated` ON `games_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_games_list_user_media_rating` ON `games_list` (`user_id`,`media_id`,`rating`) WHERE "games_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_games_list_media_user_rating` ON `games_list` (`media_id`,`user_id`,`rating`) WHERE "games_list"."rating" IS NOT NULL;
 ```
 
 #### Indexes
 
 - UNIQUE `userId`, `mediaId`
-- INDEX `mediaId`
-- INDEX `userId`, `mediaId`
-- INDEX `mediaId`, `userId`
+- INDEX `mediaId`, `status`, `userId`, `rating`, `favorite`
+- INDEX `userId`, `status`, `mediaId`
+- INDEX `addedAt`
+- INDEX `lastUpdated`, `mediaId`
+- INDEX `userId`, `mediaId`, `rating`
+- INDEX `mediaId`, `userId`, `rating`
 
 #### References
 
@@ -8253,16 +8425,20 @@ CREATE TABLE `books` (
 	`added_at` text DEFAULT (CURRENT_TIMESTAMP),
 	`last_api_update` text
 );
+
+CREATE INDEX `ix_books_missing_cover` ON `books` (`name`) WHERE "books"."image_cover" = 'default.jpg';
 ```
+
+#### Indexes
+
+- INDEX `name`
 
 #### Referenced by
 
 - `id` → [booksList.mediaId](#table-booksList) (one to many)
 - `id` → [booksGenre.mediaId](#table-booksGenre) (one to many, on delete cascade)
 - `id` → [booksAuthors.mediaId](#table-booksAuthors) (one to many, on delete cascade)
-- `id` → [bookMergeSuggestion.targetBookId](#table-bookMergeSuggestion) (one to many, on delete cascade)
-- `id` → [bookMergeSuggestionBook.bookId](#table-bookMergeSuggestionBook) (one to many, on delete cascade)
-- `id` → [bookMergeReview.bookId](#table-bookMergeReview) (one to one, on delete cascade)
+- `id` → [bookCurationEdit.bookId](#table-bookCurationEdit) (one to many, on delete cascade)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -8421,19 +8597,28 @@ CREATE TABLE `books_list` (
 
 CREATE UNIQUE INDEX `ux_books_list_user_media` ON `books_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_books_list_media_id` ON `books_list` (`media_id`);
+CREATE INDEX `ix_books_list_media_stats` ON `books_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_books_list_user_media_rated` ON `books_list` (`user_id`,`media_id`) WHERE "books_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_books_list_user_status` ON `books_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_books_list_media_user_rated` ON `books_list` (`media_id`,`user_id`) WHERE "books_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_books_list_added_at` ON `books_list` (`added_at`);
+
+CREATE INDEX `ix_books_list_last_updated` ON `books_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_books_list_user_media_rating` ON `books_list` (`user_id`,`media_id`,`rating`) WHERE "books_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_books_list_media_user_rating` ON `books_list` (`media_id`,`user_id`,`rating`) WHERE "books_list"."rating" IS NOT NULL;
 ```
 
 #### Indexes
 
 - UNIQUE `userId`, `mediaId`
-- INDEX `mediaId`
-- INDEX `userId`, `mediaId`
-- INDEX `mediaId`, `userId`
+- INDEX `mediaId`, `status`, `userId`, `rating`, `favorite`
+- INDEX `userId`, `status`, `mediaId`
+- INDEX `addedAt`
+- INDEX `lastUpdated`, `mediaId`
+- INDEX `userId`, `mediaId`, `rating`
+- INDEX `mediaId`, `userId`, `rating`
 
 #### References
 
@@ -8959,7 +9144,13 @@ CREATE TABLE `manga` (
 	`added_at` text DEFAULT (CURRENT_TIMESTAMP),
 	`last_api_update` text
 );
+
+CREATE INDEX `ix_manga_missing_cover` ON `manga` (`name`) WHERE "manga"."image_cover" = 'default.jpg';
 ```
+
+#### Indexes
+
+- INDEX `name`
 
 #### Referenced by
 
@@ -9107,19 +9298,28 @@ CREATE TABLE `manga_list` (
 
 CREATE UNIQUE INDEX `ux_manga_list_user_media` ON `manga_list` (`user_id`,`media_id`);
 
-CREATE INDEX `ix_manga_list_media_id` ON `manga_list` (`media_id`);
+CREATE INDEX `ix_manga_list_media_stats` ON `manga_list` (`media_id`,`status`,`user_id`,`rating`,`favorite`);
 
-CREATE INDEX `ix_manga_list_user_media_rated` ON `manga_list` (`user_id`,`media_id`) WHERE "manga_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_manga_list_user_status` ON `manga_list` (`user_id`,`status`,`media_id`);
 
-CREATE INDEX `ix_manga_list_media_user_rated` ON `manga_list` (`media_id`,`user_id`) WHERE "manga_list"."rating" IS NOT NULL;
+CREATE INDEX `ix_manga_list_added_at` ON `manga_list` (`added_at`);
+
+CREATE INDEX `ix_manga_list_last_updated` ON `manga_list` (`last_updated`,`media_id`);
+
+CREATE INDEX `ix_manga_list_user_media_rating` ON `manga_list` (`user_id`,`media_id`,`rating`) WHERE "manga_list"."rating" IS NOT NULL;
+
+CREATE INDEX `ix_manga_list_media_user_rating` ON `manga_list` (`media_id`,`user_id`,`rating`) WHERE "manga_list"."rating" IS NOT NULL;
 ```
 
 #### Indexes
 
 - UNIQUE `userId`, `mediaId`
-- INDEX `mediaId`
-- INDEX `userId`, `mediaId`
-- INDEX `mediaId`, `userId`
+- INDEX `mediaId`, `status`, `userId`, `rating`, `favorite`
+- INDEX `userId`, `status`, `mediaId`
+- INDEX `addedAt`
+- INDEX `lastUpdated`, `mediaId`
+- INDEX `userId`, `mediaId`, `rating`
+- INDEX `mediaId`, `userId`, `rating`
 
 #### References
 
@@ -11760,381 +11960,281 @@ where "api_call_rollup"."id" = ?
 
 </details>
 
-<a id="table-bookMergeSuggestion"></a>
+<a id="table-bookCurationSuggestion"></a>
 
-### bookMergeSuggestion
+### bookCurationSuggestion
 
-Table `book_merge_suggestion`.
+Table `book_curation_suggestion`.
 
-![bookMergeSuggestion and the tables it relates to](tables/bookMergeSuggestion.svg)
+![bookCurationSuggestion](tables/bookCurationSuggestion.svg)
 
-| Column                            | Type      | Constraints                         | Default                                | Description |
-| --------------------------------- | --------- | ----------------------------------- | -------------------------------------- | ----------- |
-| `id`                              | `integer` | PK NOT NULL                         |                                        |             |
-| `targetBookId` (`target_book_id`) | `integer` | NOT NULL → [books.id](#table-books) |                                        |             |
-| `reviewedAt` (`reviewed_at`)      | `text`    | NULL                                |                                        |             |
-| `reason`                          | `text`    | NOT NULL                            |                                        |             |
-| `groupKey` (`group_key`)          | `text`    | NOT NULL                            |                                        |             |
-| `createdAt` (`created_at`)        | `text`    | NOT NULL                            | ``.default(sql`(CURRENT_TIMESTAMP)`)`` |             |
-| `confidence`                      | `text`    | NOT NULL                            |                                        |             |
-| `status`                          | `text`    | NOT NULL                            | `.default("pending")`                  |             |
+| Column                       | Type      | Constraints | Default                                | Description |
+| ---------------------------- | --------- | ----------- | -------------------------------------- | ----------- |
+| `id`                         | `integer` | PK NOT NULL |                                        |             |
+| `kind`                       | `text`    | NOT NULL    |                                        |             |
+| `dedupeKey` (`dedupe_key`)   | `text`    | NOT NULL    |                                        |             |
+| `payload`                    | `text`    | NOT NULL    |                                        |             |
+| `reason`                     | `text`    | NULL        |                                        |             |
+| `status`                     | `text`    | NOT NULL    | `.default("pending")`                  |             |
+| `createdAt` (`created_at`)   | `text`    | NOT NULL    | ``.default(sql`(CURRENT_TIMESTAMP)`)`` |             |
+| `reviewedAt` (`reviewed_at`) | `text`    | NULL        |                                        |             |
 
 #### Definition
 
 ```sql
-CREATE TABLE `book_merge_suggestion` (
+CREATE TABLE `book_curation_suggestion` (
 	`id` integer PRIMARY KEY AUTOINCREMENT,
-	`target_book_id` integer NOT NULL,
-	`reviewed_at` text,
-	`reason` text NOT NULL,
-	`group_key` text NOT NULL,
-	`created_at` text DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
-	`confidence` text NOT NULL,
+	`kind` text NOT NULL,
+	`dedupe_key` text NOT NULL,
+	`payload` text NOT NULL,
+	`reason` text,
 	`status` text DEFAULT 'pending' NOT NULL,
-	CONSTRAINT `fk_book_merge_suggestion_target_book_id_books_id_fk` FOREIGN KEY (`target_book_id`) REFERENCES `books`(`id`) ON DELETE CASCADE,
-	CONSTRAINT "book_merge_suggestion_status_check" CHECK("status" IN ('pending', 'dismissed')),
-	CONSTRAINT "book_merge_suggestion_confidence_check" CHECK("confidence" IN ('high', 'medium', 'low'))
+	`created_at` text DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
+	`reviewed_at` text,
+	CONSTRAINT "book_curation_suggestion_kind_check" CHECK("kind" IN ('book_merge', 'author_merge')),
+	CONSTRAINT "book_curation_suggestion_status_check" CHECK("status" IN ('pending', 'dismissed')),
+	CONSTRAINT "book_curation_suggestion_payload_json_check" CHECK(json_valid("payload"))
 );
 
-CREATE UNIQUE INDEX `ux_book_merge_suggestion_group_key` ON `book_merge_suggestion` (`group_key`);
+CREATE UNIQUE INDEX `ux_book_curation_suggestion_dedupe_key` ON `book_curation_suggestion` (`dedupe_key`);
 
-CREATE INDEX `ix_book_merge_suggestion_status_created_at` ON `book_merge_suggestion` (`status`,`created_at`);
+CREATE INDEX `ix_book_curation_suggestion_kind_status_created_at` ON `book_curation_suggestion` (`kind`,`status`,`created_at`);
 ```
 
 #### Indexes
 
-- UNIQUE `groupKey`
-- INDEX `status`, `createdAt`
-
-#### References
-
-- `targetBookId` → [books.id](#table-books) (many to one, on delete cascade)
-
-#### Referenced by
-
-- `id` → [bookMergeSuggestionBook.suggestionId](#table-bookMergeSuggestionBook) (one to many, on delete cascade)
+- UNIQUE `dedupeKey`
+- INDEX `kind`, `status`, `createdAt`
 
 <details>
 <summary>Queries and their SQL</summary>
 
-**Select**: Every row of bookMergeSuggestion.
+**Select**: Every row of bookCurationSuggestion.
 
 ```ts
-db.select().from(bookMergeSuggestion);
+db.select().from(bookCurationSuggestion);
 ```
 
 ```sql
-select "id", "target_book_id", "reviewed_at", "reason", "group_key", "created_at", "confidence", "status"
-from "book_merge_suggestion"
+select "id", "kind", "dedupe_key", "payload", "reason", "status", "created_at", "reviewed_at"
+from "book_curation_suggestion"
 ```
 
-**Count**: How many rows bookMergeSuggestion has.
+**Count**: How many rows bookCurationSuggestion has.
 
 ```ts
-db.select({ count: count() }).from(bookMergeSuggestion);
+db.select({ count: count() }).from(bookCurationSuggestion);
 ```
 
 ```sql
 select count(*)
-from "book_merge_suggestion"
+from "book_curation_suggestion"
 ```
 
-**Find many**: The rows of bookMergeSuggestion, through the relational query API.
+**Find many**: The rows of bookCurationSuggestion, through the relational query API.
 
 ```ts
-db.query.bookMergeSuggestion.findMany();
+db.query.bookCurationSuggestion.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."target_book_id" as "targetBookId", "d0"."reviewed_at" as "reviewedAt", "d0"."reason" as "reason", "d0"."group_key" as "groupKey", "d0"."created_at" as "createdAt", "d0"."confidence" as "confidence", "d0"."status" as "status"
-from "book_merge_suggestion" as "d0"
+select "d0"."id" as "id", "d0"."kind" as "kind", "d0"."dedupe_key" as "dedupeKey", "d0"."payload" as "payload", "d0"."reason" as "reason", "d0"."status" as "status", "d0"."created_at" as "createdAt", "d0"."reviewed_at" as "reviewedAt"
+from "book_curation_suggestion" as "d0"
 ```
 
-**Find by primary key**: One row of bookMergeSuggestion, through the relational query API.
+**Find by primary key**: One row of bookCurationSuggestion, through the relational query API.
 
 ```ts
-db.query.bookMergeSuggestion.findFirst({ where: { id: 1 } });
+db.query.bookCurationSuggestion.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."target_book_id" as "targetBookId", "d0"."reviewed_at" as "reviewedAt", "d0"."reason" as "reason", "d0"."group_key" as "groupKey", "d0"."created_at" as "createdAt", "d0"."confidence" as "confidence", "d0"."status" as "status"
-from "book_merge_suggestion" as "d0"
+select "d0"."id" as "id", "d0"."kind" as "kind", "d0"."dedupe_key" as "dedupeKey", "d0"."payload" as "payload", "d0"."reason" as "reason", "d0"."status" as "status", "d0"."created_at" as "createdAt", "d0"."reviewed_at" as "reviewedAt"
+from "book_curation_suggestion" as "d0"
 where "d0"."id" = ?
 limit ?
 -- params: [1,1]
 ```
 
-**Insert**: Adds a row to bookMergeSuggestion, giving the columns that have no default.
+**Insert**: Adds a row to bookCurationSuggestion, giving the columns that have no default.
 
 ```ts
-db.insert(bookMergeSuggestion).values({
+db.insert(bookCurationSuggestion).values({
   id: 1,
-  targetBookId: 1,
-  reason: "reason",
-  groupKey: "groupKey",
-  confidence: "confidence",
+  kind: "kind",
+  dedupeKey: "dedupeKey",
+  payload: "payload",
 });
 ```
 
 ```sql
-insert into "book_merge_suggestion" ("id", "target_book_id", "reviewed_at", "reason", "group_key", "created_at", "confidence", "status")
-values (?, ?, null, ?, ?, (CURRENT_TIMESTAMP), ?, ?)
--- params: [1,1,"reason","groupKey","confidence","pending"]
+insert into "book_curation_suggestion" ("id", "kind", "dedupe_key", "payload", "reason", "status", "created_at", "reviewed_at")
+values (?, ?, ?, ?, null, ?, (CURRENT_TIMESTAMP), null)
+-- params: [1,"kind","dedupeKey","\"payload\"","pending"]
 ```
 
-**Update**: Changes a row of bookMergeSuggestion, found by its primary key.
+**Update**: Changes a row of bookCurationSuggestion, found by its primary key.
 
 ```ts
-db.update(bookMergeSuggestion).set({ targetBookId: 1 }).where(eq(bookMergeSuggestion.id, 1));
+db.update(bookCurationSuggestion).set({ kind: "kind" }).where(eq(bookCurationSuggestion.id, 1));
 ```
 
 ```sql
-update "book_merge_suggestion"
-set "target_book_id" = ?
-where "book_merge_suggestion"."id" = ?
--- params: [1,1]
+update "book_curation_suggestion"
+set "kind" = ?
+where "book_curation_suggestion"."id" = ?
+-- params: ["kind",1]
 ```
 
-**Delete**: Deletes a row of bookMergeSuggestion, found by its primary key.
+**Delete**: Deletes a row of bookCurationSuggestion, found by its primary key.
 
 ```ts
-db.delete(bookMergeSuggestion).where(eq(bookMergeSuggestion.id, 1));
+db.delete(bookCurationSuggestion).where(eq(bookCurationSuggestion.id, 1));
 ```
 
 ```sql
-delete from "book_merge_suggestion"
-where "book_merge_suggestion"."id" = ?
+delete from "book_curation_suggestion"
+where "book_curation_suggestion"."id" = ?
 -- params: [1]
 ```
 
 </details>
 
-<a id="table-bookMergeSuggestionBook"></a>
+<a id="table-bookCurationEdit"></a>
 
-### bookMergeSuggestionBook
+### bookCurationEdit
 
-Table `book_merge_suggestion_book`.
+Table `book_curation_edit`.
 
-![bookMergeSuggestionBook and the tables it relates to](tables/bookMergeSuggestionBook.svg)
+![bookCurationEdit and the tables it relates to](tables/bookCurationEdit.svg)
 
-| Column                           | Type      | Constraints                                                        | Default | Description |
-| -------------------------------- | --------- | ------------------------------------------------------------------ | ------- | ----------- |
-| `bookId` (`book_id`)             | `integer` | PK NOT NULL → [books.id](#table-books)                             |         |             |
-| `suggestionId` (`suggestion_id`) | `integer` | PK NOT NULL → [bookMergeSuggestion.id](#table-bookMergeSuggestion) |         |             |
+| Column                                   | Type      | Constraints                         | Default                                | Description |
+| ---------------------------------------- | --------- | ----------------------------------- | -------------------------------------- | ----------- |
+| `id`                                     | `integer` | PK NOT NULL                         |                                        |             |
+| `bookId` (`book_id`)                     | `integer` | NOT NULL → [books.id](#table-books) |                                        |             |
+| `nextSynopsis` (`next_synopsis`)         | `text`    | NULL                                |                                        |             |
+| `previousSynopsis` (`previous_synopsis`) | `text`    | NULL                                |                                        |             |
+| `nextGenres` (`next_genres`)             | `text`    | NULL                                |                                        |             |
+| `previousGenres` (`previous_genres`)     | `text`    | NULL                                |                                        |             |
+| `createdAt` (`created_at`)               | `text`    | NOT NULL                            | ``.default(sql`(CURRENT_TIMESTAMP)`)`` |             |
+| `synopsisUpdated` (`synopsis_updated`)   | `integer` | NOT NULL                            | `.default(false)`                      |             |
 
 #### Definition
 
 ```sql
-CREATE TABLE `book_merge_suggestion_book` (
+CREATE TABLE `book_curation_edit` (
+	`id` integer PRIMARY KEY AUTOINCREMENT,
 	`book_id` integer NOT NULL,
-	`suggestion_id` integer NOT NULL,
-	CONSTRAINT `book_merge_suggestion_book_pk` PRIMARY KEY(`suggestion_id`, `book_id`),
-	CONSTRAINT `fk_book_merge_suggestion_book_book_id_books_id_fk` FOREIGN KEY (`book_id`) REFERENCES `books`(`id`) ON DELETE CASCADE,
-	CONSTRAINT `fk_book_merge_suggestion_book_suggestion_id_book_merge_suggestion_id_fk` FOREIGN KEY (`suggestion_id`) REFERENCES `book_merge_suggestion`(`id`) ON DELETE CASCADE
+	`next_synopsis` text,
+	`previous_synopsis` text,
+	`next_genres` text,
+	`previous_genres` text,
+	`created_at` text DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
+	`synopsis_updated` integer DEFAULT false NOT NULL,
+	CONSTRAINT `fk_book_curation_edit_book_id_books_id_fk` FOREIGN KEY (`book_id`) REFERENCES `books`(`id`) ON DELETE CASCADE,
+	CONSTRAINT "book_curation_edit_synopsis_updated_check" CHECK("synopsis_updated" IN (0, 1)),
+	CONSTRAINT "book_curation_edit_next_genres_json_check" CHECK("next_genres" IS NULL OR json_valid("next_genres")),
+	CONSTRAINT "book_curation_edit_previous_genres_json_check" CHECK("previous_genres" IS NULL OR json_valid("previous_genres"))
 );
 
-CREATE INDEX `ix_book_merge_suggestion_book_book_id` ON `book_merge_suggestion_book` (`book_id`);
+CREATE INDEX `ix_book_curation_edit_book_id` ON `book_curation_edit` (`book_id`);
+
+CREATE INDEX `ix_book_curation_edit_created_at` ON `book_curation_edit` (`created_at`);
 ```
 
 #### Indexes
 
-- PRIMARY KEY `suggestionId`, `bookId`
 - INDEX `bookId`
+- INDEX `createdAt`
 
 #### References
 
 - `bookId` → [books.id](#table-books) (many to one, on delete cascade)
-- `suggestionId` → [bookMergeSuggestion.id](#table-bookMergeSuggestion) (many to one, on delete cascade)
 
 <details>
 <summary>Queries and their SQL</summary>
 
-**Select**: Every row of bookMergeSuggestionBook.
+**Select**: Every row of bookCurationEdit.
 
 ```ts
-db.select().from(bookMergeSuggestionBook);
+db.select().from(bookCurationEdit);
 ```
 
 ```sql
-select "book_id", "suggestion_id"
-from "book_merge_suggestion_book"
+select "id", "book_id", "next_synopsis", "previous_synopsis", "next_genres", "previous_genres", "created_at", "synopsis_updated"
+from "book_curation_edit"
 ```
 
-**Count**: How many rows bookMergeSuggestionBook has.
+**Count**: How many rows bookCurationEdit has.
 
 ```ts
-db.select({ count: count() }).from(bookMergeSuggestionBook);
+db.select({ count: count() }).from(bookCurationEdit);
 ```
 
 ```sql
 select count(*)
-from "book_merge_suggestion_book"
+from "book_curation_edit"
 ```
 
-**Find many**: The rows of bookMergeSuggestionBook, through the relational query API.
+**Find many**: The rows of bookCurationEdit, through the relational query API.
 
 ```ts
-db.query.bookMergeSuggestionBook.findMany();
+db.query.bookCurationEdit.findMany();
 ```
 
 ```sql
-select "d0"."book_id" as "bookId", "d0"."suggestion_id" as "suggestionId"
-from "book_merge_suggestion_book" as "d0"
+select "d0"."id" as "id", "d0"."book_id" as "bookId", "d0"."next_synopsis" as "nextSynopsis", "d0"."previous_synopsis" as "previousSynopsis", "d0"."next_genres" as "nextGenres", "d0"."previous_genres" as "previousGenres", "d0"."created_at" as "createdAt", "d0"."synopsis_updated" as "synopsisUpdated"
+from "book_curation_edit" as "d0"
 ```
 
-**Find by primary key**: One row of bookMergeSuggestionBook, through the relational query API.
+**Find by primary key**: One row of bookCurationEdit, through the relational query API.
 
 ```ts
-db.query.bookMergeSuggestionBook.findFirst({ where: { bookId: 1, suggestionId: 1 } });
+db.query.bookCurationEdit.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."book_id" as "bookId", "d0"."suggestion_id" as "suggestionId"
-from "book_merge_suggestion_book" as "d0"
-where (("d0"."book_id" = ?) and ("d0"."suggestion_id" = ?))
-limit ?
--- params: [1,1,1]
-```
-
-**Insert**: Adds a row to bookMergeSuggestionBook, giving the columns that have no default.
-
-```ts
-db.insert(bookMergeSuggestionBook).values({ bookId: 1, suggestionId: 1 });
-```
-
-```sql
-insert into "book_merge_suggestion_book" ("book_id", "suggestion_id")
-values (?, ?)
--- params: [1,1]
-```
-
-**Delete**: Deletes a row of bookMergeSuggestionBook, found by its primary key.
-
-```ts
-db.delete(bookMergeSuggestionBook).where(
-  and(eq(bookMergeSuggestionBook.bookId, 1), eq(bookMergeSuggestionBook.suggestionId, 1)),
-);
-```
-
-```sql
-delete from "book_merge_suggestion_book"
-where (("book_merge_suggestion_book"."book_id" = ?) and ("book_merge_suggestion_book"."suggestion_id" = ?))
--- params: [1,1]
-```
-
-</details>
-
-<a id="table-bookMergeReview"></a>
-
-### bookMergeReview
-
-Table `book_merge_review`.
-
-![bookMergeReview and the tables it relates to](tables/bookMergeReview.svg)
-
-| Column                       | Type      | Constraints                            | Default                                | Description |
-| ---------------------------- | --------- | -------------------------------------- | -------------------------------------- | ----------- |
-| `bookId` (`book_id`)         | `integer` | PK NOT NULL → [books.id](#table-books) |                                        |             |
-| `reviewedAt` (`reviewed_at`) | `text`    | NOT NULL                               | ``.default(sql`(CURRENT_TIMESTAMP)`)`` |             |
-
-#### Definition
-
-```sql
-CREATE TABLE `book_merge_review` (
-	`book_id` integer PRIMARY KEY,
-	`reviewed_at` text DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
-	CONSTRAINT `fk_book_merge_review_book_id_books_id_fk` FOREIGN KEY (`book_id`) REFERENCES `books`(`id`) ON DELETE CASCADE
-);
-```
-
-#### References
-
-- `bookId` → [books.id](#table-books) (one to one, on delete cascade)
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of bookMergeReview.
-
-```ts
-db.select().from(bookMergeReview);
-```
-
-```sql
-select "book_id", "reviewed_at"
-from "book_merge_review"
-```
-
-**Count**: How many rows bookMergeReview has.
-
-```ts
-db.select({ count: count() }).from(bookMergeReview);
-```
-
-```sql
-select count(*)
-from "book_merge_review"
-```
-
-**Find many**: The rows of bookMergeReview, through the relational query API.
-
-```ts
-db.query.bookMergeReview.findMany();
-```
-
-```sql
-select "d0"."book_id" as "bookId", "d0"."reviewed_at" as "reviewedAt"
-from "book_merge_review" as "d0"
-```
-
-**Find by primary key**: One row of bookMergeReview, through the relational query API.
-
-```ts
-db.query.bookMergeReview.findFirst({ where: { bookId: 1 } });
-```
-
-```sql
-select "d0"."book_id" as "bookId", "d0"."reviewed_at" as "reviewedAt"
-from "book_merge_review" as "d0"
-where "d0"."book_id" = ?
+select "d0"."id" as "id", "d0"."book_id" as "bookId", "d0"."next_synopsis" as "nextSynopsis", "d0"."previous_synopsis" as "previousSynopsis", "d0"."next_genres" as "nextGenres", "d0"."previous_genres" as "previousGenres", "d0"."created_at" as "createdAt", "d0"."synopsis_updated" as "synopsisUpdated"
+from "book_curation_edit" as "d0"
+where "d0"."id" = ?
 limit ?
 -- params: [1,1]
 ```
 
-**Insert**: Adds a row to bookMergeReview, giving the columns that have no default.
+**Insert**: Adds a row to bookCurationEdit, giving the columns that have no default.
 
 ```ts
-db.insert(bookMergeReview).values({ bookId: 1 });
+db.insert(bookCurationEdit).values({ id: 1, bookId: 1 });
 ```
 
 ```sql
-insert into "book_merge_review" ("book_id", "reviewed_at")
-values (?, (CURRENT_TIMESTAMP))
--- params: [1]
+insert into "book_curation_edit" ("id", "book_id", "next_synopsis", "previous_synopsis", "next_genres", "previous_genres", "created_at", "synopsis_updated")
+values (?, ?, null, null, null, null, (CURRENT_TIMESTAMP), ?)
+-- params: [1,1,0]
 ```
 
-**Update**: Changes a row of bookMergeReview, found by its primary key.
+**Update**: Changes a row of bookCurationEdit, found by its primary key.
 
 ```ts
-db.update(bookMergeReview).set({ reviewedAt: "reviewedAt" }).where(eq(bookMergeReview.bookId, 1));
+db.update(bookCurationEdit).set({ bookId: 1 }).where(eq(bookCurationEdit.id, 1));
 ```
 
 ```sql
-update "book_merge_review"
-set "reviewed_at" = ?
-where "book_merge_review"."book_id" = ?
--- params: ["reviewedAt",1]
+update "book_curation_edit"
+set "book_id" = ?
+where "book_curation_edit"."id" = ?
+-- params: [1,1]
 ```
 
-**Delete**: Deletes a row of bookMergeReview, found by its primary key.
+**Delete**: Deletes a row of bookCurationEdit, found by its primary key.
 
 ```ts
-db.delete(bookMergeReview).where(eq(bookMergeReview.bookId, 1));
+db.delete(bookCurationEdit).where(eq(bookCurationEdit.id, 1));
 ```
 
 ```sql
-delete from "book_merge_review"
-where "book_merge_review"."book_id" = ?
+delete from "book_curation_edit"
+where "book_curation_edit"."id" = ?
 -- params: [1]
 ```
 
@@ -12858,6 +12958,7 @@ Table `import_jobs`.
 | `totalCount` (`total_count`)         | `integer` | NOT NULL                          | `.default(0)`                          |             |
 | `failedCount` (`failed_count`)       | `integer` | NOT NULL                          | `.default(0)`                          |             |
 | `skippedCount` (`skipped_count`)     | `integer` | NOT NULL                          | `.default(0)`                          |             |
+| `existingCount` (`existing_count`)   | `integer` | NOT NULL                          | `.default(0)`                          |             |
 | `completedCount` (`completed_count`) | `integer` | NOT NULL                          | `.default(0)`                          |             |
 | `processedCount` (`processed_count`) | `integer` | NOT NULL                          | `.default(0)`                          |             |
 | `status`                             | `text`    | NOT NULL                          | `.default(ImportJobStatus.PARSING)`    |             |
@@ -12878,6 +12979,7 @@ CREATE TABLE `import_jobs` (
 	`total_count` integer DEFAULT 0 NOT NULL,
 	`failed_count` integer DEFAULT 0 NOT NULL,
 	`skipped_count` integer DEFAULT 0 NOT NULL,
+	`existing_count` integer DEFAULT 0 NOT NULL,
 	`completed_count` integer DEFAULT 0 NOT NULL,
 	`processed_count` integer DEFAULT 0 NOT NULL,
 	`status` text DEFAULT 'parsing' NOT NULL,
@@ -12889,7 +12991,7 @@ CREATE TABLE `import_jobs` (
 	CONSTRAINT `fk_import_jobs_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE,
 	CONSTRAINT "import_jobs_counts_nonnegative_check" CHECK(
         "total_count" >= 0 AND "failed_count" >= 0 AND "skipped_count" >= 0
-        AND "completed_count" >= 0 AND "processed_count" >= 0
+        AND "existing_count" >= 0 AND "completed_count" >= 0 AND "processed_count" >= 0
     )
 );
 
@@ -12927,7 +13029,7 @@ db.select().from(importJobs);
 ```
 
 ```sql
-select "id", "user_id", "error", "source", "total_count", "failed_count", "skipped_count", "completed_count", "processed_count", "status", "created_at", "updated_at", "started_at", "finished_at", "next_attempt_at"
+select "id", "user_id", "error", "source", "total_count", "failed_count", "skipped_count", "existing_count", "completed_count", "processed_count", "status", "created_at", "updated_at", "started_at", "finished_at", "next_attempt_at"
 from "import_jobs"
 ```
 
@@ -12949,7 +13051,7 @@ db.query.importJobs.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."error" as "error", "d0"."source" as "source", "d0"."total_count" as "totalCount", "d0"."failed_count" as "failedCount", "d0"."skipped_count" as "skippedCount", "d0"."completed_count" as "completedCount", "d0"."processed_count" as "processedCount", "d0"."status" as "status", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."started_at" as "startedAt", "d0"."finished_at" as "finishedAt", "d0"."next_attempt_at" as "nextAttemptAt"
+select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."error" as "error", "d0"."source" as "source", "d0"."total_count" as "totalCount", "d0"."failed_count" as "failedCount", "d0"."skipped_count" as "skippedCount", "d0"."existing_count" as "existingCount", "d0"."completed_count" as "completedCount", "d0"."processed_count" as "processedCount", "d0"."status" as "status", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."started_at" as "startedAt", "d0"."finished_at" as "finishedAt", "d0"."next_attempt_at" as "nextAttemptAt"
 from "import_jobs" as "d0"
 ```
 
@@ -12960,7 +13062,7 @@ db.query.importJobs.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."error" as "error", "d0"."source" as "source", "d0"."total_count" as "totalCount", "d0"."failed_count" as "failedCount", "d0"."skipped_count" as "skippedCount", "d0"."completed_count" as "completedCount", "d0"."processed_count" as "processedCount", "d0"."status" as "status", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."started_at" as "startedAt", "d0"."finished_at" as "finishedAt", "d0"."next_attempt_at" as "nextAttemptAt"
+select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."error" as "error", "d0"."source" as "source", "d0"."total_count" as "totalCount", "d0"."failed_count" as "failedCount", "d0"."skipped_count" as "skippedCount", "d0"."existing_count" as "existingCount", "d0"."completed_count" as "completedCount", "d0"."processed_count" as "processedCount", "d0"."status" as "status", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."started_at" as "startedAt", "d0"."finished_at" as "finishedAt", "d0"."next_attempt_at" as "nextAttemptAt"
 from "import_jobs" as "d0"
 where "d0"."id" = ?
 limit ?
@@ -12974,9 +13076,9 @@ db.insert(importJobs).values({ id: 1, userId: 1, source: "source" });
 ```
 
 ```sql
-insert into "import_jobs" ("id", "user_id", "error", "source", "total_count", "failed_count", "skipped_count", "completed_count", "processed_count", "status", "created_at", "updated_at", "started_at", "finished_at", "next_attempt_at")
-values (?, ?, null, ?, ?, ?, ?, ?, ?, ?, (CURRENT_TIMESTAMP), (CURRENT_TIMESTAMP), null, null, null)
--- params: [1,1,"source",0,0,0,0,0,"parsing"]
+insert into "import_jobs" ("id", "user_id", "error", "source", "total_count", "failed_count", "skipped_count", "existing_count", "completed_count", "processed_count", "status", "created_at", "updated_at", "started_at", "finished_at", "next_attempt_at")
+values (?, ?, null, ?, ?, ?, ?, ?, ?, ?, ?, (CURRENT_TIMESTAMP), (CURRENT_TIMESTAMP), null, null, null)
+-- params: [1,1,"source",0,0,0,0,0,0,"parsing"]
 ```
 
 **Update**: Changes a row of importJobs, found by its primary key.

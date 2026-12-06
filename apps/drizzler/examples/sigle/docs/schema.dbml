@@ -73,6 +73,7 @@ Table wallet_address {
 
 Table draft {
   id text [pk, not null]
+  post_id text [note: 'Set when this draft holds in-progress edits for an existing published post (`draft.id = post.id`), null for an unpublished story.']
   title text [not null]
   content text [not null]
   meta_title text
@@ -123,6 +124,7 @@ Table media_image {
 Table post {
   id text [pk, not null]
   draft_id text [unique]
+  current_revision integer [not null, note: 'Revision number of the latest published version stored on this row (`1` for initial publish, incremented on each published edit).']
   version text [not null]
   arweave_tx_id text [not null, unique]
   arweave_block_height integer [note: 'Null until the bundle is included in an Arweave block; populated by a later queue.']
@@ -144,12 +146,35 @@ Table post {
   indexes {
     (user_id) [name: 'post_user_id_idx']
     (created_at, id) [name: 'post_created_at_id_idx']
+    (created_at, id) [name: 'post_visible_created_at_id_idx']
     (created_at) [name: 'post_arweave_pending_idx']
   }
 }
 
+Table post_revision {
+  id text [pk, not null]
+  post_id text [not null]
+  revision integer [not null]
+  version text [not null]
+  arweave_tx_id text [not null, unique]
+  arweave_block_height integer [note: 'Null until the bundle is included in an Arweave block; populated by a later job.']
+  metadata_uri text [not null]
+  signature text [unique]
+  content_hash text [not null, note: 'Hex SHA-256 of the exact metadata bytes stored on Arweave.']
+  user_id text [not null]
+  from_draft integer [not null, note: 'True when published via Sigle (counted against daily publish quotas), false for externally indexed posts.']
+  created_at integer [not null]
+  indexes {
+    (post_id, revision) [unique, name: 'post_revision_post_id_revision_unique']
+    (user_id, created_at) [name: 'post_revision_user_id_created_at_idx']
+    (created_at) [name: 'post_revision_arweave_pending_idx']
+  }
+  Note: 'Immutable append-only log of every published version of a post. Each revision corresponds to one uploaded metadata document on Arweave (or future storage backends) and one OpenTimestamps proof.'
+}
+
 Table post_ots {
-  post_id text [pk, not null]
+  revision_id text [pk, not null]
+  post_id text [not null]
   status text [not null]
   content_hash text [not null, note: 'Hex SHA-256 of the exact metadata bytes stored on Arweave.']
   pending_proof blob [note: 'Pending `.ots` proof returned by the calendars, kept until it can be upgraded to a Bitcoin-anchored proof.']
@@ -160,9 +185,10 @@ Table post_ots {
   created_at integer [not null]
   updated_at integer [not null]
   indexes {
+    (post_id) [name: 'post_ots_post_id_idx']
     (status) [name: 'post_ots_status_idx']
   }
-  Note: 'One OpenTimestamps proof per published post. The post metadata JSON uploaded to Arweave is the file being anchored, identified by `contentHash`.'
+  Note: 'One OpenTimestamps proof per published post revision. The post metadata JSON uploaded to Arweave is the file being anchored, identified by `contentHash`.'
 }
 
 Ref session_user_id_user_id_fk: session.user_id > user.id [delete: cascade]
@@ -171,8 +197,16 @@ Ref account_user_id_user_id_fk: account.user_id > user.id [delete: cascade]
 
 Ref wallet_address_user_id_user_id_fk: wallet_address.user_id > user.id [delete: cascade]
 
+Ref draft_post_id_post_id_fk: draft.post_id > post.id [delete: cascade]
+
 Ref draft_user_id_user_id_fk: draft.user_id > user.id
 
 Ref post_user_id_user_id_fk: post.user_id > user.id
 
-Ref post_ots_post_id_post_id_fk: post_ots.post_id - post.id [delete: cascade]
+Ref post_revision_post_id_post_id_fk: post_revision.post_id > post.id [delete: cascade]
+
+Ref post_revision_user_id_user_id_fk: post_revision.user_id > user.id
+
+Ref post_ots_revision_id_post_revision_id_fk: post_ots.revision_id - post_revision.id [delete: cascade]
+
+Ref post_ots_post_id_post_id_fk: post_ots.post_id > post.id [delete: cascade]

@@ -25,6 +25,7 @@ CREATE TABLE `account` (
 
 CREATE TABLE `draft` (
 	`id` text PRIMARY KEY,
+	`post_id` text,
 	`title` text NOT NULL,
 	`content` text NOT NULL,
 	`meta_title` text,
@@ -40,6 +41,7 @@ CREATE TABLE `draft` (
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	`user_id` text NOT NULL,
+	CONSTRAINT `fk_draft_post_id_post_id_fk` FOREIGN KEY (`post_id`) REFERENCES `post`(`id`) ON DELETE CASCADE,
 	CONSTRAINT `fk_draft_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`)
 );
 
@@ -59,6 +61,7 @@ CREATE TABLE `media_image` (
 CREATE TABLE `post` (
 	`id` text PRIMARY KEY,
 	`draft_id` text CONSTRAINT `post_draft_id_key` UNIQUE,
+	`current_revision` integer DEFAULT 1 NOT NULL,
 	`version` text NOT NULL,
 	`arweave_tx_id` text NOT NULL CONSTRAINT `post_arweave_tx_id_key` UNIQUE,
 	`arweave_block_height` integer,
@@ -81,7 +84,8 @@ CREATE TABLE `post` (
 );
 
 CREATE TABLE `post_ots` (
-	`post_id` text PRIMARY KEY,
+	`revision_id` text PRIMARY KEY,
+	`post_id` text NOT NULL,
 	`status` text DEFAULT 'PENDING' NOT NULL,
 	`content_hash` text NOT NULL,
 	`pending_proof` blob,
@@ -91,8 +95,26 @@ CREATE TABLE `post_ots` (
 	`bitcoin_timestamp` integer,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
+	CONSTRAINT `fk_post_ots_revision_id_post_revision_id_fk` FOREIGN KEY (`revision_id`) REFERENCES `post_revision`(`id`) ON DELETE CASCADE,
 	CONSTRAINT `fk_post_ots_post_id_post_id_fk` FOREIGN KEY (`post_id`) REFERENCES `post`(`id`) ON DELETE CASCADE,
 	CONSTRAINT "post_ots_status_check" CHECK("status" IN ('PENDING', 'UPGRADED', 'FAILED'))
+);
+
+CREATE TABLE `post_revision` (
+	`id` text PRIMARY KEY,
+	`post_id` text NOT NULL,
+	`revision` integer NOT NULL,
+	`version` text NOT NULL,
+	`arweave_tx_id` text NOT NULL CONSTRAINT `post_revision_arweave_tx_id_key` UNIQUE,
+	`arweave_block_height` integer,
+	`metadata_uri` text NOT NULL,
+	`signature` text CONSTRAINT `post_revision_signature_key` UNIQUE,
+	`content_hash` text NOT NULL,
+	`user_id` text NOT NULL,
+	`from_draft` integer DEFAULT true NOT NULL,
+	`created_at` integer NOT NULL,
+	CONSTRAINT `fk_post_revision_post_id_post_id_fk` FOREIGN KEY (`post_id`) REFERENCES `post`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_post_revision_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`)
 );
 
 CREATE TABLE `profile` (
@@ -163,9 +185,19 @@ CREATE INDEX `post_user_id_idx` ON `post` (`user_id`);
 
 CREATE INDEX `post_created_at_id_idx` ON `post` (`created_at`,`id`);
 
+CREATE INDEX `post_visible_created_at_id_idx` ON `post` (`created_at`,`id`) WHERE hidden_at is null;
+
 CREATE INDEX `post_arweave_pending_idx` ON `post` (`created_at`) WHERE arweave_block_height is null;
 
+CREATE INDEX `post_ots_post_id_idx` ON `post_ots` (`post_id`);
+
 CREATE INDEX `post_ots_status_idx` ON `post_ots` (`status`);
+
+CREATE UNIQUE INDEX `post_revision_post_id_revision_unique` ON `post_revision` (`post_id`,`revision`);
+
+CREATE INDEX `post_revision_user_id_created_at_idx` ON `post_revision` (`user_id`,`created_at`);
+
+CREATE INDEX `post_revision_arweave_pending_idx` ON `post_revision` (`created_at`) WHERE arweave_block_height is null;
 
 CREATE INDEX `session_user_id_idx` ON `session` (`user_id`);
 
@@ -180,18 +212,19 @@ CREATE UNIQUE INDEX `wallet_address_address_chain_id_unique` ON `wallet_address`
 
 ## Contents
 
-| Table                                 | Name in the database | Description                                                                                                                                      |
-| ------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [user](#table-user)                   | `user`               |                                                                                                                                                  |
-| [session](#table-session)             | `session`            |                                                                                                                                                  |
-| [account](#table-account)             | `account`            |                                                                                                                                                  |
-| [verification](#table-verification)   | `verification`       |                                                                                                                                                  |
-| [walletAddress](#table-walletAddress) | `wallet_address`     | Wallet identity model added by the sign-in-with-stacks better-auth plugin.                                                                       |
-| [draft](#table-draft)                 | `draft`              |                                                                                                                                                  |
-| [profile](#table-profile)             | `profile`            |                                                                                                                                                  |
-| [mediaImage](#table-mediaImage)       | `media_image`        |                                                                                                                                                  |
-| [post](#table-post)                   | `post`               |                                                                                                                                                  |
-| [postOts](#table-postOts)             | `post_ots`           | One OpenTimestamps proof per published post. The post metadata JSON uploaded to Arweave is the file being anchored, identified by `contentHash`. |
+| Table                                 | Name in the database | Description                                                                                                                                                                                       |
+| ------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [user](#table-user)                   | `user`               |                                                                                                                                                                                                   |
+| [session](#table-session)             | `session`            |                                                                                                                                                                                                   |
+| [account](#table-account)             | `account`            |                                                                                                                                                                                                   |
+| [verification](#table-verification)   | `verification`       |                                                                                                                                                                                                   |
+| [walletAddress](#table-walletAddress) | `wallet_address`     | Wallet identity model added by the sign-in-with-stacks better-auth plugin.                                                                                                                        |
+| [draft](#table-draft)                 | `draft`              |                                                                                                                                                                                                   |
+| [profile](#table-profile)             | `profile`            |                                                                                                                                                                                                   |
+| [mediaImage](#table-mediaImage)       | `media_image`        |                                                                                                                                                                                                   |
+| [post](#table-post)                   | `post`               |                                                                                                                                                                                                   |
+| [postRevision](#table-postRevision)   | `post_revision`      | Immutable append-only log of every published version of a post. Each revision corresponds to one uploaded metadata document on Arweave (or future storage backends) and one OpenTimestamps proof. |
+| [postOts](#table-postOts)             | `post_ots`           | One OpenTimestamps proof per published post revision. The post metadata JSON uploaded to Arweave is the file being anchored, identified by `contentHash`.                                         |
 
 ## Tables
 
@@ -241,6 +274,7 @@ CREATE TABLE `user` (
 - `id` → [walletAddress.userId](#table-walletAddress) (one to many, on delete cascade)
 - `id` → [draft.userId](#table-draft) (one to many)
 - `id` → [post.userId](#table-post) (one to many)
+- `id` → [postRevision.userId](#table-postRevision) (one to many)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -271,12 +305,19 @@ from "user"
 
 ```ts
 db.query.user.findMany({
-  with: { sessions: true, accounts: true, walletAddresses: true, drafts: true, posts: true },
+  with: {
+    sessions: true,
+    accounts: true,
+    walletAddresses: true,
+    drafts: true,
+    posts: true,
+    postRevisions: true,
+  },
 });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."last_login_at" as "lastLoginAt", "d0"."flag" as "flag", "d0"."plan" as "plan", "d0"."plan_checked_at" as "planCheckedAt", "d0"."name" as "name", "d0"."email" as "email", "d0"."email_verified" as "emailVerified", "d0"."image" as "image", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", (select json_group_array(json_object('id', "id", 'expiresAt', "expiresAt", 'token', "token", 'createdAt', "createdAt", 'updatedAt', "updatedAt", 'ipAddress', "ipAddress", 'userAgent', "userAgent", 'userId', "userId")) as "r" from (select "d1"."id" as "id", "d1"."expires_at" as "expiresAt", "d1"."token" as "token", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt", "d1"."ip_address" as "ipAddress", "d1"."user_agent" as "userAgent", "d1"."user_id" as "userId" from "session" as "d1" where "d0"."id" = "d1"."user_id") as "t") as "sessions", (select json_group_array(json_object('id', "id", 'accountId', "accountId", 'providerId', "providerId", 'userId', "userId", 'accessToken', "accessToken", 'refreshToken', "refreshToken", 'idToken', "idToken", 'accessTokenExpiresAt', "accessTokenExpiresAt", 'refreshTokenExpiresAt', "refreshTokenExpiresAt", 'scope', "scope", 'password', "password", 'createdAt', "createdAt", 'updatedAt', "updatedAt")) as "r" from (select "d1"."id" as "id", "d1"."account_id" as "accountId", "d1"."provider_id" as "providerId", "d1"."user_id" as "userId", "d1"."access_token" as "accessToken", "d1"."refresh_token" as "refreshToken", "d1"."id_token" as "idToken", "d1"."access_token_expires_at" as "accessTokenExpiresAt", "d1"."refresh_token_expires_at" as "refreshTokenExpiresAt", "d1"."scope" as "scope", "d1"."password" as "password", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt" from "account" as "d1" where "d0"."id" = "d1"."user_id") as "t") as "accounts", (select json_group_array(json_object('id', "id", 'userId', "userId", 'address', "address", 'chainId', "chainId", 'isPrimary', "isPrimary", 'createdAt', "createdAt")) as "r" from (select "d1"."id" as "id", "d1"."user_id" as "userId", "d1"."address" as "address", "d1"."chain_id" as "chainId", "d1"."is_primary" as "isPrimary", "d1"."created_at" as "createdAt" from "wallet_address" as "d1" where "d0"."id" = "d1"."user_id") as "t") as "walletAddresses", (select json_group_array(json_object('id', "id", 'title', "title", 'content', "content", 'metaTitle', "metaTitle", 'metaDescription', "metaDescription", 'coverImage', "coverImage", 'canonicalUri', "canonicalUri", 'arweaveTxId', "arweaveTxId", 'txStatus', "txStatus", 'publishSignature', "publishSignature", 'publishGeneration', "publishGeneration", 'tags', "tags", 'contentWarning', "contentWarning", 'createdAt', "createdAt", 'updatedAt', "updatedAt", 'userId', "userId")) as "r" from (select "d1"."id" as "id", "d1"."title" as "title", "d1"."content" as "content", "d1"."meta_title" as "metaTitle", "d1"."meta_description" as "metaDescription", "d1"."cover_image" as "coverImage", "d1"."canonical_uri" as "canonicalUri", "d1"."arweave_tx_id" as "arweaveTxId", "d1"."tx_status" as "txStatus", "d1"."publish_signature" as "publishSignature", "d1"."publish_generation" as "publishGeneration", "d1"."tags" as "tags", "d1"."content_warning" as "contentWarning", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt", "d1"."user_id" as "userId" from "draft" as "d1" where "d0"."id" = "d1"."user_id") as "t") as "drafts", (select json_group_array(json_object('id', "id", 'draftId', "draftId", 'version', "version", 'arweaveTxId', "arweaveTxId", 'arweaveBlockHeight', "arweaveBlockHeight", 'metadataUri', "metadataUri", 'title', "title", 'content', "content", 'excerpt', "excerpt", 'metaTitle', "metaTitle", 'metaDescription', "metaDescription", 'coverImage', "coverImage", 'tags', "tags", 'canonicalUri', "canonicalUri", 'contentWarning', "contentWarning", 'signature', "signature", 'hiddenAt', "hiddenAt", 'createdAt', "createdAt", 'updatedAt', "updatedAt", 'userId', "userId")) as "r" from (select "d1"."id" as "id", "d1"."draft_id" as "draftId", "d1"."version" as "version", "d1"."arweave_tx_id" as "arweaveTxId", "d1"."arweave_block_height" as "arweaveBlockHeight", "d1"."metadata_uri" as "metadataUri", "d1"."title" as "title", "d1"."content" as "content", "d1"."excerpt" as "excerpt", "d1"."meta_title" as "metaTitle", "d1"."meta_description" as "metaDescription", "d1"."cover_image" as "coverImage", "d1"."tags" as "tags", "d1"."canonical_uri" as "canonicalUri", "d1"."content_warning" as "contentWarning", "d1"."signature" as "signature", "d1"."hidden_at" as "hiddenAt", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt", "d1"."user_id" as "userId" from "post" as "d1" where "d0"."id" = "d1"."user_id") as "t") as "posts"
+select "d0"."id" as "id", "d0"."last_login_at" as "lastLoginAt", "d0"."flag" as "flag", "d0"."plan" as "plan", "d0"."plan_checked_at" as "planCheckedAt", "d0"."name" as "name", "d0"."email" as "email", "d0"."email_verified" as "emailVerified", "d0"."image" as "image", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", (select json_group_array(json_object('id', "id", 'expiresAt', "expiresAt", 'token', "token", 'createdAt', "createdAt", 'updatedAt', "updatedAt", 'ipAddress', "ipAddress", 'userAgent', "userAgent", 'userId', "userId")) as "r" from (select "d1"."id" as "id", "d1"."expires_at" as "expiresAt", "d1"."token" as "token", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt", "d1"."ip_address" as "ipAddress", "d1"."user_agent" as "userAgent", "d1"."user_id" as "userId" from "session" as "d1" where "d0"."id" = "d1"."user_id") as "t") as "sessions", (select json_group_array(json_object('id', "id", 'accountId', "accountId", 'providerId', "providerId", 'userId', "userId", 'accessToken', "accessToken", 'refreshToken', "refreshToken", 'idToken', "idToken", 'accessTokenExpiresAt', "accessTokenExpiresAt", 'refreshTokenExpiresAt', "refreshTokenExpiresAt", 'scope', "scope", 'password', "password", 'createdAt', "createdAt", 'updatedAt', "updatedAt")) as "r" from (select "d1"."id" as "id", "d1"."account_id" as "accountId", "d1"."provider_id" as "providerId", "d1"."user_id" as "userId", "d1"."access_token" as "accessToken", "d1"."refresh_token" as "refreshToken", "d1"."id_token" as "idToken", "d1"."access_token_expires_at" as "accessTokenExpiresAt", "d1"."refresh_token_expires_at" as "refreshTokenExpiresAt", "d1"."scope" as "scope", "d1"."password" as "password", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt" from "account" as "d1" where "d0"."id" = "d1"."user_id") as "t") as "accounts", (select json_group_array(json_object('id', "id", 'userId', "userId", 'address', "address", 'chainId', "chainId", 'isPrimary', "isPrimary", 'createdAt', "createdAt")) as "r" from (select "d1"."id" as "id", "d1"."user_id" as "userId", "d1"."address" as "address", "d1"."chain_id" as "chainId", "d1"."is_primary" as "isPrimary", "d1"."created_at" as "createdAt" from "wallet_address" as "d1" where "d0"."id" = "d1"."user_id") as "t") as "walletAddresses", (select json_group_array(json_object('id', "id", 'postId', "postId", 'title', "title", 'content', "content", 'metaTitle', "metaTitle", 'metaDescription', "metaDescription", 'coverImage', "coverImage", 'canonicalUri', "canonicalUri", 'arweaveTxId', "arweaveTxId", 'txStatus', "txStatus", 'publishSignature', "publishSignature", 'publishGeneration', "publishGeneration", 'tags', "tags", 'contentWarning', "contentWarning", 'createdAt', "createdAt", 'updatedAt', "updatedAt", 'userId', "userId")) as "r" from (select "d1"."id" as "id", "d1"."post_id" as "postId", "d1"."title" as "title", "d1"."content" as "content", "d1"."meta_title" as "metaTitle", "d1"."meta_description" as "metaDescription", "d1"."cover_image" as "coverImage", "d1"."canonical_uri" as "canonicalUri", "d1"."arweave_tx_id" as "arweaveTxId", "d1"."tx_status" as "txStatus", "d1"."publish_signature" as "publishSignature", "d1"."publish_generation" as "publishGeneration", "d1"."tags" as "tags", "d1"."content_warning" as "contentWarning", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt", "d1"."user_id" as "userId" from "draft" as "d1" where "d0"."id" = "d1"."user_id") as "t") as "drafts", (select json_group_array(json_object('id', "id", 'draftId', "draftId", 'currentRevision', "currentRevision", 'version', "version", 'arweaveTxId', "arweaveTxId", 'arweaveBlockHeight', "arweaveBlockHeight", 'metadataUri', "metadataUri", 'title', "title", 'content', "content", 'excerpt', "excerpt", 'metaTitle', "metaTitle", 'metaDescription', "metaDescription", 'coverImage', "coverImage", 'tags', "tags", 'canonicalUri', "canonicalUri", 'contentWarning', "contentWarning", 'signature', "signature", 'hiddenAt', "hiddenAt", 'createdAt', "createdAt", 'updatedAt', "updatedAt", 'userId', "userId")) as "r" from (select "d1"."id" as "id", "d1"."draft_id" as "draftId", "d1"."current_revision" as "currentRevision", "d1"."version" as "version", "d1"."arweave_tx_id" as "arweaveTxId", "d1"."arweave_block_height" as "arweaveBlockHeight", "d1"."metadata_uri" as "metadataUri", "d1"."title" as "title", "d1"."content" as "content", "d1"."excerpt" as "excerpt", "d1"."meta_title" as "metaTitle", "d1"."meta_description" as "metaDescription", "d1"."cover_image" as "coverImage", "d1"."tags" as "tags", "d1"."canonical_uri" as "canonicalUri", "d1"."content_warning" as "contentWarning", "d1"."signature" as "signature", "d1"."hidden_at" as "hiddenAt", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt", "d1"."user_id" as "userId" from "post" as "d1" where "d0"."id" = "d1"."user_id") as "t") as "posts", (select json_group_array(json_object('id', "id", 'postId', "postId", 'revision', "revision", 'version', "version", 'arweaveTxId', "arweaveTxId", 'arweaveBlockHeight', "arweaveBlockHeight", 'metadataUri', "metadataUri", 'signature', "signature", 'contentHash', "contentHash", 'userId', "userId", 'fromDraft', "fromDraft", 'createdAt', "createdAt")) as "r" from (select "d1"."id" as "id", "d1"."post_id" as "postId", "d1"."revision" as "revision", "d1"."version" as "version", "d1"."arweave_tx_id" as "arweaveTxId", "d1"."arweave_block_height" as "arweaveBlockHeight", "d1"."metadata_uri" as "metadataUri", "d1"."signature" as "signature", "d1"."content_hash" as "contentHash", "d1"."user_id" as "userId", "d1"."from_draft" as "fromDraft", "d1"."created_at" as "createdAt" from "post_revision" as "d1" where "d0"."id" = "d1"."user_id") as "t") as "postRevisions"
 from "user" as "d0"
 ```
 
@@ -891,6 +932,7 @@ where "wallet_address"."id" = ?
 | Column                                     | Type      | Constraints                       | Default         | Description                                                                                                                                  |
 | ------------------------------------------ | --------- | --------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                                       | `text`    | PK NOT NULL                       |                 |                                                                                                                                              |
+| `postId` (`post_id`)                       | `text`    | NULL → [post.id](#table-post)     |                 | Set when this draft holds in-progress edits for an existing published post (`draft.id = post.id`), null for an unpublished story.            |
 | `title`                                    | `text`    | NOT NULL                          |                 |                                                                                                                                              |
 | `content`                                  | `text`    | NOT NULL                          |                 |                                                                                                                                              |
 | `metaTitle` (`meta_title`)                 | `text`    | NULL                              |                 |                                                                                                                                              |
@@ -912,6 +954,7 @@ where "wallet_address"."id" = ?
 ```sql
 CREATE TABLE `draft` (
 	`id` text PRIMARY KEY,
+	`post_id` text,
 	`title` text NOT NULL,
 	`content` text NOT NULL,
 	`meta_title` text,
@@ -927,6 +970,7 @@ CREATE TABLE `draft` (
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	`user_id` text NOT NULL,
+	CONSTRAINT `fk_draft_post_id_post_id_fk` FOREIGN KEY (`post_id`) REFERENCES `post`(`id`) ON DELETE CASCADE,
 	CONSTRAINT `fk_draft_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`)
 );
 
@@ -939,6 +983,7 @@ CREATE INDEX `draft_user_id_idx` ON `draft` (`user_id`);
 
 #### References
 
+- `postId` → [post.id](#table-post) (many to one, on delete cascade)
 - `userId` → [user.id](#table-user) (many to one)
 
 <details>
@@ -951,7 +996,7 @@ db.select().from(draft);
 ```
 
 ```sql
-select "id", "title", "content", "meta_title", "meta_description", "cover_image", "canonical_uri", "arweave_tx_id", "tx_status", "publish_signature", "publish_generation", "tags", "content_warning", "created_at", "updated_at", "user_id"
+select "id", "post_id", "title", "content", "meta_title", "meta_description", "cover_image", "canonical_uri", "arweave_tx_id", "tx_status", "publish_signature", "publish_generation", "tags", "content_warning", "created_at", "updated_at", "user_id"
 from "draft"
 ```
 
@@ -969,13 +1014,13 @@ from "draft"
 **Find many with relations**: The rows of draft with what they relate to, through the relational query API.
 
 ```ts
-db.query.draft.findMany({ with: { user: true } });
+db.query.draft.findMany({ with: { user: true, post: true } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."title" as "title", "d0"."content" as "content", "d0"."meta_title" as "metaTitle", "d0"."meta_description" as "metaDescription", "d0"."cover_image" as "coverImage", "d0"."canonical_uri" as "canonicalUri", "d0"."arweave_tx_id" as "arweaveTxId", "d0"."tx_status" as "txStatus", "d0"."publish_signature" as "publishSignature", "d0"."publish_generation" as "publishGeneration", "d0"."tags" as "tags", "d0"."content_warning" as "contentWarning", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."user_id" as "userId", (select json_object('id', "id", 'lastLoginAt', "lastLoginAt", 'flag', "flag", 'plan', "plan", 'planCheckedAt', "planCheckedAt", 'name', "name", 'email', "email", 'emailVerified', "emailVerified", 'image', "image", 'createdAt', "createdAt", 'updatedAt', "updatedAt") as "r" from (select "d1"."id" as "id", "d1"."last_login_at" as "lastLoginAt", "d1"."flag" as "flag", "d1"."plan" as "plan", "d1"."plan_checked_at" as "planCheckedAt", "d1"."name" as "name", "d1"."email" as "email", "d1"."email_verified" as "emailVerified", "d1"."image" as "image", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt" from "user" as "d1" where "d0"."user_id" = "d1"."id" limit ?) as "t") as "user"
+select "d0"."id" as "id", "d0"."post_id" as "postId", "d0"."title" as "title", "d0"."content" as "content", "d0"."meta_title" as "metaTitle", "d0"."meta_description" as "metaDescription", "d0"."cover_image" as "coverImage", "d0"."canonical_uri" as "canonicalUri", "d0"."arweave_tx_id" as "arweaveTxId", "d0"."tx_status" as "txStatus", "d0"."publish_signature" as "publishSignature", "d0"."publish_generation" as "publishGeneration", "d0"."tags" as "tags", "d0"."content_warning" as "contentWarning", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."user_id" as "userId", (select json_object('id', "id", 'lastLoginAt', "lastLoginAt", 'flag', "flag", 'plan', "plan", 'planCheckedAt', "planCheckedAt", 'name', "name", 'email', "email", 'emailVerified', "emailVerified", 'image', "image", 'createdAt', "createdAt", 'updatedAt', "updatedAt") as "r" from (select "d1"."id" as "id", "d1"."last_login_at" as "lastLoginAt", "d1"."flag" as "flag", "d1"."plan" as "plan", "d1"."plan_checked_at" as "planCheckedAt", "d1"."name" as "name", "d1"."email" as "email", "d1"."email_verified" as "emailVerified", "d1"."image" as "image", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt" from "user" as "d1" where "d0"."user_id" = "d1"."id" limit ?) as "t") as "user", (select json_object('id', "id", 'draftId', "draftId", 'currentRevision', "currentRevision", 'version', "version", 'arweaveTxId', "arweaveTxId", 'arweaveBlockHeight', "arweaveBlockHeight", 'metadataUri', "metadataUri", 'title', "title", 'content', "content", 'excerpt', "excerpt", 'metaTitle', "metaTitle", 'metaDescription', "metaDescription", 'coverImage', "coverImage", 'tags', "tags", 'canonicalUri', "canonicalUri", 'contentWarning', "contentWarning", 'signature', "signature", 'hiddenAt', "hiddenAt", 'createdAt', "createdAt", 'updatedAt', "updatedAt", 'userId', "userId") as "r" from (select "d1"."id" as "id", "d1"."draft_id" as "draftId", "d1"."current_revision" as "currentRevision", "d1"."version" as "version", "d1"."arweave_tx_id" as "arweaveTxId", "d1"."arweave_block_height" as "arweaveBlockHeight", "d1"."metadata_uri" as "metadataUri", "d1"."title" as "title", "d1"."content" as "content", "d1"."excerpt" as "excerpt", "d1"."meta_title" as "metaTitle", "d1"."meta_description" as "metaDescription", "d1"."cover_image" as "coverImage", "d1"."tags" as "tags", "d1"."canonical_uri" as "canonicalUri", "d1"."content_warning" as "contentWarning", "d1"."signature" as "signature", "d1"."hidden_at" as "hiddenAt", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt", "d1"."user_id" as "userId" from "post" as "d1" where "d0"."post_id" = "d1"."id" limit ?) as "t") as "post"
 from "draft" as "d0"
--- params: [1]
+-- params: [1,1]
 ```
 
 **Find by primary key**: One row of draft, through the relational query API.
@@ -985,7 +1030,7 @@ db.query.draft.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."title" as "title", "d0"."content" as "content", "d0"."meta_title" as "metaTitle", "d0"."meta_description" as "metaDescription", "d0"."cover_image" as "coverImage", "d0"."canonical_uri" as "canonicalUri", "d0"."arweave_tx_id" as "arweaveTxId", "d0"."tx_status" as "txStatus", "d0"."publish_signature" as "publishSignature", "d0"."publish_generation" as "publishGeneration", "d0"."tags" as "tags", "d0"."content_warning" as "contentWarning", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."user_id" as "userId"
+select "d0"."id" as "id", "d0"."post_id" as "postId", "d0"."title" as "title", "d0"."content" as "content", "d0"."meta_title" as "metaTitle", "d0"."meta_description" as "metaDescription", "d0"."cover_image" as "coverImage", "d0"."canonical_uri" as "canonicalUri", "d0"."arweave_tx_id" as "arweaveTxId", "d0"."tx_status" as "txStatus", "d0"."publish_signature" as "publishSignature", "d0"."publish_generation" as "publishGeneration", "d0"."tags" as "tags", "d0"."content_warning" as "contentWarning", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."user_id" as "userId"
 from "draft" as "d0"
 where "d0"."id" = ?
 limit ?
@@ -999,22 +1044,22 @@ db.insert(draft).values({ id: "id", title: "title", content: "content", userId: 
 ```
 
 ```sql
-insert into "draft" ("id", "title", "content", "meta_title", "meta_description", "cover_image", "canonical_uri", "arweave_tx_id", "tx_status", "publish_signature", "publish_generation", "tags", "content_warning", "created_at", "updated_at", "user_id")
-values (?, ?, ?, null, null, null, null, null, null, null, ?, null, null, ?, ?, ?)
+insert into "draft" ("id", "post_id", "title", "content", "meta_title", "meta_description", "cover_image", "canonical_uri", "arweave_tx_id", "tx_status", "publish_signature", "publish_generation", "tags", "content_warning", "created_at", "updated_at", "user_id")
+values (?, null, ?, ?, null, null, null, null, null, null, null, ?, null, null, ?, ?, ?)
 -- params: ["id","title","content",0,1767225600000,1767225600000,"userId"]
 ```
 
 **Update**: Changes a row of draft, found by its primary key.
 
 ```ts
-db.update(draft).set({ title: "title" }).where(eq(draft.id, "id"));
+db.update(draft).set({ postId: "postId" }).where(eq(draft.id, "id"));
 ```
 
 ```sql
 update "draft"
-set "title" = ?
+set "post_id" = ?
 where "draft"."id" = ?
--- params: ["title","id"]
+-- params: ["postId","id"]
 ```
 
 **Delete**: Deletes a row of draft, found by its primary key.
@@ -1292,28 +1337,29 @@ where "media_image"."id" = ?
 
 ![post and the tables it relates to](tables/post.svg)
 
-| Column                                        | Type      | Constraints                       | Default         | Description                                                                                                                     |
-| --------------------------------------------- | --------- | --------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                          | `text`    | PK NOT NULL                       |                 |                                                                                                                                 |
-| `draftId` (`draft_id`)                        | `text`    | UNIQUE NULL                       |                 |                                                                                                                                 |
-| `version`                                     | `text`    | NOT NULL                          |                 |                                                                                                                                 |
-| `arweaveTxId` (`arweave_tx_id`)               | `text`    | UNIQUE NOT NULL                   |                 |                                                                                                                                 |
-| `arweaveBlockHeight` (`arweave_block_height`) | `integer` | NULL                              |                 | Null until the bundle is included in an Arweave block; populated by a later queue.                                              |
-| `metadataUri` (`metadata_uri`)                | `text`    | NOT NULL                          |                 |                                                                                                                                 |
-| `title`                                       | `text`    | NOT NULL                          |                 |                                                                                                                                 |
-| `content`                                     | `text`    | NOT NULL                          |                 |                                                                                                                                 |
-| `excerpt`                                     | `text`    | NOT NULL                          |                 |                                                                                                                                 |
-| `metaTitle` (`meta_title`)                    | `text`    | NULL                              |                 |                                                                                                                                 |
-| `metaDescription` (`meta_description`)        | `text`    | NULL                              |                 |                                                                                                                                 |
-| `coverImage` (`cover_image`)                  | `text`    | NULL                              |                 |                                                                                                                                 |
-| `tags`                                        | `text`    | NULL                              |                 |                                                                                                                                 |
-| `canonicalUri` (`canonical_uri`)              | `text`    | NULL                              |                 |                                                                                                                                 |
-| `contentWarning` (`content_warning`)          | `text`    | NULL                              |                 |                                                                                                                                 |
-| `signature`                                   | `text`    | UNIQUE NULL                       |                 |                                                                                                                                 |
-| `hiddenAt` (`hidden_at`)                      | `integer` | NULL                              |                 | When the author hid the post from Sigle, null while it is shown. A hidden post stays on Arweave, but Sigle no longer serves it. |
-| `createdAt` (`created_at`)                    | `integer` | NOT NULL                          | `.$defaultFn()` |                                                                                                                                 |
-| `updatedAt` (`updated_at`)                    | `integer` | NOT NULL                          | `.$defaultFn()` |                                                                                                                                 |
-| `userId` (`user_id`)                          | `text`    | NOT NULL → [user.id](#table-user) |                 |                                                                                                                                 |
+| Column                                        | Type      | Constraints                       | Default         | Description                                                                                                                       |
+| --------------------------------------------- | --------- | --------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                          | `text`    | PK NOT NULL                       |                 |                                                                                                                                   |
+| `draftId` (`draft_id`)                        | `text`    | UNIQUE NULL                       |                 |                                                                                                                                   |
+| `currentRevision` (`current_revision`)        | `integer` | NOT NULL                          | `.default(1)`   | Revision number of the latest published version stored on this row (`1` for initial publish, incremented on each published edit). |
+| `version`                                     | `text`    | NOT NULL                          |                 |                                                                                                                                   |
+| `arweaveTxId` (`arweave_tx_id`)               | `text`    | UNIQUE NOT NULL                   |                 |                                                                                                                                   |
+| `arweaveBlockHeight` (`arweave_block_height`) | `integer` | NULL                              |                 | Null until the bundle is included in an Arweave block; populated by a later queue.                                                |
+| `metadataUri` (`metadata_uri`)                | `text`    | NOT NULL                          |                 |                                                                                                                                   |
+| `title`                                       | `text`    | NOT NULL                          |                 |                                                                                                                                   |
+| `content`                                     | `text`    | NOT NULL                          |                 |                                                                                                                                   |
+| `excerpt`                                     | `text`    | NOT NULL                          |                 |                                                                                                                                   |
+| `metaTitle` (`meta_title`)                    | `text`    | NULL                              |                 |                                                                                                                                   |
+| `metaDescription` (`meta_description`)        | `text`    | NULL                              |                 |                                                                                                                                   |
+| `coverImage` (`cover_image`)                  | `text`    | NULL                              |                 |                                                                                                                                   |
+| `tags`                                        | `text`    | NULL                              |                 |                                                                                                                                   |
+| `canonicalUri` (`canonical_uri`)              | `text`    | NULL                              |                 |                                                                                                                                   |
+| `contentWarning` (`content_warning`)          | `text`    | NULL                              |                 |                                                                                                                                   |
+| `signature`                                   | `text`    | UNIQUE NULL                       |                 |                                                                                                                                   |
+| `hiddenAt` (`hidden_at`)                      | `integer` | NULL                              |                 | When the author hid the post from Sigle, null while it is shown. A hidden post stays on Arweave, but Sigle no longer serves it.   |
+| `createdAt` (`created_at`)                    | `integer` | NOT NULL                          | `.$defaultFn()` |                                                                                                                                   |
+| `updatedAt` (`updated_at`)                    | `integer` | NOT NULL                          | `.$defaultFn()` |                                                                                                                                   |
+| `userId` (`user_id`)                          | `text`    | NOT NULL → [user.id](#table-user) |                 |                                                                                                                                   |
 
 #### Definition
 
@@ -1321,6 +1367,7 @@ where "media_image"."id" = ?
 CREATE TABLE `post` (
 	`id` text PRIMARY KEY,
 	`draft_id` text CONSTRAINT `post_draft_id_key` UNIQUE,
+	`current_revision` integer DEFAULT 1 NOT NULL,
 	`version` text NOT NULL,
 	`arweave_tx_id` text NOT NULL CONSTRAINT `post_arweave_tx_id_key` UNIQUE,
 	`arweave_block_height` integer,
@@ -1346,12 +1393,15 @@ CREATE INDEX `post_user_id_idx` ON `post` (`user_id`);
 
 CREATE INDEX `post_created_at_id_idx` ON `post` (`created_at`,`id`);
 
+CREATE INDEX `post_visible_created_at_id_idx` ON `post` (`created_at`,`id`) WHERE hidden_at is null;
+
 CREATE INDEX `post_arweave_pending_idx` ON `post` (`created_at`) WHERE arweave_block_height is null;
 ```
 
 #### Indexes
 
 - INDEX `userId`
+- INDEX `createdAt`, `id`
 - INDEX `createdAt`, `id`
 - INDEX `createdAt`
 
@@ -1361,7 +1411,9 @@ CREATE INDEX `post_arweave_pending_idx` ON `post` (`created_at`) WHERE arweave_b
 
 #### Referenced by
 
-- `id` → [postOts.postId](#table-postOts) (one to one, on delete cascade)
+- `id` → [draft.postId](#table-draft) (one to many, on delete cascade)
+- `id` → [postRevision.postId](#table-postRevision) (one to many, on delete cascade)
+- `id` → [postOts.postId](#table-postOts) (one to many, on delete cascade)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -1373,7 +1425,7 @@ db.select().from(post);
 ```
 
 ```sql
-select "id", "draft_id", "version", "arweave_tx_id", "arweave_block_height", "metadata_uri", "title", "content", "excerpt", "meta_title", "meta_description", "cover_image", "tags", "canonical_uri", "content_warning", "signature", "hidden_at", "created_at", "updated_at", "user_id"
+select "id", "draft_id", "current_revision", "version", "arweave_tx_id", "arweave_block_height", "metadata_uri", "title", "content", "excerpt", "meta_title", "meta_description", "cover_image", "tags", "canonical_uri", "content_warning", "signature", "hidden_at", "created_at", "updated_at", "user_id"
 from "post"
 ```
 
@@ -1391,13 +1443,13 @@ from "post"
 **Find many with relations**: The rows of post with what they relate to, through the relational query API.
 
 ```ts
-db.query.post.findMany({ with: { user: true, ots: true } });
+db.query.post.findMany({ with: { user: true, revisions: true, ots: true } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."draft_id" as "draftId", "d0"."version" as "version", "d0"."arweave_tx_id" as "arweaveTxId", "d0"."arweave_block_height" as "arweaveBlockHeight", "d0"."metadata_uri" as "metadataUri", "d0"."title" as "title", "d0"."content" as "content", "d0"."excerpt" as "excerpt", "d0"."meta_title" as "metaTitle", "d0"."meta_description" as "metaDescription", "d0"."cover_image" as "coverImage", "d0"."tags" as "tags", "d0"."canonical_uri" as "canonicalUri", "d0"."content_warning" as "contentWarning", "d0"."signature" as "signature", "d0"."hidden_at" as "hiddenAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."user_id" as "userId", (select json_object('id', "id", 'lastLoginAt', "lastLoginAt", 'flag', "flag", 'plan', "plan", 'planCheckedAt', "planCheckedAt", 'name', "name", 'email', "email", 'emailVerified', "emailVerified", 'image', "image", 'createdAt', "createdAt", 'updatedAt', "updatedAt") as "r" from (select "d1"."id" as "id", "d1"."last_login_at" as "lastLoginAt", "d1"."flag" as "flag", "d1"."plan" as "plan", "d1"."plan_checked_at" as "planCheckedAt", "d1"."name" as "name", "d1"."email" as "email", "d1"."email_verified" as "emailVerified", "d1"."image" as "image", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt" from "user" as "d1" where "d0"."user_id" = "d1"."id" limit ?) as "t") as "user", (select json_object('postId', "postId", 'status', "status", 'contentHash', "contentHash", 'pendingProof', "pendingProof", 'otsTxId', "otsTxId", 'bitcoinBlockHeight', "bitcoinBlockHeight", 'bitcoinBlockHash', "bitcoinBlockHash", 'bitcoinTimestamp', "bitcoinTimestamp", 'createdAt', "createdAt", 'updatedAt', "updatedAt") as "r" from (select "d1"."post_id" as "postId", "d1"."status" as "status", "d1"."content_hash" as "contentHash", "d1"."pending_proof" as "pendingProof", "d1"."ots_tx_id" as "otsTxId", "d1"."bitcoin_block_height" as "bitcoinBlockHeight", "d1"."bitcoin_block_hash" as "bitcoinBlockHash", "d1"."bitcoin_timestamp" as "bitcoinTimestamp", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt" from "post_ots" as "d1" where "d0"."id" = "d1"."post_id" limit ?) as "t") as "ots"
+select "d0"."id" as "id", "d0"."draft_id" as "draftId", "d0"."current_revision" as "currentRevision", "d0"."version" as "version", "d0"."arweave_tx_id" as "arweaveTxId", "d0"."arweave_block_height" as "arweaveBlockHeight", "d0"."metadata_uri" as "metadataUri", "d0"."title" as "title", "d0"."content" as "content", "d0"."excerpt" as "excerpt", "d0"."meta_title" as "metaTitle", "d0"."meta_description" as "metaDescription", "d0"."cover_image" as "coverImage", "d0"."tags" as "tags", "d0"."canonical_uri" as "canonicalUri", "d0"."content_warning" as "contentWarning", "d0"."signature" as "signature", "d0"."hidden_at" as "hiddenAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."user_id" as "userId", (select json_object('id', "id", 'lastLoginAt', "lastLoginAt", 'flag', "flag", 'plan', "plan", 'planCheckedAt', "planCheckedAt", 'name', "name", 'email', "email", 'emailVerified', "emailVerified", 'image', "image", 'createdAt', "createdAt", 'updatedAt', "updatedAt") as "r" from (select "d1"."id" as "id", "d1"."last_login_at" as "lastLoginAt", "d1"."flag" as "flag", "d1"."plan" as "plan", "d1"."plan_checked_at" as "planCheckedAt", "d1"."name" as "name", "d1"."email" as "email", "d1"."email_verified" as "emailVerified", "d1"."image" as "image", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt" from "user" as "d1" where "d0"."user_id" = "d1"."id" limit ?) as "t") as "user", (select json_group_array(json_object('id', "id", 'postId', "postId", 'revision', "revision", 'version', "version", 'arweaveTxId', "arweaveTxId", 'arweaveBlockHeight', "arweaveBlockHeight", 'metadataUri', "metadataUri", 'signature', "signature", 'contentHash', "contentHash", 'userId', "userId", 'fromDraft', "fromDraft", 'createdAt', "createdAt")) as "r" from (select "d1"."id" as "id", "d1"."post_id" as "postId", "d1"."revision" as "revision", "d1"."version" as "version", "d1"."arweave_tx_id" as "arweaveTxId", "d1"."arweave_block_height" as "arweaveBlockHeight", "d1"."metadata_uri" as "metadataUri", "d1"."signature" as "signature", "d1"."content_hash" as "contentHash", "d1"."user_id" as "userId", "d1"."from_draft" as "fromDraft", "d1"."created_at" as "createdAt" from "post_revision" as "d1" where "d0"."id" = "d1"."post_id") as "t") as "revisions", (select json_group_array(json_object('revisionId', "revisionId", 'postId', "postId", 'status', "status", 'contentHash', "contentHash", 'pendingProof', "pendingProof", 'otsTxId', "otsTxId", 'bitcoinBlockHeight', "bitcoinBlockHeight", 'bitcoinBlockHash', "bitcoinBlockHash", 'bitcoinTimestamp', "bitcoinTimestamp", 'createdAt', "createdAt", 'updatedAt', "updatedAt")) as "r" from (select "d1"."revision_id" as "revisionId", "d1"."post_id" as "postId", "d1"."status" as "status", "d1"."content_hash" as "contentHash", "d1"."pending_proof" as "pendingProof", "d1"."ots_tx_id" as "otsTxId", "d1"."bitcoin_block_height" as "bitcoinBlockHeight", "d1"."bitcoin_block_hash" as "bitcoinBlockHash", "d1"."bitcoin_timestamp" as "bitcoinTimestamp", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt" from "post_ots" as "d1" where "d0"."id" = "d1"."post_id") as "t") as "ots"
 from "post" as "d0"
--- params: [1,1]
+-- params: [1]
 ```
 
 **Find by primary key**: One row of post, through the relational query API.
@@ -1407,7 +1459,7 @@ db.query.post.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."draft_id" as "draftId", "d0"."version" as "version", "d0"."arweave_tx_id" as "arweaveTxId", "d0"."arweave_block_height" as "arweaveBlockHeight", "d0"."metadata_uri" as "metadataUri", "d0"."title" as "title", "d0"."content" as "content", "d0"."excerpt" as "excerpt", "d0"."meta_title" as "metaTitle", "d0"."meta_description" as "metaDescription", "d0"."cover_image" as "coverImage", "d0"."tags" as "tags", "d0"."canonical_uri" as "canonicalUri", "d0"."content_warning" as "contentWarning", "d0"."signature" as "signature", "d0"."hidden_at" as "hiddenAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."user_id" as "userId"
+select "d0"."id" as "id", "d0"."draft_id" as "draftId", "d0"."current_revision" as "currentRevision", "d0"."version" as "version", "d0"."arweave_tx_id" as "arweaveTxId", "d0"."arweave_block_height" as "arweaveBlockHeight", "d0"."metadata_uri" as "metadataUri", "d0"."title" as "title", "d0"."content" as "content", "d0"."excerpt" as "excerpt", "d0"."meta_title" as "metaTitle", "d0"."meta_description" as "metaDescription", "d0"."cover_image" as "coverImage", "d0"."tags" as "tags", "d0"."canonical_uri" as "canonicalUri", "d0"."content_warning" as "contentWarning", "d0"."signature" as "signature", "d0"."hidden_at" as "hiddenAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."user_id" as "userId"
 from "post" as "d0"
 where "d0"."id" = ?
 limit ?
@@ -1430,9 +1482,9 @@ db.insert(post).values({
 ```
 
 ```sql
-insert into "post" ("id", "draft_id", "version", "arweave_tx_id", "arweave_block_height", "metadata_uri", "title", "content", "excerpt", "meta_title", "meta_description", "cover_image", "tags", "canonical_uri", "content_warning", "signature", "hidden_at", "created_at", "updated_at", "user_id")
-values (?, null, ?, ?, null, ?, ?, ?, ?, null, null, null, null, null, null, null, null, ?, ?, ?)
--- params: ["id","version","arweaveTxId","metadataUri","title","content","excerpt",1767225600000,1767225600000,"userId"]
+insert into "post" ("id", "draft_id", "current_revision", "version", "arweave_tx_id", "arweave_block_height", "metadata_uri", "title", "content", "excerpt", "meta_title", "meta_description", "cover_image", "tags", "canonical_uri", "content_warning", "signature", "hidden_at", "created_at", "updated_at", "user_id")
+values (?, null, ?, ?, ?, null, ?, ?, ?, ?, null, null, null, null, null, null, null, null, ?, ?, ?)
+-- params: ["id",1,"version","arweaveTxId","metadataUri","title","content","excerpt",1767225600000,1767225600000,"userId"]
 ```
 
 **Update**: Changes a row of post, found by its primary key.
@@ -1462,32 +1514,198 @@ where "post"."id" = ?
 
 </details>
 
+<a id="table-postRevision"></a>
+
+### postRevision
+
+Table `post_revision`. Immutable append-only log of every published version of a post. Each revision corresponds to one uploaded metadata document on Arweave (or future storage backends) and one OpenTimestamps proof.
+
+![postRevision and the tables it relates to](tables/postRevision.svg)
+
+| Column                                        | Type      | Constraints                       | Default          | Description                                                                                               |
+| --------------------------------------------- | --------- | --------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------- |
+| `id`                                          | `text`    | PK NOT NULL                       |                  |                                                                                                           |
+| `postId` (`post_id`)                          | `text`    | NOT NULL → [post.id](#table-post) |                  |                                                                                                           |
+| `revision`                                    | `integer` | NOT NULL                          |                  |                                                                                                           |
+| `version`                                     | `text`    | NOT NULL                          |                  |                                                                                                           |
+| `arweaveTxId` (`arweave_tx_id`)               | `text`    | UNIQUE NOT NULL                   |                  |                                                                                                           |
+| `arweaveBlockHeight` (`arweave_block_height`) | `integer` | NULL                              |                  | Null until the bundle is included in an Arweave block; populated by a later job.                          |
+| `metadataUri` (`metadata_uri`)                | `text`    | NOT NULL                          |                  |                                                                                                           |
+| `signature`                                   | `text`    | UNIQUE NULL                       |                  |                                                                                                           |
+| `contentHash` (`content_hash`)                | `text`    | NOT NULL                          |                  | Hex SHA-256 of the exact metadata bytes stored on Arweave.                                                |
+| `userId` (`user_id`)                          | `text`    | NOT NULL → [user.id](#table-user) |                  |                                                                                                           |
+| `fromDraft` (`from_draft`)                    | `integer` | NOT NULL                          | `.default(true)` | True when published via Sigle (counted against daily publish quotas), false for externally indexed posts. |
+| `createdAt` (`created_at`)                    | `integer` | NOT NULL                          | `.$defaultFn()`  |                                                                                                           |
+
+#### Definition
+
+```sql
+CREATE TABLE `post_revision` (
+	`id` text PRIMARY KEY,
+	`post_id` text NOT NULL,
+	`revision` integer NOT NULL,
+	`version` text NOT NULL,
+	`arweave_tx_id` text NOT NULL CONSTRAINT `post_revision_arweave_tx_id_key` UNIQUE,
+	`arweave_block_height` integer,
+	`metadata_uri` text NOT NULL,
+	`signature` text CONSTRAINT `post_revision_signature_key` UNIQUE,
+	`content_hash` text NOT NULL,
+	`user_id` text NOT NULL,
+	`from_draft` integer DEFAULT true NOT NULL,
+	`created_at` integer NOT NULL,
+	CONSTRAINT `fk_post_revision_post_id_post_id_fk` FOREIGN KEY (`post_id`) REFERENCES `post`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_post_revision_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`)
+);
+
+CREATE UNIQUE INDEX `post_revision_post_id_revision_unique` ON `post_revision` (`post_id`,`revision`);
+
+CREATE INDEX `post_revision_user_id_created_at_idx` ON `post_revision` (`user_id`,`created_at`);
+
+CREATE INDEX `post_revision_arweave_pending_idx` ON `post_revision` (`created_at`) WHERE arweave_block_height is null;
+```
+
+#### Indexes
+
+- UNIQUE `postId`, `revision`
+- INDEX `userId`, `createdAt`
+- INDEX `createdAt`
+
+#### References
+
+- `postId` → [post.id](#table-post) (many to one, on delete cascade)
+- `userId` → [user.id](#table-user) (many to one)
+
+#### Referenced by
+
+- `id` → [postOts.revisionId](#table-postOts) (one to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of postRevision.
+
+```ts
+db.select().from(postRevision);
+```
+
+```sql
+select "id", "post_id", "revision", "version", "arweave_tx_id", "arweave_block_height", "metadata_uri", "signature", "content_hash", "user_id", "from_draft", "created_at"
+from "post_revision"
+```
+
+**Count**: How many rows postRevision has.
+
+```ts
+db.select({ count: count() }).from(postRevision);
+```
+
+```sql
+select count(*)
+from "post_revision"
+```
+
+**Find many with relations**: The rows of postRevision with what they relate to, through the relational query API.
+
+```ts
+db.query.postRevision.findMany({ with: { post: true, user: true, ots: true } });
+```
+
+```sql
+select "d0"."id" as "id", "d0"."post_id" as "postId", "d0"."revision" as "revision", "d0"."version" as "version", "d0"."arweave_tx_id" as "arweaveTxId", "d0"."arweave_block_height" as "arweaveBlockHeight", "d0"."metadata_uri" as "metadataUri", "d0"."signature" as "signature", "d0"."content_hash" as "contentHash", "d0"."user_id" as "userId", "d0"."from_draft" as "fromDraft", "d0"."created_at" as "createdAt", (select json_object('id', "id", 'draftId', "draftId", 'currentRevision', "currentRevision", 'version', "version", 'arweaveTxId', "arweaveTxId", 'arweaveBlockHeight', "arweaveBlockHeight", 'metadataUri', "metadataUri", 'title', "title", 'content', "content", 'excerpt', "excerpt", 'metaTitle', "metaTitle", 'metaDescription', "metaDescription", 'coverImage', "coverImage", 'tags', "tags", 'canonicalUri', "canonicalUri", 'contentWarning', "contentWarning", 'signature', "signature", 'hiddenAt', "hiddenAt", 'createdAt', "createdAt", 'updatedAt', "updatedAt", 'userId', "userId") as "r" from (select "d1"."id" as "id", "d1"."draft_id" as "draftId", "d1"."current_revision" as "currentRevision", "d1"."version" as "version", "d1"."arweave_tx_id" as "arweaveTxId", "d1"."arweave_block_height" as "arweaveBlockHeight", "d1"."metadata_uri" as "metadataUri", "d1"."title" as "title", "d1"."content" as "content", "d1"."excerpt" as "excerpt", "d1"."meta_title" as "metaTitle", "d1"."meta_description" as "metaDescription", "d1"."cover_image" as "coverImage", "d1"."tags" as "tags", "d1"."canonical_uri" as "canonicalUri", "d1"."content_warning" as "contentWarning", "d1"."signature" as "signature", "d1"."hidden_at" as "hiddenAt", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt", "d1"."user_id" as "userId" from "post" as "d1" where "d0"."post_id" = "d1"."id" limit ?) as "t") as "post", (select json_object('id', "id", 'lastLoginAt', "lastLoginAt", 'flag', "flag", 'plan', "plan", 'planCheckedAt', "planCheckedAt", 'name', "name", 'email', "email", 'emailVerified', "emailVerified", 'image', "image", 'createdAt', "createdAt", 'updatedAt', "updatedAt") as "r" from (select "d1"."id" as "id", "d1"."last_login_at" as "lastLoginAt", "d1"."flag" as "flag", "d1"."plan" as "plan", "d1"."plan_checked_at" as "planCheckedAt", "d1"."name" as "name", "d1"."email" as "email", "d1"."email_verified" as "emailVerified", "d1"."image" as "image", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt" from "user" as "d1" where "d0"."user_id" = "d1"."id" limit ?) as "t") as "user", (select json_object('revisionId', "revisionId", 'postId', "postId", 'status', "status", 'contentHash', "contentHash", 'pendingProof', "pendingProof", 'otsTxId', "otsTxId", 'bitcoinBlockHeight', "bitcoinBlockHeight", 'bitcoinBlockHash', "bitcoinBlockHash", 'bitcoinTimestamp', "bitcoinTimestamp", 'createdAt', "createdAt", 'updatedAt', "updatedAt") as "r" from (select "d1"."revision_id" as "revisionId", "d1"."post_id" as "postId", "d1"."status" as "status", "d1"."content_hash" as "contentHash", "d1"."pending_proof" as "pendingProof", "d1"."ots_tx_id" as "otsTxId", "d1"."bitcoin_block_height" as "bitcoinBlockHeight", "d1"."bitcoin_block_hash" as "bitcoinBlockHash", "d1"."bitcoin_timestamp" as "bitcoinTimestamp", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt" from "post_ots" as "d1" where "d0"."id" = "d1"."revision_id" limit ?) as "t") as "ots"
+from "post_revision" as "d0"
+-- params: [1,1,1]
+```
+
+**Find by primary key**: One row of postRevision, through the relational query API.
+
+```ts
+db.query.postRevision.findFirst({ where: { id: "id" } });
+```
+
+```sql
+select "d0"."id" as "id", "d0"."post_id" as "postId", "d0"."revision" as "revision", "d0"."version" as "version", "d0"."arweave_tx_id" as "arweaveTxId", "d0"."arweave_block_height" as "arweaveBlockHeight", "d0"."metadata_uri" as "metadataUri", "d0"."signature" as "signature", "d0"."content_hash" as "contentHash", "d0"."user_id" as "userId", "d0"."from_draft" as "fromDraft", "d0"."created_at" as "createdAt"
+from "post_revision" as "d0"
+where "d0"."id" = ?
+limit ?
+-- params: ["id",1]
+```
+
+**Insert**: Adds a row to postRevision, giving the columns that have no default.
+
+```ts
+db.insert(postRevision).values({
+  id: "id",
+  postId: "postId",
+  revision: 1,
+  version: "version",
+  arweaveTxId: "arweaveTxId",
+  metadataUri: "metadataUri",
+  contentHash: "contentHash",
+  userId: "userId",
+});
+```
+
+```sql
+insert into "post_revision" ("id", "post_id", "revision", "version", "arweave_tx_id", "arweave_block_height", "metadata_uri", "signature", "content_hash", "user_id", "from_draft", "created_at")
+values (?, ?, ?, ?, ?, null, ?, null, ?, ?, ?, ?)
+-- params: ["id","postId",1,"version","arweaveTxId","metadataUri","contentHash","userId",1,1767225600000]
+```
+
+**Update**: Changes a row of postRevision, found by its primary key.
+
+```ts
+db.update(postRevision).set({ postId: "postId" }).where(eq(postRevision.id, "id"));
+```
+
+```sql
+update "post_revision"
+set "post_id" = ?
+where "post_revision"."id" = ?
+-- params: ["postId","id"]
+```
+
+**Delete**: Deletes a row of postRevision, found by its primary key.
+
+```ts
+db.delete(postRevision).where(eq(postRevision.id, "id"));
+```
+
+```sql
+delete from "post_revision"
+where "post_revision"."id" = ?
+-- params: ["id"]
+```
+
+</details>
+
 <a id="table-postOts"></a>
 
 ### postOts
 
-Table `post_ots`. One OpenTimestamps proof per published post. The post metadata JSON uploaded to Arweave is the file being anchored, identified by `contentHash`.
+Table `post_ots`. One OpenTimestamps proof per published post revision. The post metadata JSON uploaded to Arweave is the file being anchored, identified by `contentHash`.
 
 ![postOts and the tables it relates to](tables/postOts.svg)
 
-| Column                                        | Type      | Constraints                          | Default               | Description                                                                                                |
-| --------------------------------------------- | --------- | ------------------------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `postId` (`post_id`)                          | `text`    | PK NOT NULL → [post.id](#table-post) |                       |                                                                                                            |
-| `status`                                      | `text`    | NOT NULL                             | `.default("PENDING")` |                                                                                                            |
-| `contentHash` (`content_hash`)                | `text`    | NOT NULL                             |                       | Hex SHA-256 of the exact metadata bytes stored on Arweave.                                                 |
-| `pendingProof` (`pending_proof`)              | `blob`    | NULL                                 |                       | Pending `.ots` proof returned by the calendars, kept until it can be upgraded to a Bitcoin-anchored proof. |
-| `otsTxId` (`ots_tx_id`)                       | `text`    | NULL                                 |                       | Arweave transaction id of the upgraded `.ots` proof.                                                       |
-| `bitcoinBlockHeight` (`bitcoin_block_height`) | `integer` | NULL                                 |                       |                                                                                                            |
-| `bitcoinBlockHash` (`bitcoin_block_hash`)     | `text`    | NULL                                 |                       |                                                                                                            |
-| `bitcoinTimestamp` (`bitcoin_timestamp`)      | `integer` | NULL                                 |                       |                                                                                                            |
-| `createdAt` (`created_at`)                    | `integer` | NOT NULL                             | `.$defaultFn()`       |                                                                                                            |
-| `updatedAt` (`updated_at`)                    | `integer` | NOT NULL                             | `.$defaultFn()`       |                                                                                                            |
+| Column                                        | Type      | Constraints                                          | Default               | Description                                                                                                |
+| --------------------------------------------- | --------- | ---------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `revisionId` (`revision_id`)                  | `text`    | PK NOT NULL → [postRevision.id](#table-postRevision) |                       |                                                                                                            |
+| `postId` (`post_id`)                          | `text`    | NOT NULL → [post.id](#table-post)                    |                       |                                                                                                            |
+| `status`                                      | `text`    | NOT NULL                                             | `.default("PENDING")` |                                                                                                            |
+| `contentHash` (`content_hash`)                | `text`    | NOT NULL                                             |                       | Hex SHA-256 of the exact metadata bytes stored on Arweave.                                                 |
+| `pendingProof` (`pending_proof`)              | `blob`    | NULL                                                 |                       | Pending `.ots` proof returned by the calendars, kept until it can be upgraded to a Bitcoin-anchored proof. |
+| `otsTxId` (`ots_tx_id`)                       | `text`    | NULL                                                 |                       | Arweave transaction id of the upgraded `.ots` proof.                                                       |
+| `bitcoinBlockHeight` (`bitcoin_block_height`) | `integer` | NULL                                                 |                       |                                                                                                            |
+| `bitcoinBlockHash` (`bitcoin_block_hash`)     | `text`    | NULL                                                 |                       |                                                                                                            |
+| `bitcoinTimestamp` (`bitcoin_timestamp`)      | `integer` | NULL                                                 |                       |                                                                                                            |
+| `createdAt` (`created_at`)                    | `integer` | NOT NULL                                             | `.$defaultFn()`       |                                                                                                            |
+| `updatedAt` (`updated_at`)                    | `integer` | NOT NULL                                             | `.$defaultFn()`       |                                                                                                            |
 
 #### Definition
 
 ```sql
 CREATE TABLE `post_ots` (
-	`post_id` text PRIMARY KEY,
+	`revision_id` text PRIMARY KEY,
+	`post_id` text NOT NULL,
 	`status` text DEFAULT 'PENDING' NOT NULL,
 	`content_hash` text NOT NULL,
 	`pending_proof` blob,
@@ -1497,20 +1715,25 @@ CREATE TABLE `post_ots` (
 	`bitcoin_timestamp` integer,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
+	CONSTRAINT `fk_post_ots_revision_id_post_revision_id_fk` FOREIGN KEY (`revision_id`) REFERENCES `post_revision`(`id`) ON DELETE CASCADE,
 	CONSTRAINT `fk_post_ots_post_id_post_id_fk` FOREIGN KEY (`post_id`) REFERENCES `post`(`id`) ON DELETE CASCADE,
 	CONSTRAINT "post_ots_status_check" CHECK("status" IN ('PENDING', 'UPGRADED', 'FAILED'))
 );
+
+CREATE INDEX `post_ots_post_id_idx` ON `post_ots` (`post_id`);
 
 CREATE INDEX `post_ots_status_idx` ON `post_ots` (`status`);
 ```
 
 #### Indexes
 
+- INDEX `postId`
 - INDEX `status`
 
 #### References
 
-- `postId` → [post.id](#table-post) (one to one, on delete cascade)
+- `revisionId` → [postRevision.id](#table-postRevision) (one to one, on delete cascade)
+- `postId` → [post.id](#table-post) (many to one, on delete cascade)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -1522,7 +1745,7 @@ db.select().from(postOts);
 ```
 
 ```sql
-select "post_id", "status", "content_hash", "pending_proof", "ots_tx_id", "bitcoin_block_height", "bitcoin_block_hash", "bitcoin_timestamp", "created_at", "updated_at"
+select "revision_id", "post_id", "status", "content_hash", "pending_proof", "ots_tx_id", "bitcoin_block_height", "bitcoin_block_hash", "bitcoin_timestamp", "created_at", "updated_at"
 from "post_ots"
 ```
 
@@ -1540,64 +1763,68 @@ from "post_ots"
 **Find many with relations**: The rows of postOts with what they relate to, through the relational query API.
 
 ```ts
-db.query.postOts.findMany({ with: { post: true } });
+db.query.postOts.findMany({ with: { revision: true, post: true } });
 ```
 
 ```sql
-select "d0"."post_id" as "postId", "d0"."status" as "status", "d0"."content_hash" as "contentHash", "d0"."pending_proof" as "pendingProof", "d0"."ots_tx_id" as "otsTxId", "d0"."bitcoin_block_height" as "bitcoinBlockHeight", "d0"."bitcoin_block_hash" as "bitcoinBlockHash", "d0"."bitcoin_timestamp" as "bitcoinTimestamp", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", (select json_object('id', "id", 'draftId', "draftId", 'version', "version", 'arweaveTxId', "arweaveTxId", 'arweaveBlockHeight', "arweaveBlockHeight", 'metadataUri', "metadataUri", 'title', "title", 'content', "content", 'excerpt', "excerpt", 'metaTitle', "metaTitle", 'metaDescription', "metaDescription", 'coverImage', "coverImage", 'tags', "tags", 'canonicalUri', "canonicalUri", 'contentWarning', "contentWarning", 'signature', "signature", 'hiddenAt', "hiddenAt", 'createdAt', "createdAt", 'updatedAt', "updatedAt", 'userId', "userId") as "r" from (select "d1"."id" as "id", "d1"."draft_id" as "draftId", "d1"."version" as "version", "d1"."arweave_tx_id" as "arweaveTxId", "d1"."arweave_block_height" as "arweaveBlockHeight", "d1"."metadata_uri" as "metadataUri", "d1"."title" as "title", "d1"."content" as "content", "d1"."excerpt" as "excerpt", "d1"."meta_title" as "metaTitle", "d1"."meta_description" as "metaDescription", "d1"."cover_image" as "coverImage", "d1"."tags" as "tags", "d1"."canonical_uri" as "canonicalUri", "d1"."content_warning" as "contentWarning", "d1"."signature" as "signature", "d1"."hidden_at" as "hiddenAt", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt", "d1"."user_id" as "userId" from "post" as "d1" where "d0"."post_id" = "d1"."id" limit ?) as "t") as "post"
+select "d0"."revision_id" as "revisionId", "d0"."post_id" as "postId", "d0"."status" as "status", "d0"."content_hash" as "contentHash", "d0"."pending_proof" as "pendingProof", "d0"."ots_tx_id" as "otsTxId", "d0"."bitcoin_block_height" as "bitcoinBlockHeight", "d0"."bitcoin_block_hash" as "bitcoinBlockHash", "d0"."bitcoin_timestamp" as "bitcoinTimestamp", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", (select json_object('id', "id", 'postId', "postId", 'revision', "revision", 'version', "version", 'arweaveTxId', "arweaveTxId", 'arweaveBlockHeight', "arweaveBlockHeight", 'metadataUri', "metadataUri", 'signature', "signature", 'contentHash', "contentHash", 'userId', "userId", 'fromDraft', "fromDraft", 'createdAt', "createdAt") as "r" from (select "d1"."id" as "id", "d1"."post_id" as "postId", "d1"."revision" as "revision", "d1"."version" as "version", "d1"."arweave_tx_id" as "arweaveTxId", "d1"."arweave_block_height" as "arweaveBlockHeight", "d1"."metadata_uri" as "metadataUri", "d1"."signature" as "signature", "d1"."content_hash" as "contentHash", "d1"."user_id" as "userId", "d1"."from_draft" as "fromDraft", "d1"."created_at" as "createdAt" from "post_revision" as "d1" where "d0"."revision_id" = "d1"."id" limit ?) as "t") as "revision", (select json_object('id', "id", 'draftId', "draftId", 'currentRevision', "currentRevision", 'version', "version", 'arweaveTxId', "arweaveTxId", 'arweaveBlockHeight', "arweaveBlockHeight", 'metadataUri', "metadataUri", 'title', "title", 'content', "content", 'excerpt', "excerpt", 'metaTitle', "metaTitle", 'metaDescription', "metaDescription", 'coverImage', "coverImage", 'tags', "tags", 'canonicalUri', "canonicalUri", 'contentWarning', "contentWarning", 'signature', "signature", 'hiddenAt', "hiddenAt", 'createdAt', "createdAt", 'updatedAt', "updatedAt", 'userId', "userId") as "r" from (select "d1"."id" as "id", "d1"."draft_id" as "draftId", "d1"."current_revision" as "currentRevision", "d1"."version" as "version", "d1"."arweave_tx_id" as "arweaveTxId", "d1"."arweave_block_height" as "arweaveBlockHeight", "d1"."metadata_uri" as "metadataUri", "d1"."title" as "title", "d1"."content" as "content", "d1"."excerpt" as "excerpt", "d1"."meta_title" as "metaTitle", "d1"."meta_description" as "metaDescription", "d1"."cover_image" as "coverImage", "d1"."tags" as "tags", "d1"."canonical_uri" as "canonicalUri", "d1"."content_warning" as "contentWarning", "d1"."signature" as "signature", "d1"."hidden_at" as "hiddenAt", "d1"."created_at" as "createdAt", "d1"."updated_at" as "updatedAt", "d1"."user_id" as "userId" from "post" as "d1" where "d0"."post_id" = "d1"."id" limit ?) as "t") as "post"
 from "post_ots" as "d0"
--- params: [1]
+-- params: [1,1]
 ```
 
 **Find by primary key**: One row of postOts, through the relational query API.
 
 ```ts
-db.query.postOts.findFirst({ where: { postId: "postId" } });
+db.query.postOts.findFirst({ where: { revisionId: "revisionId" } });
 ```
 
 ```sql
-select "d0"."post_id" as "postId", "d0"."status" as "status", "d0"."content_hash" as "contentHash", "d0"."pending_proof" as "pendingProof", "d0"."ots_tx_id" as "otsTxId", "d0"."bitcoin_block_height" as "bitcoinBlockHeight", "d0"."bitcoin_block_hash" as "bitcoinBlockHash", "d0"."bitcoin_timestamp" as "bitcoinTimestamp", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+select "d0"."revision_id" as "revisionId", "d0"."post_id" as "postId", "d0"."status" as "status", "d0"."content_hash" as "contentHash", "d0"."pending_proof" as "pendingProof", "d0"."ots_tx_id" as "otsTxId", "d0"."bitcoin_block_height" as "bitcoinBlockHeight", "d0"."bitcoin_block_hash" as "bitcoinBlockHash", "d0"."bitcoin_timestamp" as "bitcoinTimestamp", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
 from "post_ots" as "d0"
-where "d0"."post_id" = ?
+where "d0"."revision_id" = ?
 limit ?
--- params: ["postId",1]
+-- params: ["revisionId",1]
 ```
 
 **Insert**: Adds a row to postOts, giving the columns that have no default.
 
 ```ts
-db.insert(postOts).values({ postId: "postId", contentHash: "contentHash" });
+db.insert(postOts).values({
+  revisionId: "revisionId",
+  postId: "postId",
+  contentHash: "contentHash",
+});
 ```
 
 ```sql
-insert into "post_ots" ("post_id", "status", "content_hash", "pending_proof", "ots_tx_id", "bitcoin_block_height", "bitcoin_block_hash", "bitcoin_timestamp", "created_at", "updated_at")
-values (?, ?, ?, null, null, null, null, null, ?, ?)
--- params: ["postId","PENDING","contentHash",1767225600000,1767225600000]
+insert into "post_ots" ("revision_id", "post_id", "status", "content_hash", "pending_proof", "ots_tx_id", "bitcoin_block_height", "bitcoin_block_hash", "bitcoin_timestamp", "created_at", "updated_at")
+values (?, ?, ?, ?, null, null, null, null, null, ?, ?)
+-- params: ["revisionId","postId","PENDING","contentHash",1767225600000,1767225600000]
 ```
 
 **Update**: Changes a row of postOts, found by its primary key.
 
 ```ts
-db.update(postOts).set({ status: "status" }).where(eq(postOts.postId, "postId"));
+db.update(postOts).set({ postId: "postId" }).where(eq(postOts.revisionId, "revisionId"));
 ```
 
 ```sql
 update "post_ots"
-set "status" = ?
-where "post_ots"."post_id" = ?
--- params: ["status","postId"]
+set "post_id" = ?
+where "post_ots"."revision_id" = ?
+-- params: ["postId","revisionId"]
 ```
 
 **Delete**: Deletes a row of postOts, found by its primary key.
 
 ```ts
-db.delete(postOts).where(eq(postOts.postId, "postId"));
+db.delete(postOts).where(eq(postOts.revisionId, "revisionId"));
 ```
 
 ```sql
 delete from "post_ots"
-where "post_ots"."post_id" = ?
--- params: ["postId"]
+where "post_ots"."revision_id" = ?
+-- params: ["revisionId"]
 ```
 
 </details>

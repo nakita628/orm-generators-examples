@@ -2,7 +2,7 @@
 
 The schema of Kan, an open-source Trello alternative: workspaces, boards, lists, cards, labels, checklists, comments, permissions, imports, integrations, webhooks and notifications.
 
-- Source: [kanbn/kan `packages/db/src/schema`](https://github.com/kanbn/kan/tree/816c905558f13c807d793c15fa2716ecd6d39b0a/packages/db/src/schema) and [`packages/shared/src/utils/workspacePlans.ts`](https://github.com/kanbn/kan/blob/816c905558f13c807d793c15fa2716ecd6d39b0a/packages/shared/src/utils/workspacePlans.ts) (AGPL-3.0)
+- Source: [kanbn/kan `packages/db/src/schema`](https://github.com/kanbn/kan/tree/9160a63470421577203f611f469be4715c1af94b/packages/db/src/schema) and [`packages/shared/src/utils/workspacePlans.ts`](https://github.com/kanbn/kan/blob/9160a63470421577203f611f469be4715c1af94b/packages/shared/src/utils/workspacePlans.ts) (AGPL-3.0)
 - Dialect: PostgreSQL
 - Covers: a directory `schema` with an `index.ts` that re-exports every file, `.enableRLS()` on almost every table, `pgEnum` built from an imported `as const` array, `bigserial`/`bigint` keys, `uuid` defaults from `` sql`uuid_generate_v4()` ``, many named v1 relations (`relationName`), and the legacy object-style extra config
 

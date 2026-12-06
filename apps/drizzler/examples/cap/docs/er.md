@@ -78,6 +78,7 @@ erDiagram
         varchar defaultOrgId
         integer authSessionVersion
         varchar marketingOrigin
+        varchar emailDomain
     }
     loops_sync_jobs {
         varchar userId PK
@@ -91,6 +92,33 @@ erDiagram
         datetime teammateJoinedAt
         varchar syncedEmail
         datetime lastSyncedAt
+        varchar payerSubscriptionId
+        datetime payerPaidAt
+        datetime payerRenewsAt
+        integer payerRevision
+    }
+    checkout_recovery_emails {
+        varchar userId PK
+        varchar checkoutSessionId
+        datetime sentAt
+    }
+    payment_recoveries {
+        varchar invoiceId PK
+        varchar userId
+        varchar customerId
+        varchar subscriptionId
+        datetime firstFailedAt
+        datetime nextStepAt
+        datetime firstSentAt
+        datetime reminderSentAt
+        datetime finalSentAt
+        datetime leaseUntil
+        integer clicks
+        datetime lastClickedAt
+        datetime recoveredAt
+        varchar recoveredAfterStep
+        datetime closedAt
+        timestamp createdAt
     }
     accounts {
         varchar id PK
@@ -141,6 +169,10 @@ erDiagram
         timestamp updatedAt
         varchar workosOrganizationId
         varchar workosConnectionId
+        varchar discoveryDomain
+        boolean discoveryAutoApprove
+        varchar discoveryEnabledByUserId
+        timestamp discoveryEnabledAt
     }
     organization_sso {
         varchar organizationId PK
@@ -199,6 +231,42 @@ erDiagram
         varchar installedByUserId FK
         text encryptedCredentials
         json metadata
+        timestamp createdAt
+        timestamp updatedAt
+    }
+    organization_join_requests {
+        varchar id PK
+        varchar organizationId
+        varchar userId
+        varchar status
+        varchar decidedByUserId
+        timestamp decidedAt
+        timestamp createdAt
+        timestamp updatedAt
+    }
+    subscription_retention {
+        varchar userId PK
+        timestamp discountOfferedAt
+        timestamp discountClaimedAt
+        timestamp discountRedeemedAt
+        varchar discountCouponId
+        varchar pauseSubscriptionId
+        timestamp pauseStartsAt
+        timestamp pauseResumesAt
+        timestamp pauseReminderSentAt
+        timestamp createdAt
+        timestamp updatedAt
+    }
+    organization_seat_requests {
+        varchar id PK
+        varchar organizationId
+        varchar userId
+        varchar status
+        timestamp requestedAt
+        timestamp notifiedAt
+        varchar decidedByUserId
+        timestamp decidedAt
+        boolean seatAdded
         timestamp createdAt
         timestamp updatedAt
     }

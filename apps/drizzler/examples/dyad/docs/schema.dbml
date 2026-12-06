@@ -65,8 +65,25 @@ Table test_user_cleanup {
   app_id integer [not null]
   owner_id text [not null]
   project_id text [not null]
-  organization_slug text [not null]
+  organization_slug text [not null, note: 'Empty for a self-hosted Supabase instance, which has no organization.']
   Note: 'Independent recovery records: concurrent cases must never overwrite another run\'s user. Deliberately no cascading FK: a failed remote deletion must remain recoverable even after the local app is deleted. No credentials are stored.'
+}
+
+Table supabase_self_hosted_instances {
+  id text [pk, not null]
+  name text [not null]
+  url text [not null]
+  studio_url text
+  anon_key text [not null]
+  service_key_encrypted text [not null]
+  ssh_host text [note: 'SSH access for deploying edge functions. All null when the instance was added without it; then functions are saved but not deployed.']
+  ssh_port integer
+  ssh_username text
+  ssh_private_key_encrypted text
+  ssh_host_key_fingerprint text [note: 'Pinned on first connect; a different key later is refused.']
+  functions_container text [note: 'The edge runtime container that serves this instance\'s /functions/v1.']
+  created_at integer [not null]
+  Note: 'Self-hosted Supabase instances. An app links to one by storing the instance id in apps.supabaseProjectId; an id found here marks the app as self-hosted. The anon key is public (apps ship it in their client code), so it is stored as is. The service key and SSH key are encrypted with secret_storage\'s encryptToString.'
 }
 
 Table test_branch_cleanup {

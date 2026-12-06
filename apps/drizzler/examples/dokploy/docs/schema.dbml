@@ -242,6 +242,7 @@ Table application {
   networkSwarm json
   stopGracePeriodSwarm bigint
   endpointSpecSwarm json
+  logDriverSwarm json
   ulimitsSwarm json
   replicas integer [not null]
   applicationStatus applicationStatus [not null]
@@ -255,6 +256,7 @@ Table application {
   registryId text
   rollbackRegistryId text
   environmentId text [not null]
+  assignedTo text
   githubId text
   gitlabId text
   giteaId text
@@ -330,6 +332,30 @@ Table certificate {
   serverId text
 }
 
+Table cloud_server {
+  cloudServerId text [pk, not null]
+  organizationId text [not null]
+  serverId text
+  plan text [not null]
+  status cloudServerStatus [not null]
+  providerVmId text
+  providerVpcId text
+  providerFirewallId text
+  zone text [not null]
+  sshKeyId text
+  ipAddress text
+  hostname text
+  stripeSubscriptionId text
+  stripeCheckoutSessionId text
+  suspendedAt text
+  paymentReminderAt text
+  bandwidthBytes bigint [not null]
+  bandwidthMeasuredAt text
+  errorMessage text
+  createdAt text [not null]
+  updatedAt text [not null]
+}
+
 Table compose {
   composeId text [pk, not null]
   name text [not null]
@@ -372,6 +398,7 @@ Table compose {
   composeStatus applicationStatus [not null]
   icon text
   environmentId text [not null]
+  assignedTo text
   createdAt text [not null]
   watchPaths text
   githubId text
@@ -415,6 +442,8 @@ Table destination {
   region text [not null]
   endpoint text [not null]
   additionalFlags text
+  encryptionEnabled boolean [not null]
+  encryptionKey text
   organizationId text [not null]
   createdAt timestamp [not null]
 }
@@ -461,6 +490,7 @@ Table environment {
   createdAt text [not null]
   env text [not null]
   projectId text [not null]
+  assignedTo text
   isDefault boolean [not null]
 }
 
@@ -559,11 +589,13 @@ Table libsql {
   networkSwarm json
   stopGracePeriodSwarm bigint
   endpointSpecSwarm json
+  logDriverSwarm json
   replicas integer [not null]
   networkIds text
   detachDokployNetwork boolean [not null]
   createdAt text [not null]
   environmentId text [not null]
+  assignedTo text
   serverId text
 }
 
@@ -597,10 +629,12 @@ Table mariadb {
   networkSwarm json
   stopGracePeriodSwarm bigint
   endpointSpecSwarm json
+  logDriverSwarm json
   ulimitsSwarm json
   replicas integer [not null]
   createdAt text [not null]
   environmentId text [not null]
+  assignedTo text
   serverId text
   networkIds text
   detachDokployNetwork boolean [not null]
@@ -634,10 +668,12 @@ Table mongo {
   networkSwarm json
   stopGracePeriodSwarm bigint
   endpointSpecSwarm json
+  logDriverSwarm json
   ulimitsSwarm json
   replicas integer [not null]
   createdAt text [not null]
   environmentId text [not null]
+  assignedTo text
   serverId text
   replicaSets boolean
   networkIds text
@@ -693,10 +729,12 @@ Table mysql {
   networkSwarm json
   stopGracePeriodSwarm bigint
   endpointSpecSwarm json
+  logDriverSwarm json
   ulimitsSwarm json
   replicas integer [not null]
   createdAt text [not null]
   environmentId text [not null]
+  assignedTo text
   serverId text
   networkIds text
   detachDokployNetwork boolean [not null]
@@ -884,10 +922,12 @@ Table postgres {
   networkSwarm json
   stopGracePeriodSwarm bigint
   endpointSpecSwarm json
+  logDriverSwarm json
   ulimitsSwarm json
   replicas integer [not null]
   createdAt text [not null]
   environmentId text [not null]
+  assignedTo text
   serverId text
   networkIds text
   detachDokployNetwork boolean [not null]
@@ -916,6 +956,7 @@ Table project {
   createdAt text [not null]
   organizationId text [not null]
   env text [not null]
+  assignedTo text
 }
 
 Table redirect {
@@ -956,9 +997,11 @@ Table redis {
   networkSwarm json
   stopGracePeriodSwarm bigint
   endpointSpecSwarm json
+  logDriverSwarm json
   ulimitsSwarm json
   replicas integer [not null]
   environmentId text [not null]
+  assignedTo text
   serverId text
   networkIds text
   detachDokployNetwork boolean [not null]
@@ -1307,13 +1350,19 @@ Ref backup_mongoId_mongo_mongoId_fk: backup.mongoId > mongo.mongoId [delete: cas
 
 Ref backup_libsqlId_libsql_libsqlId_fk: backup.libsqlId > libsql.libsqlId [delete: cascade]
 
-Ref backup_userId_user_id_fk: backup.userId > user.id
+Ref backup_userId_user_id_fk: backup.userId > user.id [delete: set null]
 
 Ref bitbucket_gitProviderId_git_provider_gitProviderId_fk: bitbucket.gitProviderId > git_provider.gitProviderId [delete: cascade]
 
 Ref certificate_organizationId_organization_id_fk: certificate.organizationId > organization.id [delete: cascade]
 
 Ref certificate_serverId_server_serverId_fk: certificate.serverId > server.serverId [delete: cascade]
+
+Ref cloud_server_organizationId_organization_id_fk: cloud_server.organizationId > organization.id [delete: cascade]
+
+Ref cloud_server_serverId_server_serverId_fk: cloud_server.serverId > server.serverId [delete: set null]
+
+Ref "cloud_server_sshKeyId_ssh-key_sshKeyId_fk": cloud_server.sshKeyId > "ssh-key".sshKeyId [delete: set null]
 
 Ref "compose_customGitSSHKeyId_ssh-key_sshKeyId_fk": compose.customGitSSHKeyId > "ssh-key".sshKeyId [delete: set null]
 

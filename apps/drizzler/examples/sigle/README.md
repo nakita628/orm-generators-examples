@@ -1,8 +1,8 @@
 # sigle
 
-The server schema of Sigle, an open-source decentralized blogging platform on Stacks: Better Auth users, sessions, accounts and verifications, wallet addresses, drafts, profiles, media images, posts and their OpenTimestamps proofs, with drizzle-orm 1.0 relations.
+The server schema of Sigle, an open-source decentralized blogging platform on Stacks: Better Auth users, sessions, accounts and verifications, wallet addresses, drafts, profiles, media images, posts, their revisions and OpenTimestamps proofs, with drizzle-orm 1.0 relations.
 
-- Source: [sigle/sigle `apps/server/src/db/schema.ts`](https://github.com/sigle/sigle/blob/ea04c93c50c2c63ba9c3379408eed31c7e56c811/apps/server/src/db/schema.ts) and [`relations.ts`](https://github.com/sigle/sigle/blob/ea04c93c50c2c63ba9c3379408eed31c7e56c811/apps/server/src/db/relations.ts) (MIT)
+- Source: [sigle/sigle `apps/server/src/db/schema.ts`](https://github.com/sigle/sigle/blob/97d65d50eba18c71f4bcd8ba3b282592916dd816/apps/server/src/db/schema.ts) and [`relations.ts`](https://github.com/sigle/sigle/blob/97d65d50eba18c71f4bcd8ba3b282592916dd816/apps/server/src/db/relations.ts) (MIT)
 - Dialect: SQLite
 - Covers: `defineRelations` in its own file, reading the tables through `import * as schema from "@/db/schema"` (a tsconfig `paths` alias), one-to-one and one-to-many relations, column helpers that wrap `integer` and `text` (`timestamp`, `boolean`, `textArray`), `check` constraints built by a helper, partial indexes (`.where(sql`...`)`), string arrays stored as JSON text (`text({ mode: "json" }).$type<string[]>()`) and a `blob`
 

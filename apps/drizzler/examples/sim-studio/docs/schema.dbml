@@ -14,6 +14,7 @@ Table user {
   ban_expires timestamp
   suspended_at timestamp [note: 'When set, the account is suspended: sign-in is refused and API keys stop authenticating, while every resource the user owns is left untouched. Deliberately not `banned`. A ban is a platform-admin action whose `user.update.after` hook runs `disableUserResources`, archiving every workspace the user owns and deleting their API keys, and Sim has no server-side unban to reverse it. SCIM `active: false` is a reversible organization-level suspension that must preserve ownership for a later reactivation, so it needs a state of its own.']
   suspension_source text [note: 'Who suspended the account. Only `scim` exists today; a source only ever lifts its own suspension, so a later source cannot have its suspensions undone by a directory sync.']
+  two_factor_enabled boolean [not null, note: 'Whether sign-in asks this user for a second factor. Written by Better Auth\'s two-factor plugin, and true only once the user has proven a code from their authenticator app.']
   indexes {
     `lower(btrim(email))` [name: 'user_email_lower_idx']
     `(CASE WHEN split_part(lower(btrim(email)), '@', 2) IN ('gmail.com', 'googlemail.com') THEN replace(split_part(split_part(lower(btrim(email)), '@', 1), '+', 1), '.', '') || '@gmail.com' END)` [name: 'user_gmail_mailbox_idx']
@@ -71,6 +72,21 @@ Table verification {
     (identifier) [name: 'verification_identifier_idx']
     (expires_at) [name: 'verification_expires_at_idx']
   }
+}
+
+Table two_factor {
+  id text [pk, not null]
+  secret text [not null]
+  backup_codes text [not null]
+  user_id text [not null]
+  verified boolean [not null]
+  failed_verification_count integer [not null, note: 'Consecutive failed sign-in codes, across challenges; reaching the cap sets `lockedUntil`.']
+  locked_until timestamp
+  created_at timestamp [not null]
+  indexes {
+    (user_id) [unique, name: 'two_factor_user_id_idx']
+  }
+  Note: 'A user\'s authenticator-app secret and backup codes, owned by Better Auth\'s two-factor plugin. Both are encrypted with the Better Auth secret. One row per user: enrolling again replaces it. `verified` is false between starting enrollment and proving the first code, so a half-finished enrollment never gates sign-in.'
 }
 
 Table folder {
@@ -593,6 +609,7 @@ Table workflow_schedule {
   failed_count integer [not null]
   infra_retry_count integer [not null]
   status text [not null, note: '\'active\', \'disabled\', or \'completed\'']
+  disabled_reason text [note: 'Why Sim turned the schedule off (a `ScheduleDisableReason`). Null when a person disabled it; read it through `readScheduleDisableReason`, which ignores it unless `status` is \'disabled\'.']
   last_failed_at timestamp
   source_type text [not null, note: '\'workflow\' or \'job\'']
   job_title text
@@ -894,6 +911,7 @@ Table organization {
   session_policy_settings json
   security_policy_version integer [not null, note: 'Monotonic counter embedded in the Better Auth cookie-cache version for this org\'s members. Bumped on any security-policy change or org-wide session revocation so every cached session cookie in the org is invalidated (falls through to a DB session read) within the policy cache TTL instead of the 24h cookie-cache lifetime.']
   require_sso boolean [not null, note: 'Whether members must sign in through this organization\'s identity provider. Checked only when a session is created, so turning it on ends no session that already exists; signing everyone out stays the separate revoke action. Owners keep password sign-in as a break-glass path for a broken identity provider.']
+  require_two_factor boolean [not null, note: 'Whether members must use two-factor authentication. A member without it is sent to enroll after their first factor and gets no session until they do; turning it on signs out every member who has not enrolled. Unlike `requireSso` there is no owner exemption: enrolling is always possible, so nobody can be locked out by it.']
   data_retention_settings json
   org_usage_limit decimal
   self_serve_usage_limit decimal [note: 'The usage limit an owner or admin chose on a self-serve Enterprise contract, in dollars. Kept apart from `orgUsageLimit`, which the contract webhook rederives on every reconcile, so the customer\'s choice survives allowance changes; null when the contract is not self-serve.']
@@ -1032,6 +1050,7 @@ Table people_directory_sync {
   phase text
   cursor text
   users_read integer [not null]
+  unmatched_managers integer [not null, note: 'Distinct manager references the last publish matched to nobody, such as departed managers.']
   retry_count integer [not null]
   next_sync_at timestamp [not null]
   last_attempt_at timestamp
@@ -1063,6 +1082,8 @@ Table people_directory_entry {
   title text
   department text
   location text
+  start_date date [note: 'The source\'s hire or start date, when it records one.']
+  timezone text [note: 'IANA time zone the source records for the person.']
   manager_external_id text
   created_at timestamp [not null]
   indexes {
@@ -1078,20 +1099,70 @@ Table people_directory_stage {
   run_id text [not null]
   external_id text [not null]
   proposed_id text [not null]
-  email text [not null]
+  email text [note: 'Normalized; null only when the source gave no usable address (`issue` is then set).']
+  login text [note: 'The source\'s sign-in name, which decides which account keeps an email two accounts share.']
+  employee_number text [note: 'The source\'s employee or worker ID, which a manager reference may name instead of an account ID.']
+  issue text [note: '`invalid_email` cannot be published as read; `field_cleared` is published without the fields in `issueFields`; publication marks accounts that share an email `duplicate_email`.']
+  issue_fields text [note: 'The fields a `field_cleared` row lost.']
   name text [not null]
   title text
   department text
   location text
+  start_date date
+  timezone text
   manager_external_id text
   reports_cursor text
   reports_complete boolean [not null]
   indexes {
     (organization_id, run_id, external_id) [pk]
-    (organization_id, run_id, email) [unique, name: 'people_directory_stage_email_idx']
+    (organization_id, run_id, email) [name: 'people_directory_stage_run_email_idx']
     (organization_id, run_id, external_id) [name: 'people_directory_stage_pending_idx']
   }
-  Note: 'A private working generation. Only a complete generation may replace the public People entries.'
+  Note: 'A private working generation. Only a complete generation may replace the public People entries. An account the source returned unusable keeps a row with its `issue`, so publication can skip it or keep its last published version instead of failing the whole run.'
+}
+
+Table people_directory_issue {
+  organization_id text [not null]
+  external_id text [not null]
+  kind text [not null]
+  email text [note: 'The address as the source gave it, which for `invalid_email` may be missing or malformed.']
+  login text
+  name text [not null]
+  title text
+  fields text [note: 'The fields a `field_cleared` account lost.']
+  resolution text [note: 'How a shared email was settled; null for every other kind.']
+  reference text [note: 'The manager reference several accounts match, for `manager_ambiguous`; null for every other kind.']
+  kept_previous boolean [not null, note: 'The chart still shows this account\'s last published details.']
+  since timestamp [not null]
+  indexes {
+    (organization_id, external_id, kind) [pk]
+  }
+  Note: 'Accounts the last published directory generation could not take as the source gave them, and what publication did instead. Each publish replaces the organization\'s rows; `since` is the first publish that saw the account with this kind of issue and carries forward while it stays.'
+}
+
+Table people_slack_identity {
+  organization_id text [not null]
+  slack_team_id text [not null, note: 'The Slack workspace, one per Slack Search bot; a person may be in several.']
+  email text [not null]
+  slack_user_id text [not null]
+  timezone text [note: 'The IANA time zone the person set in Slack.']
+  indexes {
+    (organization_id, slack_team_id, email) [pk]
+    (organization_id, email) [name: 'people_slack_identity_email_idx']
+  }
+  Note: 'Each person\'s Slack account in each of the organization\'s Slack Search workspaces, by folded email, read from Slack\'s member list with that workspace\'s bot. A refresh brings an organization\'s rows to the current lists, so a member who left Slack disappears with them.'
+}
+
+Table people_slack_sync {
+  organization_id text [pk, not null]
+  next_refresh_at timestamp [not null]
+  lease_token text [note: 'The sweep holding this organization; only its holder may write the result.']
+  refreshed_at timestamp
+  last_error text
+  indexes {
+    (next_refresh_at) [name: 'people_slack_sync_due_idx']
+  }
+  Note: 'When an organization\'s Slack identities were last refreshed, and why the last attempt failed.'
 }
 
 Table people_directory_page {
@@ -1608,6 +1679,9 @@ Table workspace_file_search_revision {
   chunk_count integer [not null]
   dispatched_at timestamp
   handoff_expires_at timestamp [note: 'Deadline for a claim\'s run to be handed off, in PostgreSQL time. Set with the claim and cleared once a run is known to exist: Trigger.dev accepted it, in-process indexing took it, or it began its build. A claim still carrying an expired deadline has no run known to exist and is released, and its token fences out any run it did get. NULL otherwise, including claims made before this column existed, which fall back to the stale-dispatch window.']
+  build_started_at timestamp [note: 'When the run now inside a build began it; the run clears it however it leaves, unless it is killed (out of memory, past its maximum duration). The next run to begin a build finds it set and counts its predecessor as killed.']
+  abandoned_builds integer [not null, note: 'Runs of this revision killed inside a build; reset when its inputs change.']
+  last_build_artifact_key text [note: 'The compiled artifact the latest build bound, NULL for a build of stored bytes. A revision stopped by killed builds stays stopped for this artifact; a different one means its inputs changed, which earns a fresh count.']
   updated_at timestamp [not null]
   indexes {
     `coalesce(entity_type, 'workspace'), coalesce(entity_id, workspace_id), updated_at, file_id, source_content_updated_at` [name: 'file_search_revision_owner_pending_idx']
@@ -2313,6 +2387,8 @@ Table copilot_messages {
     (chat_id, created_at, id) [name: 'copilot_messages_chat_created_at_idx']
     (chat_id, seq) [name: 'copilot_messages_chat_seq_idx']
     (chat_id, stream_id) [name: 'copilot_messages_chat_stream_idx']
+    (chat_id, seq) [name: 'copilot_messages_chat_user_seq_idx']
+    (chat_id, created_at, id) [name: 'copilot_messages_chat_user_created_at_idx']
     (created_at, chat_id, message_id) [name: 'copilot_messages_user_created_at_idx']
   }
 }
@@ -2888,8 +2964,46 @@ Table organization_search_mcp_invocation {
   indexes {
     (organization_id, created_at) [name: 'organization_search_mcp_invocation_org_created_idx']
     (user_id) [name: 'organization_search_mcp_invocation_user_idx']
+    (created_at) [name: 'organization_search_mcp_invocation_created_idx']
   }
   Note: 'MCP tool attempts, separate from successful Search invocations and billable usage.'
+}
+
+Table organization_member_activity_daily {
+  organization_id text [not null]
+  user_id text [not null]
+  day date [not null]
+  surface text [not null]
+  event_count integer [not null]
+  first_at timestamptz [not null]
+  last_at timestamptz [not null]
+  indexes {
+    (organization_id, day, surface, user_id) [pk]
+    (day) [name: 'organization_member_activity_daily_day_idx']
+    (user_id) [name: 'organization_member_activity_daily_user_idx']
+  }
+  Note: 'How many times a member used each Sim surface on one UTC day, counted as the action happens. Content-free: adoption reads who was active where, never what they asked. Only a member of the organization at the time is counted; their rows stay after they leave, as history, and go with the user or the organization.'
+}
+
+Table organization_search_integration_daily {
+  organization_id text [not null]
+  day date [not null]
+  surface text [not null]
+  connector_type text [not null]
+  user_id text [not null]
+  searches_ok integer [not null, note: 'Searches this integration served completely.']
+  searches_partial integer [not null, note: 'Searches it served in part: some of its accounts or queries, or incomplete coverage.']
+  searches_reconnect integer [not null, note: 'Searches it could not serve until the member reconnects or the source is reconfigured.']
+  searches_rate_limited integer [not null]
+  searches_unavailable integer [not null]
+  searches_timeout integer [not null]
+  opens integer [not null, note: 'Results from this integration the member opened from a Search result or a chat citation.']
+  indexes {
+    (organization_id, day, surface, connector_type, user_id) [pk]
+    (day) [name: 'organization_search_integration_daily_day_idx']
+    (user_id) [name: 'organization_search_integration_daily_user_idx']
+  }
+  Note: 'How a member\'s Search use reached each integration on one UTC day: the searches that queried it, by that integration\'s outcome, and the results they opened from it. Counted as the action happens, and only for a surface that `organization_member_activity_daily` also counts. Content-free: no query, link, title or document. `connector_type` is the live Search provider ID, the same ID `organization_search_integration.connector_type` and Search\'s service sources in `knowledge_connector.connector_type` hold. Rows go with the user or the organization and are swept with the rest of adoption history.'
 }
 
 Table usage_log {
@@ -3081,14 +3195,17 @@ Table credential_group_enrollment {
   email text [not null]
   user_id text [note: 'Bound once after the invitee signs in with the verified invitation email.']
   status credential_group_enrollment_status [not null]
-  invitation_token_hash text [not null]
-  invitation_expires_at timestamp [not null]
+  invitation_token_hash text [note: 'neither reads nor writes this column. Scheduled for removal, with its unique index and length check, in its own contract migration.']
+  invitation_expires_at timestamp [not null, note: 'When an unbound enrollment stops waiting for its person. An admin\'s invitation or reminder, or a workflow\'s request or reminder, renews it; a bound enrollment never expires.']
   invited_at timestamp [not null]
   sent_at timestamp
   completed_at timestamp
   revoked_at timestamp
   last_delivery_error text
   created_by text
+  requested_by_workflow_id text [note: 'Set when a workflow\'s connection request created the row, then moved to the workflow that asked most recently; an admin invitation clears it.']
+  requested_provider_id text [note: 'The credential provider that workflow asked for, so a reminder asks for it again.']
+  connection_request_reminders integer [not null, note: 'Reminder emails sent for a workflow-requested enrollment after its first invitation.']
   created_at timestamp [not null]
   updated_at timestamp [not null]
   indexes {
@@ -3100,6 +3217,48 @@ Table credential_group_enrollment {
     (credential_group_id, invited_at, id) [name: 'credential_group_enrollment_group_invited_at_id_idx']
   }
   Note: 'Email-bound invitation and resumable progress for one credential-group recipient.'
+}
+
+Table credential_group_enrollment_link {
+  id text [pk, not null]
+  enrollment_id text [not null]
+  token_hash text [not null]
+  purpose credential_group_enrollment_link_purpose [not null]
+  option_id text [note: 'Set when the link focuses a single account option.']
+  expires_at timestamp [not null]
+  revoked_at timestamp
+  created_at timestamp [not null]
+  indexes {
+    (token_hash) [unique, name: 'credential_group_enrollment_link_token_hash_unique']
+    (enrollment_id) [name: 'credential_group_enrollment_link_enrollment_id_idx']
+    (expires_at) [name: 'credential_group_enrollment_link_session_expires_at_idx']
+  }
+  Note: 'One bearer link into an enrollment. Issuing a link never invalidates another; expiry binds only while the enrollment has no user, and disconnect or revocation revokes every link.'
+}
+
+Table credential_group_connection_request_policy {
+  credential_group_id text [pk, not null]
+  policy jsonb [not null]
+  revision integer [not null]
+  updated_by text
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+  Note: 'The organization admin\'s policy for workflow connection requests, one row per Credential Group. Kept apart from the group\'s Access resource policy so neither document format depends on the other. No row means requests are off; `revision` guards concurrent admin edits.'
+}
+
+Table credential_group_connection_request {
+  id text [pk, not null]
+  credential_group_id text [not null]
+  email text [not null]
+  workspace_id text [not null]
+  workflow_id text [not null]
+  created_at timestamp [not null]
+  indexes {
+    (credential_group_id, created_at) [name: 'credential_group_connection_request_group_created_at_idx']
+    (credential_group_id, email, created_at) [name: 'credential_group_connection_request_group_email_created_at_idx']
+    (created_at) [name: 'credential_group_connection_request_created_at_idx']
+  }
+  Note: 'One row per person a workflow asked about each day, whatever the person\'s state: a repeat request for an address already logged in the last 24 hours writes nothing. The daily cap counts these rows, so it counts distinct people per day. Rows are never read after that 24-hour window and are pruned two days after they were written.'
 }
 
 Table assistant_tool_permission {
@@ -4007,6 +4166,8 @@ Ref session_active_organization_id_organization_id_fk: session.active_organizati
 
 Ref account_user_id_user_id_fk: account.user_id > user.id [delete: cascade]
 
+Ref two_factor_user_id_user_id_fk: two_factor.user_id - user.id [delete: cascade]
+
 Ref folder_project_id_project_id_fk: folder.project_id > project.id [delete: restrict]
 
 Ref folder_user_id_user_id_fk: folder.user_id > user.id [delete: cascade]
@@ -4182,6 +4343,12 @@ Ref people_directory_scim_change_organization_id_organization_id_fk: people_dire
 Ref people_directory_entry_organization_id_people_directory_sync_organization_id_fk: people_directory_entry.organization_id > people_directory_sync.organization_id [delete: cascade]
 
 Ref people_directory_stage_organization_id_people_directory_sync_organization_id_fk: people_directory_stage.organization_id > people_directory_sync.organization_id [delete: cascade]
+
+Ref people_directory_issue_organization_id_people_directory_sync_organization_id_fk: people_directory_issue.organization_id > people_directory_sync.organization_id [delete: cascade]
+
+Ref people_slack_identity_organization_id_organization_id_fk: people_slack_identity.organization_id > organization.id [delete: cascade]
+
+Ref people_slack_sync_organization_id_organization_id_fk: people_slack_sync.organization_id - organization.id [delete: cascade]
 
 Ref people_directory_page_organization_id_people_directory_sync_organization_id_fk: people_directory_page.organization_id > people_directory_sync.organization_id [delete: cascade]
 
@@ -4535,6 +4702,14 @@ Ref org_search_mcp_invocation_org_fk: organization_search_mcp_invocation.organiz
 
 Ref org_search_mcp_invocation_user_fk: organization_search_mcp_invocation.user_id > user.id [delete: set null]
 
+Ref organization_member_activity_daily_organization_id_organization_id_fk: organization_member_activity_daily.organization_id > organization.id [delete: cascade]
+
+Ref organization_member_activity_daily_user_id_user_id_fk: organization_member_activity_daily.user_id > user.id [delete: cascade]
+
+Ref organization_search_integration_daily_organization_id_organization_id_fk: organization_search_integration_daily.organization_id > organization.id [delete: cascade]
+
+Ref organization_search_integration_daily_user_id_user_id_fk: organization_search_integration_daily.user_id > user.id [delete: cascade]
+
 Ref usage_log_user_id_user_id_fk: usage_log.user_id > user.id [delete: cascade]
 
 Ref usage_log_workspace_id_workspace_id_fk: usage_log.workspace_id > workspace.id [delete: set null]
@@ -4582,6 +4757,14 @@ Ref credential_group_enrollment_credential_group_id_credential_group_id_fk: cred
 Ref credential_group_enrollment_user_id_user_id_fk: credential_group_enrollment.user_id > user.id [delete: cascade]
 
 Ref credential_group_enrollment_created_by_user_id_fk: credential_group_enrollment.created_by > user.id [delete: set null]
+
+Ref credential_group_enrollment_link_enrollment_id_credential_group_enrollment_id_fk: credential_group_enrollment_link.enrollment_id > credential_group_enrollment.id [delete: cascade]
+
+Ref credential_group_connection_request_policy_credential_group_id_credential_group_id_fk: credential_group_connection_request_policy.credential_group_id - credential_group.id [delete: cascade]
+
+Ref credential_group_connection_request_policy_updated_by_user_id_fk: credential_group_connection_request_policy.updated_by > user.id [delete: set null]
+
+Ref credential_group_connection_request_credential_group_id_credential_group_id_fk: credential_group_connection_request.credential_group_id > credential_group.id [delete: cascade]
 
 Ref assistant_tool_permission_organization_id_organization_id_fk: assistant_tool_permission.organization_id > organization.id [delete: cascade]
 

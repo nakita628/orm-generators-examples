@@ -27,7 +27,7 @@ Each app holds one upstream schema with as few changes as possible, plus the doc
 | [karakeep](examples/karakeep) | karakeep-app/karakeep | SQLite | — |
 | [dyad](examples/dyad) | dyad-sh/dyad | SQLite | — |
 | [zero](examples/zero) | Mail-0/Zero | PostgreSQL | — |
-| [dokploy](examples/dokploy) | Dokploy/dokploy | PostgreSQL | [#62](https://github.com/nakita628/drizzler/issues/62) |
+| [dokploy](examples/dokploy) | Dokploy/dokploy | PostgreSQL | — |
 | [sim-studio](examples/sim-studio) | simstudioai/sim | PostgreSQL | — |
 | [morphic](examples/morphic) | miurla/morphic | PostgreSQL | — |
 | [scira](examples/scira) | zaidmukaddam/scira | PostgreSQL | — |
@@ -52,7 +52,7 @@ Each app holds one upstream schema with as few changes as possible, plus the doc
 | [lipi](examples/lipi) | rajput-hemant/lipi | PostgreSQL | — |
 | [rdt-li](examples/rdt-li) | nrjdalal/rdt-li | PostgreSQL | — |
 | [devterms](examples/devterms) | aelew/devterms | SQLite | — |
-| [mylists](examples/mylists) | vincedelmas/MyLists | SQLite | [#61](https://github.com/nakita628/drizzler/issues/61) |
+| [mylists](examples/mylists) | vincedelmas/MyLists | SQLite | — |
 | [survev](examples/survev) | survev/survev | PostgreSQL | — |
 | [openstatus](examples/openstatus) | openstatusHQ/openstatus | SQLite | — |
 | [hyprnote](examples/hyprnote) | fastrepl/hyprnote | SQLite | — |

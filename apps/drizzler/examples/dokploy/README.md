@@ -2,9 +2,9 @@
 
 The schema of Dokploy, a self-hosted PaaS (an open-source alternative to Vercel, Netlify and Heroku): organizations, projects and environments, applications, compose stacks, the database services (Postgres, MySQL, MariaDB, Mongo, Redis, libSQL), domains, deployments, backups, servers, git providers, notifications and Better Auth.
 
-- Source: [Dokploy/dokploy `packages/server/src/db/schema`](https://github.com/Dokploy/dokploy/tree/067484a327e54d673ba23fc7c300f84ba052618f/packages/server/src/db/schema) and [`validations`](https://github.com/Dokploy/dokploy/tree/067484a327e54d673ba23fc7c300f84ba052618f/packages/server/src/db/validations), plus [`utils/git-branch-validation.ts`](https://github.com/Dokploy/dokploy/blob/067484a327e54d673ba23fc7c300f84ba052618f/packages/server/src/utils/git-branch-validation.ts), [`utils/hostname-validation.ts`](https://github.com/Dokploy/dokploy/blob/067484a327e54d673ba23fc7c300f84ba052618f/packages/server/src/utils/hostname-validation.ts) and [`utils/password-validation.ts`](https://github.com/Dokploy/dokploy/blob/067484a327e54d673ba23fc7c300f84ba052618f/packages/server/src/utils/password-validation.ts) (Apache-2.0)
+- Source: [Dokploy/dokploy `packages/server/src/db/schema`](https://github.com/Dokploy/dokploy/tree/148f11ae8a6b157c1e1a510b2e7992bac824c5d7/packages/server/src/db/schema) and [`validations`](https://github.com/Dokploy/dokploy/tree/148f11ae8a6b157c1e1a510b2e7992bac824c5d7/packages/server/src/db/validations), plus [`utils/git-branch-validation.ts`](https://github.com/Dokploy/dokploy/blob/148f11ae8a6b157c1e1a510b2e7992bac824c5d7/packages/server/src/utils/git-branch-validation.ts), [`utils/hostname-validation.ts`](https://github.com/Dokploy/dokploy/blob/148f11ae8a6b157c1e1a510b2e7992bac824c5d7/packages/server/src/utils/hostname-validation.ts) and [`utils/password-validation.ts`](https://github.com/Dokploy/dokploy/blob/148f11ae8a6b157c1e1a510b2e7992bac824c5d7/packages/server/src/utils/password-validation.ts) (Apache-2.0)
 - Dialect: PostgreSQL
-- Covers: 69 tables across 53 files behind an `index.ts` of `export *`, imports through a tsconfig `paths` alias (`@dokploy/server/*`), about 40 `pgEnum`s with PascalCase SQL names, a `customType` that encrypts at rest (`encryptedText`), `$defaultFn(() => nanoid())` keys, zod insert schemas built with `createInsertSchema` next to every table, and v1 `relations`
+- Covers: 70 tables across 54 files behind an `index.ts` of `export *`, imports through a tsconfig `paths` alias (`@dokploy/server/*`), about 40 `pgEnum`s with PascalCase SQL names, a `customType` that encrypts at rest (`encryptedText`), `$defaultFn(() => nanoid())` keys, zod insert schemas built with `createInsertSchema` next to every table, and v1 `relations`
 
 ## Changes from upstream
 
@@ -28,4 +28,4 @@ The output is written to [`docs/`](docs/):
 
 ## Known issues
 
-- [nakita628/drizzler#62](https://github.com/nakita628/drizzler/issues/62): the `appName` defaults, built with Faker, change the insert examples in `docs/README.md` on every run.
+None.

@@ -151,8 +151,10 @@ Table card {
   listId bigint [not null]
   importId bigint
   dueDate timestamp
+  searchVector tsvector [note: 'Title words rank above description words; tags are stripped from the HTML description.']
   indexes {
     (listId, cardNumber) [name: 'card_list_number_idx']
+    (searchVector) [type: gin, name: 'card_search_vector_idx']
     (listId, position) [name: 'card_list_position_idx']
     (archivedAt) [name: 'card_archived_at_idx']
   }

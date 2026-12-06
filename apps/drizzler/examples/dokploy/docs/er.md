@@ -35,6 +35,9 @@ erDiagram
     git_provider ||--o{ bitbucket : "(gitProviderId) - (gitProviderId)"
     organization ||--o{ certificate : "(id) - (organizationId)"
     server |o--o{ certificate : "(serverId) - (serverId)"
+    organization ||--o{ cloud_server : "(id) - (organizationId)"
+    server |o--o{ cloud_server : "(serverId) - (serverId)"
+    "ssh-key" |o--o{ cloud_server : "(sshKeyId) - (sshKeyId)"
     "ssh-key" |o--o{ compose : "(sshKeyId) - (customGitSSHKeyId)"
     environment ||--o{ compose : "(environmentId) - (environmentId)"
     github |o--o{ compose : "(githubId) - (githubId)"
@@ -365,6 +368,7 @@ erDiagram
         json networkSwarm
         bigint stopGracePeriodSwarm
         json endpointSpecSwarm
+        json logDriverSwarm
         json ulimitsSwarm
         integer replicas
         applicationStatus applicationStatus
@@ -378,6 +382,7 @@ erDiagram
         text registryId FK
         text rollbackRegistryId FK
         text environmentId FK
+        text assignedTo
         text githubId FK
         text gitlabId FK
         text giteaId FK
@@ -443,6 +448,29 @@ erDiagram
         text organizationId FK
         text serverId FK
     }
+    cloud_server {
+        text cloudServerId PK
+        text organizationId FK
+        text serverId FK
+        text plan
+        cloudServerStatus status
+        text providerVmId
+        text providerVpcId
+        text providerFirewallId
+        text zone
+        text sshKeyId FK
+        text ipAddress
+        text hostname
+        text stripeSubscriptionId
+        text stripeCheckoutSessionId
+        text suspendedAt
+        text paymentReminderAt
+        bigint bandwidthBytes
+        text bandwidthMeasuredAt
+        text errorMessage
+        text createdAt
+        text updatedAt
+    }
     compose {
         text composeId PK
         text name
@@ -485,6 +513,7 @@ erDiagram
         applicationStatus composeStatus
         text icon
         text environmentId FK
+        text assignedTo
         text createdAt
         text watchPaths
         text githubId FK
@@ -526,6 +555,8 @@ erDiagram
         text region
         text endpoint
         text additionalFlags
+        boolean encryptionEnabled
+        text encryptionKey
         text organizationId FK
         timestamp createdAt
     }
@@ -566,6 +597,7 @@ erDiagram
         text createdAt
         text env
         text projectId FK
+        text assignedTo
         boolean isDefault
     }
     forward_auth_settings {
@@ -658,11 +690,13 @@ erDiagram
         json networkSwarm
         bigint stopGracePeriodSwarm
         json endpointSpecSwarm
+        json logDriverSwarm
         integer replicas
         text networkIds
         boolean detachDokployNetwork
         text createdAt
         text environmentId FK
+        text assignedTo
         text serverId FK
     }
     mariadb {
@@ -695,10 +729,12 @@ erDiagram
         json networkSwarm
         bigint stopGracePeriodSwarm
         json endpointSpecSwarm
+        json logDriverSwarm
         json ulimitsSwarm
         integer replicas
         text createdAt
         text environmentId FK
+        text assignedTo
         text serverId FK
         text networkIds
         boolean detachDokployNetwork
@@ -731,10 +767,12 @@ erDiagram
         json networkSwarm
         bigint stopGracePeriodSwarm
         json endpointSpecSwarm
+        json logDriverSwarm
         json ulimitsSwarm
         integer replicas
         text createdAt
         text environmentId FK
+        text assignedTo
         text serverId FK
         boolean replicaSets
         text networkIds
@@ -788,10 +826,12 @@ erDiagram
         json networkSwarm
         bigint stopGracePeriodSwarm
         json endpointSpecSwarm
+        json logDriverSwarm
         json ulimitsSwarm
         integer replicas
         text createdAt
         text environmentId FK
+        text assignedTo
         text serverId FK
         text networkIds
         boolean detachDokployNetwork
@@ -958,10 +998,12 @@ erDiagram
         json networkSwarm
         bigint stopGracePeriodSwarm
         json endpointSpecSwarm
+        json logDriverSwarm
         json ulimitsSwarm
         integer replicas
         text createdAt
         text environmentId FK
+        text assignedTo
         text serverId FK
         text networkIds
         boolean detachDokployNetwork
@@ -988,6 +1030,7 @@ erDiagram
         text createdAt
         text organizationId FK
         text env
+        text assignedTo
     }
     redirect {
         text redirectId PK
@@ -1026,9 +1069,11 @@ erDiagram
         json networkSwarm
         bigint stopGracePeriodSwarm
         json endpointSpecSwarm
+        json logDriverSwarm
         json ulimitsSwarm
         integer replicas
         text environmentId FK
+        text assignedTo
         text serverId FK
         text networkIds
         boolean detachDokployNetwork

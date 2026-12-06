@@ -3,6 +3,7 @@ erDiagram
     user ||--o{ session : "(id) - (user_id)"
     organization |o--o{ session : "(id) - (active_organization_id)"
     user ||--o{ account : "(id) - (user_id)"
+    user ||--o| two_factor : "(id) - (user_id)"
     project |o--o{ folder : "(id) - (project_id)"
     user ||--o{ folder : "(id) - (user_id)"
     workspace |o--o{ folder : "(id) - (workspace_id)"
@@ -91,6 +92,9 @@ erDiagram
     organization ||--o| people_directory_scim_change : "(id) - (organization_id)"
     people_directory_sync ||--o{ people_directory_entry : "(organization_id) - (organization_id)"
     people_directory_sync ||--o{ people_directory_stage : "(organization_id) - (organization_id)"
+    people_directory_sync ||--o{ people_directory_issue : "(organization_id) - (organization_id)"
+    organization ||--o{ people_slack_identity : "(id) - (organization_id)"
+    organization ||--o| people_slack_sync : "(id) - (organization_id)"
     people_directory_sync ||--o{ people_directory_page : "(organization_id) - (organization_id)"
     organization ||--o{ organization_member_usage_limit : "(id) - (organization_id)"
     user ||--o{ organization_member_usage_limit : "(id) - (user_id)"
@@ -267,6 +271,10 @@ erDiagram
     user |o--o{ audit_log : "(id) - (actor_id)"
     organization ||--o{ organization_search_mcp_invocation : "(id) - (organization_id)"
     user |o--o{ organization_search_mcp_invocation : "(id) - (user_id)"
+    organization ||--o{ organization_member_activity_daily : "(id) - (organization_id)"
+    user ||--o{ organization_member_activity_daily : "(id) - (user_id)"
+    organization ||--o{ organization_search_integration_daily : "(id) - (organization_id)"
+    user ||--o{ organization_search_integration_daily : "(id) - (user_id)"
     user ||--o{ usage_log : "(id) - (user_id)"
     workspace |o--o{ usage_log : "(id) - (workspace_id)"
     workflow |o--o{ usage_log : "(id) - (workflow_id)"
@@ -291,6 +299,10 @@ erDiagram
     credential_group ||--o{ credential_group_enrollment : "(id) - (credential_group_id)"
     user |o--o{ credential_group_enrollment : "(id) - (user_id)"
     user |o--o{ credential_group_enrollment : "(id) - (created_by)"
+    credential_group_enrollment ||--o{ credential_group_enrollment_link : "(id) - (enrollment_id)"
+    credential_group ||--o| credential_group_connection_request_policy : "(id) - (credential_group_id)"
+    user |o--o{ credential_group_connection_request_policy : "(id) - (updated_by)"
+    credential_group ||--o{ credential_group_connection_request : "(id) - (credential_group_id)"
     organization ||--o{ assistant_tool_permission : "(id) - (organization_id)"
     user ||--o{ assistant_tool_permission : "(id) - (user_id)"
     credential ||--o{ assistant_tool_permission : "(id) - (credential_id)"
@@ -400,6 +412,7 @@ erDiagram
         timestamp ban_expires
         timestamp suspended_at "When set, the account is suspended: sign-in is refused and API keys stop authenticating, while every resource the user owns is left untouched. Deliberately not `banned`. A ban is a platform-admin action whose `user.update.after` hook runs `disableUserResources`, archiving every workspace the user owns and deleting their API keys, and Sim has no server-side unban to reverse it. SCIM `active: false` is a reversible organization-level suspension that must preserve ownership for a later reactivation, so it needs a state of its own."
         text suspension_source "Who suspended the account. Only `scim` exists today; a source only ever lifts its own suspension, so a later source cannot have its suspensions undone by a directory sync."
+        boolean two_factor_enabled "Whether sign-in asks this user for a second factor. Written by Better Auth's two-factor plugin, and true only once the user has proven a code from their authenticator app."
     }
     session {
         text id PK
@@ -439,6 +452,16 @@ erDiagram
         timestamp expires_at
         timestamp created_at
         timestamp updated_at
+    }
+    two_factor {
+        text id PK
+        text secret
+        text backup_codes
+        text user_id FK
+        boolean verified
+        integer failed_verification_count "Consecutive failed sign-in codes, across challenges; reaching the cap sets `lockedUntil`."
+        timestamp locked_until
+        timestamp created_at
     }
     folder {
         text id PK
@@ -779,6 +802,7 @@ erDiagram
         integer failed_count
         integer infra_retry_count
         text status "'active', 'disabled', or 'completed'"
+        text disabled_reason "Why Sim turned the schedule off (a `ScheduleDisableReason`). Null when a person disabled it; read it through `readScheduleDisableReason`, which ignores it unless `status` is 'disabled'."
         timestamp last_failed_at
         text source_type "'workflow' or 'job'"
         text job_title
@@ -989,6 +1013,7 @@ erDiagram
         json session_policy_settings
         integer security_policy_version "Monotonic counter embedded in the Better Auth cookie-cache version for this org's members. Bumped on any security-policy change or org-wide session revocation so every cached session cookie in the org is invalidated (falls through to a DB session read) within the policy cache TTL instead of the 24h cookie-cache lifetime."
         boolean require_sso "Whether members must sign in through this organization's identity provider. Checked only when a session is created, so turning it on ends no session that already exists; signing everyone out stays the separate revoke action. Owners keep password sign-in as a break-glass path for a broken identity provider."
+        boolean require_two_factor "Whether members must use two-factor authentication. A member without it is sent to enroll after their first factor and gets no session until they do; turning it on signs out every member who has not enrolled. Unlike `requireSso` there is no owner exemption: enrolling is always possible, so nobody can be locked out by it."
         json data_retention_settings
         decimal org_usage_limit
         decimal self_serve_usage_limit "The usage limit an owner or admin chose on a self-serve Enterprise contract, in dollars. Kept apart from `orgUsageLimit`, which the contract webhook rederives on every reconcile, so the customer's choice survives allowance changes; null when the contract is not self-serve."
@@ -1085,6 +1110,7 @@ erDiagram
         text phase
         text cursor
         integer users_read
+        integer unmatched_managers "Distinct manager references the last publish matched to nobody, such as departed managers."
         integer retry_count
         timestamp next_sync_at
         timestamp last_attempt_at
@@ -1106,6 +1132,8 @@ erDiagram
         text title
         text department
         text location
+        date start_date "The source's hire or start date, when it records one."
+        text timezone "IANA time zone the source records for the person."
         text manager_external_id
         timestamp created_at
     }
@@ -1114,14 +1142,48 @@ erDiagram
         text run_id PK
         text external_id PK
         text proposed_id
-        text email
+        text email "Normalized; null only when the source gave no usable address (`issue` is then set)."
+        text login "The source's sign-in name, which decides which account keeps an email two accounts share."
+        text employee_number "The source's employee or worker ID, which a manager reference may name instead of an account ID."
+        text issue "`invalid_email` cannot be published as read; `field_cleared` is published without the fields in `issueFields`; publication marks accounts that share an email `duplicate_email`."
+        text issue_fields "The fields a `field_cleared` row lost."
         text name
         text title
         text department
         text location
+        date start_date
+        text timezone
         text manager_external_id
         text reports_cursor
         boolean reports_complete
+    }
+    people_directory_issue {
+        text organization_id PK, FK
+        text external_id PK
+        text kind PK
+        text email "The address as the source gave it, which for `invalid_email` may be missing or malformed."
+        text login
+        text name
+        text title
+        text fields "The fields a `field_cleared` account lost."
+        text resolution "How a shared email was settled; null for every other kind."
+        text reference "The manager reference several accounts match, for `manager_ambiguous`; null for every other kind."
+        boolean kept_previous "The chart still shows this account's last published details."
+        timestamp since
+    }
+    people_slack_identity {
+        text organization_id PK, FK
+        text slack_team_id PK "The Slack workspace, one per Slack Search bot; a person may be in several."
+        text email PK
+        text slack_user_id
+        text timezone "The IANA time zone the person set in Slack."
+    }
+    people_slack_sync {
+        text organization_id PK, FK
+        timestamp next_refresh_at
+        text lease_token "The sweep holding this organization; only its holder may write the result."
+        timestamp refreshed_at
+        text last_error
     }
     people_directory_page {
         text organization_id PK, FK
@@ -1459,6 +1521,9 @@ erDiagram
         integer chunk_count
         timestamp dispatched_at
         timestamp handoff_expires_at "Deadline for a claim's run to be handed off, in PostgreSQL time. Set with the claim and cleared once a run is known to exist: Trigger.dev accepted it, in-process indexing took it, or it began its build. A claim still carrying an expired deadline has no run known to exist and is released, and its token fences out any run it did get. NULL otherwise, including claims made before this column existed, which fall back to the stale-dispatch window."
+        timestamp build_started_at "When the run now inside a build began it; the run clears it however it leaves, unless it is killed (out of memory, past its maximum duration). The next run to begin a build finds it set and counts its predecessor as killed."
+        integer abandoned_builds "Runs of this revision killed inside a build; reset when its inputs change."
+        text last_build_artifact_key "The compiled artifact the latest build bound, NULL for a build of stored bytes. A revision stopped by killed builds stays stopped for this artifact; a different one means its inputs changed, which earns a fresh count."
         timestamp updated_at
     }
     workspace_file_search_chunk {
@@ -2293,6 +2358,29 @@ erDiagram
         integer duration_ms
         timestamptz created_at
     }
+    organization_member_activity_daily {
+        text organization_id PK, FK
+        text user_id PK, FK
+        date day PK
+        text surface PK
+        integer event_count
+        timestamptz first_at
+        timestamptz last_at
+    }
+    organization_search_integration_daily {
+        text organization_id PK, FK
+        date day PK
+        text surface PK
+        text connector_type PK
+        text user_id PK, FK
+        integer searches_ok "Searches this integration served completely."
+        integer searches_partial "Searches it served in part: some of its accounts or queries, or incomplete coverage."
+        integer searches_reconnect "Searches it could not serve until the member reconnects or the source is reconfigured."
+        integer searches_rate_limited
+        integer searches_unavailable
+        integer searches_timeout
+        integer opens "Results from this integration the member opened from a Search result or a chat citation."
+    }
     usage_log {
         text id PK
         text user_id FK
@@ -2421,16 +2509,45 @@ erDiagram
         text email
         text user_id FK "Bound once after the invitee signs in with the verified invitation email."
         credential_group_enrollment_status status
-        text invitation_token_hash
-        timestamp invitation_expires_at
+        text invitation_token_hash "neither reads nor writes this column. Scheduled for removal, with its unique index and length check, in its own contract migration."
+        timestamp invitation_expires_at "When an unbound enrollment stops waiting for its person. An admin's invitation or reminder, or a workflow's request or reminder, renews it; a bound enrollment never expires."
         timestamp invited_at
         timestamp sent_at
         timestamp completed_at
         timestamp revoked_at
         text last_delivery_error
         text created_by FK
+        text requested_by_workflow_id "Set when a workflow's connection request created the row, then moved to the workflow that asked most recently; an admin invitation clears it."
+        text requested_provider_id "The credential provider that workflow asked for, so a reminder asks for it again."
+        integer connection_request_reminders "Reminder emails sent for a workflow-requested enrollment after its first invitation."
         timestamp created_at
         timestamp updated_at
+    }
+    credential_group_enrollment_link {
+        text id PK
+        text enrollment_id FK
+        text token_hash
+        credential_group_enrollment_link_purpose purpose
+        text option_id "Set when the link focuses a single account option."
+        timestamp expires_at
+        timestamp revoked_at
+        timestamp created_at
+    }
+    credential_group_connection_request_policy {
+        text credential_group_id PK, FK
+        jsonb policy
+        integer revision
+        text updated_by FK
+        timestamp created_at
+        timestamp updated_at
+    }
+    credential_group_connection_request {
+        text id PK
+        text credential_group_id FK
+        text email
+        text workspace_id
+        text workflow_id
+        timestamp created_at
     }
     assistant_tool_permission {
         text organization_id PK, FK

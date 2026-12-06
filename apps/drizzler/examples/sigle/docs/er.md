@@ -3,9 +3,13 @@ erDiagram
     user ||--o{ session : "(id) - (user_id)"
     user ||--o{ account : "(id) - (user_id)"
     user ||--o{ wallet_address : "(id) - (user_id)"
+    post |o--o{ draft : "(id) - (post_id)"
     user ||--o{ draft : "(id) - (user_id)"
     user ||--o{ post : "(id) - (user_id)"
-    post ||--o| post_ots : "(id) - (post_id)"
+    post ||--o{ post_revision : "(id) - (post_id)"
+    user ||--o{ post_revision : "(id) - (user_id)"
+    post_revision ||--o| post_ots : "(id) - (revision_id)"
+    post ||--o{ post_ots : "(id) - (post_id)"
     user {
         text id PK
         integer last_login_at
@@ -62,6 +66,7 @@ erDiagram
     }
     draft {
         text id PK
+        text post_id FK "Set when this draft holds in-progress edits for an existing published post (`draft.id = post.id`), null for an unpublished story."
         text title
         text content
         text meta_title
@@ -103,6 +108,7 @@ erDiagram
     post {
         text id PK
         text draft_id
+        integer current_revision "Revision number of the latest published version stored on this row (`1` for initial publish, incremented on each published edit)."
         text version
         text arweave_tx_id
         integer arweave_block_height "Null until the bundle is included in an Arweave block; populated by a later queue."
@@ -122,8 +128,23 @@ erDiagram
         integer updated_at
         text user_id FK
     }
+    post_revision {
+        text id PK
+        text post_id FK
+        integer revision
+        text version
+        text arweave_tx_id
+        integer arweave_block_height "Null until the bundle is included in an Arweave block; populated by a later job."
+        text metadata_uri
+        text signature
+        text content_hash "Hex SHA-256 of the exact metadata bytes stored on Arweave."
+        text user_id FK
+        integer from_draft "True when published via Sigle (counted against daily publish quotas), false for externally indexed posts."
+        integer created_at
+    }
     post_ots {
-        text post_id PK, FK
+        text revision_id PK, FK
+        text post_id FK
         text status
         text content_hash "Hex SHA-256 of the exact metadata bytes stored on Arweave."
         blob pending_proof "Pending `.ots` proof returned by the calendars, kept until it can be upgraded to a Bitcoin-anchored proof."

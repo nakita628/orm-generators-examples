@@ -2,9 +2,9 @@
 
 The schema of Sim Studio, an open-source platform for building AI agent workflows: users and Better Auth, workspaces and organizations, workflows and their blocks, executions and logs, knowledge bases with embeddings, credentials, billing, copilot chats and more.
 
-- Source: [simstudioai/sim `packages/db/schema.ts`](https://github.com/simstudioai/sim/blob/62b6433ed59760a256da4191c93821ef4224a74d/packages/db/schema.ts), [`constants.ts`](https://github.com/simstudioai/sim/blob/62b6433ed59760a256da4191c93821ef4224a74d/packages/db/constants.ts), [`sealed-text.ts`](https://github.com/simstudioai/sim/blob/62b6433ed59760a256da4191c93821ef4224a74d/packages/db/sealed-text.ts) and [`packages/utils/src/string.ts`](https://github.com/simstudioai/sim/blob/62b6433ed59760a256da4191c93821ef4224a74d/packages/utils/src/string.ts) (Apache-2.0)
+- Source: [simstudioai/sim `packages/db/schema.ts`](https://github.com/simstudioai/sim/blob/9db78c69e65984cec1e4ad1e70e79362954103d7/packages/db/schema.ts), [`constants.ts`](https://github.com/simstudioai/sim/blob/9db78c69e65984cec1e4ad1e70e79362954103d7/packages/db/constants.ts), [`sealed-text.ts`](https://github.com/simstudioai/sim/blob/9db78c69e65984cec1e4ad1e70e79362954103d7/packages/db/sealed-text.ts) and [`packages/utils/src/string.ts`](https://github.com/simstudioai/sim/blob/9db78c69e65984cec1e4ad1e70e79362954103d7/packages/utils/src/string.ts) (Apache-2.0)
 - Dialect: PostgreSQL
-- Covers: 201 tables in one 397 KB file, a `customType` built inside a helper and called on the spot (`sealedText(table, column)`), `vector` columns with HNSW indexes, `tsvector` generated columns, `sql` expressions in indexes and checks, partial indexes, many `pgEnum`s and self-references
+- Covers: 210 tables in one 415 KB file, a `customType` built inside a helper and called on the spot (`sealedText(table, column)`), `vector` columns with HNSW indexes, `tsvector` generated columns, `sql` expressions in indexes and checks, partial indexes, many `pgEnum`s and self-references
 
 ## Changes from upstream
 

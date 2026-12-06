@@ -82,7 +82,22 @@ erDiagram
         integer app_id
         text owner_id
         text project_id
-        text organization_slug
+        text organization_slug "Empty for a self-hosted Supabase instance, which has no organization."
+    }
+    supabase_self_hosted_instances {
+        text id PK
+        text name
+        text url
+        text studio_url
+        text anon_key
+        text service_key_encrypted
+        text ssh_host "SSH access for deploying edge functions. All null when the instance was added without it; then functions are saved but not deployed."
+        integer ssh_port
+        text ssh_username
+        text ssh_private_key_encrypted
+        text ssh_host_key_fingerprint "Pinned on first connect; a different key later is refused."
+        text functions_container "The edge runtime container that serves this instance's /functions/v1."
+        integer created_at
     }
     test_branch_cleanup {
         text branch_id PK

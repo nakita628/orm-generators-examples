@@ -238,6 +238,7 @@ Table followers {
   status text [not null]
   indexes {
     (follower_id, followed_id) [unique, name: 'ux_followers_follower_followed']
+    (follower_id, status, followed_id) [name: 'ix_followers_follower_status_followed']
     (followed_id, status, follower_id) [name: 'ix_followers_followed_status_follower']
   }
 }
@@ -253,6 +254,7 @@ Table user_media_update {
   timestamp text [not null]
   indexes {
     (media_type, media_id) [name: 'ix_user_media_update_media_type_media_id']
+    (media_type, user_id, timestamp, update_type, media_id) [name: 'ix_user_media_update_media_type_stats']
     (user_id, timestamp) [name: 'ix_user_media_update_user_timestamp']
     (user_id, media_type, media_id, update_type, timestamp) [name: 'ix_user_media_update_user_media_kind_timestamp']
     (timestamp) [name: 'ix_user_media_update_timestamp']
@@ -277,6 +279,7 @@ Table user_media_monthly_activity {
     (user_id, last_activity_at) [name: 'ix_user_media_monthly_activity_user_last_activity']
     (user_id, media_id, media_type, month_bucket) [unique, name: 'ux_user_media_monthly_activity_bucket']
     (user_id, month_bucket, media_type, last_activity_at) [name: 'ix_user_media_monthly_activity_user_month_type_activity']
+    (month_bucket, media_type, user_id, media_id, progress_gained) [name: 'ix_user_media_monthly_activity_active_bucket']
   }
 }
 
@@ -358,6 +361,7 @@ Table series {
   total_seasons integer [not null]
   total_episodes integer [not null]
   origin_country text
+  original_language text
   prod_status text
   vote_average real
   vote_count real
@@ -374,6 +378,11 @@ Table series {
   lock_status integer [not null]
   added_at text
   last_api_update text
+  indexes {
+    (name) [name: 'ix_series_missing_cover']
+    (created_by) [name: 'ix_series_created_by']
+    (created_by) [name: 'ix_series_created_by_multi']
+  }
 }
 
 Table series_list {
@@ -394,9 +403,12 @@ Table series_list {
   last_updated text
   indexes {
     (user_id, media_id) [unique, name: 'ux_series_list_user_media']
-    (media_id) [name: 'ix_series_list_media_id']
-    (user_id, media_id) [name: 'ix_series_list_user_media_rated']
-    (media_id, user_id) [name: 'ix_series_list_media_user_rated']
+    (media_id, status, user_id, rating, favorite) [name: 'ix_series_list_media_stats']
+    (user_id, status, media_id) [name: 'ix_series_list_user_status']
+    (added_at) [name: 'ix_series_list_added_at']
+    (last_updated, media_id) [name: 'ix_series_list_last_updated']
+    (user_id, media_id, rating) [name: 'ix_series_list_user_media_rating']
+    (media_id, user_id, rating) [name: 'ix_series_list_media_user_rating']
   }
 }
 
@@ -407,6 +419,7 @@ Table series_list_seasons {
   list_id integer [not null]
   indexes {
     (list_id, season) [pk]
+    (list_id, redo) [name: 'ix_series_list_seasons_redo_high']
   }
 }
 
@@ -469,6 +482,7 @@ Table anime {
   total_seasons integer [not null]
   total_episodes integer [not null]
   origin_country text
+  original_language text
   prod_status text
   vote_average real
   vote_count real
@@ -485,6 +499,11 @@ Table anime {
   lock_status integer [not null]
   added_at text
   last_api_update text
+  indexes {
+    (name) [name: 'ix_anime_missing_cover']
+    (created_by) [name: 'ix_anime_created_by']
+    (created_by) [name: 'ix_anime_created_by_multi']
+  }
 }
 
 Table anime_list {
@@ -505,9 +524,12 @@ Table anime_list {
   last_updated text
   indexes {
     (user_id, media_id) [unique, name: 'ux_anime_list_user_media']
-    (media_id) [name: 'ix_anime_list_media_id']
-    (user_id, media_id) [name: 'ix_anime_list_user_media_rated']
-    (media_id, user_id) [name: 'ix_anime_list_media_user_rated']
+    (media_id, status, user_id, rating, favorite) [name: 'ix_anime_list_media_stats']
+    (user_id, status, media_id) [name: 'ix_anime_list_user_status']
+    (added_at) [name: 'ix_anime_list_added_at']
+    (last_updated, media_id) [name: 'ix_anime_list_last_updated']
+    (user_id, media_id, rating) [name: 'ix_anime_list_user_media_rating']
+    (media_id, user_id, rating) [name: 'ix_anime_list_media_user_rating']
   }
 }
 
@@ -518,6 +540,7 @@ Table anime_list_seasons {
   list_id integer [not null]
   indexes {
     (list_id, season) [pk]
+    (list_id, redo) [name: 'ix_anime_list_seasons_redo_high']
   }
 }
 
@@ -594,6 +617,11 @@ Table movies {
   lock_status integer [not null]
   added_at text
   last_api_update text
+  indexes {
+    (name) [name: 'ix_movies_missing_cover']
+    (director_name) [name: 'ix_movies_director_name']
+    (director_name) [name: 'ix_movies_director_multi']
+  }
 }
 
 Table movies_list {
@@ -612,9 +640,12 @@ Table movies_list {
   last_updated text
   indexes {
     (user_id, media_id) [unique, name: 'ux_movies_list_user_media']
-    (media_id) [name: 'ix_movies_list_media_id']
-    (user_id, media_id) [name: 'ix_movies_list_user_media_rated']
-    (media_id, user_id) [name: 'ix_movies_list_media_user_rated']
+    (media_id, status, user_id, rating, favorite) [name: 'ix_movies_list_media_stats']
+    (user_id, status, media_id) [name: 'ix_movies_list_user_status']
+    (added_at) [name: 'ix_movies_list_added_at']
+    (last_updated, media_id) [name: 'ix_movies_list_last_updated']
+    (user_id, media_id, rating) [name: 'ix_movies_list_user_media_rating']
+    (media_id, user_id, rating) [name: 'ix_movies_list_media_user_rating']
   }
 }
 
@@ -670,6 +701,9 @@ Table games {
   lock_status integer [not null]
   added_at text
   last_api_update text
+  indexes {
+    (name) [name: 'ix_games_missing_cover']
+  }
 }
 
 Table games_list {
@@ -690,9 +724,12 @@ Table games_list {
   last_updated text
   indexes {
     (user_id, media_id) [unique, name: 'ux_games_list_user_media']
-    (media_id) [name: 'ix_games_list_media_id']
-    (user_id, media_id) [name: 'ix_games_list_user_media_rated']
-    (media_id, user_id) [name: 'ix_games_list_media_user_rated']
+    (media_id, status, user_id, rating, favorite) [name: 'ix_games_list_media_stats']
+    (user_id, status, media_id) [name: 'ix_games_list_user_status']
+    (added_at) [name: 'ix_games_list_added_at']
+    (last_updated, media_id) [name: 'ix_games_list_last_updated']
+    (user_id, media_id, rating) [name: 'ix_games_list_user_media_rating']
+    (media_id, user_id, rating) [name: 'ix_games_list_media_user_rating']
   }
 }
 
@@ -750,6 +787,9 @@ Table books {
   lock_status integer [not null]
   added_at text
   last_api_update text
+  indexes {
+    (name) [name: 'ix_books_missing_cover']
+  }
 }
 
 Table books_list {
@@ -774,9 +814,12 @@ Table books_list {
   last_updated text
   indexes {
     (user_id, media_id) [unique, name: 'ux_books_list_user_media']
-    (media_id) [name: 'ix_books_list_media_id']
-    (user_id, media_id) [name: 'ix_books_list_user_media_rated']
-    (media_id, user_id) [name: 'ix_books_list_media_user_rated']
+    (media_id, status, user_id, rating, favorite) [name: 'ix_books_list_media_stats']
+    (user_id, status, media_id) [name: 'ix_books_list_user_status']
+    (added_at) [name: 'ix_books_list_added_at']
+    (last_updated, media_id) [name: 'ix_books_list_last_updated']
+    (user_id, media_id, rating) [name: 'ix_books_list_user_media_rating']
+    (media_id, user_id, rating) [name: 'ix_books_list_media_user_rating']
   }
 }
 
@@ -829,6 +872,9 @@ Table manga {
   lock_status integer [not null]
   added_at text
   last_api_update text
+  indexes {
+    (name) [name: 'ix_manga_missing_cover']
+  }
 }
 
 Table manga_list {
@@ -848,9 +894,12 @@ Table manga_list {
   last_updated text
   indexes {
     (user_id, media_id) [unique, name: 'ux_manga_list_user_media']
-    (media_id) [name: 'ix_manga_list_media_id']
-    (user_id, media_id) [name: 'ix_manga_list_user_media_rated']
-    (media_id, user_id) [name: 'ix_manga_list_media_user_rated']
+    (media_id, status, user_id, rating, favorite) [name: 'ix_manga_list_media_stats']
+    (user_id, status, media_id) [name: 'ix_manga_list_user_status']
+    (added_at) [name: 'ix_manga_list_added_at']
+    (last_updated, media_id) [name: 'ix_manga_list_last_updated']
+    (user_id, media_id, rating) [name: 'ix_manga_list_user_media_rating']
+    (media_id, user_id, rating) [name: 'ix_manga_list_media_user_rating']
   }
 }
 
@@ -1118,33 +1167,34 @@ Table api_call_rollup {
   }
 }
 
-Table book_merge_suggestion {
+Table book_curation_suggestion {
   id integer [pk, increment, not null]
-  target_book_id integer [not null]
-  reviewed_at text
-  reason text [not null]
-  group_key text [not null]
-  created_at text [not null]
-  confidence text [not null]
+  kind text [not null]
+  dedupe_key text [not null]
+  payload text [not null]
+  reason text
   status text [not null]
+  created_at text [not null]
+  reviewed_at text
   indexes {
-    (group_key) [unique, name: 'ux_book_merge_suggestion_group_key']
-    (status, created_at) [name: 'ix_book_merge_suggestion_status_created_at']
+    (dedupe_key) [unique, name: 'ux_book_curation_suggestion_dedupe_key']
+    (kind, status, created_at) [name: 'ix_book_curation_suggestion_kind_status_created_at']
   }
 }
 
-Table book_merge_suggestion_book {
+Table book_curation_edit {
+  id integer [pk, increment, not null]
   book_id integer [not null]
-  suggestion_id integer [not null]
+  next_synopsis text
+  previous_synopsis text
+  next_genres text
+  previous_genres text
+  created_at text [not null]
+  synopsis_updated integer [not null]
   indexes {
-    (suggestion_id, book_id) [pk]
-    (book_id) [name: 'ix_book_merge_suggestion_book_book_id']
+    (book_id) [name: 'ix_book_curation_edit_book_id']
+    (created_at) [name: 'ix_book_curation_edit_created_at']
   }
-}
-
-Table book_merge_review {
-  book_id integer [pk, not null]
-  reviewed_at text [not null]
 }
 
 Table feature_requests {
@@ -1226,6 +1276,7 @@ Table import_jobs {
   total_count integer [not null]
   failed_count integer [not null]
   skipped_count integer [not null]
+  existing_count integer [not null]
   completed_count integer [not null]
   processed_count integer [not null]
   status text [not null]
@@ -1445,13 +1496,7 @@ Ref task_history_user_id_user_id_fk: task_history.user_id > user.id [delete: cas
 
 Ref media_refresh_log_user_id_user_id_fk: media_refresh_log.user_id > user.id [delete: cascade]
 
-Ref book_merge_suggestion_target_book_id_books_id_fk: book_merge_suggestion.target_book_id > books.id [delete: cascade]
-
-Ref book_merge_suggestion_book_book_id_books_id_fk: book_merge_suggestion_book.book_id > books.id [delete: cascade]
-
-Ref book_merge_suggestion_book_suggestion_id_book_merge_suggestion_id_fk: book_merge_suggestion_book.suggestion_id > book_merge_suggestion.id [delete: cascade]
-
-Ref book_merge_review_book_id_books_id_fk: book_merge_review.book_id - books.id [delete: cascade]
+Ref book_curation_edit_book_id_books_id_fk: book_curation_edit.book_id > books.id [delete: cascade]
 
 Ref feature_requests_created_by_user_id_fk: feature_requests.created_by > user.id [delete: set null]
 

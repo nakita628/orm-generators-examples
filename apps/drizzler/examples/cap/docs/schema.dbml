@@ -21,8 +21,10 @@ Table users {
   defaultOrgId varchar
   authSessionVersion integer [not null]
   marketingOrigin varchar [not null]
+  emailDomain varchar
   indexes {
     (email) [unique, name: 'email_idx']
+    (emailDomain, emailVerified) [name: 'email_domain_verified_idx']
   }
 }
 
@@ -38,8 +40,41 @@ Table loops_sync_jobs {
   teammateJoinedAt datetime
   syncedEmail varchar
   lastSyncedAt datetime
+  payerSubscriptionId varchar
+  payerPaidAt datetime
+  payerRenewsAt datetime
+  payerRevision integer
   indexes {
     (nextAttemptAt) [name: 'loops_sync_due_idx']
+  }
+}
+
+Table checkout_recovery_emails {
+  userId varchar [pk, not null]
+  checkoutSessionId varchar [not null]
+  sentAt datetime [not null]
+}
+
+Table payment_recoveries {
+  invoiceId varchar [pk, not null]
+  userId varchar [not null]
+  customerId varchar [not null]
+  subscriptionId varchar
+  firstFailedAt datetime [not null]
+  nextStepAt datetime
+  firstSentAt datetime
+  reminderSentAt datetime
+  finalSentAt datetime
+  leaseUntil datetime
+  clicks integer [not null]
+  lastClickedAt datetime
+  recoveredAt datetime
+  recoveredAfterStep varchar
+  closedAt datetime
+  createdAt timestamp [not null]
+  indexes {
+    (nextStepAt) [name: 'payment_recovery_next_step_idx']
+    (userId) [name: 'payment_recovery_user_idx']
   }
 }
 
@@ -103,7 +138,12 @@ Table organizations {
   updatedAt timestamp [not null]
   workosOrganizationId varchar
   workosConnectionId varchar
+  discoveryDomain varchar
+  discoveryAutoApprove boolean [not null]
+  discoveryEnabledByUserId varchar
+  discoveryEnabledAt timestamp
   indexes {
+    (discoveryDomain) [name: 'discovery_domain_idx']
     (ownerId, tombstoneAt) [name: 'owner_id_tombstone_idx']
     (customDomain) [name: 'custom_domain_idx']
     (workosOrganizationId) [unique, name: 'workos_organization_id_idx']
@@ -187,6 +227,56 @@ Table integration_installations {
   indexes {
     (provider, externalId) [unique, name: 'provider_external_id_idx']
     (organizationId, provider, displayName) [name: 'organization_provider_display_name_idx']
+  }
+}
+
+Table organization_join_requests {
+  id varchar [pk, not null]
+  organizationId varchar [not null]
+  userId varchar [not null]
+  status varchar [not null]
+  decidedByUserId varchar
+  decidedAt timestamp
+  createdAt timestamp [not null]
+  updatedAt timestamp [not null]
+  indexes {
+    (organizationId, userId) [unique, name: 'join_request_org_user_idx']
+    (organizationId, status) [name: 'join_request_org_status_idx']
+  }
+}
+
+Table subscription_retention {
+  userId varchar [pk, not null]
+  discountOfferedAt timestamp
+  discountClaimedAt timestamp
+  discountRedeemedAt timestamp
+  discountCouponId varchar
+  pauseSubscriptionId varchar
+  pauseStartsAt timestamp
+  pauseResumesAt timestamp
+  pauseReminderSentAt timestamp
+  createdAt timestamp [not null]
+  updatedAt timestamp [not null]
+  indexes {
+    (pauseReminderSentAt, pauseResumesAt) [name: 'subscription_retention_pause_reminder_idx']
+  }
+}
+
+Table organization_seat_requests {
+  id varchar [pk, not null]
+  organizationId varchar [not null]
+  userId varchar [not null]
+  status varchar [not null]
+  requestedAt timestamp [not null]
+  notifiedAt timestamp
+  decidedByUserId varchar
+  decidedAt timestamp
+  seatAdded boolean [not null]
+  createdAt timestamp [not null]
+  updatedAt timestamp [not null]
+  indexes {
+    (organizationId, userId) [unique, name: 'seat_request_org_user_idx']
+    (organizationId, status, requestedAt) [name: 'seat_request_org_status_idx']
   }
 }
 

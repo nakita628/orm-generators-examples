@@ -14,6 +14,8 @@ CREATE TYPE "buildType" AS ENUM('dockerfile', 'heroku_buildpacks', 'paketo_build
 
 CREATE TYPE "certificateType" AS ENUM('letsencrypt', 'none', 'custom');
 
+CREATE TYPE "cloudServerStatus" AS ENUM('provisioning', 'configuring', 'ready', 'upgrading', 'error', 'suspended', 'terminating');
+
 CREATE TYPE "composeType" AS ENUM('docker-compose', 'stack');
 
 CREATE TYPE "databaseType" AS ENUM('postgres', 'mariadb', 'mysql', 'mongo', 'web-server', 'libsql');
@@ -208,6 +210,7 @@ CREATE TABLE "application" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"applicationStatus" "applicationStatus" DEFAULT 'idle'::"applicationStatus" NOT NULL,
@@ -221,6 +224,7 @@ CREATE TABLE "application" (
 	"registryId" text,
 	"rollbackRegistryId" text,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"githubId" text,
 	"gitlabId" text,
 	"giteaId" text,
@@ -291,6 +295,30 @@ CREATE TABLE "certificate" (
 	"serverId" text
 );
 
+CREATE TABLE "cloud_server" (
+	"cloudServerId" text PRIMARY KEY,
+	"organizationId" text NOT NULL,
+	"serverId" text,
+	"plan" text NOT NULL,
+	"status" "cloudServerStatus" NOT NULL,
+	"providerVmId" text,
+	"providerVpcId" text,
+	"providerFirewallId" text,
+	"zone" text NOT NULL,
+	"sshKeyId" text,
+	"ipAddress" text,
+	"hostname" text,
+	"stripeSubscriptionId" text,
+	"stripeCheckoutSessionId" text,
+	"suspendedAt" text,
+	"paymentReminderAt" text,
+	"bandwidthBytes" bigint DEFAULT 0 NOT NULL,
+	"bandwidthMeasuredAt" text,
+	"errorMessage" text,
+	"createdAt" text NOT NULL,
+	"updatedAt" text NOT NULL
+);
+
 CREATE TABLE "compose" (
 	"composeId" text PRIMARY KEY,
 	"name" text NOT NULL,
@@ -333,6 +361,7 @@ CREATE TABLE "compose" (
 	"composeStatus" "applicationStatus" DEFAULT 'idle'::"applicationStatus" NOT NULL,
 	"icon" text,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"createdAt" text NOT NULL,
 	"watchPaths" text[],
 	"githubId" text,
@@ -382,6 +411,8 @@ CREATE TABLE "destination" (
 	"region" text NOT NULL,
 	"endpoint" text NOT NULL,
 	"additionalFlags" text[],
+	"encryptionEnabled" boolean DEFAULT false NOT NULL,
+	"encryptionKey" text,
 	"organizationId" text NOT NULL,
 	"createdAt" timestamp DEFAULT now() NOT NULL
 );
@@ -441,6 +472,7 @@ CREATE TABLE "environment" (
 	"createdAt" text NOT NULL,
 	"env" text DEFAULT '' NOT NULL,
 	"projectId" text NOT NULL,
+	"assignedTo" text,
 	"isDefault" boolean DEFAULT false NOT NULL
 );
 
@@ -564,11 +596,13 @@ CREATE TABLE "libsql" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"networkIds" text[] DEFAULT '{}'::text[],
 	"detachDokployNetwork" boolean DEFAULT false NOT NULL,
 	"createdAt" text NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text
 );
 
@@ -602,10 +636,12 @@ CREATE TABLE "mariadb" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"createdAt" text NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text,
 	"networkIds" text[] DEFAULT '{}'::text[],
 	"detachDokployNetwork" boolean DEFAULT false NOT NULL
@@ -672,10 +708,12 @@ CREATE TABLE "mongo" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"createdAt" text NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text,
 	"replicaSets" boolean DEFAULT false,
 	"networkIds" text[] DEFAULT '{}'::text[],
@@ -731,10 +769,12 @@ CREATE TABLE "mysql" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"createdAt" text NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text,
 	"networkIds" text[] DEFAULT '{}'::text[],
 	"detachDokployNetwork" boolean DEFAULT false NOT NULL
@@ -881,10 +921,12 @@ CREATE TABLE "postgres" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"createdAt" text NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text,
 	"networkIds" text[] DEFAULT '{}'::text[],
 	"detachDokployNetwork" boolean DEFAULT false NOT NULL
@@ -919,7 +961,8 @@ CREATE TABLE "project" (
 	"description" text,
 	"createdAt" text NOT NULL,
 	"organizationId" text NOT NULL,
-	"env" text DEFAULT '' NOT NULL
+	"env" text DEFAULT '' NOT NULL,
+	"assignedTo" text
 );
 
 CREATE TABLE "pushover" (
@@ -969,9 +1012,11 @@ CREATE TABLE "redis" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text,
 	"networkIds" text[] DEFAULT '{}'::text[],
 	"detachDokployNetwork" boolean DEFAULT false NOT NULL
@@ -1348,13 +1393,19 @@ ALTER TABLE "backup" ADD CONSTRAINT "backup_mongoId_mongo_mongoId_fkey" FOREIGN 
 
 ALTER TABLE "backup" ADD CONSTRAINT "backup_libsqlId_libsql_libsqlId_fkey" FOREIGN KEY ("libsqlId") REFERENCES "libsql"("libsqlId") ON DELETE CASCADE;
 
-ALTER TABLE "backup" ADD CONSTRAINT "backup_userId_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id");
+ALTER TABLE "backup" ADD CONSTRAINT "backup_userId_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE SET NULL;
 
 ALTER TABLE "bitbucket" ADD CONSTRAINT "bitbucket_gitProviderId_git_provider_gitProviderId_fkey" FOREIGN KEY ("gitProviderId") REFERENCES "git_provider"("gitProviderId") ON DELETE CASCADE;
 
 ALTER TABLE "certificate" ADD CONSTRAINT "certificate_organizationId_organization_id_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE;
 
 ALTER TABLE "certificate" ADD CONSTRAINT "certificate_serverId_server_serverId_fkey" FOREIGN KEY ("serverId") REFERENCES "server"("serverId") ON DELETE CASCADE;
+
+ALTER TABLE "cloud_server" ADD CONSTRAINT "cloud_server_organizationId_organization_id_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE;
+
+ALTER TABLE "cloud_server" ADD CONSTRAINT "cloud_server_serverId_server_serverId_fkey" FOREIGN KEY ("serverId") REFERENCES "server"("serverId") ON DELETE SET NULL;
+
+ALTER TABLE "cloud_server" ADD CONSTRAINT "cloud_server_sshKeyId_ssh-key_sshKeyId_fkey" FOREIGN KEY ("sshKeyId") REFERENCES "ssh-key"("sshKeyId") ON DELETE SET NULL;
 
 ALTER TABLE "compose" ADD CONSTRAINT "compose_customGitSSHKeyId_ssh-key_sshKeyId_fkey" FOREIGN KEY ("customGitSSHKeyId") REFERENCES "ssh-key"("sshKeyId") ON DELETE SET NULL;
 
@@ -1602,6 +1653,7 @@ ALTER TABLE "webServerSettings" ADD CONSTRAINT "webServerSettings_pendingOwnerId
 | [backups](#table-backups)                         | `backup`                |             |
 | [bitbucket](#table-bitbucket)                     | `bitbucket`             |             |
 | [certificates](#table-certificates)               | `certificate`           |             |
+| [cloudServer](#table-cloudServer)                 | `cloud_server`          |             |
 | [compose](#table-compose)                         | `compose`               |             |
 | [deployments](#table-deployments)                 | `deployment`            |             |
 | [destinations](#table-destinations)               | `destination`           |             |
@@ -1663,6 +1715,7 @@ ALTER TABLE "webServerSettings" ADD CONSTRAINT "webServerSettings_pendingOwnerId
 | [buildType](#enum-buildType)                         | `buildType`             |                                                                                                                                         |
 | [databaseType](#enum-databaseType)                   | `databaseType`          |                                                                                                                                         |
 | [backupType](#enum-backupType)                       | `backupType`            |                                                                                                                                         |
+| [cloudServerStatus](#enum-cloudServerStatus)         | `cloudServerStatus`     |                                                                                                                                         |
 | [sourceTypeCompose](#enum-sourceTypeCompose)         | `sourceTypeCompose`     |                                                                                                                                         |
 | [composeType](#enum-composeType)                     | `composeType`           |                                                                                                                                         |
 | [deploymentStatus](#enum-deploymentStatus)           | `deploymentStatus`      |                                                                                                                                         |
@@ -2014,6 +2067,7 @@ ALTER TABLE "organization" ADD CONSTRAINT "organization_owner_id_user_id_fkey" F
 - `id` → [ai.organizationId](#table-ai) (one to many, on delete cascade)
 - `id` → [auditLog.organizationId](#table-auditLog) (one to many, on delete set null)
 - `id` → [certificates.organizationId](#table-certificates) (one to many, on delete cascade)
+- `id` → [cloudServer.organizationId](#table-cloudServer) (one to many, on delete cascade)
 - `id` → [destinations.organizationId](#table-destinations) (one to many, on delete cascade)
 - `id` → [dnsProvider.organizationId](#table-dnsProvider) (one to many, on delete cascade)
 - `id` → [gitProvider.organizationId](#table-gitProvider) (one to many, on delete cascade)
@@ -3243,6 +3297,7 @@ Table `application`.
 | `networkSwarm`                               | `json`                                         | NULL                                                         |                          |                                                                    |
 | `stopGracePeriodSwarm`                       | `bigint`                                       | NULL                                                         |                          |                                                                    |
 | `endpointSpecSwarm`                          | `json`                                         | NULL                                                         |                          |                                                                    |
+| `logDriverSwarm`                             | `json`                                         | NULL                                                         |                          |                                                                    |
 | `ulimitsSwarm`                               | `json`                                         | NULL                                                         |                          |                                                                    |
 | `replicas`                                   | `integer`                                      | NOT NULL                                                     | `.default(1)`            |                                                                    |
 | `applicationStatus`                          | [`applicationStatus`](#enum-applicationStatus) | NOT NULL                                                     | `.default("idle")`       |                                                                    |
@@ -3256,6 +3311,7 @@ Table `application`.
 | `registryId`                                 | `text`                                         | NULL → [registry.registryId](#table-registry)                |                          |                                                                    |
 | `rollbackRegistryId`                         | `text`                                         | NULL → [registry.registryId](#table-registry)                |                          |                                                                    |
 | `environmentId`                              | `text`                                         | NOT NULL → [environments.environmentId](#table-environments) |                          |                                                                    |
+| `assignedTo`                                 | `text`                                         | NULL                                                         |                          |                                                                    |
 | `githubId`                                   | `text`                                         | NULL → [github.githubId](#table-github)                      |                          |                                                                    |
 | `gitlabId`                                   | `text`                                         | NULL → [gitlab.gitlabId](#table-gitlab)                      |                          |                                                                    |
 | `giteaId`                                    | `text`                                         | NULL → [gitea.giteaId](#table-gitea)                         |                          |                                                                    |
@@ -3354,6 +3410,7 @@ CREATE TABLE "application" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"applicationStatus" "applicationStatus" DEFAULT 'idle'::"applicationStatus" NOT NULL,
@@ -3367,6 +3424,7 @@ CREATE TABLE "application" (
 	"registryId" text,
 	"rollbackRegistryId" text,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"githubId" text,
 	"gitlabId" text,
 	"giteaId" text,
@@ -3438,7 +3496,7 @@ db.select().from(applications);
 ```
 
 ```sql
-select "applicationId", "name", "appName", "description", "env", "previewEnv", "watchPaths", "previewBuildArgs", "previewBuildSecrets", "previewLabels", "previewWildcard", "previewPort", "previewHttps", "previewPath", "certificateType", "previewCustomCertResolver", "previewLimit", "previewForwardAuthEnabled", "ssoAllowedEmails", "ssoAllowedGroups", "ssoAllowedEmailDomains", "isPreviewDeploymentsActive", "previewRequireCollaboratorPermissions", "rollbackActive", "buildArgs", "buildSecrets", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "title", "enabled", "subtitle", "command", "args", "icon", "refreshToken", "sourceType", "cleanCache", "repository", "owner", "branch", "buildPath", "triggerType", "autoDeploy", "gitlabProjectId", "gitlabRepository", "gitlabOwner", "gitlabBranch", "gitlabBuildPath", "gitlabPathNamespace", "giteaRepository", "giteaOwner", "giteaBranch", "giteaBuildPath", "bitbucketRepository", "bitbucketRepositorySlug", "bitbucketOwner", "bitbucketBranch", "bitbucketBuildPath", "username", "password", "dockerImage", "registryUrl", "customGitUrl", "customGitBranch", "customGitBuildPath", "customGitSSHKeyId", "enableSubmodules", "dockerfile", "dockerContextPath", "dockerBuildStage", "dropBuildPath", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "applicationStatus", "buildType", "railpackVersion", "herokuVersion", "publishDirectory", "isStaticSpa", "createEnvFile", "createdAt", "registryId", "rollbackRegistryId", "environmentId", "githubId", "gitlabId", "giteaId", "bitbucketId", "serverId", "buildServerId", "buildRegistryId", "networkIds", "detachDokployNetwork"
+select "applicationId", "name", "appName", "description", "env", "previewEnv", "watchPaths", "previewBuildArgs", "previewBuildSecrets", "previewLabels", "previewWildcard", "previewPort", "previewHttps", "previewPath", "certificateType", "previewCustomCertResolver", "previewLimit", "previewForwardAuthEnabled", "ssoAllowedEmails", "ssoAllowedGroups", "ssoAllowedEmailDomains", "isPreviewDeploymentsActive", "previewRequireCollaboratorPermissions", "rollbackActive", "buildArgs", "buildSecrets", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "title", "enabled", "subtitle", "command", "args", "icon", "refreshToken", "sourceType", "cleanCache", "repository", "owner", "branch", "buildPath", "triggerType", "autoDeploy", "gitlabProjectId", "gitlabRepository", "gitlabOwner", "gitlabBranch", "gitlabBuildPath", "gitlabPathNamespace", "giteaRepository", "giteaOwner", "giteaBranch", "giteaBuildPath", "bitbucketRepository", "bitbucketRepositorySlug", "bitbucketOwner", "bitbucketBranch", "bitbucketBuildPath", "username", "password", "dockerImage", "registryUrl", "customGitUrl", "customGitBranch", "customGitBuildPath", "customGitSSHKeyId", "enableSubmodules", "dockerfile", "dockerContextPath", "dockerBuildStage", "dropBuildPath", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "applicationStatus", "buildType", "railpackVersion", "herokuVersion", "publishDirectory", "isStaticSpa", "createEnvFile", "createdAt", "registryId", "rollbackRegistryId", "environmentId", "assignedTo", "githubId", "gitlabId", "giteaId", "bitbucketId", "serverId", "buildServerId", "buildRegistryId", "networkIds", "detachDokployNetwork"
 from "application"
 ```
 
@@ -3460,7 +3518,7 @@ db.query.applications.findMany();
 ```
 
 ```sql
-select "d0"."applicationId" as "applicationId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."env" as "env", "d0"."previewEnv" as "previewEnv", "d0"."watchPaths" as "watchPaths", "d0"."previewBuildArgs" as "previewBuildArgs", "d0"."previewBuildSecrets" as "previewBuildSecrets", "d0"."previewLabels" as "previewLabels", "d0"."previewWildcard" as "previewWildcard", "d0"."previewPort" as "previewPort", "d0"."previewHttps" as "previewHttps", "d0"."previewPath" as "previewPath", "d0"."certificateType" as "previewCertificateType", "d0"."previewCustomCertResolver" as "previewCustomCertResolver", "d0"."previewLimit" as "previewLimit", "d0"."previewForwardAuthEnabled" as "previewForwardAuthEnabled", "d0"."ssoAllowedEmails" as "ssoAllowedEmails", "d0"."ssoAllowedGroups" as "ssoAllowedGroups", "d0"."ssoAllowedEmailDomains" as "ssoAllowedEmailDomains", "d0"."isPreviewDeploymentsActive" as "isPreviewDeploymentsActive", "d0"."previewRequireCollaboratorPermissions" as "previewRequireCollaboratorPermissions", "d0"."rollbackActive" as "rollbackActive", "d0"."buildArgs" as "buildArgs", "d0"."buildSecrets" as "buildSecrets", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."title" as "title", "d0"."enabled" as "enabled", "d0"."subtitle" as "subtitle", "d0"."command" as "command", "d0"."args" as "args", "d0"."icon" as "icon", "d0"."refreshToken" as "refreshToken", "d0"."sourceType" as "sourceType", "d0"."cleanCache" as "cleanCache", "d0"."repository" as "repository", "d0"."owner" as "owner", "d0"."branch" as "branch", "d0"."buildPath" as "buildPath", "d0"."triggerType" as "triggerType", "d0"."autoDeploy" as "autoDeploy", "d0"."gitlabProjectId" as "gitlabProjectId", "d0"."gitlabRepository" as "gitlabRepository", "d0"."gitlabOwner" as "gitlabOwner", "d0"."gitlabBranch" as "gitlabBranch", "d0"."gitlabBuildPath" as "gitlabBuildPath", "d0"."gitlabPathNamespace" as "gitlabPathNamespace", "d0"."giteaRepository" as "giteaRepository", "d0"."giteaOwner" as "giteaOwner", "d0"."giteaBranch" as "giteaBranch", "d0"."giteaBuildPath" as "giteaBuildPath", "d0"."bitbucketRepository" as "bitbucketRepository", "d0"."bitbucketRepositorySlug" as "bitbucketRepositorySlug", "d0"."bitbucketOwner" as "bitbucketOwner", "d0"."bitbucketBranch" as "bitbucketBranch", "d0"."bitbucketBuildPath" as "bitbucketBuildPath", "d0"."username" as "username", "d0"."password" as "password", "d0"."dockerImage" as "dockerImage", "d0"."registryUrl" as "registryUrl", "d0"."customGitUrl" as "customGitUrl", "d0"."customGitBranch" as "customGitBranch", "d0"."customGitBuildPath" as "customGitBuildPath", "d0"."customGitSSHKeyId" as "customGitSSHKeyId", "d0"."enableSubmodules" as "enableSubmodules", "d0"."dockerfile" as "dockerfile", "d0"."dockerContextPath" as "dockerContextPath", "d0"."dockerBuildStage" as "dockerBuildStage", "d0"."dropBuildPath" as "dropBuildPath", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."applicationStatus" as "applicationStatus", "d0"."buildType" as "buildType", "d0"."railpackVersion" as "railpackVersion", "d0"."herokuVersion" as "herokuVersion", "d0"."publishDirectory" as "publishDirectory", "d0"."isStaticSpa" as "isStaticSpa", "d0"."createEnvFile" as "createEnvFile", "d0"."createdAt" as "createdAt", "d0"."registryId" as "registryId", "d0"."rollbackRegistryId" as "rollbackRegistryId", "d0"."environmentId" as "environmentId", "d0"."githubId" as "githubId", "d0"."gitlabId" as "gitlabId", "d0"."giteaId" as "giteaId", "d0"."bitbucketId" as "bitbucketId", "d0"."serverId" as "serverId", "d0"."buildServerId" as "buildServerId", "d0"."buildRegistryId" as "buildRegistryId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."applicationId" as "applicationId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."env" as "env", "d0"."previewEnv" as "previewEnv", "d0"."watchPaths" as "watchPaths", "d0"."previewBuildArgs" as "previewBuildArgs", "d0"."previewBuildSecrets" as "previewBuildSecrets", "d0"."previewLabels" as "previewLabels", "d0"."previewWildcard" as "previewWildcard", "d0"."previewPort" as "previewPort", "d0"."previewHttps" as "previewHttps", "d0"."previewPath" as "previewPath", "d0"."certificateType" as "previewCertificateType", "d0"."previewCustomCertResolver" as "previewCustomCertResolver", "d0"."previewLimit" as "previewLimit", "d0"."previewForwardAuthEnabled" as "previewForwardAuthEnabled", "d0"."ssoAllowedEmails" as "ssoAllowedEmails", "d0"."ssoAllowedGroups" as "ssoAllowedGroups", "d0"."ssoAllowedEmailDomains" as "ssoAllowedEmailDomains", "d0"."isPreviewDeploymentsActive" as "isPreviewDeploymentsActive", "d0"."previewRequireCollaboratorPermissions" as "previewRequireCollaboratorPermissions", "d0"."rollbackActive" as "rollbackActive", "d0"."buildArgs" as "buildArgs", "d0"."buildSecrets" as "buildSecrets", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."title" as "title", "d0"."enabled" as "enabled", "d0"."subtitle" as "subtitle", "d0"."command" as "command", "d0"."args" as "args", "d0"."icon" as "icon", "d0"."refreshToken" as "refreshToken", "d0"."sourceType" as "sourceType", "d0"."cleanCache" as "cleanCache", "d0"."repository" as "repository", "d0"."owner" as "owner", "d0"."branch" as "branch", "d0"."buildPath" as "buildPath", "d0"."triggerType" as "triggerType", "d0"."autoDeploy" as "autoDeploy", "d0"."gitlabProjectId" as "gitlabProjectId", "d0"."gitlabRepository" as "gitlabRepository", "d0"."gitlabOwner" as "gitlabOwner", "d0"."gitlabBranch" as "gitlabBranch", "d0"."gitlabBuildPath" as "gitlabBuildPath", "d0"."gitlabPathNamespace" as "gitlabPathNamespace", "d0"."giteaRepository" as "giteaRepository", "d0"."giteaOwner" as "giteaOwner", "d0"."giteaBranch" as "giteaBranch", "d0"."giteaBuildPath" as "giteaBuildPath", "d0"."bitbucketRepository" as "bitbucketRepository", "d0"."bitbucketRepositorySlug" as "bitbucketRepositorySlug", "d0"."bitbucketOwner" as "bitbucketOwner", "d0"."bitbucketBranch" as "bitbucketBranch", "d0"."bitbucketBuildPath" as "bitbucketBuildPath", "d0"."username" as "username", "d0"."password" as "password", "d0"."dockerImage" as "dockerImage", "d0"."registryUrl" as "registryUrl", "d0"."customGitUrl" as "customGitUrl", "d0"."customGitBranch" as "customGitBranch", "d0"."customGitBuildPath" as "customGitBuildPath", "d0"."customGitSSHKeyId" as "customGitSSHKeyId", "d0"."enableSubmodules" as "enableSubmodules", "d0"."dockerfile" as "dockerfile", "d0"."dockerContextPath" as "dockerContextPath", "d0"."dockerBuildStage" as "dockerBuildStage", "d0"."dropBuildPath" as "dropBuildPath", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."applicationStatus" as "applicationStatus", "d0"."buildType" as "buildType", "d0"."railpackVersion" as "railpackVersion", "d0"."herokuVersion" as "herokuVersion", "d0"."publishDirectory" as "publishDirectory", "d0"."isStaticSpa" as "isStaticSpa", "d0"."createEnvFile" as "createEnvFile", "d0"."createdAt" as "createdAt", "d0"."registryId" as "registryId", "d0"."rollbackRegistryId" as "rollbackRegistryId", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."githubId" as "githubId", "d0"."gitlabId" as "gitlabId", "d0"."giteaId" as "giteaId", "d0"."bitbucketId" as "bitbucketId", "d0"."serverId" as "serverId", "d0"."buildServerId" as "buildServerId", "d0"."buildRegistryId" as "buildRegistryId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "application" as "d0"
 ```
 
@@ -3471,7 +3529,7 @@ db.query.applications.findFirst({ where: { applicationId: "applicationId" } });
 ```
 
 ```sql
-select "d0"."applicationId" as "applicationId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."env" as "env", "d0"."previewEnv" as "previewEnv", "d0"."watchPaths" as "watchPaths", "d0"."previewBuildArgs" as "previewBuildArgs", "d0"."previewBuildSecrets" as "previewBuildSecrets", "d0"."previewLabels" as "previewLabels", "d0"."previewWildcard" as "previewWildcard", "d0"."previewPort" as "previewPort", "d0"."previewHttps" as "previewHttps", "d0"."previewPath" as "previewPath", "d0"."certificateType" as "previewCertificateType", "d0"."previewCustomCertResolver" as "previewCustomCertResolver", "d0"."previewLimit" as "previewLimit", "d0"."previewForwardAuthEnabled" as "previewForwardAuthEnabled", "d0"."ssoAllowedEmails" as "ssoAllowedEmails", "d0"."ssoAllowedGroups" as "ssoAllowedGroups", "d0"."ssoAllowedEmailDomains" as "ssoAllowedEmailDomains", "d0"."isPreviewDeploymentsActive" as "isPreviewDeploymentsActive", "d0"."previewRequireCollaboratorPermissions" as "previewRequireCollaboratorPermissions", "d0"."rollbackActive" as "rollbackActive", "d0"."buildArgs" as "buildArgs", "d0"."buildSecrets" as "buildSecrets", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."title" as "title", "d0"."enabled" as "enabled", "d0"."subtitle" as "subtitle", "d0"."command" as "command", "d0"."args" as "args", "d0"."icon" as "icon", "d0"."refreshToken" as "refreshToken", "d0"."sourceType" as "sourceType", "d0"."cleanCache" as "cleanCache", "d0"."repository" as "repository", "d0"."owner" as "owner", "d0"."branch" as "branch", "d0"."buildPath" as "buildPath", "d0"."triggerType" as "triggerType", "d0"."autoDeploy" as "autoDeploy", "d0"."gitlabProjectId" as "gitlabProjectId", "d0"."gitlabRepository" as "gitlabRepository", "d0"."gitlabOwner" as "gitlabOwner", "d0"."gitlabBranch" as "gitlabBranch", "d0"."gitlabBuildPath" as "gitlabBuildPath", "d0"."gitlabPathNamespace" as "gitlabPathNamespace", "d0"."giteaRepository" as "giteaRepository", "d0"."giteaOwner" as "giteaOwner", "d0"."giteaBranch" as "giteaBranch", "d0"."giteaBuildPath" as "giteaBuildPath", "d0"."bitbucketRepository" as "bitbucketRepository", "d0"."bitbucketRepositorySlug" as "bitbucketRepositorySlug", "d0"."bitbucketOwner" as "bitbucketOwner", "d0"."bitbucketBranch" as "bitbucketBranch", "d0"."bitbucketBuildPath" as "bitbucketBuildPath", "d0"."username" as "username", "d0"."password" as "password", "d0"."dockerImage" as "dockerImage", "d0"."registryUrl" as "registryUrl", "d0"."customGitUrl" as "customGitUrl", "d0"."customGitBranch" as "customGitBranch", "d0"."customGitBuildPath" as "customGitBuildPath", "d0"."customGitSSHKeyId" as "customGitSSHKeyId", "d0"."enableSubmodules" as "enableSubmodules", "d0"."dockerfile" as "dockerfile", "d0"."dockerContextPath" as "dockerContextPath", "d0"."dockerBuildStage" as "dockerBuildStage", "d0"."dropBuildPath" as "dropBuildPath", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."applicationStatus" as "applicationStatus", "d0"."buildType" as "buildType", "d0"."railpackVersion" as "railpackVersion", "d0"."herokuVersion" as "herokuVersion", "d0"."publishDirectory" as "publishDirectory", "d0"."isStaticSpa" as "isStaticSpa", "d0"."createEnvFile" as "createEnvFile", "d0"."createdAt" as "createdAt", "d0"."registryId" as "registryId", "d0"."rollbackRegistryId" as "rollbackRegistryId", "d0"."environmentId" as "environmentId", "d0"."githubId" as "githubId", "d0"."gitlabId" as "gitlabId", "d0"."giteaId" as "giteaId", "d0"."bitbucketId" as "bitbucketId", "d0"."serverId" as "serverId", "d0"."buildServerId" as "buildServerId", "d0"."buildRegistryId" as "buildRegistryId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."applicationId" as "applicationId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."env" as "env", "d0"."previewEnv" as "previewEnv", "d0"."watchPaths" as "watchPaths", "d0"."previewBuildArgs" as "previewBuildArgs", "d0"."previewBuildSecrets" as "previewBuildSecrets", "d0"."previewLabels" as "previewLabels", "d0"."previewWildcard" as "previewWildcard", "d0"."previewPort" as "previewPort", "d0"."previewHttps" as "previewHttps", "d0"."previewPath" as "previewPath", "d0"."certificateType" as "previewCertificateType", "d0"."previewCustomCertResolver" as "previewCustomCertResolver", "d0"."previewLimit" as "previewLimit", "d0"."previewForwardAuthEnabled" as "previewForwardAuthEnabled", "d0"."ssoAllowedEmails" as "ssoAllowedEmails", "d0"."ssoAllowedGroups" as "ssoAllowedGroups", "d0"."ssoAllowedEmailDomains" as "ssoAllowedEmailDomains", "d0"."isPreviewDeploymentsActive" as "isPreviewDeploymentsActive", "d0"."previewRequireCollaboratorPermissions" as "previewRequireCollaboratorPermissions", "d0"."rollbackActive" as "rollbackActive", "d0"."buildArgs" as "buildArgs", "d0"."buildSecrets" as "buildSecrets", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."title" as "title", "d0"."enabled" as "enabled", "d0"."subtitle" as "subtitle", "d0"."command" as "command", "d0"."args" as "args", "d0"."icon" as "icon", "d0"."refreshToken" as "refreshToken", "d0"."sourceType" as "sourceType", "d0"."cleanCache" as "cleanCache", "d0"."repository" as "repository", "d0"."owner" as "owner", "d0"."branch" as "branch", "d0"."buildPath" as "buildPath", "d0"."triggerType" as "triggerType", "d0"."autoDeploy" as "autoDeploy", "d0"."gitlabProjectId" as "gitlabProjectId", "d0"."gitlabRepository" as "gitlabRepository", "d0"."gitlabOwner" as "gitlabOwner", "d0"."gitlabBranch" as "gitlabBranch", "d0"."gitlabBuildPath" as "gitlabBuildPath", "d0"."gitlabPathNamespace" as "gitlabPathNamespace", "d0"."giteaRepository" as "giteaRepository", "d0"."giteaOwner" as "giteaOwner", "d0"."giteaBranch" as "giteaBranch", "d0"."giteaBuildPath" as "giteaBuildPath", "d0"."bitbucketRepository" as "bitbucketRepository", "d0"."bitbucketRepositorySlug" as "bitbucketRepositorySlug", "d0"."bitbucketOwner" as "bitbucketOwner", "d0"."bitbucketBranch" as "bitbucketBranch", "d0"."bitbucketBuildPath" as "bitbucketBuildPath", "d0"."username" as "username", "d0"."password" as "password", "d0"."dockerImage" as "dockerImage", "d0"."registryUrl" as "registryUrl", "d0"."customGitUrl" as "customGitUrl", "d0"."customGitBranch" as "customGitBranch", "d0"."customGitBuildPath" as "customGitBuildPath", "d0"."customGitSSHKeyId" as "customGitSSHKeyId", "d0"."enableSubmodules" as "enableSubmodules", "d0"."dockerfile" as "dockerfile", "d0"."dockerContextPath" as "dockerContextPath", "d0"."dockerBuildStage" as "dockerBuildStage", "d0"."dropBuildPath" as "dropBuildPath", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."applicationStatus" as "applicationStatus", "d0"."buildType" as "buildType", "d0"."railpackVersion" as "railpackVersion", "d0"."herokuVersion" as "herokuVersion", "d0"."publishDirectory" as "publishDirectory", "d0"."isStaticSpa" as "isStaticSpa", "d0"."createEnvFile" as "createEnvFile", "d0"."createdAt" as "createdAt", "d0"."registryId" as "registryId", "d0"."rollbackRegistryId" as "rollbackRegistryId", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."githubId" as "githubId", "d0"."gitlabId" as "gitlabId", "d0"."giteaId" as "giteaId", "d0"."bitbucketId" as "bitbucketId", "d0"."serverId" as "serverId", "d0"."buildServerId" as "buildServerId", "d0"."buildRegistryId" as "buildRegistryId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "application" as "d0"
 where "d0"."applicationId" = $1
 limit $2
@@ -3485,8 +3543,8 @@ db.insert(applications).values({ name: "name", environmentId: "environmentId" })
 ```
 
 ```sql
-insert into "application" ("applicationId", "name", "appName", "description", "env", "previewEnv", "watchPaths", "previewBuildArgs", "previewBuildSecrets", "previewLabels", "previewWildcard", "previewPort", "previewHttps", "previewPath", "certificateType", "previewCustomCertResolver", "previewLimit", "previewForwardAuthEnabled", "ssoAllowedEmails", "ssoAllowedGroups", "ssoAllowedEmailDomains", "isPreviewDeploymentsActive", "previewRequireCollaboratorPermissions", "rollbackActive", "buildArgs", "buildSecrets", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "title", "enabled", "subtitle", "command", "args", "icon", "refreshToken", "sourceType", "cleanCache", "repository", "owner", "branch", "buildPath", "triggerType", "autoDeploy", "gitlabProjectId", "gitlabRepository", "gitlabOwner", "gitlabBranch", "gitlabBuildPath", "gitlabPathNamespace", "giteaRepository", "giteaOwner", "giteaBranch", "giteaBuildPath", "bitbucketRepository", "bitbucketRepositorySlug", "bitbucketOwner", "bitbucketBranch", "bitbucketBuildPath", "username", "password", "dockerImage", "registryUrl", "customGitUrl", "customGitBranch", "customGitBuildPath", "customGitSSHKeyId", "enableSubmodules", "dockerfile", "dockerContextPath", "dockerBuildStage", "dropBuildPath", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "applicationStatus", "buildType", "railpackVersion", "herokuVersion", "publishDirectory", "isStaticSpa", "createEnvFile", "createdAt", "registryId", "rollbackRegistryId", "environmentId", "githubId", "gitlabId", "giteaId", "bitbucketId", "serverId", "buildServerId", "buildRegistryId", "networkIds", "detachDokployNetwork")
-values ($1, $2, $3, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $4, default, default, default, default, default, default, default, $5, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $6, default, default, $7, default, default, default, default, default, default, default, default, default)
+insert into "application" ("applicationId", "name", "appName", "description", "env", "previewEnv", "watchPaths", "previewBuildArgs", "previewBuildSecrets", "previewLabels", "previewWildcard", "previewPort", "previewHttps", "previewPath", "certificateType", "previewCustomCertResolver", "previewLimit", "previewForwardAuthEnabled", "ssoAllowedEmails", "ssoAllowedGroups", "ssoAllowedEmailDomains", "isPreviewDeploymentsActive", "previewRequireCollaboratorPermissions", "rollbackActive", "buildArgs", "buildSecrets", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "title", "enabled", "subtitle", "command", "args", "icon", "refreshToken", "sourceType", "cleanCache", "repository", "owner", "branch", "buildPath", "triggerType", "autoDeploy", "gitlabProjectId", "gitlabRepository", "gitlabOwner", "gitlabBranch", "gitlabBuildPath", "gitlabPathNamespace", "giteaRepository", "giteaOwner", "giteaBranch", "giteaBuildPath", "bitbucketRepository", "bitbucketRepositorySlug", "bitbucketOwner", "bitbucketBranch", "bitbucketBuildPath", "username", "password", "dockerImage", "registryUrl", "customGitUrl", "customGitBranch", "customGitBuildPath", "customGitSSHKeyId", "enableSubmodules", "dockerfile", "dockerContextPath", "dockerBuildStage", "dropBuildPath", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "applicationStatus", "buildType", "railpackVersion", "herokuVersion", "publishDirectory", "isStaticSpa", "createEnvFile", "createdAt", "registryId", "rollbackRegistryId", "environmentId", "assignedTo", "githubId", "gitlabId", "giteaId", "bitbucketId", "serverId", "buildServerId", "buildRegistryId", "networkIds", "detachDokployNetwork")
+values ($1, $2, $3, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $4, default, default, default, default, default, default, default, $5, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $6, default, default, $7, default, default, default, default, default, default, default, default, default, default)
 -- params: ["uuuuuuuuuuuuuuuuuuuuu","name","app-input-optical-microchip-aaaaaa","uuuuuuuuuuuuuuuuuuuuu",true,"2026-01-01T00:00:00.000Z","environmentId"]
 ```
 
@@ -3747,7 +3805,7 @@ ALTER TABLE "backup" ADD CONSTRAINT "backup_mongoId_mongo_mongoId_fkey" FOREIGN 
 
 ALTER TABLE "backup" ADD CONSTRAINT "backup_libsqlId_libsql_libsqlId_fkey" FOREIGN KEY ("libsqlId") REFERENCES "libsql"("libsqlId") ON DELETE CASCADE;
 
-ALTER TABLE "backup" ADD CONSTRAINT "backup_userId_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id");
+ALTER TABLE "backup" ADD CONSTRAINT "backup_userId_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE SET NULL;
 ```
 
 #### References
@@ -3759,7 +3817,7 @@ ALTER TABLE "backup" ADD CONSTRAINT "backup_userId_user_id_fkey" FOREIGN KEY ("u
 - `mysqlId` → [mysql.mysqlId](#table-mysql) (many to one, on delete cascade)
 - `mongoId` → [mongo.mongoId](#table-mongo) (many to one, on delete cascade)
 - `libsqlId` → [libsql.libsqlId](#table-libsql) (many to one, on delete cascade)
-- `userId` → [user.id](#table-user) (many to one)
+- `userId` → [user.id](#table-user) (many to one, on delete set null)
 
 #### Referenced by
 
@@ -4131,6 +4189,174 @@ where "certificate"."certificateId" = $1
 
 </details>
 
+<a id="table-cloudServer"></a>
+
+### cloudServer
+
+Table `cloud_server`.
+
+![cloudServer and the tables it relates to](tables/cloudServer.svg)
+
+| Column                    | Type                                           | Constraints                                       | Default         | Description |
+| ------------------------- | ---------------------------------------------- | ------------------------------------------------- | --------------- | ----------- |
+| `cloudServerId`           | `text`                                         | PK NOT NULL                                       | `.$defaultFn()` |             |
+| `organizationId`          | `text`                                         | NOT NULL → [organization.id](#table-organization) |                 |             |
+| `serverId`                | `text`                                         | NULL → [server.serverId](#table-server)           |                 |             |
+| `plan`                    | `text`                                         | NOT NULL                                          |                 |             |
+| `status`                  | [`cloudServerStatus`](#enum-cloudServerStatus) | NOT NULL                                          |                 |             |
+| `providerVmId`            | `text`                                         | NULL                                              |                 |             |
+| `providerVpcId`           | `text`                                         | NULL                                              |                 |             |
+| `providerFirewallId`      | `text`                                         | NULL                                              |                 |             |
+| `zone`                    | `text`                                         | NOT NULL                                          |                 |             |
+| `sshKeyId`                | `text`                                         | NULL → [sshKeys.sshKeyId](#table-sshKeys)         |                 |             |
+| `ipAddress`               | `text`                                         | NULL                                              |                 |             |
+| `hostname`                | `text`                                         | NULL                                              |                 |             |
+| `stripeSubscriptionId`    | `text`                                         | NULL                                              |                 |             |
+| `stripeCheckoutSessionId` | `text`                                         | NULL                                              |                 |             |
+| `suspendedAt`             | `text`                                         | NULL                                              |                 |             |
+| `paymentReminderAt`       | `text`                                         | NULL                                              |                 |             |
+| `bandwidthBytes`          | `bigint`                                       | NOT NULL                                          | `.default(0)`   |             |
+| `bandwidthMeasuredAt`     | `text`                                         | NULL                                              |                 |             |
+| `errorMessage`            | `text`                                         | NULL                                              |                 |             |
+| `createdAt`               | `text`                                         | NOT NULL                                          | `.$defaultFn()` |             |
+| `updatedAt`               | `text`                                         | NOT NULL                                          | `.$defaultFn()` |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "cloud_server" (
+	"cloudServerId" text PRIMARY KEY,
+	"organizationId" text NOT NULL,
+	"serverId" text,
+	"plan" text NOT NULL,
+	"status" "cloudServerStatus" NOT NULL,
+	"providerVmId" text,
+	"providerVpcId" text,
+	"providerFirewallId" text,
+	"zone" text NOT NULL,
+	"sshKeyId" text,
+	"ipAddress" text,
+	"hostname" text,
+	"stripeSubscriptionId" text,
+	"stripeCheckoutSessionId" text,
+	"suspendedAt" text,
+	"paymentReminderAt" text,
+	"bandwidthBytes" bigint DEFAULT 0 NOT NULL,
+	"bandwidthMeasuredAt" text,
+	"errorMessage" text,
+	"createdAt" text NOT NULL,
+	"updatedAt" text NOT NULL
+);
+
+ALTER TABLE "cloud_server" ADD CONSTRAINT "cloud_server_organizationId_organization_id_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE;
+
+ALTER TABLE "cloud_server" ADD CONSTRAINT "cloud_server_serverId_server_serverId_fkey" FOREIGN KEY ("serverId") REFERENCES "server"("serverId") ON DELETE SET NULL;
+
+ALTER TABLE "cloud_server" ADD CONSTRAINT "cloud_server_sshKeyId_ssh-key_sshKeyId_fkey" FOREIGN KEY ("sshKeyId") REFERENCES "ssh-key"("sshKeyId") ON DELETE SET NULL;
+```
+
+#### References
+
+- `organizationId` → [organization.id](#table-organization) (many to one, on delete cascade)
+- `serverId` → [server.serverId](#table-server) (many to one, on delete set null)
+- `sshKeyId` → [sshKeys.sshKeyId](#table-sshKeys) (many to one, on delete set null)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of cloudServer.
+
+```ts
+db.select().from(cloudServer);
+```
+
+```sql
+select "cloudServerId", "organizationId", "serverId", "plan", "status", "providerVmId", "providerVpcId", "providerFirewallId", "zone", "sshKeyId", "ipAddress", "hostname", "stripeSubscriptionId", "stripeCheckoutSessionId", "suspendedAt", "paymentReminderAt", "bandwidthBytes", "bandwidthMeasuredAt", "errorMessage", "createdAt", "updatedAt"
+from "cloud_server"
+```
+
+**Count**: How many rows cloudServer has.
+
+```ts
+db.select({ count: count() }).from(cloudServer);
+```
+
+```sql
+select count(*)
+from "cloud_server"
+```
+
+**Find many**: The rows of cloudServer, through the relational query API.
+
+```ts
+db.query.cloudServer.findMany();
+```
+
+```sql
+select "d0"."cloudServerId" as "cloudServerId", "d0"."organizationId" as "organizationId", "d0"."serverId" as "serverId", "d0"."plan" as "plan", "d0"."status" as "status", "d0"."providerVmId" as "providerVmId", "d0"."providerVpcId" as "providerVpcId", "d0"."providerFirewallId" as "providerFirewallId", "d0"."zone" as "zone", "d0"."sshKeyId" as "sshKeyId", "d0"."ipAddress" as "ipAddress", "d0"."hostname" as "hostname", "d0"."stripeSubscriptionId" as "stripeSubscriptionId", "d0"."stripeCheckoutSessionId" as "stripeCheckoutSessionId", "d0"."suspendedAt" as "suspendedAt", "d0"."paymentReminderAt" as "paymentReminderAt", "d0"."bandwidthBytes" as "bandwidthBytes", "d0"."bandwidthMeasuredAt" as "bandwidthMeasuredAt", "d0"."errorMessage" as "errorMessage", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "cloud_server" as "d0"
+```
+
+**Find by primary key**: One row of cloudServer, through the relational query API.
+
+```ts
+db.query.cloudServer.findFirst({ where: { cloudServerId: "cloudServerId" } });
+```
+
+```sql
+select "d0"."cloudServerId" as "cloudServerId", "d0"."organizationId" as "organizationId", "d0"."serverId" as "serverId", "d0"."plan" as "plan", "d0"."status" as "status", "d0"."providerVmId" as "providerVmId", "d0"."providerVpcId" as "providerVpcId", "d0"."providerFirewallId" as "providerFirewallId", "d0"."zone" as "zone", "d0"."sshKeyId" as "sshKeyId", "d0"."ipAddress" as "ipAddress", "d0"."hostname" as "hostname", "d0"."stripeSubscriptionId" as "stripeSubscriptionId", "d0"."stripeCheckoutSessionId" as "stripeCheckoutSessionId", "d0"."suspendedAt" as "suspendedAt", "d0"."paymentReminderAt" as "paymentReminderAt", "d0"."bandwidthBytes" as "bandwidthBytes", "d0"."bandwidthMeasuredAt" as "bandwidthMeasuredAt", "d0"."errorMessage" as "errorMessage", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "cloud_server" as "d0"
+where "d0"."cloudServerId" = $1
+limit $2
+-- params: ["cloudServerId",1]
+```
+
+**Insert**: Adds a row to cloudServer, giving the columns that have no default.
+
+```ts
+db.insert(cloudServer).values({
+  organizationId: "organizationId",
+  plan: "plan",
+  status: "provisioning",
+  zone: "zone",
+});
+```
+
+```sql
+insert into "cloud_server" ("cloudServerId", "organizationId", "serverId", "plan", "status", "providerVmId", "providerVpcId", "providerFirewallId", "zone", "sshKeyId", "ipAddress", "hostname", "stripeSubscriptionId", "stripeCheckoutSessionId", "suspendedAt", "paymentReminderAt", "bandwidthBytes", "bandwidthMeasuredAt", "errorMessage", "createdAt", "updatedAt")
+values ($1, $2, default, $3, $4, default, default, default, $5, default, default, default, default, default, default, default, default, default, default, $6, $7)
+-- params: ["uuuuuuuuuuuuuuuuuuuuu","organizationId","plan","provisioning","zone","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z"]
+```
+
+**Update**: Changes a row of cloudServer, found by its primary key.
+
+```ts
+db.update(cloudServer)
+  .set({ organizationId: "organizationId" })
+  .where(eq(cloudServer.cloudServerId, "cloudServerId"));
+```
+
+```sql
+update "cloud_server"
+set "organizationId" = $1
+where "cloud_server"."cloudServerId" = $2
+-- params: ["organizationId","cloudServerId"]
+```
+
+**Delete**: Deletes a row of cloudServer, found by its primary key.
+
+```ts
+db.delete(cloudServer).where(eq(cloudServer.cloudServerId, "cloudServerId"));
+```
+
+```sql
+delete from "cloud_server"
+where "cloud_server"."cloudServerId" = $1
+-- params: ["cloudServerId"]
+```
+
+</details>
+
 <a id="table-compose"></a>
 
 ### compose
@@ -4180,6 +4406,7 @@ where "certificate"."certificateId" = $1
 | `composeStatus`             | [`applicationStatus`](#enum-applicationStatus) | NOT NULL                                                     | `.default("idle")`                 |                                                                                          |
 | `icon`                      | `text`                                         | NULL                                                         |                                    |                                                                                          |
 | `environmentId`             | `text`                                         | NOT NULL → [environments.environmentId](#table-environments) |                                    |                                                                                          |
+| `assignedTo`                | `text`                                         | NULL                                                         |                                    |                                                                                          |
 | `createdAt`                 | `text`                                         | NOT NULL                                                     | `.$defaultFn()`                    |                                                                                          |
 | `watchPaths`                | `text[]`                                       | NULL                                                         |                                    |                                                                                          |
 | `githubId`                  | `text`                                         | NULL → [github.githubId](#table-github)                      |                                    |                                                                                          |
@@ -4234,6 +4461,7 @@ CREATE TABLE "compose" (
 	"composeStatus" "applicationStatus" DEFAULT 'idle'::"applicationStatus" NOT NULL,
 	"icon" text,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"createdAt" text NOT NULL,
 	"watchPaths" text[],
 	"githubId" text,
@@ -4289,7 +4517,7 @@ db.select().from(compose);
 ```
 
 ```sql
-select "composeId", "name", "appName", "description", "env", "composeFile", "refreshToken", "sourceType", "composeType", "repository", "owner", "branch", "autoDeploy", "gitlabProjectId", "gitlabRepository", "gitlabOwner", "gitlabBranch", "gitlabPathNamespace", "bitbucketRepository", "bitbucketRepositorySlug", "bitbucketOwner", "bitbucketBranch", "giteaRepository", "giteaOwner", "giteaBranch", "customGitUrl", "customGitBranch", "customGitSSHKeyId", "command", "createEnvFile", "enableSubmodules", "composePath", "suffix", "randomize", "isolatedDeployment", "isolatedDeploymentsVolume", "pullImages", "triggerType", "composeStatus", "icon", "environmentId", "createdAt", "watchPaths", "githubId", "gitlabId", "bitbucketId", "giteaId", "serverId", "serviceNetworks"
+select "composeId", "name", "appName", "description", "env", "composeFile", "refreshToken", "sourceType", "composeType", "repository", "owner", "branch", "autoDeploy", "gitlabProjectId", "gitlabRepository", "gitlabOwner", "gitlabBranch", "gitlabPathNamespace", "bitbucketRepository", "bitbucketRepositorySlug", "bitbucketOwner", "bitbucketBranch", "giteaRepository", "giteaOwner", "giteaBranch", "customGitUrl", "customGitBranch", "customGitSSHKeyId", "command", "createEnvFile", "enableSubmodules", "composePath", "suffix", "randomize", "isolatedDeployment", "isolatedDeploymentsVolume", "pullImages", "triggerType", "composeStatus", "icon", "environmentId", "assignedTo", "createdAt", "watchPaths", "githubId", "gitlabId", "bitbucketId", "giteaId", "serverId", "serviceNetworks"
 from "compose"
 ```
 
@@ -4311,7 +4539,7 @@ db.query.compose.findMany();
 ```
 
 ```sql
-select "d0"."composeId" as "composeId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."env" as "env", "d0"."composeFile" as "composeFile", "d0"."refreshToken" as "refreshToken", "d0"."sourceType" as "sourceType", "d0"."composeType" as "composeType", "d0"."repository" as "repository", "d0"."owner" as "owner", "d0"."branch" as "branch", "d0"."autoDeploy" as "autoDeploy", "d0"."gitlabProjectId" as "gitlabProjectId", "d0"."gitlabRepository" as "gitlabRepository", "d0"."gitlabOwner" as "gitlabOwner", "d0"."gitlabBranch" as "gitlabBranch", "d0"."gitlabPathNamespace" as "gitlabPathNamespace", "d0"."bitbucketRepository" as "bitbucketRepository", "d0"."bitbucketRepositorySlug" as "bitbucketRepositorySlug", "d0"."bitbucketOwner" as "bitbucketOwner", "d0"."bitbucketBranch" as "bitbucketBranch", "d0"."giteaRepository" as "giteaRepository", "d0"."giteaOwner" as "giteaOwner", "d0"."giteaBranch" as "giteaBranch", "d0"."customGitUrl" as "customGitUrl", "d0"."customGitBranch" as "customGitBranch", "d0"."customGitSSHKeyId" as "customGitSSHKeyId", "d0"."command" as "command", "d0"."createEnvFile" as "createEnvFile", "d0"."enableSubmodules" as "enableSubmodules", "d0"."composePath" as "composePath", "d0"."suffix" as "suffix", "d0"."randomize" as "randomize", "d0"."isolatedDeployment" as "isolatedDeployment", "d0"."isolatedDeploymentsVolume" as "isolatedDeploymentsVolume", "d0"."pullImages" as "pullImages", "d0"."triggerType" as "triggerType", "d0"."composeStatus" as "composeStatus", "d0"."icon" as "icon", "d0"."environmentId" as "environmentId", "d0"."createdAt" as "createdAt", "d0"."watchPaths" as "watchPaths", "d0"."githubId" as "githubId", "d0"."gitlabId" as "gitlabId", "d0"."bitbucketId" as "bitbucketId", "d0"."giteaId" as "giteaId", "d0"."serverId" as "serverId", "d0"."serviceNetworks" as "serviceNetworks"
+select "d0"."composeId" as "composeId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."env" as "env", "d0"."composeFile" as "composeFile", "d0"."refreshToken" as "refreshToken", "d0"."sourceType" as "sourceType", "d0"."composeType" as "composeType", "d0"."repository" as "repository", "d0"."owner" as "owner", "d0"."branch" as "branch", "d0"."autoDeploy" as "autoDeploy", "d0"."gitlabProjectId" as "gitlabProjectId", "d0"."gitlabRepository" as "gitlabRepository", "d0"."gitlabOwner" as "gitlabOwner", "d0"."gitlabBranch" as "gitlabBranch", "d0"."gitlabPathNamespace" as "gitlabPathNamespace", "d0"."bitbucketRepository" as "bitbucketRepository", "d0"."bitbucketRepositorySlug" as "bitbucketRepositorySlug", "d0"."bitbucketOwner" as "bitbucketOwner", "d0"."bitbucketBranch" as "bitbucketBranch", "d0"."giteaRepository" as "giteaRepository", "d0"."giteaOwner" as "giteaOwner", "d0"."giteaBranch" as "giteaBranch", "d0"."customGitUrl" as "customGitUrl", "d0"."customGitBranch" as "customGitBranch", "d0"."customGitSSHKeyId" as "customGitSSHKeyId", "d0"."command" as "command", "d0"."createEnvFile" as "createEnvFile", "d0"."enableSubmodules" as "enableSubmodules", "d0"."composePath" as "composePath", "d0"."suffix" as "suffix", "d0"."randomize" as "randomize", "d0"."isolatedDeployment" as "isolatedDeployment", "d0"."isolatedDeploymentsVolume" as "isolatedDeploymentsVolume", "d0"."pullImages" as "pullImages", "d0"."triggerType" as "triggerType", "d0"."composeStatus" as "composeStatus", "d0"."icon" as "icon", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."createdAt" as "createdAt", "d0"."watchPaths" as "watchPaths", "d0"."githubId" as "githubId", "d0"."gitlabId" as "gitlabId", "d0"."bitbucketId" as "bitbucketId", "d0"."giteaId" as "giteaId", "d0"."serverId" as "serverId", "d0"."serviceNetworks" as "serviceNetworks"
 from "compose" as "d0"
 ```
 
@@ -4322,7 +4550,7 @@ db.query.compose.findFirst({ where: { composeId: "composeId" } });
 ```
 
 ```sql
-select "d0"."composeId" as "composeId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."env" as "env", "d0"."composeFile" as "composeFile", "d0"."refreshToken" as "refreshToken", "d0"."sourceType" as "sourceType", "d0"."composeType" as "composeType", "d0"."repository" as "repository", "d0"."owner" as "owner", "d0"."branch" as "branch", "d0"."autoDeploy" as "autoDeploy", "d0"."gitlabProjectId" as "gitlabProjectId", "d0"."gitlabRepository" as "gitlabRepository", "d0"."gitlabOwner" as "gitlabOwner", "d0"."gitlabBranch" as "gitlabBranch", "d0"."gitlabPathNamespace" as "gitlabPathNamespace", "d0"."bitbucketRepository" as "bitbucketRepository", "d0"."bitbucketRepositorySlug" as "bitbucketRepositorySlug", "d0"."bitbucketOwner" as "bitbucketOwner", "d0"."bitbucketBranch" as "bitbucketBranch", "d0"."giteaRepository" as "giteaRepository", "d0"."giteaOwner" as "giteaOwner", "d0"."giteaBranch" as "giteaBranch", "d0"."customGitUrl" as "customGitUrl", "d0"."customGitBranch" as "customGitBranch", "d0"."customGitSSHKeyId" as "customGitSSHKeyId", "d0"."command" as "command", "d0"."createEnvFile" as "createEnvFile", "d0"."enableSubmodules" as "enableSubmodules", "d0"."composePath" as "composePath", "d0"."suffix" as "suffix", "d0"."randomize" as "randomize", "d0"."isolatedDeployment" as "isolatedDeployment", "d0"."isolatedDeploymentsVolume" as "isolatedDeploymentsVolume", "d0"."pullImages" as "pullImages", "d0"."triggerType" as "triggerType", "d0"."composeStatus" as "composeStatus", "d0"."icon" as "icon", "d0"."environmentId" as "environmentId", "d0"."createdAt" as "createdAt", "d0"."watchPaths" as "watchPaths", "d0"."githubId" as "githubId", "d0"."gitlabId" as "gitlabId", "d0"."bitbucketId" as "bitbucketId", "d0"."giteaId" as "giteaId", "d0"."serverId" as "serverId", "d0"."serviceNetworks" as "serviceNetworks"
+select "d0"."composeId" as "composeId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."env" as "env", "d0"."composeFile" as "composeFile", "d0"."refreshToken" as "refreshToken", "d0"."sourceType" as "sourceType", "d0"."composeType" as "composeType", "d0"."repository" as "repository", "d0"."owner" as "owner", "d0"."branch" as "branch", "d0"."autoDeploy" as "autoDeploy", "d0"."gitlabProjectId" as "gitlabProjectId", "d0"."gitlabRepository" as "gitlabRepository", "d0"."gitlabOwner" as "gitlabOwner", "d0"."gitlabBranch" as "gitlabBranch", "d0"."gitlabPathNamespace" as "gitlabPathNamespace", "d0"."bitbucketRepository" as "bitbucketRepository", "d0"."bitbucketRepositorySlug" as "bitbucketRepositorySlug", "d0"."bitbucketOwner" as "bitbucketOwner", "d0"."bitbucketBranch" as "bitbucketBranch", "d0"."giteaRepository" as "giteaRepository", "d0"."giteaOwner" as "giteaOwner", "d0"."giteaBranch" as "giteaBranch", "d0"."customGitUrl" as "customGitUrl", "d0"."customGitBranch" as "customGitBranch", "d0"."customGitSSHKeyId" as "customGitSSHKeyId", "d0"."command" as "command", "d0"."createEnvFile" as "createEnvFile", "d0"."enableSubmodules" as "enableSubmodules", "d0"."composePath" as "composePath", "d0"."suffix" as "suffix", "d0"."randomize" as "randomize", "d0"."isolatedDeployment" as "isolatedDeployment", "d0"."isolatedDeploymentsVolume" as "isolatedDeploymentsVolume", "d0"."pullImages" as "pullImages", "d0"."triggerType" as "triggerType", "d0"."composeStatus" as "composeStatus", "d0"."icon" as "icon", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."createdAt" as "createdAt", "d0"."watchPaths" as "watchPaths", "d0"."githubId" as "githubId", "d0"."gitlabId" as "gitlabId", "d0"."bitbucketId" as "bitbucketId", "d0"."giteaId" as "giteaId", "d0"."serverId" as "serverId", "d0"."serviceNetworks" as "serviceNetworks"
 from "compose" as "d0"
 where "d0"."composeId" = $1
 limit $2
@@ -4336,8 +4564,8 @@ db.insert(compose).values({ name: "name", environmentId: "environmentId" });
 ```
 
 ```sql
-insert into "compose" ("composeId", "name", "appName", "description", "env", "composeFile", "refreshToken", "sourceType", "composeType", "repository", "owner", "branch", "autoDeploy", "gitlabProjectId", "gitlabRepository", "gitlabOwner", "gitlabBranch", "gitlabPathNamespace", "bitbucketRepository", "bitbucketRepositorySlug", "bitbucketOwner", "bitbucketBranch", "giteaRepository", "giteaOwner", "giteaBranch", "customGitUrl", "customGitBranch", "customGitSSHKeyId", "command", "createEnvFile", "enableSubmodules", "composePath", "suffix", "randomize", "isolatedDeployment", "isolatedDeploymentsVolume", "pullImages", "triggerType", "composeStatus", "icon", "environmentId", "createdAt", "watchPaths", "githubId", "gitlabId", "bitbucketId", "giteaId", "serverId", "serviceNetworks")
-values ($1, $2, $3, default, default, default, $4, default, default, default, default, default, $5, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $6, $7, default, default, default, default, default, default, default)
+insert into "compose" ("composeId", "name", "appName", "description", "env", "composeFile", "refreshToken", "sourceType", "composeType", "repository", "owner", "branch", "autoDeploy", "gitlabProjectId", "gitlabRepository", "gitlabOwner", "gitlabBranch", "gitlabPathNamespace", "bitbucketRepository", "bitbucketRepositorySlug", "bitbucketOwner", "bitbucketBranch", "giteaRepository", "giteaOwner", "giteaBranch", "customGitUrl", "customGitBranch", "customGitSSHKeyId", "command", "createEnvFile", "enableSubmodules", "composePath", "suffix", "randomize", "isolatedDeployment", "isolatedDeploymentsVolume", "pullImages", "triggerType", "composeStatus", "icon", "environmentId", "assignedTo", "createdAt", "watchPaths", "githubId", "gitlabId", "bitbucketId", "giteaId", "serverId", "serviceNetworks")
+values ($1, $2, $3, default, default, default, $4, default, default, default, default, default, $5, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $6, default, $7, default, default, default, default, default, default, default)
 -- params: ["uuuuuuuuuuuuuuuuuuuuu","name","compose-generate-redundant-interface-aaaaaa","uuuuuuuuuuuuuuuuuuuuu",true,"environmentId","2026-01-01T00:00:00.000Z"]
 ```
 
@@ -4557,19 +4785,21 @@ Table `destination`.
 
 ![destinations and the tables it relates to](tables/destinations.svg)
 
-| Column            | Type        | Constraints                                       | Default         | Description |
-| ----------------- | ----------- | ------------------------------------------------- | --------------- | ----------- |
-| `destinationId`   | `text`      | PK NOT NULL                                       | `.$defaultFn()` |             |
-| `name`            | `text`      | NOT NULL                                          |                 |             |
-| `provider`        | `text`      | NULL                                              |                 |             |
-| `accessKey`       | `text`      | NOT NULL                                          |                 |             |
-| `secretAccessKey` | `text`      | NOT NULL                                          |                 |             |
-| `bucket`          | `text`      | NOT NULL                                          |                 |             |
-| `region`          | `text`      | NOT NULL                                          |                 |             |
-| `endpoint`        | `text`      | NOT NULL                                          |                 |             |
-| `additionalFlags` | `text[]`    | NULL                                              |                 |             |
-| `organizationId`  | `text`      | NOT NULL → [organization.id](#table-organization) |                 |             |
-| `createdAt`       | `timestamp` | NOT NULL                                          | `.defaultNow()` |             |
+| Column              | Type        | Constraints                                       | Default           | Description |
+| ------------------- | ----------- | ------------------------------------------------- | ----------------- | ----------- |
+| `destinationId`     | `text`      | PK NOT NULL                                       | `.$defaultFn()`   |             |
+| `name`              | `text`      | NOT NULL                                          |                   |             |
+| `provider`          | `text`      | NULL                                              |                   |             |
+| `accessKey`         | `text`      | NOT NULL                                          |                   |             |
+| `secretAccessKey`   | `text`      | NOT NULL                                          |                   |             |
+| `bucket`            | `text`      | NOT NULL                                          |                   |             |
+| `region`            | `text`      | NOT NULL                                          |                   |             |
+| `endpoint`          | `text`      | NOT NULL                                          |                   |             |
+| `additionalFlags`   | `text[]`    | NULL                                              |                   |             |
+| `encryptionEnabled` | `boolean`   | NOT NULL                                          | `.default(false)` |             |
+| `encryptionKey`     | `text`      | NULL                                              |                   |             |
+| `organizationId`    | `text`      | NOT NULL → [organization.id](#table-organization) |                   |             |
+| `createdAt`         | `timestamp` | NOT NULL                                          | `.defaultNow()`   |             |
 
 #### Definition
 
@@ -4584,6 +4814,8 @@ CREATE TABLE "destination" (
 	"region" text NOT NULL,
 	"endpoint" text NOT NULL,
 	"additionalFlags" text[],
+	"encryptionEnabled" boolean DEFAULT false NOT NULL,
+	"encryptionKey" text,
 	"organizationId" text NOT NULL,
 	"createdAt" timestamp DEFAULT now() NOT NULL
 );
@@ -4610,7 +4842,7 @@ db.select().from(destinations);
 ```
 
 ```sql
-select "destinationId", "name", "provider", "accessKey", "secretAccessKey", "bucket", "region", "endpoint", "additionalFlags", "organizationId", "createdAt"
+select "destinationId", "name", "provider", "accessKey", "secretAccessKey", "bucket", "region", "endpoint", "additionalFlags", "encryptionEnabled", "encryptionKey", "organizationId", "createdAt"
 from "destination"
 ```
 
@@ -4632,7 +4864,7 @@ db.query.destinations.findMany();
 ```
 
 ```sql
-select "d0"."destinationId" as "destinationId", "d0"."name" as "name", "d0"."provider" as "provider", "d0"."accessKey" as "accessKey", "d0"."secretAccessKey" as "secretAccessKey", "d0"."bucket" as "bucket", "d0"."region" as "region", "d0"."endpoint" as "endpoint", "d0"."additionalFlags" as "additionalFlags", "d0"."organizationId" as "organizationId", "d0"."createdAt" as "createdAt"
+select "d0"."destinationId" as "destinationId", "d0"."name" as "name", "d0"."provider" as "provider", "d0"."accessKey" as "accessKey", "d0"."secretAccessKey" as "secretAccessKey", "d0"."bucket" as "bucket", "d0"."region" as "region", "d0"."endpoint" as "endpoint", "d0"."additionalFlags" as "additionalFlags", "d0"."encryptionEnabled" as "encryptionEnabled", "d0"."encryptionKey" as "encryptionKey", "d0"."organizationId" as "organizationId", "d0"."createdAt" as "createdAt"
 from "destination" as "d0"
 ```
 
@@ -4643,7 +4875,7 @@ db.query.destinations.findFirst({ where: { destinationId: "destinationId" } });
 ```
 
 ```sql
-select "d0"."destinationId" as "destinationId", "d0"."name" as "name", "d0"."provider" as "provider", "d0"."accessKey" as "accessKey", "d0"."secretAccessKey" as "secretAccessKey", "d0"."bucket" as "bucket", "d0"."region" as "region", "d0"."endpoint" as "endpoint", "d0"."additionalFlags" as "additionalFlags", "d0"."organizationId" as "organizationId", "d0"."createdAt" as "createdAt"
+select "d0"."destinationId" as "destinationId", "d0"."name" as "name", "d0"."provider" as "provider", "d0"."accessKey" as "accessKey", "d0"."secretAccessKey" as "secretAccessKey", "d0"."bucket" as "bucket", "d0"."region" as "region", "d0"."endpoint" as "endpoint", "d0"."additionalFlags" as "additionalFlags", "d0"."encryptionEnabled" as "encryptionEnabled", "d0"."encryptionKey" as "encryptionKey", "d0"."organizationId" as "organizationId", "d0"."createdAt" as "createdAt"
 from "destination" as "d0"
 where "d0"."destinationId" = $1
 limit $2
@@ -4665,8 +4897,8 @@ db.insert(destinations).values({
 ```
 
 ```sql
-insert into "destination" ("destinationId", "name", "provider", "accessKey", "secretAccessKey", "bucket", "region", "endpoint", "additionalFlags", "organizationId", "createdAt")
-values ($1, $2, default, $3, $4, $5, $6, $7, default, $8, default)
+insert into "destination" ("destinationId", "name", "provider", "accessKey", "secretAccessKey", "bucket", "region", "endpoint", "additionalFlags", "encryptionEnabled", "encryptionKey", "organizationId", "createdAt")
+values ($1, $2, default, $3, $4, $5, $6, $7, default, default, default, $8, default)
 -- params: ["uuuuuuuuuuuuuuuuuuuuu","name","accessKey","secretAccessKey","bucket","region","endpoint","organizationId"]
 ```
 
@@ -5014,6 +5246,7 @@ Table `environment`.
 | `createdAt`     | `text`    | NOT NULL                                         | `.$defaultFn()`   |             |
 | `env`           | `text`    | NOT NULL                                         | `.default("")`    |             |
 | `projectId`     | `text`    | NOT NULL → [projects.projectId](#table-projects) |                   |             |
+| `assignedTo`    | `text`    | NULL                                             |                   |             |
 | `isDefault`     | `boolean` | NOT NULL                                         | `.default(false)` |             |
 
 #### Definition
@@ -5026,6 +5259,7 @@ CREATE TABLE "environment" (
 	"createdAt" text NOT NULL,
 	"env" text DEFAULT '' NOT NULL,
 	"projectId" text NOT NULL,
+	"assignedTo" text,
 	"isDefault" boolean DEFAULT false NOT NULL
 );
 
@@ -5057,7 +5291,7 @@ db.select().from(environments);
 ```
 
 ```sql
-select "environmentId", "name", "description", "createdAt", "env", "projectId", "isDefault"
+select "environmentId", "name", "description", "createdAt", "env", "projectId", "assignedTo", "isDefault"
 from "environment"
 ```
 
@@ -5079,7 +5313,7 @@ db.query.environments.findMany();
 ```
 
 ```sql
-select "d0"."environmentId" as "environmentId", "d0"."name" as "name", "d0"."description" as "description", "d0"."createdAt" as "createdAt", "d0"."env" as "env", "d0"."projectId" as "projectId", "d0"."isDefault" as "isDefault"
+select "d0"."environmentId" as "environmentId", "d0"."name" as "name", "d0"."description" as "description", "d0"."createdAt" as "createdAt", "d0"."env" as "env", "d0"."projectId" as "projectId", "d0"."assignedTo" as "assignedTo", "d0"."isDefault" as "isDefault"
 from "environment" as "d0"
 ```
 
@@ -5090,7 +5324,7 @@ db.query.environments.findFirst({ where: { environmentId: "environmentId" } });
 ```
 
 ```sql
-select "d0"."environmentId" as "environmentId", "d0"."name" as "name", "d0"."description" as "description", "d0"."createdAt" as "createdAt", "d0"."env" as "env", "d0"."projectId" as "projectId", "d0"."isDefault" as "isDefault"
+select "d0"."environmentId" as "environmentId", "d0"."name" as "name", "d0"."description" as "description", "d0"."createdAt" as "createdAt", "d0"."env" as "env", "d0"."projectId" as "projectId", "d0"."assignedTo" as "assignedTo", "d0"."isDefault" as "isDefault"
 from "environment" as "d0"
 where "d0"."environmentId" = $1
 limit $2
@@ -5104,8 +5338,8 @@ db.insert(environments).values({ name: "name", projectId: "projectId" });
 ```
 
 ```sql
-insert into "environment" ("environmentId", "name", "description", "createdAt", "env", "projectId", "isDefault")
-values ($1, $2, default, $3, default, $4, default)
+insert into "environment" ("environmentId", "name", "description", "createdAt", "env", "projectId", "assignedTo", "isDefault")
+values ($1, $2, default, $3, default, $4, default, default)
 -- params: ["uuuuuuuuuuuuuuuuuuuuu","name","2026-01-01T00:00:00.000Z","projectId"]
 ```
 
@@ -5867,11 +6101,13 @@ where "gitlab"."gitlabId" = $1
 | `networkSwarm`         | `json`                                         | NULL                                                         |                       |             |
 | `stopGracePeriodSwarm` | `bigint`                                       | NULL                                                         |                       |             |
 | `endpointSpecSwarm`    | `json`                                         | NULL                                                         |                       |             |
+| `logDriverSwarm`       | `json`                                         | NULL                                                         |                       |             |
 | `replicas`             | `integer`                                      | NOT NULL                                                     | `.default(1)`         |             |
 | `networkIds`           | `text[]`                                       | NULL                                                         | `.default([])`        |             |
 | `detachDokployNetwork` | `boolean`                                      | NOT NULL                                                     | `.default(false)`     |             |
 | `createdAt`            | `text`                                         | NOT NULL                                                     | `.$defaultFn()`       |             |
 | `environmentId`        | `text`                                         | NOT NULL → [environments.environmentId](#table-environments) |                       |             |
+| `assignedTo`           | `text`                                         | NULL                                                         |                       |             |
 | `serverId`             | `text`                                         | NULL → [server.serverId](#table-server)                      |                       |             |
 
 #### Definition
@@ -5908,11 +6144,13 @@ CREATE TABLE "libsql" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"networkIds" text[] DEFAULT '{}'::text[],
 	"detachDokployNetwork" boolean DEFAULT false NOT NULL,
 	"createdAt" text NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text
 );
 
@@ -5942,7 +6180,7 @@ db.select().from(libsql);
 ```
 
 ```sql
-select "libsqlId", "name", "appName", "description", "databaseUser", "databasePassword", "sqldNode", "sqldPrimaryUrl", "enableNamespaces", "dockerImage", "command", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "externalPort", "externalGRPCPort", "externalAdminPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "replicas", "networkIds", "detachDokployNetwork", "createdAt", "environmentId", "serverId"
+select "libsqlId", "name", "appName", "description", "databaseUser", "databasePassword", "sqldNode", "sqldPrimaryUrl", "enableNamespaces", "dockerImage", "command", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "externalPort", "externalGRPCPort", "externalAdminPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "replicas", "networkIds", "detachDokployNetwork", "createdAt", "environmentId", "assignedTo", "serverId"
 from "libsql"
 ```
 
@@ -5964,7 +6202,7 @@ db.query.libsql.findMany();
 ```
 
 ```sql
-select "d0"."libsqlId" as "libsqlId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."sqldNode" as "sqldNode", "d0"."sqldPrimaryUrl" as "sqldPrimaryUrl", "d0"."enableNamespaces" as "enableNamespaces", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."externalPort" as "externalPort", "d0"."externalGRPCPort" as "externalGRPCPort", "d0"."externalAdminPort" as "externalAdminPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."replicas" as "replicas", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId"
+select "d0"."libsqlId" as "libsqlId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."sqldNode" as "sqldNode", "d0"."sqldPrimaryUrl" as "sqldPrimaryUrl", "d0"."enableNamespaces" as "enableNamespaces", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."externalPort" as "externalPort", "d0"."externalGRPCPort" as "externalGRPCPort", "d0"."externalAdminPort" as "externalAdminPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."replicas" as "replicas", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId"
 from "libsql" as "d0"
 ```
 
@@ -5975,7 +6213,7 @@ db.query.libsql.findFirst({ where: { libsqlId: "libsqlId" } });
 ```
 
 ```sql
-select "d0"."libsqlId" as "libsqlId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."sqldNode" as "sqldNode", "d0"."sqldPrimaryUrl" as "sqldPrimaryUrl", "d0"."enableNamespaces" as "enableNamespaces", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."externalPort" as "externalPort", "d0"."externalGRPCPort" as "externalGRPCPort", "d0"."externalAdminPort" as "externalAdminPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."replicas" as "replicas", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId"
+select "d0"."libsqlId" as "libsqlId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."sqldNode" as "sqldNode", "d0"."sqldPrimaryUrl" as "sqldPrimaryUrl", "d0"."enableNamespaces" as "enableNamespaces", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."externalPort" as "externalPort", "d0"."externalGRPCPort" as "externalGRPCPort", "d0"."externalAdminPort" as "externalAdminPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."replicas" as "replicas", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId"
 from "libsql" as "d0"
 where "d0"."libsqlId" = $1
 limit $2
@@ -5995,8 +6233,8 @@ db.insert(libsql).values({
 ```
 
 ```sql
-insert into "libsql" ("libsqlId", "name", "appName", "description", "databaseUser", "databasePassword", "sqldNode", "sqldPrimaryUrl", "enableNamespaces", "dockerImage", "command", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "externalPort", "externalGRPCPort", "externalAdminPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "replicas", "networkIds", "detachDokployNetwork", "createdAt", "environmentId", "serverId")
-values ($1, $2, $3, default, $4, $5, default, default, default, $6, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $7, $8, default)
+insert into "libsql" ("libsqlId", "name", "appName", "description", "databaseUser", "databasePassword", "sqldNode", "sqldPrimaryUrl", "enableNamespaces", "dockerImage", "command", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "externalPort", "externalGRPCPort", "externalAdminPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "replicas", "networkIds", "detachDokployNetwork", "createdAt", "environmentId", "assignedTo", "serverId")
+values ($1, $2, $3, default, $4, $5, default, default, default, $6, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $7, $8, default, default)
 -- params: ["uuuuuuuuuuuuuuuuuuuuu","name","libsql-navigate-virtual-application-aaaaaa","databaseUser","databasePassword","dockerImage","2026-01-01T00:00:00.000Z","environmentId"]
 ```
 
@@ -6064,10 +6302,12 @@ where "libsql"."libsqlId" = $1
 | `networkSwarm`                          | `json`                                         | NULL                                                         |                    |             |
 | `stopGracePeriodSwarm`                  | `bigint`                                       | NULL                                                         |                    |             |
 | `endpointSpecSwarm`                     | `json`                                         | NULL                                                         |                    |             |
+| `logDriverSwarm`                        | `json`                                         | NULL                                                         |                    |             |
 | `ulimitsSwarm`                          | `json`                                         | NULL                                                         |                    |             |
 | `replicas`                              | `integer`                                      | NOT NULL                                                     | `.default(1)`      |             |
 | `createdAt`                             | `text`                                         | NOT NULL                                                     | `.$defaultFn()`    |             |
 | `environmentId`                         | `text`                                         | NOT NULL → [environments.environmentId](#table-environments) |                    |             |
+| `assignedTo`                            | `text`                                         | NULL                                                         |                    |             |
 | `serverId`                              | `text`                                         | NULL → [server.serverId](#table-server)                      |                    |             |
 | `networkIds`                            | `text[]`                                       | NULL                                                         | `.default([])`     |             |
 | `detachDokployNetwork`                  | `boolean`                                      | NOT NULL                                                     | `.default(false)`  |             |
@@ -6105,10 +6345,12 @@ CREATE TABLE "mariadb" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"createdAt" text NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text,
 	"networkIds" text[] DEFAULT '{}'::text[],
 	"detachDokployNetwork" boolean DEFAULT false NOT NULL
@@ -6140,7 +6382,7 @@ db.select().from(mariadb);
 ```
 
 ```sql
-select "mariadbId", "name", "appName", "description", "databaseName", "databaseUser", "databasePassword", "rootPassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "serverId", "networkIds", "detachDokployNetwork"
+select "mariadbId", "name", "appName", "description", "databaseName", "databaseUser", "databasePassword", "rootPassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "assignedTo", "serverId", "networkIds", "detachDokployNetwork"
 from "mariadb"
 ```
 
@@ -6162,7 +6404,7 @@ db.query.mariadb.findMany();
 ```
 
 ```sql
-select "d0"."mariadbId" as "mariadbId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."rootPassword" as "databaseRootPassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."mariadbId" as "mariadbId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."rootPassword" as "databaseRootPassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "mariadb" as "d0"
 ```
 
@@ -6173,7 +6415,7 @@ db.query.mariadb.findFirst({ where: { mariadbId: "mariadbId" } });
 ```
 
 ```sql
-select "d0"."mariadbId" as "mariadbId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."rootPassword" as "databaseRootPassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."mariadbId" as "mariadbId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."rootPassword" as "databaseRootPassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "mariadb" as "d0"
 where "d0"."mariadbId" = $1
 limit $2
@@ -6195,8 +6437,8 @@ db.insert(mariadb).values({
 ```
 
 ```sql
-insert into "mariadb" ("mariadbId", "name", "appName", "description", "databaseName", "databaseUser", "databasePassword", "rootPassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "serverId", "networkIds", "detachDokployNetwork")
-values ($1, $2, $3, default, $4, $5, $6, $7, $8, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $9, $10, default, default, default)
+insert into "mariadb" ("mariadbId", "name", "appName", "description", "databaseName", "databaseUser", "databasePassword", "rootPassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "assignedTo", "serverId", "networkIds", "detachDokployNetwork")
+values ($1, $2, $3, default, $4, $5, $6, $7, $8, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $9, $10, default, default, default, default)
 -- params: ["uuuuuuuuuuuuuuuuuuuuu","name","mariadb-bypass-1080p-program-aaaaaa","databaseName","databaseUser","databasePassword","databaseRootPassword","dockerImage","2026-01-01T00:00:00.000Z","environmentId"]
 ```
 
@@ -6262,10 +6504,12 @@ where "mariadb"."mariadbId" = $1
 | `networkSwarm`         | `json`                                         | NULL                                                         |                       |             |
 | `stopGracePeriodSwarm` | `bigint`                                       | NULL                                                         |                       |             |
 | `endpointSpecSwarm`    | `json`                                         | NULL                                                         |                       |             |
+| `logDriverSwarm`       | `json`                                         | NULL                                                         |                       |             |
 | `ulimitsSwarm`         | `json`                                         | NULL                                                         |                       |             |
 | `replicas`             | `integer`                                      | NOT NULL                                                     | `.default(1)`         |             |
 | `createdAt`            | `text`                                         | NOT NULL                                                     | `.$defaultFn()`       |             |
 | `environmentId`        | `text`                                         | NOT NULL → [environments.environmentId](#table-environments) |                       |             |
+| `assignedTo`           | `text`                                         | NULL                                                         |                       |             |
 | `serverId`             | `text`                                         | NULL → [server.serverId](#table-server)                      |                       |             |
 | `replicaSets`          | `boolean`                                      | NULL                                                         | `.default(false)`     |             |
 | `networkIds`           | `text[]`                                       | NULL                                                         | `.default([])`        |             |
@@ -6302,10 +6546,12 @@ CREATE TABLE "mongo" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"createdAt" text NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text,
 	"replicaSets" boolean DEFAULT false,
 	"networkIds" text[] DEFAULT '{}'::text[],
@@ -6338,7 +6584,7 @@ db.select().from(mongo);
 ```
 
 ```sql
-select "mongoId", "name", "appName", "description", "databaseUser", "databasePassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "serverId", "replicaSets", "networkIds", "detachDokployNetwork"
+select "mongoId", "name", "appName", "description", "databaseUser", "databasePassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "assignedTo", "serverId", "replicaSets", "networkIds", "detachDokployNetwork"
 from "mongo"
 ```
 
@@ -6360,7 +6606,7 @@ db.query.mongo.findMany();
 ```
 
 ```sql
-select "d0"."mongoId" as "mongoId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId", "d0"."replicaSets" as "replicaSets", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."mongoId" as "mongoId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId", "d0"."replicaSets" as "replicaSets", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "mongo" as "d0"
 ```
 
@@ -6371,7 +6617,7 @@ db.query.mongo.findFirst({ where: { mongoId: "mongoId" } });
 ```
 
 ```sql
-select "d0"."mongoId" as "mongoId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId", "d0"."replicaSets" as "replicaSets", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."mongoId" as "mongoId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId", "d0"."replicaSets" as "replicaSets", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "mongo" as "d0"
 where "d0"."mongoId" = $1
 limit $2
@@ -6390,8 +6636,8 @@ db.insert(mongo).values({
 ```
 
 ```sql
-insert into "mongo" ("mongoId", "name", "appName", "description", "databaseUser", "databasePassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "serverId", "replicaSets", "networkIds", "detachDokployNetwork")
-values ($1, $2, $3, default, $4, $5, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $6, $7, default, default, default, default)
+insert into "mongo" ("mongoId", "name", "appName", "description", "databaseUser", "databasePassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "assignedTo", "serverId", "replicaSets", "networkIds", "detachDokployNetwork")
+values ($1, $2, $3, default, $4, $5, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $6, $7, default, default, default, default, default)
 -- params: ["uuuuuuuuuuuuuuuuuuuuu","name","mongo-quantify-solid-state-transmitter-aaaaaa","databaseUser","databasePassword","2026-01-01T00:00:00.000Z","environmentId"]
 ```
 
@@ -6625,10 +6871,12 @@ where "mount"."mountId" = $1
 | `networkSwarm`                          | `json`                                         | NULL                                                         |                    |             |
 | `stopGracePeriodSwarm`                  | `bigint`                                       | NULL                                                         |                    |             |
 | `endpointSpecSwarm`                     | `json`                                         | NULL                                                         |                    |             |
+| `logDriverSwarm`                        | `json`                                         | NULL                                                         |                    |             |
 | `ulimitsSwarm`                          | `json`                                         | NULL                                                         |                    |             |
 | `replicas`                              | `integer`                                      | NOT NULL                                                     | `.default(1)`      |             |
 | `createdAt`                             | `text`                                         | NOT NULL                                                     | `.$defaultFn()`    |             |
 | `environmentId`                         | `text`                                         | NOT NULL → [environments.environmentId](#table-environments) |                    |             |
+| `assignedTo`                            | `text`                                         | NULL                                                         |                    |             |
 | `serverId`                              | `text`                                         | NULL → [server.serverId](#table-server)                      |                    |             |
 | `networkIds`                            | `text[]`                                       | NULL                                                         | `.default([])`     |             |
 | `detachDokployNetwork`                  | `boolean`                                      | NOT NULL                                                     | `.default(false)`  |             |
@@ -6666,10 +6914,12 @@ CREATE TABLE "mysql" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"createdAt" text NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text,
 	"networkIds" text[] DEFAULT '{}'::text[],
 	"detachDokployNetwork" boolean DEFAULT false NOT NULL
@@ -6701,7 +6951,7 @@ db.select().from(mysql);
 ```
 
 ```sql
-select "mysqlId", "name", "appName", "description", "databaseName", "databaseUser", "databasePassword", "rootPassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "serverId", "networkIds", "detachDokployNetwork"
+select "mysqlId", "name", "appName", "description", "databaseName", "databaseUser", "databasePassword", "rootPassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "assignedTo", "serverId", "networkIds", "detachDokployNetwork"
 from "mysql"
 ```
 
@@ -6723,7 +6973,7 @@ db.query.mysql.findMany();
 ```
 
 ```sql
-select "d0"."mysqlId" as "mysqlId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."rootPassword" as "databaseRootPassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."mysqlId" as "mysqlId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."rootPassword" as "databaseRootPassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "mysql" as "d0"
 ```
 
@@ -6734,7 +6984,7 @@ db.query.mysql.findFirst({ where: { mysqlId: "mysqlId" } });
 ```
 
 ```sql
-select "d0"."mysqlId" as "mysqlId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."rootPassword" as "databaseRootPassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."mysqlId" as "mysqlId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."rootPassword" as "databaseRootPassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "mysql" as "d0"
 where "d0"."mysqlId" = $1
 limit $2
@@ -6756,8 +7006,8 @@ db.insert(mysql).values({
 ```
 
 ```sql
-insert into "mysql" ("mysqlId", "name", "appName", "description", "databaseName", "databaseUser", "databasePassword", "rootPassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "serverId", "networkIds", "detachDokployNetwork")
-values ($1, $2, $3, default, $4, $5, $6, $7, $8, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $9, $10, default, default, default)
+insert into "mysql" ("mysqlId", "name", "appName", "description", "databaseName", "databaseUser", "databasePassword", "rootPassword", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "assignedTo", "serverId", "networkIds", "detachDokployNetwork")
+values ($1, $2, $3, default, $4, $5, $6, $7, $8, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $9, $10, default, default, default, default)
 -- params: ["uuuuuuuuuuuuuuuuuuuuu","name","mysql-quantify-multi-byte-port-aaaaaa","databaseName","databaseUser","databasePassword","databaseRootPassword","dockerImage","2026-01-01T00:00:00.000Z","environmentId"]
 ```
 
@@ -8855,10 +9105,12 @@ where "port"."portId" = $1
 | `networkSwarm`         | `json`                                         | NULL                                                         |                    |             |
 | `stopGracePeriodSwarm` | `bigint`                                       | NULL                                                         |                    |             |
 | `endpointSpecSwarm`    | `json`                                         | NULL                                                         |                    |             |
+| `logDriverSwarm`       | `json`                                         | NULL                                                         |                    |             |
 | `ulimitsSwarm`         | `json`                                         | NULL                                                         |                    |             |
 | `replicas`             | `integer`                                      | NOT NULL                                                     | `.default(1)`      |             |
 | `createdAt`            | `text`                                         | NOT NULL                                                     | `.$defaultFn()`    |             |
 | `environmentId`        | `text`                                         | NOT NULL → [environments.environmentId](#table-environments) |                    |             |
+| `assignedTo`           | `text`                                         | NULL                                                         |                    |             |
 | `serverId`             | `text`                                         | NULL → [server.serverId](#table-server)                      |                    |             |
 | `networkIds`           | `text[]`                                       | NULL                                                         | `.default([])`     |             |
 | `detachDokployNetwork` | `boolean`                                      | NOT NULL                                                     | `.default(false)`  |             |
@@ -8895,10 +9147,12 @@ CREATE TABLE "postgres" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"createdAt" text NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text,
 	"networkIds" text[] DEFAULT '{}'::text[],
 	"detachDokployNetwork" boolean DEFAULT false NOT NULL
@@ -8930,7 +9184,7 @@ db.select().from(postgres);
 ```
 
 ```sql
-select "postgresId", "name", "appName", "databaseName", "databaseUser", "databasePassword", "description", "dockerImage", "command", "args", "env", "memoryReservation", "externalPort", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "serverId", "networkIds", "detachDokployNetwork"
+select "postgresId", "name", "appName", "databaseName", "databaseUser", "databasePassword", "description", "dockerImage", "command", "args", "env", "memoryReservation", "externalPort", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "assignedTo", "serverId", "networkIds", "detachDokployNetwork"
 from "postgres"
 ```
 
@@ -8952,7 +9206,7 @@ db.query.postgres.findMany();
 ```
 
 ```sql
-select "d0"."postgresId" as "postgresId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."description" as "description", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."externalPort" as "externalPort", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."postgresId" as "postgresId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."description" as "description", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."externalPort" as "externalPort", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "postgres" as "d0"
 ```
 
@@ -8963,7 +9217,7 @@ db.query.postgres.findFirst({ where: { postgresId: "postgresId" } });
 ```
 
 ```sql
-select "d0"."postgresId" as "postgresId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."description" as "description", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."externalPort" as "externalPort", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."postgresId" as "postgresId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."databaseName" as "databaseName", "d0"."databaseUser" as "databaseUser", "d0"."databasePassword" as "databasePassword", "d0"."description" as "description", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."externalPort" as "externalPort", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."createdAt" as "createdAt", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "postgres" as "d0"
 where "d0"."postgresId" = $1
 limit $2
@@ -8984,8 +9238,8 @@ db.insert(postgres).values({
 ```
 
 ```sql
-insert into "postgres" ("postgresId", "name", "appName", "databaseName", "databaseUser", "databasePassword", "description", "dockerImage", "command", "args", "env", "memoryReservation", "externalPort", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "serverId", "networkIds", "detachDokployNetwork")
-values ($1, $2, $3, $4, $5, $6, default, $7, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $8, $9, default, default, default)
+insert into "postgres" ("postgresId", "name", "appName", "databaseName", "databaseUser", "databasePassword", "description", "dockerImage", "command", "args", "env", "memoryReservation", "externalPort", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "createdAt", "environmentId", "assignedTo", "serverId", "networkIds", "detachDokployNetwork")
+values ($1, $2, $3, $4, $5, $6, default, $7, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $8, $9, default, default, default, default)
 -- params: ["uuuuuuuuuuuuuuuuuuuuu","name","postgres-calculate-open-source-bandwidth-aaaaaa","databaseName","databaseUser","databasePassword","dockerImage","2026-01-01T00:00:00.000Z","environmentId"]
 ```
 
@@ -9191,6 +9445,7 @@ Table `project`.
 | `createdAt`      | `text` | NOT NULL                                          | `.$defaultFn()` |             |
 | `organizationId` | `text` | NOT NULL → [organization.id](#table-organization) |                 |             |
 | `env`            | `text` | NOT NULL                                          | `.default("")`  |             |
+| `assignedTo`     | `text` | NULL                                              |                 |             |
 
 #### Definition
 
@@ -9201,7 +9456,8 @@ CREATE TABLE "project" (
 	"description" text,
 	"createdAt" text NOT NULL,
 	"organizationId" text NOT NULL,
-	"env" text DEFAULT '' NOT NULL
+	"env" text DEFAULT '' NOT NULL,
+	"assignedTo" text
 );
 
 ALTER TABLE "project" ADD CONSTRAINT "project_organizationId_organization_id_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE CASCADE;
@@ -9226,7 +9482,7 @@ db.select().from(projects);
 ```
 
 ```sql
-select "projectId", "name", "description", "createdAt", "organizationId", "env"
+select "projectId", "name", "description", "createdAt", "organizationId", "env", "assignedTo"
 from "project"
 ```
 
@@ -9248,7 +9504,7 @@ db.query.projects.findMany();
 ```
 
 ```sql
-select "d0"."projectId" as "projectId", "d0"."name" as "name", "d0"."description" as "description", "d0"."createdAt" as "createdAt", "d0"."organizationId" as "organizationId", "d0"."env" as "env"
+select "d0"."projectId" as "projectId", "d0"."name" as "name", "d0"."description" as "description", "d0"."createdAt" as "createdAt", "d0"."organizationId" as "organizationId", "d0"."env" as "env", "d0"."assignedTo" as "assignedTo"
 from "project" as "d0"
 ```
 
@@ -9259,7 +9515,7 @@ db.query.projects.findFirst({ where: { projectId: "projectId" } });
 ```
 
 ```sql
-select "d0"."projectId" as "projectId", "d0"."name" as "name", "d0"."description" as "description", "d0"."createdAt" as "createdAt", "d0"."organizationId" as "organizationId", "d0"."env" as "env"
+select "d0"."projectId" as "projectId", "d0"."name" as "name", "d0"."description" as "description", "d0"."createdAt" as "createdAt", "d0"."organizationId" as "organizationId", "d0"."env" as "env", "d0"."assignedTo" as "assignedTo"
 from "project" as "d0"
 where "d0"."projectId" = $1
 limit $2
@@ -9273,8 +9529,8 @@ db.insert(projects).values({ name: "name", organizationId: "organizationId" });
 ```
 
 ```sql
-insert into "project" ("projectId", "name", "description", "createdAt", "organizationId", "env")
-values ($1, $2, default, $3, $4, default)
+insert into "project" ("projectId", "name", "description", "createdAt", "organizationId", "env", "assignedTo")
+values ($1, $2, default, $3, $4, default, default)
 -- params: ["uuuuuuuuuuuuuuuuuuuuu","name","2026-01-01T00:00:00.000Z","organizationId"]
 ```
 
@@ -9471,9 +9727,11 @@ where "redirect"."redirectId" = $1
 | `networkSwarm`                  | `json`                                         | NULL                                                         |                    |             |
 | `stopGracePeriodSwarm`          | `bigint`                                       | NULL                                                         |                    |             |
 | `endpointSpecSwarm`             | `json`                                         | NULL                                                         |                    |             |
+| `logDriverSwarm`                | `json`                                         | NULL                                                         |                    |             |
 | `ulimitsSwarm`                  | `json`                                         | NULL                                                         |                    |             |
 | `replicas`                      | `integer`                                      | NOT NULL                                                     | `.default(1)`      |             |
 | `environmentId`                 | `text`                                         | NOT NULL → [environments.environmentId](#table-environments) |                    |             |
+| `assignedTo`                    | `text`                                         | NULL                                                         |                    |             |
 | `serverId`                      | `text`                                         | NULL → [server.serverId](#table-server)                      |                    |             |
 | `networkIds`                    | `text[]`                                       | NULL                                                         | `.default([])`     |             |
 | `detachDokployNetwork`          | `boolean`                                      | NOT NULL                                                     | `.default(false)`  |             |
@@ -9509,9 +9767,11 @@ CREATE TABLE "redis" (
 	"networkSwarm" json,
 	"stopGracePeriodSwarm" bigint,
 	"endpointSpecSwarm" json,
+	"logDriverSwarm" json,
 	"ulimitsSwarm" json,
 	"replicas" integer DEFAULT 1 NOT NULL,
 	"environmentId" text NOT NULL,
+	"assignedTo" text,
 	"serverId" text,
 	"networkIds" text[] DEFAULT '{}'::text[],
 	"detachDokployNetwork" boolean DEFAULT false NOT NULL
@@ -9542,7 +9802,7 @@ db.select().from(redis);
 ```
 
 ```sql
-select "redisId", "name", "appName", "description", "password", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "createdAt", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "environmentId", "serverId", "networkIds", "detachDokployNetwork"
+select "redisId", "name", "appName", "description", "password", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "createdAt", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "environmentId", "assignedTo", "serverId", "networkIds", "detachDokployNetwork"
 from "redis"
 ```
 
@@ -9564,7 +9824,7 @@ db.query.redis.findMany();
 ```
 
 ```sql
-select "d0"."redisId" as "redisId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."password" as "databasePassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."createdAt" as "createdAt", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."redisId" as "redisId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."password" as "databasePassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."createdAt" as "createdAt", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "redis" as "d0"
 ```
 
@@ -9575,7 +9835,7 @@ db.query.redis.findFirst({ where: { redisId: "redisId" } });
 ```
 
 ```sql
-select "d0"."redisId" as "redisId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."password" as "databasePassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."createdAt" as "createdAt", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."environmentId" as "environmentId", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
+select "d0"."redisId" as "redisId", "d0"."name" as "name", "d0"."appName" as "appName", "d0"."description" as "description", "d0"."password" as "databasePassword", "d0"."dockerImage" as "dockerImage", "d0"."command" as "command", "d0"."args" as "args", "d0"."env" as "env", "d0"."memoryReservation" as "memoryReservation", "d0"."memoryLimit" as "memoryLimit", "d0"."cpuReservation" as "cpuReservation", "d0"."cpuLimit" as "cpuLimit", "d0"."shmSize" as "shmSize", "d0"."externalPort" as "externalPort", "d0"."createdAt" as "createdAt", "d0"."applicationStatus" as "applicationStatus", "d0"."healthCheckSwarm" as "healthCheckSwarm", "d0"."restartPolicySwarm" as "restartPolicySwarm", "d0"."placementSwarm" as "placementSwarm", "d0"."updateConfigSwarm" as "updateConfigSwarm", "d0"."rollbackConfigSwarm" as "rollbackConfigSwarm", "d0"."modeSwarm" as "modeSwarm", "d0"."labelsSwarm" as "labelsSwarm", "d0"."networkSwarm" as "networkSwarm", "d0"."stopGracePeriodSwarm" as "stopGracePeriodSwarm", "d0"."endpointSpecSwarm" as "endpointSpecSwarm", "d0"."logDriverSwarm" as "logDriverSwarm", "d0"."ulimitsSwarm" as "ulimitsSwarm", "d0"."replicas" as "replicas", "d0"."environmentId" as "environmentId", "d0"."assignedTo" as "assignedTo", "d0"."serverId" as "serverId", "d0"."networkIds" as "networkIds", "d0"."detachDokployNetwork" as "detachDokployNetwork"
 from "redis" as "d0"
 where "d0"."redisId" = $1
 limit $2
@@ -9594,8 +9854,8 @@ db.insert(redis).values({
 ```
 
 ```sql
-insert into "redis" ("redisId", "name", "appName", "description", "password", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "createdAt", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "ulimitsSwarm", "replicas", "environmentId", "serverId", "networkIds", "detachDokployNetwork")
-values ($1, $2, $3, default, $4, $5, default, default, default, default, default, default, default, default, default, $6, default, default, default, default, default, default, default, default, default, default, default, default, default, $7, default, default, default)
+insert into "redis" ("redisId", "name", "appName", "description", "password", "dockerImage", "command", "args", "env", "memoryReservation", "memoryLimit", "cpuReservation", "cpuLimit", "shmSize", "externalPort", "createdAt", "applicationStatus", "healthCheckSwarm", "restartPolicySwarm", "placementSwarm", "updateConfigSwarm", "rollbackConfigSwarm", "modeSwarm", "labelsSwarm", "networkSwarm", "stopGracePeriodSwarm", "endpointSpecSwarm", "logDriverSwarm", "ulimitsSwarm", "replicas", "environmentId", "assignedTo", "serverId", "networkIds", "detachDokployNetwork")
+values ($1, $2, $3, default, $4, $5, default, default, default, default, default, default, default, default, default, $6, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $7, default, default, default, default)
 -- params: ["uuuuuuuuuuuuuuuuuuuuu","name","redis-connect-primary-firewall-aaaaaa","databasePassword","dockerImage","2026-01-01T00:00:00.000Z","environmentId"]
 ```
 
@@ -10539,6 +10799,7 @@ ALTER TABLE "server" ADD CONSTRAINT "server_sshKeyId_ssh-key_sshKeyId_fkey" FORE
 - `serverId` → [applications.serverId](#table-applications) (one to many, on delete cascade)
 - `serverId` → [applications.buildServerId](#table-applications) (one to many, on delete set null)
 - `serverId` → [certificates.serverId](#table-certificates) (one to many, on delete cascade)
+- `serverId` → [cloudServer.serverId](#table-cloudServer) (one to many, on delete set null)
 - `serverId` → [compose.serverId](#table-compose) (one to many, on delete cascade)
 - `serverId` → [deployments.serverId](#table-deployments) (one to many, on delete cascade)
 - `serverId` → [deployments.buildServerId](#table-deployments) (one to many, on delete cascade)
@@ -10835,6 +11096,7 @@ ALTER TABLE "ssh-key" ADD CONSTRAINT "ssh-key_organizationId_organization_id_fke
 #### Referenced by
 
 - `sshKeyId` → [applications.customGitSSHKeyId](#table-applications) (one to many, on delete set null)
+- `sshKeyId` → [cloudServer.sshKeyId](#table-cloudServer) (one to many, on delete set null)
 - `sshKeyId` → [compose.customGitSSHKeyId](#table-compose) (one to many, on delete set null)
 - `sshKeyId` → [server.sshKeyId](#table-server) (one to many, on delete set null)
 
@@ -11577,7 +11839,7 @@ CREATE TABLE "user" (
 - `id` → [passkey.userId](#table-passkey) (one to many, on delete cascade)
 - `id` → [apikey.referenceId](#table-apikey) (one to many, on delete cascade)
 - `id` → [auditLog.userId](#table-auditLog) (one to many, on delete set null)
-- `id` → [backups.userId](#table-backups) (one to many)
+- `id` → [backups.userId](#table-backups) (one to many, on delete set null)
 - `id` → [gitProvider.userId](#table-gitProvider) (one to many, on delete cascade)
 - `id` → [session.userId](#table-session) (one to many, on delete cascade)
 - `id` → [ssoProvider.userId](#table-ssoProvider) (one to many, on delete set null)
@@ -12238,6 +12500,24 @@ CREATE TYPE "databaseType" AS ENUM('postgres', 'mariadb', 'mysql', 'mongo', 'web
 
 ```sql
 CREATE TYPE "backupType" AS ENUM('database', 'compose');
+```
+
+<a id="enum-cloudServerStatus"></a>
+
+### cloudServerStatus
+
+- `provisioning`
+- `configuring`
+- `ready`
+- `upgrading`
+- `error`
+- `suspended`
+- `terminating`
+
+#### Definition
+
+```sql
+CREATE TYPE "cloudServerStatus" AS ENUM('provisioning', 'configuring', 'ready', 'upgrading', 'error', 'suspended', 'terminating');
 ```
 
 <a id="enum-sourceTypeCompose"></a>

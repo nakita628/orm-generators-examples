@@ -200,6 +200,7 @@ erDiagram
         bigint listId FK
         bigint importId FK
         timestamp dueDate
+        tsvector searchVector "Title words rank above description words; tags are stripped from the HTML description."
     }
     card_activity {
         bigserial id PK

@@ -28,6 +28,8 @@ CREATE TYPE "copilot_run_status" AS ENUM('active', 'paused_waiting_for_tool', 'r
 
 CREATE TYPE "copilot_tool_permission_decision" AS ENUM('allow', 'allow_chat', 'always_allow', 'skip');
 
+CREATE TYPE "credential_group_enrollment_link_purpose" AS ENUM('email', 'self', 'connect');
+
 CREATE TYPE "credential_group_enrollment_status" AS ENUM('invited', 'delivery_failed', 'in_progress', 'completed', 'revoked');
 
 CREATE TYPE "credential_group_status" AS ENUM('active', 'disabled');
@@ -38,9 +40,9 @@ CREATE TYPE "credential_member_status" AS ENUM('active', 'pending', 'revoked');
 
 CREATE TYPE "credential_type" AS ENUM('oauth', 'managed_oauth', 'managed_mcp', 'env_workspace', 'env_personal', 'service_account', 'personal_token');
 
-CREATE TYPE "data_drain_cadence" AS ENUM('hourly', 'daily');
+CREATE TYPE "data_drain_cadence" AS ENUM('every_15_minutes', 'hourly', 'daily');
 
-CREATE TYPE "data_drain_destination" AS ENUM('s3', 'gcs', 'azure_blob', 'sentinel', 'datadog', 'bigquery', 'snowflake', 'webhook');
+CREATE TYPE "data_drain_destination" AS ENUM('s3', 'gcs', 'azure_blob', 'sentinel', 'datadog', 'splunk', 'bigquery', 'snowflake', 'webhook');
 
 CREATE TYPE "data_drain_run_status" AS ENUM('running', 'success', 'failed');
 
@@ -632,13 +634,33 @@ CREATE TABLE "credential_group" (
 	CONSTRAINT "credential_group_owner_check" CHECK (num_nonnulls("workspace_id", "organization_id") = 1)
 );
 
+CREATE TABLE "credential_group_connection_request" (
+	"id" text PRIMARY KEY,
+	"credential_group_id" text NOT NULL,
+	"email" text NOT NULL,
+	"workspace_id" text NOT NULL,
+	"workflow_id" text NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "credential_group_connection_request_normalized_email_check" CHECK ("email" = lower(btrim("email")) AND length("email") BETWEEN 3 AND 320)
+);
+
+CREATE TABLE "credential_group_connection_request_policy" (
+	"credential_group_id" text PRIMARY KEY,
+	"policy" jsonb NOT NULL,
+	"revision" integer DEFAULT 1 NOT NULL,
+	"updated_by" text,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "credential_group_connection_request_policy_revision_check" CHECK ("revision" >= 1)
+);
+
 CREATE TABLE "credential_group_enrollment" (
 	"id" text PRIMARY KEY,
 	"credential_group_id" text NOT NULL,
 	"email" text NOT NULL,
 	"user_id" text,
 	"status" "credential_group_enrollment_status" DEFAULT 'invited'::"credential_group_enrollment_status" NOT NULL,
-	"invitation_token_hash" text NOT NULL,
+	"invitation_token_hash" text,
 	"invitation_expires_at" timestamp NOT NULL,
 	"invited_at" timestamp NOT NULL,
 	"sent_at" timestamp,
@@ -646,10 +668,25 @@ CREATE TABLE "credential_group_enrollment" (
 	"revoked_at" timestamp,
 	"last_delivery_error" text,
 	"created_by" text,
+	"requested_by_workflow_id" text,
+	"requested_provider_id" text,
+	"connection_request_reminders" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL,
 	CONSTRAINT "credential_group_enrollment_normalized_email_check" CHECK ("email" = lower(btrim("email")) AND length("email") BETWEEN 3 AND 320),
 	CONSTRAINT "credential_group_enrollment_invitation_token_hash_length_check" CHECK (length("invitation_token_hash") = 64)
+);
+
+CREATE TABLE "credential_group_enrollment_link" (
+	"id" text PRIMARY KEY,
+	"enrollment_id" text NOT NULL,
+	"token_hash" text NOT NULL,
+	"purpose" "credential_group_enrollment_link_purpose" NOT NULL,
+	"option_id" text,
+	"expires_at" timestamp NOT NULL,
+	"revoked_at" timestamp,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "credential_group_enrollment_link_token_hash_length_check" CHECK (length("token_hash") = 64)
 );
 
 CREATE TABLE "credential_member" (
@@ -1662,6 +1699,7 @@ CREATE TABLE "organization" (
 	"session_policy_settings" json,
 	"security_policy_version" integer DEFAULT 1 NOT NULL,
 	"require_sso" boolean DEFAULT false NOT NULL,
+	"require_two_factor" boolean DEFAULT false NOT NULL,
 	"data_retention_settings" json,
 	"org_usage_limit" numeric,
 	"self_serve_usage_limit" numeric,
@@ -1690,6 +1728,19 @@ CREATE TABLE "organization_byok_keys" (
 	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 
+CREATE TABLE "organization_member_activity_daily" (
+	"organization_id" text,
+	"user_id" text,
+	"day" date,
+	"surface" text,
+	"event_count" integer NOT NULL,
+	"first_at" timestamp with time zone NOT NULL,
+	"last_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "organization_member_activity_daily_pk" PRIMARY KEY("organization_id","day","surface","user_id"),
+	CONSTRAINT "organization_member_activity_daily_surface_check" CHECK ("surface" IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')),
+	CONSTRAINT "organization_member_activity_daily_count_check" CHECK ("event_count" > 0)
+);
+
 CREATE TABLE "organization_member_usage_limit" (
 	"id" text PRIMARY KEY,
 	"organization_id" text NOT NULL,
@@ -1716,6 +1767,26 @@ CREATE TABLE "organization_search_integration" (
 	CONSTRAINT "organization_search_integration_pkey" PRIMARY KEY("organization_id","connector_type")
 );
 
+CREATE TABLE "organization_search_integration_daily" (
+	"organization_id" text,
+	"day" date,
+	"surface" text,
+	"connector_type" text,
+	"user_id" text,
+	"searches_ok" integer DEFAULT 0 NOT NULL,
+	"searches_partial" integer DEFAULT 0 NOT NULL,
+	"searches_reconnect" integer DEFAULT 0 NOT NULL,
+	"searches_rate_limited" integer DEFAULT 0 NOT NULL,
+	"searches_unavailable" integer DEFAULT 0 NOT NULL,
+	"searches_timeout" integer DEFAULT 0 NOT NULL,
+	"opens" integer DEFAULT 0 NOT NULL,
+	CONSTRAINT "organization_search_integration_daily_pk" PRIMARY KEY("organization_id","day","surface","connector_type","user_id"),
+	CONSTRAINT "organization_search_integration_daily_surface_check" CHECK ("surface" IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')),
+	CONSTRAINT "organization_search_integration_daily_connector_type_check" CHECK ("connector_type" ~ '^[a-z][a-z0-9_]{0,63}$'),
+	CONSTRAINT "organization_search_integration_daily_counts_check" CHECK (LEAST("searches_ok", "searches_partial", "searches_reconnect", "searches_rate_limited", "searches_unavailable", "searches_timeout", "opens") >= 0),
+	CONSTRAINT "organization_search_integration_daily_total_check" CHECK ("searches_ok" + "searches_partial" + "searches_reconnect" + "searches_rate_limited" + "searches_unavailable" + "searches_timeout" + "opens" > 0)
+);
+
 CREATE TABLE "organization_search_mcp_invocation" (
 	"id" text PRIMARY KEY,
 	"organization_id" text NOT NULL,
@@ -1727,7 +1798,7 @@ CREATE TABLE "organization_search_mcp_invocation" (
 	"outcome" text NOT NULL,
 	"duration_ms" integer NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "organization_search_mcp_invocation_tool_check" CHECK ("tool_name" IN ('search', 'read_document', 'chat', 'search_people')),
+	CONSTRAINT "organization_search_mcp_invocation_tool_check" CHECK ("tool_name" IN ('search', 'read_document', 'chat', 'search_people', 'search_experts', 'list_my_activity', 'list_my_chat_history')),
 	CONSTRAINT "organization_search_mcp_invocation_outcome_check" CHECK ("outcome" IN ('success', 'error', 'cancelled', 'rate_limited')),
 	CONSTRAINT "organization_search_mcp_invocation_duration_check" CHECK ("duration_ms" >= 0),
 	CONSTRAINT "organization_search_mcp_invocation_client_name_check" CHECK (length("client_name") <= 256),
@@ -1809,8 +1880,26 @@ CREATE TABLE "people_directory_entry" (
 	"title" text,
 	"department" text,
 	"location" text,
+	"start_date" date,
+	"timezone" text,
 	"manager_external_id" text,
 	"created_at" timestamp DEFAULT now() NOT NULL
+);
+
+CREATE TABLE "people_directory_issue" (
+	"organization_id" text,
+	"external_id" text,
+	"kind" text,
+	"email" text,
+	"login" text,
+	"name" text NOT NULL,
+	"title" text,
+	"fields" text[],
+	"resolution" text,
+	"reference" text,
+	"kept_previous" boolean DEFAULT false NOT NULL,
+	"since" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "people_directory_issue_pkey" PRIMARY KEY("organization_id","external_id","kind")
 );
 
 CREATE TABLE "people_directory_page" (
@@ -1830,15 +1919,22 @@ CREATE TABLE "people_directory_stage" (
 	"run_id" text,
 	"external_id" text,
 	"proposed_id" text NOT NULL,
-	"email" text NOT NULL,
+	"email" text,
+	"login" text,
+	"employee_number" text,
+	"issue" text,
+	"issue_fields" text[],
 	"name" text NOT NULL,
 	"title" text,
 	"department" text,
 	"location" text,
+	"start_date" date,
+	"timezone" text,
 	"manager_external_id" text,
 	"reports_cursor" text,
 	"reports_complete" boolean DEFAULT false NOT NULL,
-	CONSTRAINT "people_directory_stage_pkey" PRIMARY KEY("organization_id","run_id","external_id")
+	CONSTRAINT "people_directory_stage_pkey" PRIMARY KEY("organization_id","run_id","external_id"),
+	CONSTRAINT "people_directory_stage_email_check" CHECK ("email" IS NOT NULL OR "issue" IS NOT NULL)
 );
 
 CREATE TABLE "people_directory_sync" (
@@ -1855,11 +1951,29 @@ CREATE TABLE "people_directory_sync" (
 	"phase" text,
 	"cursor" text,
 	"users_read" integer DEFAULT 0 NOT NULL,
+	"unmatched_managers" integer DEFAULT 0 NOT NULL,
 	"retry_count" integer DEFAULT 0 NOT NULL,
 	"next_sync_at" timestamp DEFAULT now() NOT NULL,
 	"last_attempt_at" timestamp,
 	"last_success_at" timestamp,
 	"last_failed_at" timestamp,
+	"last_error" text
+);
+
+CREATE TABLE "people_slack_identity" (
+	"organization_id" text,
+	"slack_team_id" text,
+	"email" text,
+	"slack_user_id" text NOT NULL,
+	"timezone" text,
+	CONSTRAINT "people_slack_identity_pkey" PRIMARY KEY("organization_id","slack_team_id","email")
+);
+
+CREATE TABLE "people_slack_sync" (
+	"organization_id" text PRIMARY KEY,
+	"next_refresh_at" timestamp DEFAULT now() NOT NULL,
+	"lease_token" text,
+	"refreshed_at" timestamp,
 	"last_error" text
 );
 
@@ -2398,6 +2512,17 @@ CREATE TABLE "trial_card" (
 	"created_at" timestamp DEFAULT now() NOT NULL
 );
 
+CREATE TABLE "two_factor" (
+	"id" text PRIMARY KEY,
+	"secret" text NOT NULL,
+	"backup_codes" text NOT NULL,
+	"user_id" text NOT NULL,
+	"verified" boolean DEFAULT true NOT NULL,
+	"failed_verification_count" integer DEFAULT 0 NOT NULL,
+	"locked_until" timestamp,
+	"created_at" timestamp DEFAULT now() NOT NULL
+);
+
 CREATE TABLE "upload_session" (
 	"id" text PRIMARY KEY,
 	"token_hash" text NOT NULL,
@@ -2469,7 +2594,8 @@ CREATE TABLE "user" (
 	"ban_reason" text,
 	"ban_expires" timestamp,
 	"suspended_at" timestamp,
-	"suspension_source" text
+	"suspension_source" text,
+	"two_factor_enabled" boolean DEFAULT false NOT NULL
 );
 
 CREATE TABLE "user_stats" (
@@ -2766,6 +2892,7 @@ CREATE TABLE "workflow_schedule" (
 	"failed_count" integer DEFAULT 0 NOT NULL,
 	"infra_retry_count" integer DEFAULT 0 NOT NULL,
 	"status" text DEFAULT 'active' NOT NULL,
+	"disabled_reason" text,
 	"last_failed_at" timestamp,
 	"source_type" text DEFAULT 'workflow' NOT NULL,
 	"job_title" text,
@@ -2972,6 +3099,9 @@ CREATE TABLE "workspace_file_search_revision" (
 	"chunk_count" integer DEFAULT 0 NOT NULL,
 	"dispatched_at" timestamp,
 	"handoff_expires_at" timestamp,
+	"build_started_at" timestamp,
+	"abandoned_builds" integer DEFAULT 0 NOT NULL,
+	"last_build_artifact_key" text,
 	"updated_at" timestamp DEFAULT now() NOT NULL,
 	CONSTRAINT "file_search_revision_owner_check" CHECK (("entity_type" IS NULL AND "entity_id" IS NULL AND "workspace_id" IS NOT NULL) OR ("entity_type" = 'workspace' AND "entity_id" = "workspace_id") OR ("entity_type" = 'project' AND length("entity_id") > 0 AND "workspace_id" IS NULL))
 );
@@ -3295,6 +3425,10 @@ CREATE INDEX "copilot_messages_chat_seq_idx" ON "copilot_messages" ("chat_id","s
 
 CREATE INDEX "copilot_messages_chat_stream_idx" ON "copilot_messages" ("chat_id","stream_id") WHERE "stream_id" IS NOT NULL;
 
+CREATE INDEX "copilot_messages_chat_user_seq_idx" ON "copilot_messages" ("chat_id","seq") WHERE "role" = 'user';
+
+CREATE INDEX "copilot_messages_chat_user_created_at_idx" ON "copilot_messages" ("chat_id","created_at","id") WHERE "role" = 'user' AND "deleted_at" IS NULL;
+
 CREATE INDEX "copilot_messages_user_created_at_idx" ON "copilot_messages" ("created_at","chat_id","message_id") WHERE "role" = 'user' AND "deleted_at" IS NULL;
 
 CREATE INDEX "copilot_run_checkpoints_pending_tool_call_id_idx" ON "copilot_run_checkpoints" ("pending_tool_call_id");
@@ -3359,6 +3493,12 @@ CREATE UNIQUE INDEX "credential_group_public_id_unique" ON "credential_group" ("
 
 CREATE UNIQUE INDEX "credential_group_workspace_unique" ON "credential_group" ("workspace_id");
 
+CREATE INDEX "credential_group_connection_request_group_created_at_idx" ON "credential_group_connection_request" ("credential_group_id","created_at");
+
+CREATE INDEX "credential_group_connection_request_group_email_created_at_idx" ON "credential_group_connection_request" ("credential_group_id","email","created_at");
+
+CREATE INDEX "credential_group_connection_request_created_at_idx" ON "credential_group_connection_request" ("created_at");
+
 CREATE UNIQUE INDEX "credential_group_enrollment_group_user_unique" ON "credential_group_enrollment" ("credential_group_id","user_id") WHERE "user_id" IS NOT NULL;
 
 CREATE INDEX "credential_group_enrollment_user_id_idx" ON "credential_group_enrollment" ("user_id");
@@ -3370,6 +3510,12 @@ CREATE UNIQUE INDEX "credential_group_enrollment_invitation_token_hash_unique" O
 CREATE INDEX "credential_group_enrollment_group_status_idx" ON "credential_group_enrollment" ("credential_group_id","status");
 
 CREATE INDEX "credential_group_enrollment_group_invited_at_id_idx" ON "credential_group_enrollment" ("credential_group_id","invited_at","id");
+
+CREATE UNIQUE INDEX "credential_group_enrollment_link_token_hash_unique" ON "credential_group_enrollment_link" ("token_hash");
+
+CREATE INDEX "credential_group_enrollment_link_enrollment_id_idx" ON "credential_group_enrollment_link" ("enrollment_id");
+
+CREATE INDEX "credential_group_enrollment_link_session_expires_at_idx" ON "credential_group_enrollment_link" ("expires_at") WHERE "purpose" in ('self', 'connect');
 
 CREATE INDEX "credential_member_user_id_idx" ON "credential_member" ("user_id");
 
@@ -3791,15 +3937,25 @@ CREATE INDEX "oauth_token_family_expires_at_idx" ON "oauth_token_family" ("expir
 
 CREATE INDEX "organization_byok_organization_provider_idx" ON "organization_byok_keys" ("organization_id","provider_id");
 
+CREATE INDEX "organization_member_activity_daily_day_idx" ON "organization_member_activity_daily" ("day");
+
+CREATE INDEX "organization_member_activity_daily_user_idx" ON "organization_member_activity_daily" ("user_id");
+
 CREATE UNIQUE INDEX "org_member_usage_limit_org_user_unique" ON "organization_member_usage_limit" ("organization_id","user_id");
 
 CREATE INDEX "org_member_usage_limit_organization_id_idx" ON "organization_member_usage_limit" ("organization_id");
 
 CREATE INDEX "organization_search_history_user_idx" ON "organization_search_history" ("user_id");
 
+CREATE INDEX "organization_search_integration_daily_day_idx" ON "organization_search_integration_daily" ("day");
+
+CREATE INDEX "organization_search_integration_daily_user_idx" ON "organization_search_integration_daily" ("user_id");
+
 CREATE INDEX "organization_search_mcp_invocation_org_created_idx" ON "organization_search_mcp_invocation" ("organization_id","created_at");
 
 CREATE INDEX "organization_search_mcp_invocation_user_idx" ON "organization_search_mcp_invocation" ("user_id");
+
+CREATE INDEX "organization_search_mcp_invocation_created_idx" ON "organization_search_mcp_invocation" ("created_at");
 
 CREATE UNIQUE INDEX "organization_secret_shared_unique" ON "organization_secret" ("source_id","name") WHERE "owner_user_id" IS NULL;
 
@@ -3839,11 +3995,15 @@ CREATE INDEX "people_directory_entry_manager_idx" ON "people_directory_entry" ("
 
 CREATE INDEX "people_directory_scim_change_due_idx" ON "people_directory_scim_change" ("changed_at","organization_id");
 
-CREATE UNIQUE INDEX "people_directory_stage_email_idx" ON "people_directory_stage" ("organization_id","run_id","email");
+CREATE INDEX "people_directory_stage_run_email_idx" ON "people_directory_stage" ("organization_id","run_id","email");
 
 CREATE INDEX "people_directory_stage_pending_idx" ON "people_directory_stage" ("organization_id","run_id","external_id") WHERE NOT "reports_complete";
 
 CREATE INDEX "people_directory_sync_due_idx" ON "people_directory_sync" ("next_sync_at");
+
+CREATE INDEX "people_slack_identity_email_idx" ON "people_slack_identity" ("organization_id","email");
+
+CREATE INDEX "people_slack_sync_due_idx" ON "people_slack_sync" ("next_refresh_at");
 
 CREATE UNIQUE INDEX "permission_access_request_pending_unique" ON "permission_access_request" ("organization_id","requester_id","scope_key","target_key") WHERE "status" = 'pending';
 
@@ -4026,6 +4186,8 @@ CREATE INDEX "table_views_workspace_created_idx" ON "table_views" ("workspace_id
 CREATE UNIQUE INDEX "table_views_table_default_unique" ON "table_views" ("table_id") WHERE is_default = true;
 
 CREATE INDEX "trial_card_user_id_idx" ON "trial_card" ("user_id");
+
+CREATE UNIQUE INDEX "two_factor_user_id_idx" ON "two_factor" ("user_id");
 
 CREATE UNIQUE INDEX "upload_session_token_hash_unique" ON "upload_session" ("token_hash");
 
@@ -4511,11 +4673,19 @@ ALTER TABLE "credential_group" ADD CONSTRAINT "credential_group_organization_id_
 
 ALTER TABLE "credential_group" ADD CONSTRAINT "credential_group_created_by_user_id_fkey" FOREIGN KEY ("created_by") REFERENCES "user"("id") ON DELETE SET NULL;
 
+ALTER TABLE "credential_group_connection_request" ADD CONSTRAINT "credential_group_connection_request_TVZ0gv2aHwRe_fkey" FOREIGN KEY ("credential_group_id") REFERENCES "credential_group"("id") ON DELETE CASCADE;
+
+ALTER TABLE "credential_group_connection_request_policy" ADD CONSTRAINT "credential_group_connection_request_policy_Vhwy5QhAA7pp_fkey" FOREIGN KEY ("credential_group_id") REFERENCES "credential_group"("id") ON DELETE CASCADE;
+
+ALTER TABLE "credential_group_connection_request_policy" ADD CONSTRAINT "credential_group_connection_request_policy_oOl1DYnN82YV_fkey" FOREIGN KEY ("updated_by") REFERENCES "user"("id") ON DELETE SET NULL;
+
 ALTER TABLE "credential_group_enrollment" ADD CONSTRAINT "credential_group_enrollment_GV0G7svPFl1K_fkey" FOREIGN KEY ("credential_group_id") REFERENCES "credential_group"("id") ON DELETE CASCADE;
 
 ALTER TABLE "credential_group_enrollment" ADD CONSTRAINT "credential_group_enrollment_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
 
 ALTER TABLE "credential_group_enrollment" ADD CONSTRAINT "credential_group_enrollment_created_by_user_id_fkey" FOREIGN KEY ("created_by") REFERENCES "user"("id") ON DELETE SET NULL;
+
+ALTER TABLE "credential_group_enrollment_link" ADD CONSTRAINT "credential_group_enrollment_link_rjfJ7m4hrcwR_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "credential_group_enrollment"("id") ON DELETE CASCADE;
 
 ALTER TABLE "credential_member" ADD CONSTRAINT "credential_member_credential_id_credential_id_fkey" FOREIGN KEY ("credential_id") REFERENCES "credential"("id") ON DELETE CASCADE;
 
@@ -4771,6 +4941,10 @@ ALTER TABLE "organization_byok_keys" ADD CONSTRAINT "organization_byok_keys_orga
 
 ALTER TABLE "organization_byok_keys" ADD CONSTRAINT "organization_byok_keys_created_by_user_id_fkey" FOREIGN KEY ("created_by") REFERENCES "user"("id") ON DELETE SET NULL;
 
+ALTER TABLE "organization_member_activity_daily" ADD CONSTRAINT "organization_member_activity_daily_jnMrK85j9sa0_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
+
+ALTER TABLE "organization_member_activity_daily" ADD CONSTRAINT "organization_member_activity_daily_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+
 ALTER TABLE "organization_member_usage_limit" ADD CONSTRAINT "organization_member_usage_limit_paCWptLl6euE_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
 
 ALTER TABLE "organization_member_usage_limit" ADD CONSTRAINT "organization_member_usage_limit_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
@@ -4782,6 +4956,10 @@ ALTER TABLE "organization_search_history" ADD CONSTRAINT "organization_search_hi
 ALTER TABLE "organization_search_history" ADD CONSTRAINT "organization_search_history_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
 
 ALTER TABLE "organization_search_integration" ADD CONSTRAINT "organization_search_integration_TzndQPgKN6y3_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
+
+ALTER TABLE "organization_search_integration_daily" ADD CONSTRAINT "organization_search_integration_daily_QveOLMALA5fX_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
+
+ALTER TABLE "organization_search_integration_daily" ADD CONSTRAINT "organization_search_integration_daily_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
 
 ALTER TABLE "organization_search_mcp_invocation" ADD CONSTRAINT "org_search_mcp_invocation_org_fk" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
 
@@ -4805,6 +4983,8 @@ ALTER TABLE "pending_credential_draft" ADD CONSTRAINT "pending_credential_draft_
 
 ALTER TABLE "people_directory_entry" ADD CONSTRAINT "people_directory_entry_91Wbxbo2xgAo_fkey" FOREIGN KEY ("organization_id") REFERENCES "people_directory_sync"("organization_id") ON DELETE CASCADE;
 
+ALTER TABLE "people_directory_issue" ADD CONSTRAINT "people_directory_issue_e8NWHGoNwEIz_fkey" FOREIGN KEY ("organization_id") REFERENCES "people_directory_sync"("organization_id") ON DELETE CASCADE;
+
 ALTER TABLE "people_directory_page" ADD CONSTRAINT "people_directory_page_wB4QMeGjiPKf_fkey" FOREIGN KEY ("organization_id") REFERENCES "people_directory_sync"("organization_id") ON DELETE CASCADE;
 
 ALTER TABLE "people_directory_scim_change" ADD CONSTRAINT "people_directory_scim_change_OYSqQENLm2TZ_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
@@ -4814,6 +4994,10 @@ ALTER TABLE "people_directory_stage" ADD CONSTRAINT "people_directory_stage_Z403
 ALTER TABLE "people_directory_sync" ADD CONSTRAINT "people_directory_sync_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
 
 ALTER TABLE "people_directory_sync" ADD CONSTRAINT "people_directory_sync_configured_by_user_id_fkey" FOREIGN KEY ("configured_by") REFERENCES "user"("id") ON DELETE SET NULL;
+
+ALTER TABLE "people_slack_identity" ADD CONSTRAINT "people_slack_identity_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
+
+ALTER TABLE "people_slack_sync" ADD CONSTRAINT "people_slack_sync_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
 
 ALTER TABLE "permission_access_request" ADD CONSTRAINT "permission_access_request_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
 
@@ -4968,6 +5152,8 @@ ALTER TABLE "table_views" ADD CONSTRAINT "table_views_workspace_id_workspace_id_
 ALTER TABLE "table_views" ADD CONSTRAINT "table_views_created_by_user_id_fkey" FOREIGN KEY ("created_by") REFERENCES "user"("id") ON DELETE SET NULL;
 
 ALTER TABLE "trial_card" ADD CONSTRAINT "trial_card_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE SET NULL;
+
+ALTER TABLE "two_factor" ADD CONSTRAINT "two_factor_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
 
 ALTER TABLE "usage_log" ADD CONSTRAINT "usage_log_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
 
@@ -5172,6 +5358,7 @@ ALTER TABLE "workspace_visit" ADD CONSTRAINT "workspace_visit_workspace_id_works
 | [session](#table-session)                                                                       | `session`                                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [account](#table-account)                                                                       | `account`                                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [verification](#table-verification)                                                             | `verification`                                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [twoFactor](#table-twoFactor)                                                                   | `two_factor`                                     | A user's authenticator-app secret and backup codes, owned by Better Auth's two-factor plugin. Both are encrypted with the Better Auth secret. One row per user: enrolling again replaces it. `verified` is false between starting enrollment and proving the first code, so a half-finished enrollment never gates sign-in.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | [folder](#table-folder)                                                                         | `folder`                                         | Generic folder hierarchy shared by workflows, files, knowledge bases, and tables. Supersedes the resource-specific `workflow_folder` and `workspace_file_folders` tables, dropped in migration 0276 once the cutover was verified against production. `resourceType` is a real `pgEnum` here — unlike `pinnedItem.resourceType` — because the set of folder-bearing resources is small and fixed. A folder may only parent a folder of the same `resourceType` in the same workspace; that invariant is enforced both in the application layer and by the `folder_parent_resource_type_match` trigger, since a plain FK cannot express it. `locked` carries over the existing workflow-folder lock feature verbatim. It is NOT extended to the other resource types — file/knowledge_base/table folders leave it at `false` and no lock cascade reads it for them. Dropping the column would regress shipped workflow-folder locking. `color` and `isExpanded` from the old `workflow_folder` table are intentionally not carried over: `color` has no UI consumer, and `isExpanded`'s real state lives client-side in the folders Zustand store and is never read back from the DB. |
 | [pinnedItem](#table-pinnedItem)                                                                 | `pinned_item`                                    | Per-user pinning of workspace resources. Polymorphic on `resourceType`, following the same shape as `publicShare.resourceType` below — deliberately plain `text` rather than a `pgEnum`, because the set of pinnable kinds is expected to grow (folders become pinnable alongside the generic-folder work) and widening a text column costs nothing where widening an enum needs a migration. Pins are per-user, not per-workspace: two members of the same workspace pin independently, which is why `userId` leads the unique index and every read path filters on the session user.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | [workspaceVisit](#table-workspaceVisit)                                                         | `workspace_visit`                                | When each user last opened each workspace. The workspace list returns these so the switcher orders by recency on the server — every render agrees on the order, and it follows the user across devices.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -5227,7 +5414,10 @@ ALTER TABLE "workspace_visit" ADD CONSTRAINT "workspace_visit_workspace_id_works
 | [peopleDirectorySync](#table-peopleDirectorySync)                                               | `people_directory_sync`                          | The single authoritative People source and its fenced synchronization lease for one organization.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [peopleDirectoryScimChange](#table-peopleDirectoryScimChange)                                   | `people_directory_scim_change`                   | Coalesces provisioning changes independently of the worker's long-held publication lock.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | [peopleDirectoryEntry](#table-peopleDirectoryEntry)                                             | `people_directory_entry`                         | Source identities live independently of accounts, memberships, seats, and access grants.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| [peopleDirectoryStage](#table-peopleDirectoryStage)                                             | `people_directory_stage`                         | A private working generation. Only a complete generation may replace the public People entries.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [peopleDirectoryStage](#table-peopleDirectoryStage)                                             | `people_directory_stage`                         | A private working generation. Only a complete generation may replace the public People entries. An account the source returned unusable keeps a row with its `issue`, so publication can skip it or keep its last published version instead of failing the whole run.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [peopleDirectoryIssue](#table-peopleDirectoryIssue)                                             | `people_directory_issue`                         | Accounts the last published directory generation could not take as the source gave them, and what publication did instead. Each publish replaces the organization's rows; `since` is the first publish that saw the account with this kind of issue and carries forward while it stays.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [peopleSlackIdentity](#table-peopleSlackIdentity)                                               | `people_slack_identity`                          | Each person's Slack account in each of the organization's Slack Search workspaces, by folded email, read from Slack's member list with that workspace's bot. A refresh brings an organization's rows to the current lists, so a member who left Slack disappears with them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [peopleSlackSync](#table-peopleSlackSync)                                                       | `people_slack_sync`                              | When an organization's Slack identities were last refreshed, and why the last attempt failed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [peopleDirectoryPage](#table-peopleDirectoryPage)                                               | `people_directory_page`                          | Stores hashes of processed user-list and direct-report cursors to detect replays.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [organizationMemberUsageLimit](#table-organizationMemberUsageLimit)                             | `organization_member_usage_limit`                | Per-member usage limit (in dollars) scoped to a single organization. Keyed by `(organizationId, userId)` so it covers both organization members (rows in `member`) and external members (users with workspace permissions in org-owned workspaces but no `member` row). Independent of `user_stats.current_usage_limit`, which is the user's personal subscription cap and is nulled for org-scoped members. An absent row means "no per-member cap" (only the pooled org limit applies). Enforced for usage in org-owned workspaces; hosted-only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [organizationAccessRequestSettings](#table-organizationAccessRequestSettings)                   | `organization_access_request_settings`           | Organization opt-out; an absent row keeps access requests enabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -5314,6 +5504,8 @@ ALTER TABLE "workspace_visit" ADD CONSTRAINT "workspace_visit_workspace_id_works
 | [customBlock](#table-customBlock)                                                               | `custom_block`                                   | Custom Blocks - a deployed workflow published as a reusable, org-wide block. Scoped to an organization: available across every workspace in the org. Bound to a source `workflowId` and always executes that workflow's latest deployment. Start input fields are derived live (not snapshotted). `type` is the stable lowercase block-type slug (`custom_block_<shortId>`) that flows into the block registry overlay, the palette, and permission-group `allowedIntegrations` access control.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [auditLog](#table-auditLog)                                                                     | `audit_log`                                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [organizationSearchMcpInvocation](#table-organizationSearchMcpInvocation)                       | `organization_search_mcp_invocation`             | MCP tool attempts, separate from successful Search invocations and billable usage.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [organizationMemberActivityDaily](#table-organizationMemberActivityDaily)                       | `organization_member_activity_daily`             | How many times a member used each Sim surface on one UTC day, counted as the action happens. Content-free: adoption reads who was active where, never what they asked. Only a member of the organization at the time is counted; their rows stay after they leave, as history, and go with the user or the organization.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| [organizationSearchIntegrationDaily](#table-organizationSearchIntegrationDaily)                 | `organization_search_integration_daily`          | How a member's Search use reached each integration on one UTC day: the searches that queried it, by that integration's outcome, and the results they opened from it. Counted as the action happens, and only for a surface that `organization_member_activity_daily` also counts. Content-free: no query, link, title or document. `connector_type` is the live Search provider ID, the same ID `organization_search_integration.connector_type` and Search's service sources in `knowledge_connector.connector_type` hold. Rows go with the user or the organization and are swept with the rest of adoption history.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | [usageLog](#table-usageLog)                                                                     | `usage_log`                                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [credential](#table-credential)                                                                 | `credential`                                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [workloadIdentityPendingSubject](#table-workloadIdentityPendingSubject)                         | `workload_identity_pending_subject`              | Keyless trust subjects Sim issued that no credential holds yet. A customer pins the subject in a trust policy that can take days to apply, so the subject outlives the connect dialog: reopening it shows the same subject, and its issuer can renew the proof that attaches it to a new credential. The row is deleted once a credential saves the subject, so a subject is never offered again after it has been used.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -5322,6 +5514,9 @@ ALTER TABLE "workspace_visit" ADD CONSTRAINT "workspace_visit_workspace_id_works
 | [slackSearchInstallation](#table-slackSearchInstallation)                                       | `slack_search_installation`                      | An opt-in organization Search binding with an installation-specific bot credential.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [slackSearchTurn](#table-slackSearchTurn)                                                       | `slack_search_turn`                              | Durable, deduplicated turns; a running turn is never replayed after its lease expires.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | [credentialGroupEnrollment](#table-credentialGroupEnrollment)                                   | `credential_group_enrollment`                    | Email-bound invitation and resumable progress for one credential-group recipient.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [credentialGroupEnrollmentLink](#table-credentialGroupEnrollmentLink)                           | `credential_group_enrollment_link`               | One bearer link into an enrollment. Issuing a link never invalidates another; expiry binds only while the enrollment has no user, and disconnect or revocation revokes every link.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [credentialGroupConnectionRequestPolicy](#table-credentialGroupConnectionRequestPolicy)         | `credential_group_connection_request_policy`     | The organization admin's policy for workflow connection requests, one row per Credential Group. Kept apart from the group's Access resource policy so neither document format depends on the other. No row means requests are off; `revision` guards concurrent admin edits.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [credentialGroupConnectionRequest](#table-credentialGroupConnectionRequest)                     | `credential_group_connection_request`            | One row per person a workflow asked about each day, whatever the person's state: a repeat request for an address already logged in the last 24 hours writes nothing. The daily cap counts these rows, so it counts distinct people per day. Rows are never read after that 24-hour window and are pruned two days after they were written.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | [assistantToolPermission](#table-assistantToolPermission)                                       | `assistant_tool_permission`                      | Personal Assistant preferences never confer access to another account or override organization policy.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | [credentialMember](#table-credentialMember)                                                     | `credential_member`                              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [pendingCredentialDraft](#table-pendingCredentialDraft)                                         | `pending_credential_draft`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -5370,52 +5565,53 @@ ALTER TABLE "workspace_visit" ADD CONSTRAINT "workspace_visit_workspace_id_works
 | [scimRequestLog](#table-scimRequestLog)                                                         | `scim_request_log`                               | Recent provisioning requests, for the settings activity view. Microsoft Entra reports a failed sync without saying what it sent, so an administrator debugging a connection has no other way to see the request that failed. Pruned by the reconcile job.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | [copilotServiceUsage](#table-copilotServiceUsage)                                               | `copilot_service_usage`                          | Provider costs outlive tool results and chat deletion until the billing owner acknowledges them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
-| Enum                                                                                   | Name in the database                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| -------------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [folderResourceTypeEnum](#enum-folderResourceTypeEnum)                                 | `folder_resource_type`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [executionLargeValueReferenceSourceEnum](#enum-executionLargeValueReferenceSourceEnum) | `execution_large_value_reference_source` |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [secretUsageScopeEnum](#enum-secretUsageScopeEnum)                                     | `secret_usage_scope`                     | Which principal a run resolved a secret under, and which surface asked for it.                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [secretUsageSourceEnum](#enum-secretUsageSourceEnum)                                   | `secret_usage_source`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [apiKeyAccessEnum](#enum-apiKeyAccessEnum)                                             | `api_key_access`                         | What an API key may do: `read` keys are refused every operation that changes state.                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| [billingBlockedReasonEnum](#enum-billingBlockedReasonEnum)                             | `billing_blocked_reason`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [billingEntityTypeEnum](#enum-billingEntityTypeEnum)                                   | `billing_entity_type`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [awsMarketplaceLicenseStatusEnum](#enum-awsMarketplaceLicenseStatusEnum)               | `aws_marketplace_license_status`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [awsMarketplaceUsageReportStatusEnum](#enum-awsMarketplaceUsageReportStatusEnum)       | `aws_marketplace_usage_report_status`    | A usage report's progress: `pending` until AWS answers, `reported` once AWS accepted it (a duplicate counts, since AWS keeps the first record for the hour), `rejected` when AWS refused it or it aged out of the 24 hours AWS accepts.                                                                                                                                                                                                                                                                   |
-| [invitationKindEnum](#enum-invitationKindEnum)                                         | `invitation_kind`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [invitationMembershipIntentEnum](#enum-invitationMembershipIntentEnum)                 | `invitation_membership_intent`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [invitationStatusEnum](#enum-invitationStatusEnum)                                     | `invitation_status`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [workspaceModeEnum](#enum-workspaceModeEnum)                                           | `workspace_mode`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [workspaceForkResourceTypeEnum](#enum-workspaceForkResourceTypeEnum)                   | `workspace_fork_resource_type`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [workspaceResourceKindEnum](#enum-workspaceResourceKindEnum)                           | `workspace_resource_kind`                | Resource kinds a workflow-source key can name: `ResourceKind` from `@sim/workflow-code`, which is `PortableResourceKind` from `@sim/workflow-types/resources` minus `env-var` (env names are their own keys). Kept as a literal list so `@sim/db` takes no dependency on the workflow packages; the binding service writes this column from a `ResourceKind`, so a kind missing here is a type error.                                                                                                     |
-| [workspaceForkPromoteDirectionEnum](#enum-workspaceForkPromoteDirectionEnum)           | `workspace_fork_promote_direction`       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [backgroundWorkKindEnum](#enum-backgroundWorkKindEnum)                                 | `background_work_kind`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [backgroundWorkStatusValueEnum](#enum-backgroundWorkStatusValueEnum)                   | `background_work_status_value`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [workspaceFileSearchIndexStatusEnum](#enum-workspaceFileSearchIndexStatusEnum)         | `workspace_file_search_index_status`     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [uploadSessionStatusEnum](#enum-uploadSessionStatusEnum)                               | `upload_session_status`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [uploadSessionMethodEnum](#enum-uploadSessionMethodEnum)                               | `upload_session_method`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [uploadSessionProviderEnum](#enum-uploadSessionProviderEnum)                           | `upload_session_provider`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [uploadSessionPurposeEnum](#enum-uploadSessionPurposeEnum)                             | `upload_session_purpose`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [workspaceFileVersionSourceEnum](#enum-workspaceFileVersionSourceEnum)                 | `workspace_file_version_source`          | Where a workspace file version's bytes came from.                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [permissionTypeEnum](#enum-permissionTypeEnum)                                         | `permission_type`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [chatTypeEnum](#enum-chatTypeEnum)                                                     | `chat_type`                              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [copilotRunStatusEnum](#enum-copilotRunStatusEnum)                                     | `copilot_run_status`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [copilotAsyncToolStatusEnum](#enum-copilotAsyncToolStatusEnum)                         | `copilot_async_tool_status`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [copilotToolPermissionDecisionEnum](#enum-copilotToolPermissionDecisionEnum)           | `copilot_tool_permission_decision`       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [usageLogCategoryEnum](#enum-usageLogCategoryEnum)                                     | `usage_log_category`                     | `model_unbilled` records model usage Sim does not charge for — a call funded by the customer's own provider key (BYOK). Its `cost` is always `0` and its value is the token counts in `metadata`, so the org usage panel can report volume the billing ledger has no reason to know about. It is deliberately a distinct category rather than a `category = 'model'` row with `cost = 0`: every existing and future `where category = 'model'` billing query stays blind to these rows unless it opts in. |
-| [usageLogSourceEnum](#enum-usageLogSourceEnum)                                         | `usage_log_source`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [credentialTypeEnum](#enum-credentialTypeEnum)                                         | `credential_type`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [managedOauthCredentialStatusEnum](#enum-managedOauthCredentialStatusEnum)             | `managed_oauth_credential_status`        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [credentialGroupStatusEnum](#enum-credentialGroupStatusEnum)                           | `credential_group_status`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [credentialGroupEnrollmentStatusEnum](#enum-credentialGroupEnrollmentStatusEnum)       | `credential_group_enrollment_status`     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [credentialMemberRoleEnum](#enum-credentialMemberRoleEnum)                             | `credential_member_role`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [credentialMemberStatusEnum](#enum-credentialMemberStatusEnum)                         | `credential_member_status`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [dataDrainSourceEnum](#enum-dataDrainSourceEnum)                                       | `data_drain_source`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [dataDrainDestinationEnum](#enum-dataDrainDestinationEnum)                             | `data_drain_destination`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [dataDrainCadenceEnum](#enum-dataDrainCadenceEnum)                                     | `data_drain_cadence`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [dataDrainRunStatusEnum](#enum-dataDrainRunStatusEnum)                                 | `data_drain_run_status`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [dataDrainRunTriggerEnum](#enum-dataDrainRunTriggerEnum)                               | `data_drain_run_trigger`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [sandboxLanguageEnum](#enum-sandboxLanguageEnum)                                       | `sandbox_language`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [sandboxImageStatusEnum](#enum-sandboxImageStatusEnum)                                 | `sandbox_image_status`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Enum                                                                                       | Name in the database                       | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [folderResourceTypeEnum](#enum-folderResourceTypeEnum)                                     | `folder_resource_type`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [executionLargeValueReferenceSourceEnum](#enum-executionLargeValueReferenceSourceEnum)     | `execution_large_value_reference_source`   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [secretUsageScopeEnum](#enum-secretUsageScopeEnum)                                         | `secret_usage_scope`                       | Which principal a run resolved a secret under, and which surface asked for it.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [secretUsageSourceEnum](#enum-secretUsageSourceEnum)                                       | `secret_usage_source`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [apiKeyAccessEnum](#enum-apiKeyAccessEnum)                                                 | `api_key_access`                           | What an API key may do: `read` keys are refused every operation that changes state.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| [billingBlockedReasonEnum](#enum-billingBlockedReasonEnum)                                 | `billing_blocked_reason`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [billingEntityTypeEnum](#enum-billingEntityTypeEnum)                                       | `billing_entity_type`                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [awsMarketplaceLicenseStatusEnum](#enum-awsMarketplaceLicenseStatusEnum)                   | `aws_marketplace_license_status`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [awsMarketplaceUsageReportStatusEnum](#enum-awsMarketplaceUsageReportStatusEnum)           | `aws_marketplace_usage_report_status`      | A usage report's progress: `pending` until AWS answers, `reported` once AWS accepted it (a duplicate counts, since AWS keeps the first record for the hour), `rejected` when AWS refused it or it aged out of the 24 hours AWS accepts.                                                                                                                                                                                                                                                                   |
+| [invitationKindEnum](#enum-invitationKindEnum)                                             | `invitation_kind`                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [invitationMembershipIntentEnum](#enum-invitationMembershipIntentEnum)                     | `invitation_membership_intent`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [invitationStatusEnum](#enum-invitationStatusEnum)                                         | `invitation_status`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [workspaceModeEnum](#enum-workspaceModeEnum)                                               | `workspace_mode`                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [workspaceForkResourceTypeEnum](#enum-workspaceForkResourceTypeEnum)                       | `workspace_fork_resource_type`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [workspaceResourceKindEnum](#enum-workspaceResourceKindEnum)                               | `workspace_resource_kind`                  | Resource kinds a workflow-source key can name: `ResourceKind` from `@sim/workflow-code`, which is `PortableResourceKind` from `@sim/workflow-types/resources` minus `env-var` (env names are their own keys). Kept as a literal list so `@sim/db` takes no dependency on the workflow packages; the binding service writes this column from a `ResourceKind`, so a kind missing here is a type error.                                                                                                     |
+| [workspaceForkPromoteDirectionEnum](#enum-workspaceForkPromoteDirectionEnum)               | `workspace_fork_promote_direction`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [backgroundWorkKindEnum](#enum-backgroundWorkKindEnum)                                     | `background_work_kind`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [backgroundWorkStatusValueEnum](#enum-backgroundWorkStatusValueEnum)                       | `background_work_status_value`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [workspaceFileSearchIndexStatusEnum](#enum-workspaceFileSearchIndexStatusEnum)             | `workspace_file_search_index_status`       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [uploadSessionStatusEnum](#enum-uploadSessionStatusEnum)                                   | `upload_session_status`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [uploadSessionMethodEnum](#enum-uploadSessionMethodEnum)                                   | `upload_session_method`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [uploadSessionProviderEnum](#enum-uploadSessionProviderEnum)                               | `upload_session_provider`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [uploadSessionPurposeEnum](#enum-uploadSessionPurposeEnum)                                 | `upload_session_purpose`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [workspaceFileVersionSourceEnum](#enum-workspaceFileVersionSourceEnum)                     | `workspace_file_version_source`            | Where a workspace file version's bytes came from.                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| [permissionTypeEnum](#enum-permissionTypeEnum)                                             | `permission_type`                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [chatTypeEnum](#enum-chatTypeEnum)                                                         | `chat_type`                                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [copilotRunStatusEnum](#enum-copilotRunStatusEnum)                                         | `copilot_run_status`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [copilotAsyncToolStatusEnum](#enum-copilotAsyncToolStatusEnum)                             | `copilot_async_tool_status`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [copilotToolPermissionDecisionEnum](#enum-copilotToolPermissionDecisionEnum)               | `copilot_tool_permission_decision`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [usageLogCategoryEnum](#enum-usageLogCategoryEnum)                                         | `usage_log_category`                       | `model_unbilled` records model usage Sim does not charge for — a call funded by the customer's own provider key (BYOK). Its `cost` is always `0` and its value is the token counts in `metadata`, so the org usage panel can report volume the billing ledger has no reason to know about. It is deliberately a distinct category rather than a `category = 'model'` row with `cost = 0`: every existing and future `where category = 'model'` billing query stays blind to these rows unless it opts in. |
+| [usageLogSourceEnum](#enum-usageLogSourceEnum)                                             | `usage_log_source`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [credentialTypeEnum](#enum-credentialTypeEnum)                                             | `credential_type`                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [managedOauthCredentialStatusEnum](#enum-managedOauthCredentialStatusEnum)                 | `managed_oauth_credential_status`          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [credentialGroupStatusEnum](#enum-credentialGroupStatusEnum)                               | `credential_group_status`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [credentialGroupEnrollmentStatusEnum](#enum-credentialGroupEnrollmentStatusEnum)           | `credential_group_enrollment_status`       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [credentialGroupEnrollmentLinkPurposeEnum](#enum-credentialGroupEnrollmentLinkPurposeEnum) | `credential_group_enrollment_link_purpose` |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [credentialMemberRoleEnum](#enum-credentialMemberRoleEnum)                                 | `credential_member_role`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [credentialMemberStatusEnum](#enum-credentialMemberStatusEnum)                             | `credential_member_status`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [dataDrainSourceEnum](#enum-dataDrainSourceEnum)                                           | `data_drain_source`                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [dataDrainDestinationEnum](#enum-dataDrainDestinationEnum)                                 | `data_drain_destination`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [dataDrainCadenceEnum](#enum-dataDrainCadenceEnum)                                         | `data_drain_cadence`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [dataDrainRunStatusEnum](#enum-dataDrainRunStatusEnum)                                     | `data_drain_run_status`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [dataDrainRunTriggerEnum](#enum-dataDrainRunTriggerEnum)                                   | `data_drain_run_trigger`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [sandboxLanguageEnum](#enum-sandboxLanguageEnum)                                           | `sandbox_language`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [sandboxImageStatusEnum](#enum-sandboxImageStatusEnum)                                     | `sandbox_image_status`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## Tables
 
@@ -5442,6 +5638,7 @@ ALTER TABLE "workspace_visit" ADD CONSTRAINT "workspace_visit_workspace_id_works
 | `banExpires` (`ban_expires`)              | `timestamp` | NULL            |                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `suspendedAt` (`suspended_at`)            | `timestamp` | NULL            |                    | When set, the account is suspended: sign-in is refused and API keys stop authenticating, while every resource the user owns is left untouched. Deliberately not `banned`. A ban is a platform-admin action whose `user.update.after` hook runs `disableUserResources`, archiving every workspace the user owns and deleting their API keys, and Sim has no server-side unban to reverse it. SCIM `active: false` is a reversible organization-level suspension that must preserve ownership for a later reactivation, so it needs a state of its own. |
 | `suspensionSource` (`suspension_source`)  | `text`      | NULL            |                    | Who suspended the account. Only `scim` exists today; a source only ever lifts its own suspension, so a later source cannot have its suspensions undone by a directory sync.                                                                                                                                                                                                                                                                                                                                                                           |
+| `twoFactorEnabled` (`two_factor_enabled`) | `boolean`   | NOT NULL        | `.default(false)`  | Whether sign-in asks this user for a second factor. Written by Better Auth's two-factor plugin, and true only once the user has proven a code from their authenticator app.                                                                                                                                                                                                                                                                                                                                                                           |
 
 #### Definition
 
@@ -5461,7 +5658,8 @@ CREATE TABLE "user" (
 	"ban_reason" text,
 	"ban_expires" timestamp,
 	"suspended_at" timestamp,
-	"suspension_source" text
+	"suspension_source" text,
+	"two_factor_enabled" boolean DEFAULT false NOT NULL
 );
 
 CREATE INDEX "user_email_lower_idx" ON "user" (lower(btrim("email")));
@@ -5478,6 +5676,7 @@ CREATE INDEX "user_gmail_mailbox_idx" ON "user" ((CASE WHEN split_part(lower(btr
 
 - `id` → [session.userId](#table-session) (one to many, on delete cascade)
 - `id` → [account.userId](#table-account) (one to many, on delete cascade)
+- `id` → [twoFactor.userId](#table-twoFactor) (one to one, on delete cascade)
 - `id` → [folder.userId](#table-folder) (one to many, on delete cascade)
 - `id` → [pinnedItem.userId](#table-pinnedItem) (one to many, on delete cascade)
 - `id` → [workspaceVisit.userId](#table-workspaceVisit) (one to many, on delete cascade)
@@ -5551,6 +5750,8 @@ CREATE INDEX "user_gmail_mailbox_idx" ON "user" ((CASE WHEN split_part(lower(btr
 - `id` → [customBlock.createdBy](#table-customBlock) (one to many, on delete set null)
 - `id` → [auditLog.actorId](#table-auditLog) (one to many, on delete set null)
 - `id` → [organizationSearchMcpInvocation.userId](#table-organizationSearchMcpInvocation) (one to many, on delete set null)
+- `id` → [organizationMemberActivityDaily.userId](#table-organizationMemberActivityDaily) (one to many, on delete cascade)
+- `id` → [organizationSearchIntegrationDaily.userId](#table-organizationSearchIntegrationDaily) (one to many, on delete cascade)
 - `id` → [usageLog.userId](#table-usageLog) (one to many, on delete cascade)
 - `id` → [credential.envOwnerUserId](#table-credential) (one to many, on delete cascade)
 - `id` → [credential.createdBy](#table-credential) (one to many, on delete cascade)
@@ -5558,6 +5759,7 @@ CREATE INDEX "user_gmail_mailbox_idx" ON "user" ((CASE WHEN split_part(lower(btr
 - `id` → [credentialGroup.createdBy](#table-credentialGroup) (one to many, on delete set null)
 - `id` → [credentialGroupEnrollment.userId](#table-credentialGroupEnrollment) (one to many, on delete cascade)
 - `id` → [credentialGroupEnrollment.createdBy](#table-credentialGroupEnrollment) (one to many, on delete set null)
+- `id` → [credentialGroupConnectionRequestPolicy.updatedBy](#table-credentialGroupConnectionRequestPolicy) (one to many, on delete set null)
 - `id` → [assistantToolPermission.userId](#table-assistantToolPermission) (one to many, on delete cascade)
 - `id` → [credentialMember.userId](#table-credentialMember) (one to many, on delete cascade)
 - `id` → [credentialMember.invitedBy](#table-credentialMember) (one to many, on delete set null)
@@ -5593,7 +5795,7 @@ db.select().from(user);
 ```
 
 ```sql
-select "id", "name", "email", "normalized_email", "email_verified", "image", "created_at", "updated_at", "stripe_customer_id", "role", "banned", "ban_reason", "ban_expires", "suspended_at", "suspension_source"
+select "id", "name", "email", "normalized_email", "email_verified", "image", "created_at", "updated_at", "stripe_customer_id", "role", "banned", "ban_reason", "ban_expires", "suspended_at", "suspension_source", "two_factor_enabled"
 from "user"
 ```
 
@@ -5615,7 +5817,7 @@ db.query.user.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."email" as "email", "d0"."normalized_email" as "normalizedEmail", "d0"."email_verified" as "emailVerified", "d0"."image" as "image", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."role" as "role", "d0"."banned" as "banned", "d0"."ban_reason" as "banReason", "d0"."ban_expires" as "banExpires", "d0"."suspended_at" as "suspendedAt", "d0"."suspension_source" as "suspensionSource"
+select "d0"."id" as "id", "d0"."name" as "name", "d0"."email" as "email", "d0"."normalized_email" as "normalizedEmail", "d0"."email_verified" as "emailVerified", "d0"."image" as "image", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."role" as "role", "d0"."banned" as "banned", "d0"."ban_reason" as "banReason", "d0"."ban_expires" as "banExpires", "d0"."suspended_at" as "suspendedAt", "d0"."suspension_source" as "suspensionSource", "d0"."two_factor_enabled" as "twoFactorEnabled"
 from "user" as "d0"
 ```
 
@@ -5626,7 +5828,7 @@ db.query.user.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."email" as "email", "d0"."normalized_email" as "normalizedEmail", "d0"."email_verified" as "emailVerified", "d0"."image" as "image", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."role" as "role", "d0"."banned" as "banned", "d0"."ban_reason" as "banReason", "d0"."ban_expires" as "banExpires", "d0"."suspended_at" as "suspendedAt", "d0"."suspension_source" as "suspensionSource"
+select "d0"."id" as "id", "d0"."name" as "name", "d0"."email" as "email", "d0"."normalized_email" as "normalizedEmail", "d0"."email_verified" as "emailVerified", "d0"."image" as "image", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."role" as "role", "d0"."banned" as "banned", "d0"."ban_reason" as "banReason", "d0"."ban_expires" as "banExpires", "d0"."suspended_at" as "suspendedAt", "d0"."suspension_source" as "suspensionSource", "d0"."two_factor_enabled" as "twoFactorEnabled"
 from "user" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -5647,8 +5849,8 @@ db.insert(user).values({
 ```
 
 ```sql
-insert into "user" ("id", "name", "email", "normalized_email", "email_verified", "image", "created_at", "updated_at", "stripe_customer_id", "role", "banned", "ban_reason", "ban_expires", "suspended_at", "suspension_source")
-values ($1, $2, $3, default, $4, default, $5, $6, default, default, default, default, default, default, default)
+insert into "user" ("id", "name", "email", "normalized_email", "email_verified", "image", "created_at", "updated_at", "stripe_customer_id", "role", "banned", "ban_reason", "ban_expires", "suspended_at", "suspension_source", "two_factor_enabled")
+values ($1, $2, $3, default, $4, default, $5, $6, default, default, default, default, default, default, default, default)
 -- params: ["id","name","email",true,"2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z"]
 ```
 
@@ -6126,6 +6328,146 @@ db.delete(verification).where(eq(verification.id, "id"));
 ```sql
 delete from "verification"
 where "verification"."id" = $1
+-- params: ["id"]
+```
+
+</details>
+
+<a id="table-twoFactor"></a>
+
+### twoFactor
+
+Table `two_factor`. A user's authenticator-app secret and backup codes, owned by Better Auth's two-factor plugin. Both are encrypted with the Better Auth secret. One row per user: enrolling again replaces it. `verified` is false between starting enrollment and proving the first code, so a half-finished enrollment never gates sign-in.
+
+![twoFactor and the tables it relates to](tables/twoFactor.svg)
+
+| Column                                                  | Type        | Constraints                       | Default          | Description                                                                               |
+| ------------------------------------------------------- | ----------- | --------------------------------- | ---------------- | ----------------------------------------------------------------------------------------- |
+| `id`                                                    | `text`      | PK NOT NULL                       |                  |                                                                                           |
+| `secret`                                                | `text`      | NOT NULL                          |                  |                                                                                           |
+| `backupCodes` (`backup_codes`)                          | `text`      | NOT NULL                          |                  |                                                                                           |
+| `userId` (`user_id`)                                    | `text`      | NOT NULL → [user.id](#table-user) |                  |                                                                                           |
+| `verified`                                              | `boolean`   | NOT NULL                          | `.default(true)` |                                                                                           |
+| `failedVerificationCount` (`failed_verification_count`) | `integer`   | NOT NULL                          | `.default(0)`    | Consecutive failed sign-in codes, across challenges; reaching the cap sets `lockedUntil`. |
+| `lockedUntil` (`locked_until`)                          | `timestamp` | NULL                              |                  |                                                                                           |
+| `createdAt` (`created_at`)                              | `timestamp` | NOT NULL                          | `.defaultNow()`  |                                                                                           |
+
+#### Definition
+
+```sql
+CREATE TABLE "two_factor" (
+	"id" text PRIMARY KEY,
+	"secret" text NOT NULL,
+	"backup_codes" text NOT NULL,
+	"user_id" text NOT NULL,
+	"verified" boolean DEFAULT true NOT NULL,
+	"failed_verification_count" integer DEFAULT 0 NOT NULL,
+	"locked_until" timestamp,
+	"created_at" timestamp DEFAULT now() NOT NULL
+);
+
+CREATE UNIQUE INDEX "two_factor_user_id_idx" ON "two_factor" ("user_id");
+
+ALTER TABLE "two_factor" ADD CONSTRAINT "two_factor_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+```
+
+#### Indexes
+
+- UNIQUE `userId`
+
+#### References
+
+- `userId` → [user.id](#table-user) (one to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of twoFactor.
+
+```ts
+db.select().from(twoFactor);
+```
+
+```sql
+select "id", "secret", "backup_codes", "user_id", "verified", "failed_verification_count", "locked_until", "created_at"
+from "two_factor"
+```
+
+**Count**: How many rows twoFactor has.
+
+```ts
+db.select({ count: count() }).from(twoFactor);
+```
+
+```sql
+select count(*)
+from "two_factor"
+```
+
+**Find many**: The rows of twoFactor, through the relational query API.
+
+```ts
+db.query.twoFactor.findMany();
+```
+
+```sql
+select "d0"."id" as "id", "d0"."secret" as "secret", "d0"."backup_codes" as "backupCodes", "d0"."user_id" as "userId", "d0"."verified" as "verified", "d0"."failed_verification_count" as "failedVerificationCount", "d0"."locked_until" as "lockedUntil", "d0"."created_at" as "createdAt"
+from "two_factor" as "d0"
+```
+
+**Find by primary key**: One row of twoFactor, through the relational query API.
+
+```ts
+db.query.twoFactor.findFirst({ where: { id: "id" } });
+```
+
+```sql
+select "d0"."id" as "id", "d0"."secret" as "secret", "d0"."backup_codes" as "backupCodes", "d0"."user_id" as "userId", "d0"."verified" as "verified", "d0"."failed_verification_count" as "failedVerificationCount", "d0"."locked_until" as "lockedUntil", "d0"."created_at" as "createdAt"
+from "two_factor" as "d0"
+where "d0"."id" = $1
+limit $2
+-- params: ["id",1]
+```
+
+**Insert**: Adds a row to twoFactor, giving the columns that have no default.
+
+```ts
+db.insert(twoFactor).values({
+  id: "id",
+  secret: "secret",
+  backupCodes: "backupCodes",
+  userId: "userId",
+});
+```
+
+```sql
+insert into "two_factor" ("id", "secret", "backup_codes", "user_id", "verified", "failed_verification_count", "locked_until", "created_at")
+values ($1, $2, $3, $4, default, default, default, default)
+-- params: ["id","secret","backupCodes","userId"]
+```
+
+**Update**: Changes a row of twoFactor, found by its primary key.
+
+```ts
+db.update(twoFactor).set({ secret: "secret" }).where(eq(twoFactor.id, "id"));
+```
+
+```sql
+update "two_factor"
+set "secret" = $1
+where "two_factor"."id" = $2
+-- params: ["secret","id"]
+```
+
+**Delete**: Deletes a row of twoFactor, found by its primary key.
+
+```ts
+db.delete(twoFactor).where(eq(twoFactor.id, "id"));
+```
+
+```sql
+delete from "two_factor"
+where "two_factor"."id" = $1
 -- params: ["id"]
 ```
 
@@ -10697,44 +11039,45 @@ Table `workflow_schedule`.
 
 ![workflowSchedule and the tables it relates to](tables/workflowSchedule.svg)
 
-| Column                                              | Type        | Constraints                                                                 | Default                  | Description                                                                                                                                  |
-| --------------------------------------------------- | ----------- | --------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                                | `text`      | PK NOT NULL                                                                 |                          |                                                                                                                                              |
-| `workflowId` (`workflow_id`)                        | `text`      | NULL → [workflow.id](#table-workflow)                                       |                          |                                                                                                                                              |
-| `deploymentVersionId` (`deployment_version_id`)     | `text`      | NULL → [workflowDeploymentVersion.id](#table-workflowDeploymentVersion)     |                          |                                                                                                                                              |
-| `deploymentOperationId` (`deployment_operation_id`) | `text`      | NULL → [workflowDeploymentOperation.id](#table-workflowDeploymentOperation) |                          |                                                                                                                                              |
-| `blockId` (`block_id`)                              | `text`      | NULL                                                                        |                          |                                                                                                                                              |
-| `cronExpression` (`cron_expression`)                | `text`      | NULL                                                                        |                          |                                                                                                                                              |
-| `nextRunAt` (`next_run_at`)                         | `timestamp` | NULL                                                                        |                          |                                                                                                                                              |
-| `lastRanAt` (`last_ran_at`)                         | `timestamp` | NULL                                                                        |                          |                                                                                                                                              |
-| `lastQueuedAt` (`last_queued_at`)                   | `timestamp` | NULL                                                                        |                          |                                                                                                                                              |
-| `triggerType` (`trigger_type`)                      | `text`      | NOT NULL                                                                    |                          | "manual", "webhook", "schedule"                                                                                                              |
-| `timezone`                                          | `text`      | NOT NULL                                                                    | `.default('UTC')`        |                                                                                                                                              |
-| `failedCount` (`failed_count`)                      | `integer`   | NOT NULL                                                                    | `.default(0)`            |                                                                                                                                              |
-| `infraRetryCount` (`infra_retry_count`)             | `integer`   | NOT NULL                                                                    | `.default(0)`            |                                                                                                                                              |
-| `status`                                            | `text`      | NOT NULL                                                                    | `.default('active')`     | 'active', 'disabled', or 'completed'                                                                                                         |
-| `lastFailedAt` (`last_failed_at`)                   | `timestamp` | NULL                                                                        |                          |                                                                                                                                              |
-| `sourceType` (`source_type`)                        | `text`      | NOT NULL                                                                    | `.default('workflow')`   | 'workflow' or 'job'                                                                                                                          |
-| `jobTitle` (`job_title`)                            | `text`      | NULL                                                                        |                          |                                                                                                                                              |
-| `prompt`                                            | `text`      | NULL                                                                        |                          |                                                                                                                                              |
-| `lifecycle`                                         | `text`      | NOT NULL                                                                    | `.default('persistent')` | 'persistent' or 'until_complete'                                                                                                             |
-| `successCondition` (`success_condition`)            | `text`      | NULL                                                                        |                          |                                                                                                                                              |
-| `maxRuns` (`max_runs`)                              | `integer`   | NULL                                                                        |                          |                                                                                                                                              |
-| `runCount` (`run_count`)                            | `integer`   | NOT NULL                                                                    | `.default(0)`            |                                                                                                                                              |
-| `sourceChatId` (`source_chat_id`)                   | `text`      | NULL                                                                        |                          |                                                                                                                                              |
-| `sourceTaskName` (`source_task_name`)               | `text`      | NULL                                                                        |                          |                                                                                                                                              |
-| `sourceUserId` (`source_user_id`)                   | `text`      | NULL → [user.id](#table-user)                                               |                          |                                                                                                                                              |
-| `sourceWorkspaceId` (`source_workspace_id`)         | `text`      | NULL → [workspace.id](#table-workspace)                                     |                          |                                                                                                                                              |
-| `secretScope` (`secret_scope`)                      | `text`      | NOT NULL                                                                    | `.default('all')`        |                                                                                                                                              |
-| `mountedSecrets` (`mounted_secrets`)                | `jsonb`     | NOT NULL                                                                    | `.default([])`           |                                                                                                                                              |
-| `jobHistory` (`job_history`)                        | `jsonb`     | NULL                                                                        |                          |                                                                                                                                              |
-| `contexts`                                          | `jsonb`     | NULL                                                                        |                          | `@`-mentioned resources / `/`-invoked skills captured with the prompt, resolved into the agent run at fire time.                             |
-| `excludedDates` (`excluded_dates`)                  | `jsonb`     | NULL                                                                        |                          | ISO timestamps of recurring occurrences the user deleted individually (EXDATE); the executor skips them.                                     |
-| `endsAt` (`ends_at`)                                | `timestamp` | NULL                                                                        |                          | Recurrence end boundary: the schedule completes once its next run would fall after this instant.                                             |
-| `runBudgetUsd` (`run_budget_usd`)                   | `decimal`   | NULL                                                                        |                          | A job's spend cap per run in USD; the run pauses once its settled cost reaches it. Null takes the default cap. Unused by workflow schedules. |
-| `archivedAt` (`archived_at`)                        | `timestamp` | NULL                                                                        |                          |                                                                                                                                              |
-| `createdAt` (`created_at`)                          | `timestamp` | NOT NULL                                                                    | `.defaultNow()`          |                                                                                                                                              |
-| `updatedAt` (`updated_at`)                          | `timestamp` | NOT NULL                                                                    | `.defaultNow()`          |                                                                                                                                              |
+| Column                                              | Type        | Constraints                                                                 | Default                  | Description                                                                                                                                                                               |
+| --------------------------------------------------- | ----------- | --------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                | `text`      | PK NOT NULL                                                                 |                          |                                                                                                                                                                                           |
+| `workflowId` (`workflow_id`)                        | `text`      | NULL → [workflow.id](#table-workflow)                                       |                          |                                                                                                                                                                                           |
+| `deploymentVersionId` (`deployment_version_id`)     | `text`      | NULL → [workflowDeploymentVersion.id](#table-workflowDeploymentVersion)     |                          |                                                                                                                                                                                           |
+| `deploymentOperationId` (`deployment_operation_id`) | `text`      | NULL → [workflowDeploymentOperation.id](#table-workflowDeploymentOperation) |                          |                                                                                                                                                                                           |
+| `blockId` (`block_id`)                              | `text`      | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `cronExpression` (`cron_expression`)                | `text`      | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `nextRunAt` (`next_run_at`)                         | `timestamp` | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `lastRanAt` (`last_ran_at`)                         | `timestamp` | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `lastQueuedAt` (`last_queued_at`)                   | `timestamp` | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `triggerType` (`trigger_type`)                      | `text`      | NOT NULL                                                                    |                          | "manual", "webhook", "schedule"                                                                                                                                                           |
+| `timezone`                                          | `text`      | NOT NULL                                                                    | `.default('UTC')`        |                                                                                                                                                                                           |
+| `failedCount` (`failed_count`)                      | `integer`   | NOT NULL                                                                    | `.default(0)`            |                                                                                                                                                                                           |
+| `infraRetryCount` (`infra_retry_count`)             | `integer`   | NOT NULL                                                                    | `.default(0)`            |                                                                                                                                                                                           |
+| `status`                                            | `text`      | NOT NULL                                                                    | `.default('active')`     | 'active', 'disabled', or 'completed'                                                                                                                                                      |
+| `disabledReason` (`disabled_reason`)                | `text`      | NULL                                                                        |                          | Why Sim turned the schedule off (a `ScheduleDisableReason`). Null when a person disabled it; read it through `readScheduleDisableReason`, which ignores it unless `status` is 'disabled'. |
+| `lastFailedAt` (`last_failed_at`)                   | `timestamp` | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `sourceType` (`source_type`)                        | `text`      | NOT NULL                                                                    | `.default('workflow')`   | 'workflow' or 'job'                                                                                                                                                                       |
+| `jobTitle` (`job_title`)                            | `text`      | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `prompt`                                            | `text`      | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `lifecycle`                                         | `text`      | NOT NULL                                                                    | `.default('persistent')` | 'persistent' or 'until_complete'                                                                                                                                                          |
+| `successCondition` (`success_condition`)            | `text`      | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `maxRuns` (`max_runs`)                              | `integer`   | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `runCount` (`run_count`)                            | `integer`   | NOT NULL                                                                    | `.default(0)`            |                                                                                                                                                                                           |
+| `sourceChatId` (`source_chat_id`)                   | `text`      | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `sourceTaskName` (`source_task_name`)               | `text`      | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `sourceUserId` (`source_user_id`)                   | `text`      | NULL → [user.id](#table-user)                                               |                          |                                                                                                                                                                                           |
+| `sourceWorkspaceId` (`source_workspace_id`)         | `text`      | NULL → [workspace.id](#table-workspace)                                     |                          |                                                                                                                                                                                           |
+| `secretScope` (`secret_scope`)                      | `text`      | NOT NULL                                                                    | `.default('all')`        |                                                                                                                                                                                           |
+| `mountedSecrets` (`mounted_secrets`)                | `jsonb`     | NOT NULL                                                                    | `.default([])`           |                                                                                                                                                                                           |
+| `jobHistory` (`job_history`)                        | `jsonb`     | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `contexts`                                          | `jsonb`     | NULL                                                                        |                          | `@`-mentioned resources / `/`-invoked skills captured with the prompt, resolved into the agent run at fire time.                                                                          |
+| `excludedDates` (`excluded_dates`)                  | `jsonb`     | NULL                                                                        |                          | ISO timestamps of recurring occurrences the user deleted individually (EXDATE); the executor skips them.                                                                                  |
+| `endsAt` (`ends_at`)                                | `timestamp` | NULL                                                                        |                          | Recurrence end boundary: the schedule completes once its next run would fall after this instant.                                                                                          |
+| `runBudgetUsd` (`run_budget_usd`)                   | `decimal`   | NULL                                                                        |                          | A job's spend cap per run in USD; the run pauses once its settled cost reaches it. Null takes the default cap. Unused by workflow schedules.                                              |
+| `archivedAt` (`archived_at`)                        | `timestamp` | NULL                                                                        |                          |                                                                                                                                                                                           |
+| `createdAt` (`created_at`)                          | `timestamp` | NOT NULL                                                                    | `.defaultNow()`          |                                                                                                                                                                                           |
+| `updatedAt` (`updated_at`)                          | `timestamp` | NOT NULL                                                                    | `.defaultNow()`          |                                                                                                                                                                                           |
 
 #### Definition
 
@@ -10754,6 +11097,7 @@ CREATE TABLE "workflow_schedule" (
 	"failed_count" integer DEFAULT 0 NOT NULL,
 	"infra_retry_count" integer DEFAULT 0 NOT NULL,
 	"status" text DEFAULT 'active' NOT NULL,
+	"disabled_reason" text,
 	"last_failed_at" timestamp,
 	"source_type" text DEFAULT 'workflow' NOT NULL,
 	"job_title" text,
@@ -10832,7 +11176,7 @@ db.select().from(workflowSchedule);
 ```
 
 ```sql
-select "id", "workflow_id", "deployment_version_id", "deployment_operation_id", "block_id", "cron_expression", "next_run_at", "last_ran_at", "last_queued_at", "trigger_type", "timezone", "failed_count", "infra_retry_count", "status", "last_failed_at", "source_type", "job_title", "prompt", "lifecycle", "success_condition", "max_runs", "run_count", "source_chat_id", "source_task_name", "source_user_id", "source_workspace_id", "secret_scope", "mounted_secrets", "job_history", "contexts", "excluded_dates", "ends_at", "run_budget_usd", "archived_at", "created_at", "updated_at"
+select "id", "workflow_id", "deployment_version_id", "deployment_operation_id", "block_id", "cron_expression", "next_run_at", "last_ran_at", "last_queued_at", "trigger_type", "timezone", "failed_count", "infra_retry_count", "status", "disabled_reason", "last_failed_at", "source_type", "job_title", "prompt", "lifecycle", "success_condition", "max_runs", "run_count", "source_chat_id", "source_task_name", "source_user_id", "source_workspace_id", "secret_scope", "mounted_secrets", "job_history", "contexts", "excluded_dates", "ends_at", "run_budget_usd", "archived_at", "created_at", "updated_at"
 from "workflow_schedule"
 ```
 
@@ -10854,7 +11198,7 @@ db.query.workflowSchedule.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."workflow_id" as "workflowId", "d0"."deployment_version_id" as "deploymentVersionId", "d0"."deployment_operation_id" as "deploymentOperationId", "d0"."block_id" as "blockId", "d0"."cron_expression" as "cronExpression", "d0"."next_run_at" as "nextRunAt", "d0"."last_ran_at" as "lastRanAt", "d0"."last_queued_at" as "lastQueuedAt", "d0"."trigger_type" as "triggerType", "d0"."timezone" as "timezone", "d0"."failed_count" as "failedCount", "d0"."infra_retry_count" as "infraRetryCount", "d0"."status" as "status", "d0"."last_failed_at" as "lastFailedAt", "d0"."source_type" as "sourceType", "d0"."job_title" as "jobTitle", "d0"."prompt" as "prompt", "d0"."lifecycle" as "lifecycle", "d0"."success_condition" as "successCondition", "d0"."max_runs" as "maxRuns", "d0"."run_count" as "runCount", "d0"."source_chat_id" as "sourceChatId", "d0"."source_task_name" as "sourceTaskName", "d0"."source_user_id" as "sourceUserId", "d0"."source_workspace_id" as "sourceWorkspaceId", "d0"."secret_scope" as "secretScope", "d0"."mounted_secrets" as "mountedSecrets", "d0"."job_history" as "jobHistory", "d0"."contexts" as "contexts", "d0"."excluded_dates" as "excludedDates", "d0"."ends_at" as "endsAt", "d0"."run_budget_usd" as "runBudgetUsd", "d0"."archived_at" as "archivedAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+select "d0"."id" as "id", "d0"."workflow_id" as "workflowId", "d0"."deployment_version_id" as "deploymentVersionId", "d0"."deployment_operation_id" as "deploymentOperationId", "d0"."block_id" as "blockId", "d0"."cron_expression" as "cronExpression", "d0"."next_run_at" as "nextRunAt", "d0"."last_ran_at" as "lastRanAt", "d0"."last_queued_at" as "lastQueuedAt", "d0"."trigger_type" as "triggerType", "d0"."timezone" as "timezone", "d0"."failed_count" as "failedCount", "d0"."infra_retry_count" as "infraRetryCount", "d0"."status" as "status", "d0"."disabled_reason" as "disabledReason", "d0"."last_failed_at" as "lastFailedAt", "d0"."source_type" as "sourceType", "d0"."job_title" as "jobTitle", "d0"."prompt" as "prompt", "d0"."lifecycle" as "lifecycle", "d0"."success_condition" as "successCondition", "d0"."max_runs" as "maxRuns", "d0"."run_count" as "runCount", "d0"."source_chat_id" as "sourceChatId", "d0"."source_task_name" as "sourceTaskName", "d0"."source_user_id" as "sourceUserId", "d0"."source_workspace_id" as "sourceWorkspaceId", "d0"."secret_scope" as "secretScope", "d0"."mounted_secrets" as "mountedSecrets", "d0"."job_history" as "jobHistory", "d0"."contexts" as "contexts", "d0"."excluded_dates" as "excludedDates", "d0"."ends_at" as "endsAt", "d0"."run_budget_usd" as "runBudgetUsd", "d0"."archived_at" as "archivedAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
 from "workflow_schedule" as "d0"
 ```
 
@@ -10865,7 +11209,7 @@ db.query.workflowSchedule.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."workflow_id" as "workflowId", "d0"."deployment_version_id" as "deploymentVersionId", "d0"."deployment_operation_id" as "deploymentOperationId", "d0"."block_id" as "blockId", "d0"."cron_expression" as "cronExpression", "d0"."next_run_at" as "nextRunAt", "d0"."last_ran_at" as "lastRanAt", "d0"."last_queued_at" as "lastQueuedAt", "d0"."trigger_type" as "triggerType", "d0"."timezone" as "timezone", "d0"."failed_count" as "failedCount", "d0"."infra_retry_count" as "infraRetryCount", "d0"."status" as "status", "d0"."last_failed_at" as "lastFailedAt", "d0"."source_type" as "sourceType", "d0"."job_title" as "jobTitle", "d0"."prompt" as "prompt", "d0"."lifecycle" as "lifecycle", "d0"."success_condition" as "successCondition", "d0"."max_runs" as "maxRuns", "d0"."run_count" as "runCount", "d0"."source_chat_id" as "sourceChatId", "d0"."source_task_name" as "sourceTaskName", "d0"."source_user_id" as "sourceUserId", "d0"."source_workspace_id" as "sourceWorkspaceId", "d0"."secret_scope" as "secretScope", "d0"."mounted_secrets" as "mountedSecrets", "d0"."job_history" as "jobHistory", "d0"."contexts" as "contexts", "d0"."excluded_dates" as "excludedDates", "d0"."ends_at" as "endsAt", "d0"."run_budget_usd" as "runBudgetUsd", "d0"."archived_at" as "archivedAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+select "d0"."id" as "id", "d0"."workflow_id" as "workflowId", "d0"."deployment_version_id" as "deploymentVersionId", "d0"."deployment_operation_id" as "deploymentOperationId", "d0"."block_id" as "blockId", "d0"."cron_expression" as "cronExpression", "d0"."next_run_at" as "nextRunAt", "d0"."last_ran_at" as "lastRanAt", "d0"."last_queued_at" as "lastQueuedAt", "d0"."trigger_type" as "triggerType", "d0"."timezone" as "timezone", "d0"."failed_count" as "failedCount", "d0"."infra_retry_count" as "infraRetryCount", "d0"."status" as "status", "d0"."disabled_reason" as "disabledReason", "d0"."last_failed_at" as "lastFailedAt", "d0"."source_type" as "sourceType", "d0"."job_title" as "jobTitle", "d0"."prompt" as "prompt", "d0"."lifecycle" as "lifecycle", "d0"."success_condition" as "successCondition", "d0"."max_runs" as "maxRuns", "d0"."run_count" as "runCount", "d0"."source_chat_id" as "sourceChatId", "d0"."source_task_name" as "sourceTaskName", "d0"."source_user_id" as "sourceUserId", "d0"."source_workspace_id" as "sourceWorkspaceId", "d0"."secret_scope" as "secretScope", "d0"."mounted_secrets" as "mountedSecrets", "d0"."job_history" as "jobHistory", "d0"."contexts" as "contexts", "d0"."excluded_dates" as "excludedDates", "d0"."ends_at" as "endsAt", "d0"."run_budget_usd" as "runBudgetUsd", "d0"."archived_at" as "archivedAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
 from "workflow_schedule" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -10879,8 +11223,8 @@ db.insert(workflowSchedule).values({ id: "id", triggerType: "triggerType" });
 ```
 
 ```sql
-insert into "workflow_schedule" ("id", "workflow_id", "deployment_version_id", "deployment_operation_id", "block_id", "cron_expression", "next_run_at", "last_ran_at", "last_queued_at", "trigger_type", "timezone", "failed_count", "infra_retry_count", "status", "last_failed_at", "source_type", "job_title", "prompt", "lifecycle", "success_condition", "max_runs", "run_count", "source_chat_id", "source_task_name", "source_user_id", "source_workspace_id", "secret_scope", "mounted_secrets", "job_history", "contexts", "excluded_dates", "ends_at", "run_budget_usd", "archived_at", "created_at", "updated_at")
-values ($1, default, default, default, default, default, default, default, default, $2, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
+insert into "workflow_schedule" ("id", "workflow_id", "deployment_version_id", "deployment_operation_id", "block_id", "cron_expression", "next_run_at", "last_ran_at", "last_queued_at", "trigger_type", "timezone", "failed_count", "infra_retry_count", "status", "disabled_reason", "last_failed_at", "source_type", "job_title", "prompt", "lifecycle", "success_condition", "max_runs", "run_count", "source_chat_id", "source_task_name", "source_user_id", "source_workspace_id", "secret_scope", "mounted_secrets", "job_history", "contexts", "excluded_dates", "ends_at", "run_budget_usd", "archived_at", "created_at", "updated_at")
+values ($1, default, default, default, default, default, default, default, default, $2, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["id","triggerType"]
 ```
 
@@ -13027,6 +13371,7 @@ where "chat"."id" = $1
 | `sessionPolicySettings` (`session_policy_settings`) | `json`      | NULL        |                   |                                                                                                                                                                                                                                                                                                                                             |
 | `securityPolicyVersion` (`security_policy_version`) | `integer`   | NOT NULL    | `.default(1)`     | Monotonic counter embedded in the Better Auth cookie-cache version for this org's members. Bumped on any security-policy change or org-wide session revocation so every cached session cookie in the org is invalidated (falls through to a DB session read) within the policy cache TTL instead of the 24h cookie-cache lifetime.          |
 | `requireSso` (`require_sso`)                        | `boolean`   | NOT NULL    | `.default(false)` | Whether members must sign in through this organization's identity provider. Checked only when a session is created, so turning it on ends no session that already exists; signing everyone out stays the separate revoke action. Owners keep password sign-in as a break-glass path for a broken identity provider.                         |
+| `requireTwoFactor` (`require_two_factor`)           | `boolean`   | NOT NULL    | `.default(false)` | Whether members must use two-factor authentication. A member without it is sent to enroll after their first factor and gets no session until they do; turning it on signs out every member who has not enrolled. Unlike `requireSso` there is no owner exemption: enrolling is always possible, so nobody can be locked out by it.          |
 | `dataRetentionSettings` (`data_retention_settings`) | `json`      | NULL        |                   |                                                                                                                                                                                                                                                                                                                                             |
 | `orgUsageLimit` (`org_usage_limit`)                 | `decimal`   | NULL        |                   |                                                                                                                                                                                                                                                                                                                                             |
 | `selfServeUsageLimit` (`self_serve_usage_limit`)    | `decimal`   | NULL        |                   | The usage limit an owner or admin chose on a self-serve Enterprise contract, in dollars. Kept apart from `orgUsageLimit`, which the contract webhook rederives on every reconcile, so the customer's choice survives allowance changes; null when the contract is not self-serve.                                                           |
@@ -13048,6 +13393,7 @@ CREATE TABLE "organization" (
 	"session_policy_settings" json,
 	"security_policy_version" integer DEFAULT 1 NOT NULL,
 	"require_sso" boolean DEFAULT false NOT NULL,
+	"require_two_factor" boolean DEFAULT false NOT NULL,
 	"data_retention_settings" json,
 	"org_usage_limit" numeric,
 	"self_serve_usage_limit" numeric,
@@ -13073,6 +13419,8 @@ CREATE TABLE "organization" (
 - `id` → [member.organizationId](#table-member) (one to many, on delete cascade)
 - `id` → [peopleDirectorySync.organizationId](#table-peopleDirectorySync) (one to one, on delete cascade)
 - `id` → [peopleDirectoryScimChange.organizationId](#table-peopleDirectoryScimChange) (one to one, on delete cascade)
+- `id` → [peopleSlackIdentity.organizationId](#table-peopleSlackIdentity) (one to many, on delete cascade)
+- `id` → [peopleSlackSync.organizationId](#table-peopleSlackSync) (one to one, on delete cascade)
 - `id` → [organizationMemberUsageLimit.organizationId](#table-organizationMemberUsageLimit) (one to many, on delete cascade)
 - `id` → [organizationAccessRequestSettings.organizationId](#table-organizationAccessRequestSettings) (one to one, on delete cascade)
 - `id` → [permissionAccessRequest.organizationId](#table-permissionAccessRequest) (one to many, on delete cascade)
@@ -13094,6 +13442,8 @@ CREATE TABLE "organization" (
 - `id` → [ssoDomain.organizationId](#table-ssoDomain) (one to many, on delete cascade)
 - `id` → [customBlock.organizationId](#table-customBlock) (one to many, on delete cascade)
 - `id` → [organizationSearchMcpInvocation.organizationId](#table-organizationSearchMcpInvocation) (one to many, on delete cascade)
+- `id` → [organizationMemberActivityDaily.organizationId](#table-organizationMemberActivityDaily) (one to many, on delete cascade)
+- `id` → [organizationSearchIntegrationDaily.organizationId](#table-organizationSearchIntegrationDaily) (one to many, on delete cascade)
 - `id` → [credential.organizationId](#table-credential) (one to many, on delete cascade)
 - `id` → [credentialGroup.organizationId](#table-credentialGroup) (one to one, on delete cascade)
 - `id` → [slackApp.organizationId](#table-slackApp) (one to many, on delete cascade)
@@ -13120,7 +13470,7 @@ db.select().from(organization);
 ```
 
 ```sql
-select "id", "name", "slug", "logo", "metadata", "session_policy_settings", "security_policy_version", "require_sso", "data_retention_settings", "org_usage_limit", "self_serve_usage_limit", "storage_used_bytes", "limit_notifications", "credit_balance", "created_at", "updated_at"
+select "id", "name", "slug", "logo", "metadata", "session_policy_settings", "security_policy_version", "require_sso", "require_two_factor", "data_retention_settings", "org_usage_limit", "self_serve_usage_limit", "storage_used_bytes", "limit_notifications", "credit_balance", "created_at", "updated_at"
 from "organization"
 ```
 
@@ -13142,7 +13492,7 @@ db.query.organization.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."logo" as "logo", "d0"."metadata" as "metadata", "d0"."session_policy_settings" as "sessionPolicySettings", "d0"."security_policy_version" as "securityPolicyVersion", "d0"."require_sso" as "requireSso", "d0"."data_retention_settings" as "dataRetentionSettings", "d0"."org_usage_limit" as "orgUsageLimit", "d0"."self_serve_usage_limit" as "selfServeUsageLimit", "d0"."storage_used_bytes" as "storageUsedBytes", "d0"."limit_notifications" as "limitNotifications", "d0"."credit_balance" as "creditBalance", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."logo" as "logo", "d0"."metadata" as "metadata", "d0"."session_policy_settings" as "sessionPolicySettings", "d0"."security_policy_version" as "securityPolicyVersion", "d0"."require_sso" as "requireSso", "d0"."require_two_factor" as "requireTwoFactor", "d0"."data_retention_settings" as "dataRetentionSettings", "d0"."org_usage_limit" as "orgUsageLimit", "d0"."self_serve_usage_limit" as "selfServeUsageLimit", "d0"."storage_used_bytes" as "storageUsedBytes", "d0"."limit_notifications" as "limitNotifications", "d0"."credit_balance" as "creditBalance", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
 from "organization" as "d0"
 ```
 
@@ -13153,7 +13503,7 @@ db.query.organization.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."logo" as "logo", "d0"."metadata" as "metadata", "d0"."session_policy_settings" as "sessionPolicySettings", "d0"."security_policy_version" as "securityPolicyVersion", "d0"."require_sso" as "requireSso", "d0"."data_retention_settings" as "dataRetentionSettings", "d0"."org_usage_limit" as "orgUsageLimit", "d0"."self_serve_usage_limit" as "selfServeUsageLimit", "d0"."storage_used_bytes" as "storageUsedBytes", "d0"."limit_notifications" as "limitNotifications", "d0"."credit_balance" as "creditBalance", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."logo" as "logo", "d0"."metadata" as "metadata", "d0"."session_policy_settings" as "sessionPolicySettings", "d0"."security_policy_version" as "securityPolicyVersion", "d0"."require_sso" as "requireSso", "d0"."require_two_factor" as "requireTwoFactor", "d0"."data_retention_settings" as "dataRetentionSettings", "d0"."org_usage_limit" as "orgUsageLimit", "d0"."self_serve_usage_limit" as "selfServeUsageLimit", "d0"."storage_used_bytes" as "storageUsedBytes", "d0"."limit_notifications" as "limitNotifications", "d0"."credit_balance" as "creditBalance", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
 from "organization" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -13167,8 +13517,8 @@ db.insert(organization).values({ id: "id", name: "name", slug: "slug" });
 ```
 
 ```sql
-insert into "organization" ("id", "name", "slug", "logo", "metadata", "session_policy_settings", "security_policy_version", "require_sso", "data_retention_settings", "org_usage_limit", "self_serve_usage_limit", "storage_used_bytes", "limit_notifications", "credit_balance", "created_at", "updated_at")
-values ($1, $2, $3, default, default, default, default, default, default, default, default, default, default, default, default, default)
+insert into "organization" ("id", "name", "slug", "logo", "metadata", "session_policy_settings", "security_policy_version", "require_sso", "require_two_factor", "data_retention_settings", "org_usage_limit", "self_serve_usage_limit", "storage_used_bytes", "limit_notifications", "credit_balance", "created_at", "updated_at")
+values ($1, $2, $3, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["id","name","slug"]
 ```
 
@@ -14166,27 +14516,28 @@ Table `people_directory_sync`. The single authoritative People source and its fe
 
 ![peopleDirectorySync and the tables it relates to](tables/peopleDirectorySync.svg)
 
-| Column                                         | Type        | Constraints                                          | Default         | Description |
-| ---------------------------------------------- | ----------- | ---------------------------------------------------- | --------------- | ----------- |
-| `organizationId` (`organization_id`)           | `text`      | PK NOT NULL → [organization.id](#table-organization) |                 |             |
-| `source`                                       | `text`      | NOT NULL                                             |                 |             |
-| `sourceTarget` (`source_target`)               | `text`      | NOT NULL                                             |                 |             |
-| `clientId` (`client_id`)                       | `text`      | NULL                                                 |                 |             |
-| `encryptedCredential` (`encrypted_credential`) | `text`      | NULL                                                 |                 |             |
-| `configuredBy` (`configured_by`)               | `text`      | NULL → [user.id](#table-user)                        |                 |             |
-| `leaseToken` (`lease_token`)                   | `text`      | NULL                                                 |                 |             |
-| `leaseExpiresAt` (`lease_expires_at`)          | `timestamp` | NULL                                                 |                 |             |
-| `runId` (`run_id`)                             | `text`      | NULL                                                 |                 |             |
-| `runStartedAt` (`run_started_at`)              | `timestamp` | NULL                                                 |                 |             |
-| `phase`                                        | `text`      | NULL                                                 |                 |             |
-| `cursor`                                       | `text`      | NULL                                                 |                 |             |
-| `usersRead` (`users_read`)                     | `integer`   | NOT NULL                                             | `.default(0)`   |             |
-| `retryCount` (`retry_count`)                   | `integer`   | NOT NULL                                             | `.default(0)`   |             |
-| `nextSyncAt` (`next_sync_at`)                  | `timestamp` | NOT NULL                                             | `.defaultNow()` |             |
-| `lastAttemptAt` (`last_attempt_at`)            | `timestamp` | NULL                                                 |                 |             |
-| `lastSuccessAt` (`last_success_at`)            | `timestamp` | NULL                                                 |                 |             |
-| `lastFailedAt` (`last_failed_at`)              | `timestamp` | NULL                                                 |                 |             |
-| `lastError` (`last_error`)                     | `text`      | NULL                                                 |                 |             |
+| Column                                         | Type        | Constraints                                          | Default         | Description                                                                                |
+| ---------------------------------------------- | ----------- | ---------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------ |
+| `organizationId` (`organization_id`)           | `text`      | PK NOT NULL → [organization.id](#table-organization) |                 |                                                                                            |
+| `source`                                       | `text`      | NOT NULL                                             |                 |                                                                                            |
+| `sourceTarget` (`source_target`)               | `text`      | NOT NULL                                             |                 |                                                                                            |
+| `clientId` (`client_id`)                       | `text`      | NULL                                                 |                 |                                                                                            |
+| `encryptedCredential` (`encrypted_credential`) | `text`      | NULL                                                 |                 |                                                                                            |
+| `configuredBy` (`configured_by`)               | `text`      | NULL → [user.id](#table-user)                        |                 |                                                                                            |
+| `leaseToken` (`lease_token`)                   | `text`      | NULL                                                 |                 |                                                                                            |
+| `leaseExpiresAt` (`lease_expires_at`)          | `timestamp` | NULL                                                 |                 |                                                                                            |
+| `runId` (`run_id`)                             | `text`      | NULL                                                 |                 |                                                                                            |
+| `runStartedAt` (`run_started_at`)              | `timestamp` | NULL                                                 |                 |                                                                                            |
+| `phase`                                        | `text`      | NULL                                                 |                 |                                                                                            |
+| `cursor`                                       | `text`      | NULL                                                 |                 |                                                                                            |
+| `usersRead` (`users_read`)                     | `integer`   | NOT NULL                                             | `.default(0)`   |                                                                                            |
+| `unmatchedManagers` (`unmatched_managers`)     | `integer`   | NOT NULL                                             | `.default(0)`   | Distinct manager references the last publish matched to nobody, such as departed managers. |
+| `retryCount` (`retry_count`)                   | `integer`   | NOT NULL                                             | `.default(0)`   |                                                                                            |
+| `nextSyncAt` (`next_sync_at`)                  | `timestamp` | NOT NULL                                             | `.defaultNow()` |                                                                                            |
+| `lastAttemptAt` (`last_attempt_at`)            | `timestamp` | NULL                                                 |                 |                                                                                            |
+| `lastSuccessAt` (`last_success_at`)            | `timestamp` | NULL                                                 |                 |                                                                                            |
+| `lastFailedAt` (`last_failed_at`)              | `timestamp` | NULL                                                 |                 |                                                                                            |
+| `lastError` (`last_error`)                     | `text`      | NULL                                                 |                 |                                                                                            |
 
 #### Definition
 
@@ -14205,6 +14556,7 @@ CREATE TABLE "people_directory_sync" (
 	"phase" text,
 	"cursor" text,
 	"users_read" integer DEFAULT 0 NOT NULL,
+	"unmatched_managers" integer DEFAULT 0 NOT NULL,
 	"retry_count" integer DEFAULT 0 NOT NULL,
 	"next_sync_at" timestamp DEFAULT now() NOT NULL,
 	"last_attempt_at" timestamp,
@@ -14233,6 +14585,7 @@ ALTER TABLE "people_directory_sync" ADD CONSTRAINT "people_directory_sync_config
 
 - `organizationId` → [peopleDirectoryEntry.organizationId](#table-peopleDirectoryEntry) (one to many, on delete cascade)
 - `organizationId` → [peopleDirectoryStage.organizationId](#table-peopleDirectoryStage) (one to many, on delete cascade)
+- `organizationId` → [peopleDirectoryIssue.organizationId](#table-peopleDirectoryIssue) (one to many, on delete cascade)
 - `organizationId` → [peopleDirectoryPage.organizationId](#table-peopleDirectoryPage) (one to many, on delete cascade)
 
 <details>
@@ -14245,7 +14598,7 @@ db.select().from(peopleDirectorySync);
 ```
 
 ```sql
-select "organization_id", "source", "source_target", "client_id", "encrypted_credential", "configured_by", "lease_token", "lease_expires_at", "run_id", "run_started_at", "phase", "cursor", "users_read", "retry_count", "next_sync_at", "last_attempt_at", "last_success_at", "last_failed_at", "last_error"
+select "organization_id", "source", "source_target", "client_id", "encrypted_credential", "configured_by", "lease_token", "lease_expires_at", "run_id", "run_started_at", "phase", "cursor", "users_read", "unmatched_managers", "retry_count", "next_sync_at", "last_attempt_at", "last_success_at", "last_failed_at", "last_error"
 from "people_directory_sync"
 ```
 
@@ -14267,7 +14620,7 @@ db.query.peopleDirectorySync.findMany();
 ```
 
 ```sql
-select "d0"."organization_id" as "organizationId", "d0"."source" as "source", "d0"."source_target" as "sourceTarget", "d0"."client_id" as "clientId", "d0"."encrypted_credential" as "encryptedCredential", "d0"."configured_by" as "configuredBy", "d0"."lease_token" as "leaseToken", "d0"."lease_expires_at" as "leaseExpiresAt", "d0"."run_id" as "runId", "d0"."run_started_at" as "runStartedAt", "d0"."phase" as "phase", "d0"."cursor" as "cursor", "d0"."users_read" as "usersRead", "d0"."retry_count" as "retryCount", "d0"."next_sync_at" as "nextSyncAt", "d0"."last_attempt_at" as "lastAttemptAt", "d0"."last_success_at" as "lastSuccessAt", "d0"."last_failed_at" as "lastFailedAt", "d0"."last_error" as "lastError"
+select "d0"."organization_id" as "organizationId", "d0"."source" as "source", "d0"."source_target" as "sourceTarget", "d0"."client_id" as "clientId", "d0"."encrypted_credential" as "encryptedCredential", "d0"."configured_by" as "configuredBy", "d0"."lease_token" as "leaseToken", "d0"."lease_expires_at" as "leaseExpiresAt", "d0"."run_id" as "runId", "d0"."run_started_at" as "runStartedAt", "d0"."phase" as "phase", "d0"."cursor" as "cursor", "d0"."users_read" as "usersRead", "d0"."unmatched_managers" as "unmatchedManagers", "d0"."retry_count" as "retryCount", "d0"."next_sync_at" as "nextSyncAt", "d0"."last_attempt_at" as "lastAttemptAt", "d0"."last_success_at" as "lastSuccessAt", "d0"."last_failed_at" as "lastFailedAt", "d0"."last_error" as "lastError"
 from "people_directory_sync" as "d0"
 ```
 
@@ -14278,7 +14631,7 @@ db.query.peopleDirectorySync.findFirst({ where: { organizationId: "organizationI
 ```
 
 ```sql
-select "d0"."organization_id" as "organizationId", "d0"."source" as "source", "d0"."source_target" as "sourceTarget", "d0"."client_id" as "clientId", "d0"."encrypted_credential" as "encryptedCredential", "d0"."configured_by" as "configuredBy", "d0"."lease_token" as "leaseToken", "d0"."lease_expires_at" as "leaseExpiresAt", "d0"."run_id" as "runId", "d0"."run_started_at" as "runStartedAt", "d0"."phase" as "phase", "d0"."cursor" as "cursor", "d0"."users_read" as "usersRead", "d0"."retry_count" as "retryCount", "d0"."next_sync_at" as "nextSyncAt", "d0"."last_attempt_at" as "lastAttemptAt", "d0"."last_success_at" as "lastSuccessAt", "d0"."last_failed_at" as "lastFailedAt", "d0"."last_error" as "lastError"
+select "d0"."organization_id" as "organizationId", "d0"."source" as "source", "d0"."source_target" as "sourceTarget", "d0"."client_id" as "clientId", "d0"."encrypted_credential" as "encryptedCredential", "d0"."configured_by" as "configuredBy", "d0"."lease_token" as "leaseToken", "d0"."lease_expires_at" as "leaseExpiresAt", "d0"."run_id" as "runId", "d0"."run_started_at" as "runStartedAt", "d0"."phase" as "phase", "d0"."cursor" as "cursor", "d0"."users_read" as "usersRead", "d0"."unmatched_managers" as "unmatchedManagers", "d0"."retry_count" as "retryCount", "d0"."next_sync_at" as "nextSyncAt", "d0"."last_attempt_at" as "lastAttemptAt", "d0"."last_success_at" as "lastSuccessAt", "d0"."last_failed_at" as "lastFailedAt", "d0"."last_error" as "lastError"
 from "people_directory_sync" as "d0"
 where "d0"."organization_id" = $1
 limit $2
@@ -14296,8 +14649,8 @@ db.insert(peopleDirectorySync).values({
 ```
 
 ```sql
-insert into "people_directory_sync" ("organization_id", "source", "source_target", "client_id", "encrypted_credential", "configured_by", "lease_token", "lease_expires_at", "run_id", "run_started_at", "phase", "cursor", "users_read", "retry_count", "next_sync_at", "last_attempt_at", "last_success_at", "last_failed_at", "last_error")
-values ($1, $2, $3, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
+insert into "people_directory_sync" ("organization_id", "source", "source_target", "client_id", "encrypted_credential", "configured_by", "lease_token", "lease_expires_at", "run_id", "run_started_at", "phase", "cursor", "users_read", "unmatched_managers", "retry_count", "next_sync_at", "last_attempt_at", "last_success_at", "last_failed_at", "last_error")
+values ($1, $2, $3, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["organizationId","source","sourceTarget"]
 ```
 
@@ -14465,19 +14818,21 @@ Table `people_directory_entry`. Source identities live independently of accounts
 
 ![peopleDirectoryEntry and the tables it relates to](tables/peopleDirectoryEntry.svg)
 
-| Column                                      | Type        | Constraints                                                                 | Default         | Description |
-| ------------------------------------------- | ----------- | --------------------------------------------------------------------------- | --------------- | ----------- |
-| `id`                                        | `text`      | PK NOT NULL                                                                 |                 |             |
-| `organizationId` (`organization_id`)        | `text`      | NOT NULL → [peopleDirectorySync.organizationId](#table-peopleDirectorySync) |                 |             |
-| `source`                                    | `text`      | NOT NULL                                                                    |                 |             |
-| `externalId` (`external_id`)                | `text`      | NOT NULL                                                                    |                 |             |
-| `email`                                     | `text`      | NOT NULL                                                                    |                 |             |
-| `name`                                      | `text`      | NOT NULL                                                                    |                 |             |
-| `title`                                     | `text`      | NULL                                                                        |                 |             |
-| `department`                                | `text`      | NULL                                                                        |                 |             |
-| `location`                                  | `text`      | NULL                                                                        |                 |             |
-| `managerExternalId` (`manager_external_id`) | `text`      | NULL                                                                        |                 |             |
-| `createdAt` (`created_at`)                  | `timestamp` | NOT NULL                                                                    | `.defaultNow()` |             |
+| Column                                      | Type        | Constraints                                                                 | Default         | Description                                           |
+| ------------------------------------------- | ----------- | --------------------------------------------------------------------------- | --------------- | ----------------------------------------------------- |
+| `id`                                        | `text`      | PK NOT NULL                                                                 |                 |                                                       |
+| `organizationId` (`organization_id`)        | `text`      | NOT NULL → [peopleDirectorySync.organizationId](#table-peopleDirectorySync) |                 |                                                       |
+| `source`                                    | `text`      | NOT NULL                                                                    |                 |                                                       |
+| `externalId` (`external_id`)                | `text`      | NOT NULL                                                                    |                 |                                                       |
+| `email`                                     | `text`      | NOT NULL                                                                    |                 |                                                       |
+| `name`                                      | `text`      | NOT NULL                                                                    |                 |                                                       |
+| `title`                                     | `text`      | NULL                                                                        |                 |                                                       |
+| `department`                                | `text`      | NULL                                                                        |                 |                                                       |
+| `location`                                  | `text`      | NULL                                                                        |                 |                                                       |
+| `startDate` (`start_date`)                  | `date`      | NULL                                                                        |                 | The source's hire or start date, when it records one. |
+| `timezone`                                  | `text`      | NULL                                                                        |                 | IANA time zone the source records for the person.     |
+| `managerExternalId` (`manager_external_id`) | `text`      | NULL                                                                        |                 |                                                       |
+| `createdAt` (`created_at`)                  | `timestamp` | NOT NULL                                                                    | `.defaultNow()` |                                                       |
 
 #### Definition
 
@@ -14492,6 +14847,8 @@ CREATE TABLE "people_directory_entry" (
 	"title" text,
 	"department" text,
 	"location" text,
+	"start_date" date,
+	"timezone" text,
 	"manager_external_id" text,
 	"created_at" timestamp DEFAULT now() NOT NULL
 );
@@ -14525,7 +14882,7 @@ db.select().from(peopleDirectoryEntry);
 ```
 
 ```sql
-select "id", "organization_id", "source", "external_id", "email", "name", "title", "department", "location", "manager_external_id", "created_at"
+select "id", "organization_id", "source", "external_id", "email", "name", "title", "department", "location", "start_date", "timezone", "manager_external_id", "created_at"
 from "people_directory_entry"
 ```
 
@@ -14547,7 +14904,7 @@ db.query.peopleDirectoryEntry.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."organization_id" as "organizationId", "d0"."source" as "source", "d0"."external_id" as "externalId", "d0"."email" as "email", "d0"."name" as "name", "d0"."title" as "title", "d0"."department" as "department", "d0"."location" as "location", "d0"."manager_external_id" as "managerExternalId", "d0"."created_at" as "createdAt"
+select "d0"."id" as "id", "d0"."organization_id" as "organizationId", "d0"."source" as "source", "d0"."external_id" as "externalId", "d0"."email" as "email", "d0"."name" as "name", "d0"."title" as "title", "d0"."department" as "department", "d0"."location" as "location", "d0"."start_date" as "startDate", "d0"."timezone" as "timezone", "d0"."manager_external_id" as "managerExternalId", "d0"."created_at" as "createdAt"
 from "people_directory_entry" as "d0"
 ```
 
@@ -14558,7 +14915,7 @@ db.query.peopleDirectoryEntry.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."organization_id" as "organizationId", "d0"."source" as "source", "d0"."external_id" as "externalId", "d0"."email" as "email", "d0"."name" as "name", "d0"."title" as "title", "d0"."department" as "department", "d0"."location" as "location", "d0"."manager_external_id" as "managerExternalId", "d0"."created_at" as "createdAt"
+select "d0"."id" as "id", "d0"."organization_id" as "organizationId", "d0"."source" as "source", "d0"."external_id" as "externalId", "d0"."email" as "email", "d0"."name" as "name", "d0"."title" as "title", "d0"."department" as "department", "d0"."location" as "location", "d0"."start_date" as "startDate", "d0"."timezone" as "timezone", "d0"."manager_external_id" as "managerExternalId", "d0"."created_at" as "createdAt"
 from "people_directory_entry" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -14579,8 +14936,8 @@ db.insert(peopleDirectoryEntry).values({
 ```
 
 ```sql
-insert into "people_directory_entry" ("id", "organization_id", "source", "external_id", "email", "name", "title", "department", "location", "manager_external_id", "created_at")
-values ($1, $2, $3, $4, $5, $6, default, default, default, default, default)
+insert into "people_directory_entry" ("id", "organization_id", "source", "external_id", "email", "name", "title", "department", "location", "start_date", "timezone", "manager_external_id", "created_at")
+values ($1, $2, $3, $4, $5, $6, default, default, default, default, default, default, default)
 -- params: ["id","organizationId","source","externalId","email","name"]
 ```
 
@@ -14617,24 +14974,30 @@ where "people_directory_entry"."id" = $1
 
 ### peopleDirectoryStage
 
-Table `people_directory_stage`. A private working generation. Only a complete generation may replace the public People entries.
+Table `people_directory_stage`. A private working generation. Only a complete generation may replace the public People entries. An account the source returned unusable keeps a row with its `issue`, so publication can skip it or keep its last published version instead of failing the whole run.
 
 ![peopleDirectoryStage and the tables it relates to](tables/peopleDirectoryStage.svg)
 
-| Column                                      | Type      | Constraints                                                                    | Default           | Description |
-| ------------------------------------------- | --------- | ------------------------------------------------------------------------------ | ----------------- | ----------- |
-| `organizationId` (`organization_id`)        | `text`    | PK NOT NULL → [peopleDirectorySync.organizationId](#table-peopleDirectorySync) |                   |             |
-| `runId` (`run_id`)                          | `text`    | PK NOT NULL                                                                    |                   |             |
-| `externalId` (`external_id`)                | `text`    | PK NOT NULL                                                                    |                   |             |
-| `proposedId` (`proposed_id`)                | `text`    | NOT NULL                                                                       |                   |             |
-| `email`                                     | `text`    | NOT NULL                                                                       |                   |             |
-| `name`                                      | `text`    | NOT NULL                                                                       |                   |             |
-| `title`                                     | `text`    | NULL                                                                           |                   |             |
-| `department`                                | `text`    | NULL                                                                           |                   |             |
-| `location`                                  | `text`    | NULL                                                                           |                   |             |
-| `managerExternalId` (`manager_external_id`) | `text`    | NULL                                                                           |                   |             |
-| `reportsCursor` (`reports_cursor`)          | `text`    | NULL                                                                           |                   |             |
-| `reportsComplete` (`reports_complete`)      | `boolean` | NOT NULL                                                                       | `.default(false)` |             |
+| Column                                      | Type      | Constraints                                                                    | Default           | Description                                                                                                                                                                      |
+| ------------------------------------------- | --------- | ------------------------------------------------------------------------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `organizationId` (`organization_id`)        | `text`    | PK NOT NULL → [peopleDirectorySync.organizationId](#table-peopleDirectorySync) |                   |                                                                                                                                                                                  |
+| `runId` (`run_id`)                          | `text`    | PK NOT NULL                                                                    |                   |                                                                                                                                                                                  |
+| `externalId` (`external_id`)                | `text`    | PK NOT NULL                                                                    |                   |                                                                                                                                                                                  |
+| `proposedId` (`proposed_id`)                | `text`    | NOT NULL                                                                       |                   |                                                                                                                                                                                  |
+| `email`                                     | `text`    | NULL                                                                           |                   | Normalized; null only when the source gave no usable address (`issue` is then set).                                                                                              |
+| `login`                                     | `text`    | NULL                                                                           |                   | The source's sign-in name, which decides which account keeps an email two accounts share.                                                                                        |
+| `employeeNumber` (`employee_number`)        | `text`    | NULL                                                                           |                   | The source's employee or worker ID, which a manager reference may name instead of an account ID.                                                                                 |
+| `issue`                                     | `text`    | NULL                                                                           |                   | `invalid_email` cannot be published as read; `field_cleared` is published without the fields in `issueFields`; publication marks accounts that share an email `duplicate_email`. |
+| `issueFields` (`issue_fields`)              | `text[]`  | NULL                                                                           |                   | The fields a `field_cleared` row lost.                                                                                                                                           |
+| `name`                                      | `text`    | NOT NULL                                                                       |                   |                                                                                                                                                                                  |
+| `title`                                     | `text`    | NULL                                                                           |                   |                                                                                                                                                                                  |
+| `department`                                | `text`    | NULL                                                                           |                   |                                                                                                                                                                                  |
+| `location`                                  | `text`    | NULL                                                                           |                   |                                                                                                                                                                                  |
+| `startDate` (`start_date`)                  | `date`    | NULL                                                                           |                   |                                                                                                                                                                                  |
+| `timezone`                                  | `text`    | NULL                                                                           |                   |                                                                                                                                                                                  |
+| `managerExternalId` (`manager_external_id`) | `text`    | NULL                                                                           |                   |                                                                                                                                                                                  |
+| `reportsCursor` (`reports_cursor`)          | `text`    | NULL                                                                           |                   |                                                                                                                                                                                  |
+| `reportsComplete` (`reports_complete`)      | `boolean` | NOT NULL                                                                       | `.default(false)` |                                                                                                                                                                                  |
 
 #### Definition
 
@@ -14644,18 +15007,25 @@ CREATE TABLE "people_directory_stage" (
 	"run_id" text,
 	"external_id" text,
 	"proposed_id" text NOT NULL,
-	"email" text NOT NULL,
+	"email" text,
+	"login" text,
+	"employee_number" text,
+	"issue" text,
+	"issue_fields" text[],
 	"name" text NOT NULL,
 	"title" text,
 	"department" text,
 	"location" text,
+	"start_date" date,
+	"timezone" text,
 	"manager_external_id" text,
 	"reports_cursor" text,
 	"reports_complete" boolean DEFAULT false NOT NULL,
-	CONSTRAINT "people_directory_stage_pkey" PRIMARY KEY("organization_id","run_id","external_id")
+	CONSTRAINT "people_directory_stage_pkey" PRIMARY KEY("organization_id","run_id","external_id"),
+	CONSTRAINT "people_directory_stage_email_check" CHECK ("email" IS NOT NULL OR "issue" IS NOT NULL)
 );
 
-CREATE UNIQUE INDEX "people_directory_stage_email_idx" ON "people_directory_stage" ("organization_id","run_id","email");
+CREATE INDEX "people_directory_stage_run_email_idx" ON "people_directory_stage" ("organization_id","run_id","email");
 
 CREATE INDEX "people_directory_stage_pending_idx" ON "people_directory_stage" ("organization_id","run_id","external_id") WHERE NOT "reports_complete";
 
@@ -14665,7 +15035,7 @@ ALTER TABLE "people_directory_stage" ADD CONSTRAINT "people_directory_stage_Z403
 #### Indexes
 
 - PRIMARY KEY `organizationId`, `runId`, `externalId`
-- UNIQUE `organizationId`, `runId`, `email`
+- INDEX `organizationId`, `runId`, `email`
 - INDEX `organizationId`, `runId`, `externalId`
 
 #### References
@@ -14682,7 +15052,7 @@ db.select().from(peopleDirectoryStage);
 ```
 
 ```sql
-select "organization_id", "run_id", "external_id", "proposed_id", "email", "name", "title", "department", "location", "manager_external_id", "reports_cursor", "reports_complete"
+select "organization_id", "run_id", "external_id", "proposed_id", "email", "login", "employee_number", "issue", "issue_fields", "name", "title", "department", "location", "start_date", "timezone", "manager_external_id", "reports_cursor", "reports_complete"
 from "people_directory_stage"
 ```
 
@@ -14704,7 +15074,7 @@ db.query.peopleDirectoryStage.findMany();
 ```
 
 ```sql
-select "d0"."organization_id" as "organizationId", "d0"."run_id" as "runId", "d0"."external_id" as "externalId", "d0"."proposed_id" as "proposedId", "d0"."email" as "email", "d0"."name" as "name", "d0"."title" as "title", "d0"."department" as "department", "d0"."location" as "location", "d0"."manager_external_id" as "managerExternalId", "d0"."reports_cursor" as "reportsCursor", "d0"."reports_complete" as "reportsComplete"
+select "d0"."organization_id" as "organizationId", "d0"."run_id" as "runId", "d0"."external_id" as "externalId", "d0"."proposed_id" as "proposedId", "d0"."email" as "email", "d0"."login" as "login", "d0"."employee_number" as "employeeNumber", "d0"."issue" as "issue", "d0"."issue_fields" as "issueFields", "d0"."name" as "name", "d0"."title" as "title", "d0"."department" as "department", "d0"."location" as "location", "d0"."start_date" as "startDate", "d0"."timezone" as "timezone", "d0"."manager_external_id" as "managerExternalId", "d0"."reports_cursor" as "reportsCursor", "d0"."reports_complete" as "reportsComplete"
 from "people_directory_stage" as "d0"
 ```
 
@@ -14717,7 +15087,7 @@ db.query.peopleDirectoryStage.findFirst({
 ```
 
 ```sql
-select "d0"."organization_id" as "organizationId", "d0"."run_id" as "runId", "d0"."external_id" as "externalId", "d0"."proposed_id" as "proposedId", "d0"."email" as "email", "d0"."name" as "name", "d0"."title" as "title", "d0"."department" as "department", "d0"."location" as "location", "d0"."manager_external_id" as "managerExternalId", "d0"."reports_cursor" as "reportsCursor", "d0"."reports_complete" as "reportsComplete"
+select "d0"."organization_id" as "organizationId", "d0"."run_id" as "runId", "d0"."external_id" as "externalId", "d0"."proposed_id" as "proposedId", "d0"."email" as "email", "d0"."login" as "login", "d0"."employee_number" as "employeeNumber", "d0"."issue" as "issue", "d0"."issue_fields" as "issueFields", "d0"."name" as "name", "d0"."title" as "title", "d0"."department" as "department", "d0"."location" as "location", "d0"."start_date" as "startDate", "d0"."timezone" as "timezone", "d0"."manager_external_id" as "managerExternalId", "d0"."reports_cursor" as "reportsCursor", "d0"."reports_complete" as "reportsComplete"
 from "people_directory_stage" as "d0"
 where (("d0"."organization_id" = $1) and ("d0"."run_id" = $2) and ("d0"."external_id" = $3))
 limit $4
@@ -14732,15 +15102,14 @@ db.insert(peopleDirectoryStage).values({
   runId: "runId",
   externalId: "externalId",
   proposedId: "proposedId",
-  email: "email",
   name: "name",
 });
 ```
 
 ```sql
-insert into "people_directory_stage" ("organization_id", "run_id", "external_id", "proposed_id", "email", "name", "title", "department", "location", "manager_external_id", "reports_cursor", "reports_complete")
-values ($1, $2, $3, $4, $5, $6, default, default, default, default, default, default)
--- params: ["organizationId","runId","externalId","proposedId","email","name"]
+insert into "people_directory_stage" ("organization_id", "run_id", "external_id", "proposed_id", "email", "login", "employee_number", "issue", "issue_fields", "name", "title", "department", "location", "start_date", "timezone", "manager_external_id", "reports_cursor", "reports_complete")
+values ($1, $2, $3, $4, default, default, default, default, default, $5, default, default, default, default, default, default, default, default)
+-- params: ["organizationId","runId","externalId","proposedId","name"]
 ```
 
 **Update**: Changes a row of peopleDirectoryStage, found by its primary key.
@@ -14780,6 +15149,452 @@ db.delete(peopleDirectoryStage).where(
 delete from "people_directory_stage"
 where (("people_directory_stage"."organization_id" = $1) and ("people_directory_stage"."run_id" = $2) and ("people_directory_stage"."external_id" = $3))
 -- params: ["organizationId","runId","externalId"]
+```
+
+</details>
+
+<a id="table-peopleDirectoryIssue"></a>
+
+### peopleDirectoryIssue
+
+Table `people_directory_issue`. Accounts the last published directory generation could not take as the source gave them, and what publication did instead. Each publish replaces the organization's rows; `since` is the first publish that saw the account with this kind of issue and carries forward while it stays.
+
+![peopleDirectoryIssue and the tables it relates to](tables/peopleDirectoryIssue.svg)
+
+| Column                               | Type        | Constraints                                                                    | Default           | Description                                                                                       |
+| ------------------------------------ | ----------- | ------------------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------- |
+| `organizationId` (`organization_id`) | `text`      | PK NOT NULL → [peopleDirectorySync.organizationId](#table-peopleDirectorySync) |                   |                                                                                                   |
+| `externalId` (`external_id`)         | `text`      | PK NOT NULL                                                                    |                   |                                                                                                   |
+| `kind`                               | `text`      | PK NOT NULL                                                                    |                   |                                                                                                   |
+| `email`                              | `text`      | NULL                                                                           |                   | The address as the source gave it, which for `invalid_email` may be missing or malformed.         |
+| `login`                              | `text`      | NULL                                                                           |                   |                                                                                                   |
+| `name`                               | `text`      | NOT NULL                                                                       |                   |                                                                                                   |
+| `title`                              | `text`      | NULL                                                                           |                   |                                                                                                   |
+| `fields`                             | `text[]`    | NULL                                                                           |                   | The fields a `field_cleared` account lost.                                                        |
+| `resolution`                         | `text`      | NULL                                                                           |                   | How a shared email was settled; null for every other kind.                                        |
+| `reference`                          | `text`      | NULL                                                                           |                   | The manager reference several accounts match, for `manager_ambiguous`; null for every other kind. |
+| `keptPrevious` (`kept_previous`)     | `boolean`   | NOT NULL                                                                       | `.default(false)` | The chart still shows this account's last published details.                                      |
+| `since`                              | `timestamp` | NOT NULL                                                                       | `.defaultNow()`   |                                                                                                   |
+
+#### Definition
+
+```sql
+CREATE TABLE "people_directory_issue" (
+	"organization_id" text,
+	"external_id" text,
+	"kind" text,
+	"email" text,
+	"login" text,
+	"name" text NOT NULL,
+	"title" text,
+	"fields" text[],
+	"resolution" text,
+	"reference" text,
+	"kept_previous" boolean DEFAULT false NOT NULL,
+	"since" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "people_directory_issue_pkey" PRIMARY KEY("organization_id","external_id","kind")
+);
+
+ALTER TABLE "people_directory_issue" ADD CONSTRAINT "people_directory_issue_e8NWHGoNwEIz_fkey" FOREIGN KEY ("organization_id") REFERENCES "people_directory_sync"("organization_id") ON DELETE CASCADE;
+```
+
+#### Indexes
+
+- PRIMARY KEY `organizationId`, `externalId`, `kind`
+
+#### References
+
+- `organizationId` → [peopleDirectorySync.organizationId](#table-peopleDirectorySync) (many to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of peopleDirectoryIssue.
+
+```ts
+db.select().from(peopleDirectoryIssue);
+```
+
+```sql
+select "organization_id", "external_id", "kind", "email", "login", "name", "title", "fields", "resolution", "reference", "kept_previous", "since"
+from "people_directory_issue"
+```
+
+**Count**: How many rows peopleDirectoryIssue has.
+
+```ts
+db.select({ count: count() }).from(peopleDirectoryIssue);
+```
+
+```sql
+select count(*)
+from "people_directory_issue"
+```
+
+**Find many**: The rows of peopleDirectoryIssue, through the relational query API.
+
+```ts
+db.query.peopleDirectoryIssue.findMany();
+```
+
+```sql
+select "d0"."organization_id" as "organizationId", "d0"."external_id" as "externalId", "d0"."kind" as "kind", "d0"."email" as "email", "d0"."login" as "login", "d0"."name" as "name", "d0"."title" as "title", "d0"."fields" as "fields", "d0"."resolution" as "resolution", "d0"."reference" as "reference", "d0"."kept_previous" as "keptPrevious", "d0"."since" as "since"
+from "people_directory_issue" as "d0"
+```
+
+**Find by primary key**: One row of peopleDirectoryIssue, through the relational query API.
+
+```ts
+db.query.peopleDirectoryIssue.findFirst({
+  where: { organizationId: "organizationId", externalId: "externalId", kind: "kind" },
+});
+```
+
+```sql
+select "d0"."organization_id" as "organizationId", "d0"."external_id" as "externalId", "d0"."kind" as "kind", "d0"."email" as "email", "d0"."login" as "login", "d0"."name" as "name", "d0"."title" as "title", "d0"."fields" as "fields", "d0"."resolution" as "resolution", "d0"."reference" as "reference", "d0"."kept_previous" as "keptPrevious", "d0"."since" as "since"
+from "people_directory_issue" as "d0"
+where (("d0"."organization_id" = $1) and ("d0"."external_id" = $2) and ("d0"."kind" = $3))
+limit $4
+-- params: ["organizationId","externalId","kind",1]
+```
+
+**Insert**: Adds a row to peopleDirectoryIssue, giving the columns that have no default.
+
+```ts
+db.insert(peopleDirectoryIssue).values({
+  organizationId: "organizationId",
+  externalId: "externalId",
+  kind: "kind",
+  name: "name",
+});
+```
+
+```sql
+insert into "people_directory_issue" ("organization_id", "external_id", "kind", "email", "login", "name", "title", "fields", "resolution", "reference", "kept_previous", "since")
+values ($1, $2, $3, default, default, $4, default, default, default, default, default, default)
+-- params: ["organizationId","externalId","kind","name"]
+```
+
+**Update**: Changes a row of peopleDirectoryIssue, found by its primary key.
+
+```ts
+db.update(peopleDirectoryIssue)
+  .set({ email: "email" })
+  .where(
+    and(
+      eq(peopleDirectoryIssue.organizationId, "organizationId"),
+      eq(peopleDirectoryIssue.externalId, "externalId"),
+      eq(peopleDirectoryIssue.kind, "kind"),
+    ),
+  );
+```
+
+```sql
+update "people_directory_issue"
+set "email" = $1
+where (("people_directory_issue"."organization_id" = $2) and ("people_directory_issue"."external_id" = $3) and ("people_directory_issue"."kind" = $4))
+-- params: ["email","organizationId","externalId","kind"]
+```
+
+**Delete**: Deletes a row of peopleDirectoryIssue, found by its primary key.
+
+```ts
+db.delete(peopleDirectoryIssue).where(
+  and(
+    eq(peopleDirectoryIssue.organizationId, "organizationId"),
+    eq(peopleDirectoryIssue.externalId, "externalId"),
+    eq(peopleDirectoryIssue.kind, "kind"),
+  ),
+);
+```
+
+```sql
+delete from "people_directory_issue"
+where (("people_directory_issue"."organization_id" = $1) and ("people_directory_issue"."external_id" = $2) and ("people_directory_issue"."kind" = $3))
+-- params: ["organizationId","externalId","kind"]
+```
+
+</details>
+
+<a id="table-peopleSlackIdentity"></a>
+
+### peopleSlackIdentity
+
+Table `people_slack_identity`. Each person's Slack account in each of the organization's Slack Search workspaces, by folded email, read from Slack's member list with that workspace's bot. A refresh brings an organization's rows to the current lists, so a member who left Slack disappears with them.
+
+![peopleSlackIdentity and the tables it relates to](tables/peopleSlackIdentity.svg)
+
+| Column                               | Type   | Constraints                                          | Default | Description                                                                |
+| ------------------------------------ | ------ | ---------------------------------------------------- | ------- | -------------------------------------------------------------------------- |
+| `organizationId` (`organization_id`) | `text` | PK NOT NULL → [organization.id](#table-organization) |         |                                                                            |
+| `slackTeamId` (`slack_team_id`)      | `text` | PK NOT NULL                                          |         | The Slack workspace, one per Slack Search bot; a person may be in several. |
+| `email`                              | `text` | PK NOT NULL                                          |         |                                                                            |
+| `slackUserId` (`slack_user_id`)      | `text` | NOT NULL                                             |         |                                                                            |
+| `timezone`                           | `text` | NULL                                                 |         | The IANA time zone the person set in Slack.                                |
+
+#### Definition
+
+```sql
+CREATE TABLE "people_slack_identity" (
+	"organization_id" text,
+	"slack_team_id" text,
+	"email" text,
+	"slack_user_id" text NOT NULL,
+	"timezone" text,
+	CONSTRAINT "people_slack_identity_pkey" PRIMARY KEY("organization_id","slack_team_id","email")
+);
+
+CREATE INDEX "people_slack_identity_email_idx" ON "people_slack_identity" ("organization_id","email");
+
+ALTER TABLE "people_slack_identity" ADD CONSTRAINT "people_slack_identity_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
+```
+
+#### Indexes
+
+- PRIMARY KEY `organizationId`, `slackTeamId`, `email`
+- INDEX `organizationId`, `email`
+
+#### References
+
+- `organizationId` → [organization.id](#table-organization) (many to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of peopleSlackIdentity.
+
+```ts
+db.select().from(peopleSlackIdentity);
+```
+
+```sql
+select "organization_id", "slack_team_id", "email", "slack_user_id", "timezone"
+from "people_slack_identity"
+```
+
+**Count**: How many rows peopleSlackIdentity has.
+
+```ts
+db.select({ count: count() }).from(peopleSlackIdentity);
+```
+
+```sql
+select count(*)
+from "people_slack_identity"
+```
+
+**Find many**: The rows of peopleSlackIdentity, through the relational query API.
+
+```ts
+db.query.peopleSlackIdentity.findMany();
+```
+
+```sql
+select "d0"."organization_id" as "organizationId", "d0"."slack_team_id" as "slackTeamId", "d0"."email" as "email", "d0"."slack_user_id" as "slackUserId", "d0"."timezone" as "timezone"
+from "people_slack_identity" as "d0"
+```
+
+**Find by primary key**: One row of peopleSlackIdentity, through the relational query API.
+
+```ts
+db.query.peopleSlackIdentity.findFirst({
+  where: { organizationId: "organizationId", slackTeamId: "slackTeamId", email: "email" },
+});
+```
+
+```sql
+select "d0"."organization_id" as "organizationId", "d0"."slack_team_id" as "slackTeamId", "d0"."email" as "email", "d0"."slack_user_id" as "slackUserId", "d0"."timezone" as "timezone"
+from "people_slack_identity" as "d0"
+where (("d0"."organization_id" = $1) and ("d0"."slack_team_id" = $2) and ("d0"."email" = $3))
+limit $4
+-- params: ["organizationId","slackTeamId","email",1]
+```
+
+**Insert**: Adds a row to peopleSlackIdentity, giving the columns that have no default.
+
+```ts
+db.insert(peopleSlackIdentity).values({
+  organizationId: "organizationId",
+  slackTeamId: "slackTeamId",
+  email: "email",
+  slackUserId: "slackUserId",
+});
+```
+
+```sql
+insert into "people_slack_identity" ("organization_id", "slack_team_id", "email", "slack_user_id", "timezone")
+values ($1, $2, $3, $4, default)
+-- params: ["organizationId","slackTeamId","email","slackUserId"]
+```
+
+**Update**: Changes a row of peopleSlackIdentity, found by its primary key.
+
+```ts
+db.update(peopleSlackIdentity)
+  .set({ slackUserId: "slackUserId" })
+  .where(
+    and(
+      eq(peopleSlackIdentity.organizationId, "organizationId"),
+      eq(peopleSlackIdentity.slackTeamId, "slackTeamId"),
+      eq(peopleSlackIdentity.email, "email"),
+    ),
+  );
+```
+
+```sql
+update "people_slack_identity"
+set "slack_user_id" = $1
+where (("people_slack_identity"."organization_id" = $2) and ("people_slack_identity"."slack_team_id" = $3) and ("people_slack_identity"."email" = $4))
+-- params: ["slackUserId","organizationId","slackTeamId","email"]
+```
+
+**Delete**: Deletes a row of peopleSlackIdentity, found by its primary key.
+
+```ts
+db.delete(peopleSlackIdentity).where(
+  and(
+    eq(peopleSlackIdentity.organizationId, "organizationId"),
+    eq(peopleSlackIdentity.slackTeamId, "slackTeamId"),
+    eq(peopleSlackIdentity.email, "email"),
+  ),
+);
+```
+
+```sql
+delete from "people_slack_identity"
+where (("people_slack_identity"."organization_id" = $1) and ("people_slack_identity"."slack_team_id" = $2) and ("people_slack_identity"."email" = $3))
+-- params: ["organizationId","slackTeamId","email"]
+```
+
+</details>
+
+<a id="table-peopleSlackSync"></a>
+
+### peopleSlackSync
+
+Table `people_slack_sync`. When an organization's Slack identities were last refreshed, and why the last attempt failed.
+
+![peopleSlackSync and the tables it relates to](tables/peopleSlackSync.svg)
+
+| Column                               | Type        | Constraints                                          | Default         | Description                                                                |
+| ------------------------------------ | ----------- | ---------------------------------------------------- | --------------- | -------------------------------------------------------------------------- |
+| `organizationId` (`organization_id`) | `text`      | PK NOT NULL → [organization.id](#table-organization) |                 |                                                                            |
+| `nextRefreshAt` (`next_refresh_at`)  | `timestamp` | NOT NULL                                             | `.defaultNow()` |                                                                            |
+| `leaseToken` (`lease_token`)         | `text`      | NULL                                                 |                 | The sweep holding this organization; only its holder may write the result. |
+| `refreshedAt` (`refreshed_at`)       | `timestamp` | NULL                                                 |                 |                                                                            |
+| `lastError` (`last_error`)           | `text`      | NULL                                                 |                 |                                                                            |
+
+#### Definition
+
+```sql
+CREATE TABLE "people_slack_sync" (
+	"organization_id" text PRIMARY KEY,
+	"next_refresh_at" timestamp DEFAULT now() NOT NULL,
+	"lease_token" text,
+	"refreshed_at" timestamp,
+	"last_error" text
+);
+
+CREATE INDEX "people_slack_sync_due_idx" ON "people_slack_sync" ("next_refresh_at");
+
+ALTER TABLE "people_slack_sync" ADD CONSTRAINT "people_slack_sync_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
+```
+
+#### Indexes
+
+- INDEX `nextRefreshAt`
+
+#### References
+
+- `organizationId` → [organization.id](#table-organization) (one to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of peopleSlackSync.
+
+```ts
+db.select().from(peopleSlackSync);
+```
+
+```sql
+select "organization_id", "next_refresh_at", "lease_token", "refreshed_at", "last_error"
+from "people_slack_sync"
+```
+
+**Count**: How many rows peopleSlackSync has.
+
+```ts
+db.select({ count: count() }).from(peopleSlackSync);
+```
+
+```sql
+select count(*)
+from "people_slack_sync"
+```
+
+**Find many**: The rows of peopleSlackSync, through the relational query API.
+
+```ts
+db.query.peopleSlackSync.findMany();
+```
+
+```sql
+select "d0"."organization_id" as "organizationId", "d0"."next_refresh_at" as "nextRefreshAt", "d0"."lease_token" as "leaseToken", "d0"."refreshed_at" as "refreshedAt", "d0"."last_error" as "lastError"
+from "people_slack_sync" as "d0"
+```
+
+**Find by primary key**: One row of peopleSlackSync, through the relational query API.
+
+```ts
+db.query.peopleSlackSync.findFirst({ where: { organizationId: "organizationId" } });
+```
+
+```sql
+select "d0"."organization_id" as "organizationId", "d0"."next_refresh_at" as "nextRefreshAt", "d0"."lease_token" as "leaseToken", "d0"."refreshed_at" as "refreshedAt", "d0"."last_error" as "lastError"
+from "people_slack_sync" as "d0"
+where "d0"."organization_id" = $1
+limit $2
+-- params: ["organizationId",1]
+```
+
+**Insert**: Adds a row to peopleSlackSync, giving the columns that have no default.
+
+```ts
+db.insert(peopleSlackSync).values({ organizationId: "organizationId" });
+```
+
+```sql
+insert into "people_slack_sync" ("organization_id", "next_refresh_at", "lease_token", "refreshed_at", "last_error")
+values ($1, default, default, default, default)
+-- params: ["organizationId"]
+```
+
+**Update**: Changes a row of peopleSlackSync, found by its primary key.
+
+```ts
+db.update(peopleSlackSync)
+  .set({ nextRefreshAt: new Date("2026-01-01T00:00:00.000Z") })
+  .where(eq(peopleSlackSync.organizationId, "organizationId"));
+```
+
+```sql
+update "people_slack_sync"
+set "next_refresh_at" = $1
+where "people_slack_sync"."organization_id" = $2
+-- params: ["2026-01-01T00:00:00.000Z","organizationId"]
+```
+
+**Delete**: Deletes a row of peopleSlackSync, found by its primary key.
+
+```ts
+db.delete(peopleSlackSync).where(eq(peopleSlackSync.organizationId, "organizationId"));
+```
+
+```sql
+delete from "people_slack_sync"
+where "people_slack_sync"."organization_id" = $1
+-- params: ["organizationId"]
 ```
 
 </details>
@@ -19104,6 +19919,9 @@ Table `workspace_file_search_revision`. One current revision per file. The build
 | `chunkCount` (`chunk_count`)                           | `integer`                                                                        | NOT NULL                                                              | `.default(0)`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `dispatchedAt` (`dispatched_at`)                       | `timestamp`                                                                      | NULL                                                                  |                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `handoffExpiresAt` (`handoff_expires_at`)              | `timestamp`                                                                      | NULL                                                                  |                       | Deadline for a claim's run to be handed off, in PostgreSQL time. Set with the claim and cleared once a run is known to exist: Trigger.dev accepted it, in-process indexing took it, or it began its build. A claim still carrying an expired deadline has no run known to exist and is released, and its token fences out any run it did get. NULL otherwise, including claims made before this column existed, which fall back to the stale-dispatch window. |
+| `buildStartedAt` (`build_started_at`)                  | `timestamp`                                                                      | NULL                                                                  |                       | When the run now inside a build began it; the run clears it however it leaves, unless it is killed (out of memory, past its maximum duration). The next run to begin a build finds it set and counts its predecessor as killed.                                                                                                                                                                                                                               |
+| `abandonedBuilds` (`abandoned_builds`)                 | `integer`                                                                        | NOT NULL                                                              | `.default(0)`         | Runs of this revision killed inside a build; reset when its inputs change.                                                                                                                                                                                                                                                                                                                                                                                    |
+| `lastBuildArtifactKey` (`last_build_artifact_key`)     | `text`                                                                           | NULL                                                                  |                       | The compiled artifact the latest build bound, NULL for a build of stored bytes. A revision stopped by killed builds stays stopped for this artifact; a different one means its inputs changed, which earns a fresh count.                                                                                                                                                                                                                                     |
 | `updatedAt` (`updated_at`)                             | `timestamp`                                                                      | NOT NULL                                                              | `.defaultNow()`       |                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 #### Definition
@@ -19123,6 +19941,9 @@ CREATE TABLE "workspace_file_search_revision" (
 	"chunk_count" integer DEFAULT 0 NOT NULL,
 	"dispatched_at" timestamp,
 	"handoff_expires_at" timestamp,
+	"build_started_at" timestamp,
+	"abandoned_builds" integer DEFAULT 0 NOT NULL,
+	"last_build_artifact_key" text,
 	"updated_at" timestamp DEFAULT now() NOT NULL,
 	CONSTRAINT "file_search_revision_owner_check" CHECK (("entity_type" IS NULL AND "entity_id" IS NULL AND "workspace_id" IS NOT NULL) OR ("entity_type" = 'workspace' AND "entity_id" = "workspace_id") OR ("entity_type" = 'project' AND length("entity_id") > 0 AND "workspace_id" IS NULL))
 );
@@ -19168,7 +19989,7 @@ db.select().from(workspaceFileSearchRevision);
 ```
 
 ```sql
-select "file_id", "workspace_id", "entity_type", "entity_id", "source_content_updated_at", "status", "build_id", "failure_reason", "line_count", "indexed_bytes", "chunk_count", "dispatched_at", "handoff_expires_at", "updated_at"
+select "file_id", "workspace_id", "entity_type", "entity_id", "source_content_updated_at", "status", "build_id", "failure_reason", "line_count", "indexed_bytes", "chunk_count", "dispatched_at", "handoff_expires_at", "build_started_at", "abandoned_builds", "last_build_artifact_key", "updated_at"
 from "workspace_file_search_revision"
 ```
 
@@ -19190,7 +20011,7 @@ db.query.workspaceFileSearchRevision.findMany();
 ```
 
 ```sql
-select "d0"."file_id" as "fileId", "d0"."workspace_id" as "workspaceId", "d0"."entity_type" as "entityType", "d0"."entity_id" as "entityId", "d0"."source_content_updated_at" as "sourceContentUpdatedAt", "d0"."status" as "status", "d0"."build_id" as "buildId", "d0"."failure_reason" as "failureReason", "d0"."line_count" as "lineCount", "d0"."indexed_bytes" as "indexedBytes", "d0"."chunk_count" as "chunkCount", "d0"."dispatched_at" as "dispatchedAt", "d0"."handoff_expires_at" as "handoffExpiresAt", "d0"."updated_at" as "updatedAt"
+select "d0"."file_id" as "fileId", "d0"."workspace_id" as "workspaceId", "d0"."entity_type" as "entityType", "d0"."entity_id" as "entityId", "d0"."source_content_updated_at" as "sourceContentUpdatedAt", "d0"."status" as "status", "d0"."build_id" as "buildId", "d0"."failure_reason" as "failureReason", "d0"."line_count" as "lineCount", "d0"."indexed_bytes" as "indexedBytes", "d0"."chunk_count" as "chunkCount", "d0"."dispatched_at" as "dispatchedAt", "d0"."handoff_expires_at" as "handoffExpiresAt", "d0"."build_started_at" as "buildStartedAt", "d0"."abandoned_builds" as "abandonedBuilds", "d0"."last_build_artifact_key" as "lastBuildArtifactKey", "d0"."updated_at" as "updatedAt"
 from "workspace_file_search_revision" as "d0"
 ```
 
@@ -19201,7 +20022,7 @@ db.query.workspaceFileSearchRevision.findFirst({ where: { fileId: "fileId" } });
 ```
 
 ```sql
-select "d0"."file_id" as "fileId", "d0"."workspace_id" as "workspaceId", "d0"."entity_type" as "entityType", "d0"."entity_id" as "entityId", "d0"."source_content_updated_at" as "sourceContentUpdatedAt", "d0"."status" as "status", "d0"."build_id" as "buildId", "d0"."failure_reason" as "failureReason", "d0"."line_count" as "lineCount", "d0"."indexed_bytes" as "indexedBytes", "d0"."chunk_count" as "chunkCount", "d0"."dispatched_at" as "dispatchedAt", "d0"."handoff_expires_at" as "handoffExpiresAt", "d0"."updated_at" as "updatedAt"
+select "d0"."file_id" as "fileId", "d0"."workspace_id" as "workspaceId", "d0"."entity_type" as "entityType", "d0"."entity_id" as "entityId", "d0"."source_content_updated_at" as "sourceContentUpdatedAt", "d0"."status" as "status", "d0"."build_id" as "buildId", "d0"."failure_reason" as "failureReason", "d0"."line_count" as "lineCount", "d0"."indexed_bytes" as "indexedBytes", "d0"."chunk_count" as "chunkCount", "d0"."dispatched_at" as "dispatchedAt", "d0"."handoff_expires_at" as "handoffExpiresAt", "d0"."build_started_at" as "buildStartedAt", "d0"."abandoned_builds" as "abandonedBuilds", "d0"."last_build_artifact_key" as "lastBuildArtifactKey", "d0"."updated_at" as "updatedAt"
 from "workspace_file_search_revision" as "d0"
 where "d0"."file_id" = $1
 limit $2
@@ -19218,8 +20039,8 @@ db.insert(workspaceFileSearchRevision).values({
 ```
 
 ```sql
-insert into "workspace_file_search_revision" ("file_id", "workspace_id", "entity_type", "entity_id", "source_content_updated_at", "status", "build_id", "failure_reason", "line_count", "indexed_bytes", "chunk_count", "dispatched_at", "handoff_expires_at", "updated_at")
-values ($1, default, default, default, $2, default, default, default, default, default, default, default, default, default)
+insert into "workspace_file_search_revision" ("file_id", "workspace_id", "entity_type", "entity_id", "source_content_updated_at", "status", "build_id", "failure_reason", "line_count", "indexed_bytes", "chunk_count", "dispatched_at", "handoff_expires_at", "build_started_at", "abandoned_builds", "last_build_artifact_key", "updated_at")
+values ($1, default, default, default, $2, default, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["fileId","2026-01-01T00:00:00.000Z"]
 ```
 
@@ -24382,6 +25203,10 @@ CREATE INDEX "copilot_messages_chat_seq_idx" ON "copilot_messages" ("chat_id","s
 
 CREATE INDEX "copilot_messages_chat_stream_idx" ON "copilot_messages" ("chat_id","stream_id") WHERE "stream_id" IS NOT NULL;
 
+CREATE INDEX "copilot_messages_chat_user_seq_idx" ON "copilot_messages" ("chat_id","seq") WHERE "role" = 'user';
+
+CREATE INDEX "copilot_messages_chat_user_created_at_idx" ON "copilot_messages" ("chat_id","created_at","id") WHERE "role" = 'user' AND "deleted_at" IS NULL;
+
 CREATE INDEX "copilot_messages_user_created_at_idx" ON "copilot_messages" ("created_at","chat_id","message_id") WHERE "role" = 'user' AND "deleted_at" IS NULL;
 
 ALTER TABLE "copilot_messages" ADD CONSTRAINT "copilot_messages_chat_id_copilot_chats_id_fkey" FOREIGN KEY ("chat_id") REFERENCES "copilot_chats"("id") ON DELETE CASCADE;
@@ -24393,6 +25218,8 @@ ALTER TABLE "copilot_messages" ADD CONSTRAINT "copilot_messages_chat_id_copilot_
 - INDEX `chatId`, `createdAt`, `id`
 - INDEX `chatId`, `seq`
 - INDEX `chatId`, `streamId`
+- INDEX `chatId`, `seq`
+- INDEX `chatId`, `createdAt`, `id`
 - INDEX `createdAt`, `chatId`, `messageId`
 
 #### References
@@ -28684,7 +29511,7 @@ CREATE TABLE "organization_search_mcp_invocation" (
 	"outcome" text NOT NULL,
 	"duration_ms" integer NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "organization_search_mcp_invocation_tool_check" CHECK ("tool_name" IN ('search', 'read_document', 'chat', 'search_people')),
+	CONSTRAINT "organization_search_mcp_invocation_tool_check" CHECK ("tool_name" IN ('search', 'read_document', 'chat', 'search_people', 'search_experts', 'list_my_activity', 'list_my_chat_history')),
 	CONSTRAINT "organization_search_mcp_invocation_outcome_check" CHECK ("outcome" IN ('success', 'error', 'cancelled', 'rate_limited')),
 	CONSTRAINT "organization_search_mcp_invocation_duration_check" CHECK ("duration_ms" >= 0),
 	CONSTRAINT "organization_search_mcp_invocation_client_name_check" CHECK (length("client_name") <= 256),
@@ -28696,6 +29523,8 @@ CREATE INDEX "organization_search_mcp_invocation_org_created_idx" ON "organizati
 
 CREATE INDEX "organization_search_mcp_invocation_user_idx" ON "organization_search_mcp_invocation" ("user_id");
 
+CREATE INDEX "organization_search_mcp_invocation_created_idx" ON "organization_search_mcp_invocation" ("created_at");
+
 ALTER TABLE "organization_search_mcp_invocation" ADD CONSTRAINT "org_search_mcp_invocation_org_fk" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
 
 ALTER TABLE "organization_search_mcp_invocation" ADD CONSTRAINT "org_search_mcp_invocation_user_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE SET NULL;
@@ -28705,6 +29534,7 @@ ALTER TABLE "organization_search_mcp_invocation" ADD CONSTRAINT "org_search_mcp_
 
 - INDEX `organizationId`, `createdAt`
 - INDEX `userId`
+- INDEX `createdAt`
 
 #### References
 
@@ -28805,6 +29635,367 @@ db.delete(organizationSearchMcpInvocation).where(eq(organizationSearchMcpInvocat
 delete from "organization_search_mcp_invocation"
 where "organization_search_mcp_invocation"."id" = $1
 -- params: ["id"]
+```
+
+</details>
+
+<a id="table-organizationMemberActivityDaily"></a>
+
+### organizationMemberActivityDaily
+
+Table `organization_member_activity_daily`. How many times a member used each Sim surface on one UTC day, counted as the action happens. Content-free: adoption reads who was active where, never what they asked. Only a member of the organization at the time is counted; their rows stay after they leave, as history, and go with the user or the organization.
+
+![organizationMemberActivityDaily and the tables it relates to](tables/organizationMemberActivityDaily.svg)
+
+| Column                               | Type        | Constraints                                          | Default | Description |
+| ------------------------------------ | ----------- | ---------------------------------------------------- | ------- | ----------- |
+| `organizationId` (`organization_id`) | `text`      | PK NOT NULL → [organization.id](#table-organization) |         |             |
+| `userId` (`user_id`)                 | `text`      | PK NOT NULL → [user.id](#table-user)                 |         |             |
+| `day`                                | `date`      | PK NOT NULL                                          |         |             |
+| `surface`                            | `text`      | PK NOT NULL                                          |         |             |
+| `eventCount` (`event_count`)         | `integer`   | NOT NULL                                             |         |             |
+| `firstAt` (`first_at`)               | `timestamp` | NOT NULL                                             |         |             |
+| `lastAt` (`last_at`)                 | `timestamp` | NOT NULL                                             |         |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "organization_member_activity_daily" (
+	"organization_id" text,
+	"user_id" text,
+	"day" date,
+	"surface" text,
+	"event_count" integer NOT NULL,
+	"first_at" timestamp with time zone NOT NULL,
+	"last_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "organization_member_activity_daily_pk" PRIMARY KEY("organization_id","day","surface","user_id"),
+	CONSTRAINT "organization_member_activity_daily_surface_check" CHECK ("surface" IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')),
+	CONSTRAINT "organization_member_activity_daily_count_check" CHECK ("event_count" > 0)
+);
+
+CREATE INDEX "organization_member_activity_daily_day_idx" ON "organization_member_activity_daily" ("day");
+
+CREATE INDEX "organization_member_activity_daily_user_idx" ON "organization_member_activity_daily" ("user_id");
+
+ALTER TABLE "organization_member_activity_daily" ADD CONSTRAINT "organization_member_activity_daily_jnMrK85j9sa0_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
+
+ALTER TABLE "organization_member_activity_daily" ADD CONSTRAINT "organization_member_activity_daily_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+```
+
+#### Indexes
+
+- PRIMARY KEY `organizationId`, `day`, `surface`, `userId`
+- INDEX `day`
+- INDEX `userId`
+
+#### References
+
+- `organizationId` → [organization.id](#table-organization) (many to one, on delete cascade)
+- `userId` → [user.id](#table-user) (many to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of organizationMemberActivityDaily.
+
+```ts
+db.select().from(organizationMemberActivityDaily);
+```
+
+```sql
+select "organization_id", "user_id", "day", "surface", "event_count", "first_at", "last_at"
+from "organization_member_activity_daily"
+```
+
+**Count**: How many rows organizationMemberActivityDaily has.
+
+```ts
+db.select({ count: count() }).from(organizationMemberActivityDaily);
+```
+
+```sql
+select count(*)
+from "organization_member_activity_daily"
+```
+
+**Find many**: The rows of organizationMemberActivityDaily, through the relational query API.
+
+```ts
+db.query.organizationMemberActivityDaily.findMany();
+```
+
+```sql
+select "d0"."organization_id" as "organizationId", "d0"."user_id" as "userId", "d0"."day" as "day", "d0"."surface" as "surface", "d0"."event_count" as "eventCount", "d0"."first_at" as "firstAt", "d0"."last_at" as "lastAt"
+from "organization_member_activity_daily" as "d0"
+```
+
+**Find by primary key**: One row of organizationMemberActivityDaily, through the relational query API.
+
+```ts
+db.query.organizationMemberActivityDaily.findFirst({
+  where: {
+    organizationId: "organizationId",
+    userId: "userId",
+    day: new Date("2026-01-01T00:00:00.000Z"),
+    surface: "surface",
+  },
+});
+```
+
+```sql
+select "d0"."organization_id" as "organizationId", "d0"."user_id" as "userId", "d0"."day" as "day", "d0"."surface" as "surface", "d0"."event_count" as "eventCount", "d0"."first_at" as "firstAt", "d0"."last_at" as "lastAt"
+from "organization_member_activity_daily" as "d0"
+where (("d0"."organization_id" = $1) and ("d0"."user_id" = $2) and ("d0"."surface" = $3))
+limit $4
+-- params: ["organizationId","userId","surface",1]
+```
+
+**Insert**: Adds a row to organizationMemberActivityDaily, giving the columns that have no default.
+
+```ts
+db.insert(organizationMemberActivityDaily).values({
+  organizationId: "organizationId",
+  userId: "userId",
+  day: new Date("2026-01-01T00:00:00.000Z"),
+  surface: "surface",
+  eventCount: 1,
+  firstAt: new Date("2026-01-01T00:00:00.000Z"),
+  lastAt: new Date("2026-01-01T00:00:00.000Z"),
+});
+```
+
+```sql
+insert into "organization_member_activity_daily" ("organization_id", "user_id", "day", "surface", "event_count", "first_at", "last_at")
+values ($1, $2, $3, $4, $5, $6, $7)
+-- params: ["organizationId","userId","2026-01-01T00:00:00.000Z","surface",1,"2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z"]
+```
+
+**Update**: Changes a row of organizationMemberActivityDaily, found by its primary key.
+
+```ts
+db.update(organizationMemberActivityDaily)
+  .set({ eventCount: 1 })
+  .where(
+    and(
+      eq(organizationMemberActivityDaily.organizationId, "organizationId"),
+      eq(organizationMemberActivityDaily.userId, "userId"),
+      eq(organizationMemberActivityDaily.day, new Date("2026-01-01T00:00:00.000Z")),
+      eq(organizationMemberActivityDaily.surface, "surface"),
+    ),
+  );
+```
+
+```sql
+update "organization_member_activity_daily"
+set "event_count" = $1
+where (("organization_member_activity_daily"."organization_id" = $2) and ("organization_member_activity_daily"."user_id" = $3) and ("organization_member_activity_daily"."day" = $4) and ("organization_member_activity_daily"."surface" = $5))
+-- params: [1,"organizationId","userId","2026-01-01T00:00:00.000Z","surface"]
+```
+
+**Delete**: Deletes a row of organizationMemberActivityDaily, found by its primary key.
+
+```ts
+db.delete(organizationMemberActivityDaily).where(
+  and(
+    eq(organizationMemberActivityDaily.organizationId, "organizationId"),
+    eq(organizationMemberActivityDaily.userId, "userId"),
+    eq(organizationMemberActivityDaily.day, new Date("2026-01-01T00:00:00.000Z")),
+    eq(organizationMemberActivityDaily.surface, "surface"),
+  ),
+);
+```
+
+```sql
+delete from "organization_member_activity_daily"
+where (("organization_member_activity_daily"."organization_id" = $1) and ("organization_member_activity_daily"."user_id" = $2) and ("organization_member_activity_daily"."day" = $3) and ("organization_member_activity_daily"."surface" = $4))
+-- params: ["organizationId","userId","2026-01-01T00:00:00.000Z","surface"]
+```
+
+</details>
+
+<a id="table-organizationSearchIntegrationDaily"></a>
+
+### organizationSearchIntegrationDaily
+
+Table `organization_search_integration_daily`. How a member's Search use reached each integration on one UTC day: the searches that queried it, by that integration's outcome, and the results they opened from it. Counted as the action happens, and only for a surface that `organization_member_activity_daily` also counts. Content-free: no query, link, title or document. `connector_type` is the live Search provider ID, the same ID `organization_search_integration.connector_type` and Search's service sources in `knowledge_connector.connector_type` hold. Rows go with the user or the organization and are swept with the rest of adoption history.
+
+![organizationSearchIntegrationDaily and the tables it relates to](tables/organizationSearchIntegrationDaily.svg)
+
+| Column                                          | Type      | Constraints                                          | Default       | Description                                                                              |
+| ----------------------------------------------- | --------- | ---------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------- |
+| `organizationId` (`organization_id`)            | `text`    | PK NOT NULL → [organization.id](#table-organization) |               |                                                                                          |
+| `day`                                           | `date`    | PK NOT NULL                                          |               |                                                                                          |
+| `surface`                                       | `text`    | PK NOT NULL                                          |               |                                                                                          |
+| `connectorType` (`connector_type`)              | `text`    | PK NOT NULL                                          |               |                                                                                          |
+| `userId` (`user_id`)                            | `text`    | PK NOT NULL → [user.id](#table-user)                 |               |                                                                                          |
+| `searchesOk` (`searches_ok`)                    | `integer` | NOT NULL                                             | `.default(0)` | Searches this integration served completely.                                             |
+| `searchesPartial` (`searches_partial`)          | `integer` | NOT NULL                                             | `.default(0)` | Searches it served in part: some of its accounts or queries, or incomplete coverage.     |
+| `searchesReconnect` (`searches_reconnect`)      | `integer` | NOT NULL                                             | `.default(0)` | Searches it could not serve until the member reconnects or the source is reconfigured.   |
+| `searchesRateLimited` (`searches_rate_limited`) | `integer` | NOT NULL                                             | `.default(0)` |                                                                                          |
+| `searchesUnavailable` (`searches_unavailable`)  | `integer` | NOT NULL                                             | `.default(0)` |                                                                                          |
+| `searchesTimeout` (`searches_timeout`)          | `integer` | NOT NULL                                             | `.default(0)` |                                                                                          |
+| `opens`                                         | `integer` | NOT NULL                                             | `.default(0)` | Results from this integration the member opened from a Search result or a chat citation. |
+
+#### Definition
+
+```sql
+CREATE TABLE "organization_search_integration_daily" (
+	"organization_id" text,
+	"day" date,
+	"surface" text,
+	"connector_type" text,
+	"user_id" text,
+	"searches_ok" integer DEFAULT 0 NOT NULL,
+	"searches_partial" integer DEFAULT 0 NOT NULL,
+	"searches_reconnect" integer DEFAULT 0 NOT NULL,
+	"searches_rate_limited" integer DEFAULT 0 NOT NULL,
+	"searches_unavailable" integer DEFAULT 0 NOT NULL,
+	"searches_timeout" integer DEFAULT 0 NOT NULL,
+	"opens" integer DEFAULT 0 NOT NULL,
+	CONSTRAINT "organization_search_integration_daily_pk" PRIMARY KEY("organization_id","day","surface","connector_type","user_id"),
+	CONSTRAINT "organization_search_integration_daily_surface_check" CHECK ("surface" IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')),
+	CONSTRAINT "organization_search_integration_daily_connector_type_check" CHECK ("connector_type" ~ '^[a-z][a-z0-9_]{0,63}$'),
+	CONSTRAINT "organization_search_integration_daily_counts_check" CHECK (LEAST("searches_ok", "searches_partial", "searches_reconnect", "searches_rate_limited", "searches_unavailable", "searches_timeout", "opens") >= 0),
+	CONSTRAINT "organization_search_integration_daily_total_check" CHECK ("searches_ok" + "searches_partial" + "searches_reconnect" + "searches_rate_limited" + "searches_unavailable" + "searches_timeout" + "opens" > 0)
+);
+
+CREATE INDEX "organization_search_integration_daily_day_idx" ON "organization_search_integration_daily" ("day");
+
+CREATE INDEX "organization_search_integration_daily_user_idx" ON "organization_search_integration_daily" ("user_id");
+
+ALTER TABLE "organization_search_integration_daily" ADD CONSTRAINT "organization_search_integration_daily_QveOLMALA5fX_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;
+
+ALTER TABLE "organization_search_integration_daily" ADD CONSTRAINT "organization_search_integration_daily_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+```
+
+#### Indexes
+
+- PRIMARY KEY `organizationId`, `day`, `surface`, `connectorType`, `userId`
+- INDEX `day`
+- INDEX `userId`
+
+#### References
+
+- `organizationId` → [organization.id](#table-organization) (many to one, on delete cascade)
+- `userId` → [user.id](#table-user) (many to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of organizationSearchIntegrationDaily.
+
+```ts
+db.select().from(organizationSearchIntegrationDaily);
+```
+
+```sql
+select "organization_id", "day", "surface", "connector_type", "user_id", "searches_ok", "searches_partial", "searches_reconnect", "searches_rate_limited", "searches_unavailable", "searches_timeout", "opens"
+from "organization_search_integration_daily"
+```
+
+**Count**: How many rows organizationSearchIntegrationDaily has.
+
+```ts
+db.select({ count: count() }).from(organizationSearchIntegrationDaily);
+```
+
+```sql
+select count(*)
+from "organization_search_integration_daily"
+```
+
+**Find many**: The rows of organizationSearchIntegrationDaily, through the relational query API.
+
+```ts
+db.query.organizationSearchIntegrationDaily.findMany();
+```
+
+```sql
+select "d0"."organization_id" as "organizationId", "d0"."day" as "day", "d0"."surface" as "surface", "d0"."connector_type" as "connectorType", "d0"."user_id" as "userId", "d0"."searches_ok" as "searchesOk", "d0"."searches_partial" as "searchesPartial", "d0"."searches_reconnect" as "searchesReconnect", "d0"."searches_rate_limited" as "searchesRateLimited", "d0"."searches_unavailable" as "searchesUnavailable", "d0"."searches_timeout" as "searchesTimeout", "d0"."opens" as "opens"
+from "organization_search_integration_daily" as "d0"
+```
+
+**Find by primary key**: One row of organizationSearchIntegrationDaily, through the relational query API.
+
+```ts
+db.query.organizationSearchIntegrationDaily.findFirst({
+  where: {
+    organizationId: "organizationId",
+    day: new Date("2026-01-01T00:00:00.000Z"),
+    surface: "surface",
+    connectorType: "connectorType",
+    userId: "userId",
+  },
+});
+```
+
+```sql
+select "d0"."organization_id" as "organizationId", "d0"."day" as "day", "d0"."surface" as "surface", "d0"."connector_type" as "connectorType", "d0"."user_id" as "userId", "d0"."searches_ok" as "searchesOk", "d0"."searches_partial" as "searchesPartial", "d0"."searches_reconnect" as "searchesReconnect", "d0"."searches_rate_limited" as "searchesRateLimited", "d0"."searches_unavailable" as "searchesUnavailable", "d0"."searches_timeout" as "searchesTimeout", "d0"."opens" as "opens"
+from "organization_search_integration_daily" as "d0"
+where (("d0"."organization_id" = $1) and ("d0"."surface" = $2) and ("d0"."connector_type" = $3) and ("d0"."user_id" = $4))
+limit $5
+-- params: ["organizationId","surface","connectorType","userId",1]
+```
+
+**Insert**: Adds a row to organizationSearchIntegrationDaily, giving the columns that have no default.
+
+```ts
+db.insert(organizationSearchIntegrationDaily).values({
+  organizationId: "organizationId",
+  day: new Date("2026-01-01T00:00:00.000Z"),
+  surface: "surface",
+  connectorType: "connectorType",
+  userId: "userId",
+});
+```
+
+```sql
+insert into "organization_search_integration_daily" ("organization_id", "day", "surface", "connector_type", "user_id", "searches_ok", "searches_partial", "searches_reconnect", "searches_rate_limited", "searches_unavailable", "searches_timeout", "opens")
+values ($1, $2, $3, $4, $5, default, default, default, default, default, default, default)
+-- params: ["organizationId","2026-01-01T00:00:00.000Z","surface","connectorType","userId"]
+```
+
+**Update**: Changes a row of organizationSearchIntegrationDaily, found by its primary key.
+
+```ts
+db.update(organizationSearchIntegrationDaily)
+  .set({ searchesOk: 1 })
+  .where(
+    and(
+      eq(organizationSearchIntegrationDaily.organizationId, "organizationId"),
+      eq(organizationSearchIntegrationDaily.day, new Date("2026-01-01T00:00:00.000Z")),
+      eq(organizationSearchIntegrationDaily.surface, "surface"),
+      eq(organizationSearchIntegrationDaily.connectorType, "connectorType"),
+      eq(organizationSearchIntegrationDaily.userId, "userId"),
+    ),
+  );
+```
+
+```sql
+update "organization_search_integration_daily"
+set "searches_ok" = $1
+where (("organization_search_integration_daily"."organization_id" = $2) and ("organization_search_integration_daily"."day" = $3) and ("organization_search_integration_daily"."surface" = $4) and ("organization_search_integration_daily"."connector_type" = $5) and ("organization_search_integration_daily"."user_id" = $6))
+-- params: [1,"organizationId","2026-01-01T00:00:00.000Z","surface","connectorType","userId"]
+```
+
+**Delete**: Deletes a row of organizationSearchIntegrationDaily, found by its primary key.
+
+```ts
+db.delete(organizationSearchIntegrationDaily).where(
+  and(
+    eq(organizationSearchIntegrationDaily.organizationId, "organizationId"),
+    eq(organizationSearchIntegrationDaily.day, new Date("2026-01-01T00:00:00.000Z")),
+    eq(organizationSearchIntegrationDaily.surface, "surface"),
+    eq(organizationSearchIntegrationDaily.connectorType, "connectorType"),
+    eq(organizationSearchIntegrationDaily.userId, "userId"),
+  ),
+);
+```
+
+```sql
+delete from "organization_search_integration_daily"
+where (("organization_search_integration_daily"."organization_id" = $1) and ("organization_search_integration_daily"."day" = $2) and ("organization_search_integration_daily"."surface" = $3) and ("organization_search_integration_daily"."connector_type" = $4) and ("organization_search_integration_daily"."user_id" = $5))
+-- params: ["organizationId","2026-01-01T00:00:00.000Z","surface","connectorType","userId"]
 ```
 
 </details>
@@ -29543,6 +30734,8 @@ ALTER TABLE "credential_group" ADD CONSTRAINT "credential_group_created_by_user_
 
 - `id` → [mcpServers.credentialGroupId](#table-mcpServers) (one to many, on delete set null)
 - `id` → [credentialGroupEnrollment.credentialGroupId](#table-credentialGroupEnrollment) (one to many, on delete cascade)
+- `id` → [credentialGroupConnectionRequestPolicy.credentialGroupId](#table-credentialGroupConnectionRequestPolicy) (one to one, on delete cascade)
+- `id` → [credentialGroupConnectionRequest.credentialGroupId](#table-credentialGroupConnectionRequest) (one to many, on delete cascade)
 - `id` → [knowledgeConnector.credentialGroupId](#table-knowledgeConnector) (one to many, on delete set null)
 
 <details>
@@ -30120,23 +31313,26 @@ Table `credential_group_enrollment`. Email-bound invitation and resumable progre
 
 ![credentialGroupEnrollment and the tables it relates to](tables/credentialGroupEnrollment.svg)
 
-| Column                                          | Type                                                                               | Constraints                                             | Default               | Description                                                               |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------- |
-| `id`                                            | `text`                                                                             | PK NOT NULL                                             |                       |                                                                           |
-| `credentialGroupId` (`credential_group_id`)     | `text`                                                                             | NOT NULL → [credentialGroup.id](#table-credentialGroup) |                       |                                                                           |
-| `email`                                         | `text`                                                                             | NOT NULL                                                |                       |                                                                           |
-| `userId` (`user_id`)                            | `text`                                                                             | NULL → [user.id](#table-user)                           |                       | Bound once after the invitee signs in with the verified invitation email. |
-| `status`                                        | [`credentialGroupEnrollmentStatusEnum`](#enum-credentialGroupEnrollmentStatusEnum) | NOT NULL                                                | `.default('invited')` |                                                                           |
-| `invitationTokenHash` (`invitation_token_hash`) | `text`                                                                             | NOT NULL                                                |                       |                                                                           |
-| `invitationExpiresAt` (`invitation_expires_at`) | `timestamp`                                                                        | NOT NULL                                                |                       |                                                                           |
-| `invitedAt` (`invited_at`)                      | `timestamp`                                                                        | NOT NULL                                                |                       |                                                                           |
-| `sentAt` (`sent_at`)                            | `timestamp`                                                                        | NULL                                                    |                       |                                                                           |
-| `completedAt` (`completed_at`)                  | `timestamp`                                                                        | NULL                                                    |                       |                                                                           |
-| `revokedAt` (`revoked_at`)                      | `timestamp`                                                                        | NULL                                                    |                       |                                                                           |
-| `lastDeliveryError` (`last_delivery_error`)     | `text`                                                                             | NULL                                                    |                       |                                                                           |
-| `createdBy` (`created_by`)                      | `text`                                                                             | NULL → [user.id](#table-user)                           |                       |                                                                           |
-| `createdAt` (`created_at`)                      | `timestamp`                                                                        | NOT NULL                                                | `.defaultNow()`       |                                                                           |
-| `updatedAt` (`updated_at`)                      | `timestamp`                                                                        | NOT NULL                                                | `.defaultNow()`       |                                                                           |
+| Column                                                        | Type                                                                               | Constraints                                             | Default               | Description                                                                                                                                                                   |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                          | `text`                                                                             | PK NOT NULL                                             |                       |                                                                                                                                                                               |
+| `credentialGroupId` (`credential_group_id`)                   | `text`                                                                             | NOT NULL → [credentialGroup.id](#table-credentialGroup) |                       |                                                                                                                                                                               |
+| `email`                                                       | `text`                                                                             | NOT NULL                                                |                       |                                                                                                                                                                               |
+| `userId` (`user_id`)                                          | `text`                                                                             | NULL → [user.id](#table-user)                           |                       | Bound once after the invitee signs in with the verified invitation email.                                                                                                     |
+| `status`                                                      | [`credentialGroupEnrollmentStatusEnum`](#enum-credentialGroupEnrollmentStatusEnum) | NOT NULL                                                | `.default('invited')` |                                                                                                                                                                               |
+| `invitationTokenHash` (`invitation_token_hash`)               | `text`                                                                             | NULL                                                    |                       | neither reads nor writes this column. Scheduled for removal, with its unique index and length check, in its own contract migration.                                           |
+| `invitationExpiresAt` (`invitation_expires_at`)               | `timestamp`                                                                        | NOT NULL                                                |                       | When an unbound enrollment stops waiting for its person. An admin's invitation or reminder, or a workflow's request or reminder, renews it; a bound enrollment never expires. |
+| `invitedAt` (`invited_at`)                                    | `timestamp`                                                                        | NOT NULL                                                |                       |                                                                                                                                                                               |
+| `sentAt` (`sent_at`)                                          | `timestamp`                                                                        | NULL                                                    |                       |                                                                                                                                                                               |
+| `completedAt` (`completed_at`)                                | `timestamp`                                                                        | NULL                                                    |                       |                                                                                                                                                                               |
+| `revokedAt` (`revoked_at`)                                    | `timestamp`                                                                        | NULL                                                    |                       |                                                                                                                                                                               |
+| `lastDeliveryError` (`last_delivery_error`)                   | `text`                                                                             | NULL                                                    |                       |                                                                                                                                                                               |
+| `createdBy` (`created_by`)                                    | `text`                                                                             | NULL → [user.id](#table-user)                           |                       |                                                                                                                                                                               |
+| `requestedByWorkflowId` (`requested_by_workflow_id`)          | `text`                                                                             | NULL                                                    |                       | Set when a workflow's connection request created the row, then moved to the workflow that asked most recently; an admin invitation clears it.                                 |
+| `requestedProviderId` (`requested_provider_id`)               | `text`                                                                             | NULL                                                    |                       | The credential provider that workflow asked for, so a reminder asks for it again.                                                                                             |
+| `connectionRequestReminders` (`connection_request_reminders`) | `integer`                                                                          | NOT NULL                                                | `.default(0)`         | Reminder emails sent for a workflow-requested enrollment after its first invitation.                                                                                          |
+| `createdAt` (`created_at`)                                    | `timestamp`                                                                        | NOT NULL                                                | `.defaultNow()`       |                                                                                                                                                                               |
+| `updatedAt` (`updated_at`)                                    | `timestamp`                                                                        | NOT NULL                                                | `.defaultNow()`       |                                                                                                                                                                               |
 
 #### Definition
 
@@ -30147,7 +31343,7 @@ CREATE TABLE "credential_group_enrollment" (
 	"email" text NOT NULL,
 	"user_id" text,
 	"status" "credential_group_enrollment_status" DEFAULT 'invited'::"credential_group_enrollment_status" NOT NULL,
-	"invitation_token_hash" text NOT NULL,
+	"invitation_token_hash" text,
 	"invitation_expires_at" timestamp NOT NULL,
 	"invited_at" timestamp NOT NULL,
 	"sent_at" timestamp,
@@ -30155,6 +31351,9 @@ CREATE TABLE "credential_group_enrollment" (
 	"revoked_at" timestamp,
 	"last_delivery_error" text,
 	"created_by" text,
+	"requested_by_workflow_id" text,
+	"requested_provider_id" text,
+	"connection_request_reminders" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL,
 	CONSTRAINT "credential_group_enrollment_normalized_email_check" CHECK ("email" = lower(btrim("email")) AND length("email") BETWEEN 3 AND 320),
@@ -30198,6 +31397,7 @@ ALTER TABLE "credential_group_enrollment" ADD CONSTRAINT "credential_group_enrol
 #### Referenced by
 
 - `id` → [credential.credentialGroupEnrollmentId](#table-credential) (one to many, on delete cascade)
+- `id` → [credentialGroupEnrollmentLink.enrollmentId](#table-credentialGroupEnrollmentLink) (one to many, on delete cascade)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -30209,7 +31409,7 @@ db.select().from(credentialGroupEnrollment);
 ```
 
 ```sql
-select "id", "credential_group_id", "email", "user_id", "status", "invitation_token_hash", "invitation_expires_at", "invited_at", "sent_at", "completed_at", "revoked_at", "last_delivery_error", "created_by", "created_at", "updated_at"
+select "id", "credential_group_id", "email", "user_id", "status", "invitation_token_hash", "invitation_expires_at", "invited_at", "sent_at", "completed_at", "revoked_at", "last_delivery_error", "created_by", "requested_by_workflow_id", "requested_provider_id", "connection_request_reminders", "created_at", "updated_at"
 from "credential_group_enrollment"
 ```
 
@@ -30231,7 +31431,7 @@ db.query.credentialGroupEnrollment.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."credential_group_id" as "credentialGroupId", "d0"."email" as "email", "d0"."user_id" as "userId", "d0"."status" as "status", "d0"."invitation_token_hash" as "invitationTokenHash", "d0"."invitation_expires_at" as "invitationExpiresAt", "d0"."invited_at" as "invitedAt", "d0"."sent_at" as "sentAt", "d0"."completed_at" as "completedAt", "d0"."revoked_at" as "revokedAt", "d0"."last_delivery_error" as "lastDeliveryError", "d0"."created_by" as "createdBy", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+select "d0"."id" as "id", "d0"."credential_group_id" as "credentialGroupId", "d0"."email" as "email", "d0"."user_id" as "userId", "d0"."status" as "status", "d0"."invitation_token_hash" as "invitationTokenHash", "d0"."invitation_expires_at" as "invitationExpiresAt", "d0"."invited_at" as "invitedAt", "d0"."sent_at" as "sentAt", "d0"."completed_at" as "completedAt", "d0"."revoked_at" as "revokedAt", "d0"."last_delivery_error" as "lastDeliveryError", "d0"."created_by" as "createdBy", "d0"."requested_by_workflow_id" as "requestedByWorkflowId", "d0"."requested_provider_id" as "requestedProviderId", "d0"."connection_request_reminders" as "connectionRequestReminders", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
 from "credential_group_enrollment" as "d0"
 ```
 
@@ -30242,7 +31442,7 @@ db.query.credentialGroupEnrollment.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."credential_group_id" as "credentialGroupId", "d0"."email" as "email", "d0"."user_id" as "userId", "d0"."status" as "status", "d0"."invitation_token_hash" as "invitationTokenHash", "d0"."invitation_expires_at" as "invitationExpiresAt", "d0"."invited_at" as "invitedAt", "d0"."sent_at" as "sentAt", "d0"."completed_at" as "completedAt", "d0"."revoked_at" as "revokedAt", "d0"."last_delivery_error" as "lastDeliveryError", "d0"."created_by" as "createdBy", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+select "d0"."id" as "id", "d0"."credential_group_id" as "credentialGroupId", "d0"."email" as "email", "d0"."user_id" as "userId", "d0"."status" as "status", "d0"."invitation_token_hash" as "invitationTokenHash", "d0"."invitation_expires_at" as "invitationExpiresAt", "d0"."invited_at" as "invitedAt", "d0"."sent_at" as "sentAt", "d0"."completed_at" as "completedAt", "d0"."revoked_at" as "revokedAt", "d0"."last_delivery_error" as "lastDeliveryError", "d0"."created_by" as "createdBy", "d0"."requested_by_workflow_id" as "requestedByWorkflowId", "d0"."requested_provider_id" as "requestedProviderId", "d0"."connection_request_reminders" as "connectionRequestReminders", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
 from "credential_group_enrollment" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -30256,16 +31456,15 @@ db.insert(credentialGroupEnrollment).values({
   id: "id",
   credentialGroupId: "credentialGroupId",
   email: "email",
-  invitationTokenHash: "invitationTokenHash",
   invitationExpiresAt: new Date("2026-01-01T00:00:00.000Z"),
   invitedAt: new Date("2026-01-01T00:00:00.000Z"),
 });
 ```
 
 ```sql
-insert into "credential_group_enrollment" ("id", "credential_group_id", "email", "user_id", "status", "invitation_token_hash", "invitation_expires_at", "invited_at", "sent_at", "completed_at", "revoked_at", "last_delivery_error", "created_by", "created_at", "updated_at")
-values ($1, $2, $3, default, default, $4, $5, $6, default, default, default, default, default, default, default)
--- params: ["id","credentialGroupId","email","invitationTokenHash","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z"]
+insert into "credential_group_enrollment" ("id", "credential_group_id", "email", "user_id", "status", "invitation_token_hash", "invitation_expires_at", "invited_at", "sent_at", "completed_at", "revoked_at", "last_delivery_error", "created_by", "requested_by_workflow_id", "requested_provider_id", "connection_request_reminders", "created_at", "updated_at")
+values ($1, $2, $3, default, default, default, $4, $5, default, default, default, default, default, default, default, default, default, default)
+-- params: ["id","credentialGroupId","email","2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z"]
 ```
 
 **Update**: Changes a row of credentialGroupEnrollment, found by its primary key.
@@ -30292,6 +31491,440 @@ db.delete(credentialGroupEnrollment).where(eq(credentialGroupEnrollment.id, "id"
 ```sql
 delete from "credential_group_enrollment"
 where "credential_group_enrollment"."id" = $1
+-- params: ["id"]
+```
+
+</details>
+
+<a id="table-credentialGroupEnrollmentLink"></a>
+
+### credentialGroupEnrollmentLink
+
+Table `credential_group_enrollment_link`. One bearer link into an enrollment. Issuing a link never invalidates another; expiry binds only while the enrollment has no user, and disconnect or revocation revokes every link.
+
+![credentialGroupEnrollmentLink and the tables it relates to](tables/credentialGroupEnrollmentLink.svg)
+
+| Column                           | Type                                                                                         | Constraints                                                                 | Default         | Description                                        |
+| -------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------- | -------------------------------------------------- |
+| `id`                             | `text`                                                                                       | PK NOT NULL                                                                 |                 |                                                    |
+| `enrollmentId` (`enrollment_id`) | `text`                                                                                       | NOT NULL → [credentialGroupEnrollment.id](#table-credentialGroupEnrollment) |                 |                                                    |
+| `tokenHash` (`token_hash`)       | `text`                                                                                       | NOT NULL                                                                    |                 |                                                    |
+| `purpose`                        | [`credentialGroupEnrollmentLinkPurposeEnum`](#enum-credentialGroupEnrollmentLinkPurposeEnum) | NOT NULL                                                                    |                 |                                                    |
+| `optionId` (`option_id`)         | `text`                                                                                       | NULL                                                                        |                 | Set when the link focuses a single account option. |
+| `expiresAt` (`expires_at`)       | `timestamp`                                                                                  | NOT NULL                                                                    |                 |                                                    |
+| `revokedAt` (`revoked_at`)       | `timestamp`                                                                                  | NULL                                                                        |                 |                                                    |
+| `createdAt` (`created_at`)       | `timestamp`                                                                                  | NOT NULL                                                                    | `.defaultNow()` |                                                    |
+
+#### Definition
+
+```sql
+CREATE TABLE "credential_group_enrollment_link" (
+	"id" text PRIMARY KEY,
+	"enrollment_id" text NOT NULL,
+	"token_hash" text NOT NULL,
+	"purpose" "credential_group_enrollment_link_purpose" NOT NULL,
+	"option_id" text,
+	"expires_at" timestamp NOT NULL,
+	"revoked_at" timestamp,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "credential_group_enrollment_link_token_hash_length_check" CHECK (length("token_hash") = 64)
+);
+
+CREATE UNIQUE INDEX "credential_group_enrollment_link_token_hash_unique" ON "credential_group_enrollment_link" ("token_hash");
+
+CREATE INDEX "credential_group_enrollment_link_enrollment_id_idx" ON "credential_group_enrollment_link" ("enrollment_id");
+
+CREATE INDEX "credential_group_enrollment_link_session_expires_at_idx" ON "credential_group_enrollment_link" ("expires_at") WHERE "purpose" in ('self', 'connect');
+
+ALTER TABLE "credential_group_enrollment_link" ADD CONSTRAINT "credential_group_enrollment_link_rjfJ7m4hrcwR_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "credential_group_enrollment"("id") ON DELETE CASCADE;
+```
+
+#### Indexes
+
+- UNIQUE `tokenHash`
+- INDEX `enrollmentId`
+- INDEX `expiresAt`
+
+#### References
+
+- `enrollmentId` → [credentialGroupEnrollment.id](#table-credentialGroupEnrollment) (many to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of credentialGroupEnrollmentLink.
+
+```ts
+db.select().from(credentialGroupEnrollmentLink);
+```
+
+```sql
+select "id", "enrollment_id", "token_hash", "purpose", "option_id", "expires_at", "revoked_at", "created_at"
+from "credential_group_enrollment_link"
+```
+
+**Count**: How many rows credentialGroupEnrollmentLink has.
+
+```ts
+db.select({ count: count() }).from(credentialGroupEnrollmentLink);
+```
+
+```sql
+select count(*)
+from "credential_group_enrollment_link"
+```
+
+**Find many**: The rows of credentialGroupEnrollmentLink, through the relational query API.
+
+```ts
+db.query.credentialGroupEnrollmentLink.findMany();
+```
+
+```sql
+select "d0"."id" as "id", "d0"."enrollment_id" as "enrollmentId", "d0"."token_hash" as "tokenHash", "d0"."purpose" as "purpose", "d0"."option_id" as "optionId", "d0"."expires_at" as "expiresAt", "d0"."revoked_at" as "revokedAt", "d0"."created_at" as "createdAt"
+from "credential_group_enrollment_link" as "d0"
+```
+
+**Find by primary key**: One row of credentialGroupEnrollmentLink, through the relational query API.
+
+```ts
+db.query.credentialGroupEnrollmentLink.findFirst({ where: { id: "id" } });
+```
+
+```sql
+select "d0"."id" as "id", "d0"."enrollment_id" as "enrollmentId", "d0"."token_hash" as "tokenHash", "d0"."purpose" as "purpose", "d0"."option_id" as "optionId", "d0"."expires_at" as "expiresAt", "d0"."revoked_at" as "revokedAt", "d0"."created_at" as "createdAt"
+from "credential_group_enrollment_link" as "d0"
+where "d0"."id" = $1
+limit $2
+-- params: ["id",1]
+```
+
+**Insert**: Adds a row to credentialGroupEnrollmentLink, giving the columns that have no default.
+
+```ts
+db.insert(credentialGroupEnrollmentLink).values({
+  id: "id",
+  enrollmentId: "enrollmentId",
+  tokenHash: "tokenHash",
+  purpose: "email",
+  expiresAt: new Date("2026-01-01T00:00:00.000Z"),
+});
+```
+
+```sql
+insert into "credential_group_enrollment_link" ("id", "enrollment_id", "token_hash", "purpose", "option_id", "expires_at", "revoked_at", "created_at")
+values ($1, $2, $3, $4, default, $5, default, default)
+-- params: ["id","enrollmentId","tokenHash","email","2026-01-01T00:00:00.000Z"]
+```
+
+**Update**: Changes a row of credentialGroupEnrollmentLink, found by its primary key.
+
+```ts
+db.update(credentialGroupEnrollmentLink)
+  .set({ enrollmentId: "enrollmentId" })
+  .where(eq(credentialGroupEnrollmentLink.id, "id"));
+```
+
+```sql
+update "credential_group_enrollment_link"
+set "enrollment_id" = $1
+where "credential_group_enrollment_link"."id" = $2
+-- params: ["enrollmentId","id"]
+```
+
+**Delete**: Deletes a row of credentialGroupEnrollmentLink, found by its primary key.
+
+```ts
+db.delete(credentialGroupEnrollmentLink).where(eq(credentialGroupEnrollmentLink.id, "id"));
+```
+
+```sql
+delete from "credential_group_enrollment_link"
+where "credential_group_enrollment_link"."id" = $1
+-- params: ["id"]
+```
+
+</details>
+
+<a id="table-credentialGroupConnectionRequestPolicy"></a>
+
+### credentialGroupConnectionRequestPolicy
+
+Table `credential_group_connection_request_policy`. The organization admin's policy for workflow connection requests, one row per Credential Group. Kept apart from the group's Access resource policy so neither document format depends on the other. No row means requests are off; `revision` guards concurrent admin edits.
+
+![credentialGroupConnectionRequestPolicy and the tables it relates to](tables/credentialGroupConnectionRequestPolicy.svg)
+
+| Column                                      | Type        | Constraints                                                | Default         | Description |
+| ------------------------------------------- | ----------- | ---------------------------------------------------------- | --------------- | ----------- |
+| `credentialGroupId` (`credential_group_id`) | `text`      | PK NOT NULL → [credentialGroup.id](#table-credentialGroup) |                 |             |
+| `policy`                                    | `jsonb`     | NOT NULL                                                   |                 |             |
+| `revision`                                  | `integer`   | NOT NULL                                                   | `.default(1)`   |             |
+| `updatedBy` (`updated_by`)                  | `text`      | NULL → [user.id](#table-user)                              |                 |             |
+| `createdAt` (`created_at`)                  | `timestamp` | NOT NULL                                                   | `.defaultNow()` |             |
+| `updatedAt` (`updated_at`)                  | `timestamp` | NOT NULL                                                   | `.defaultNow()` |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "credential_group_connection_request_policy" (
+	"credential_group_id" text PRIMARY KEY,
+	"policy" jsonb NOT NULL,
+	"revision" integer DEFAULT 1 NOT NULL,
+	"updated_by" text,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "credential_group_connection_request_policy_revision_check" CHECK ("revision" >= 1)
+);
+
+ALTER TABLE "credential_group_connection_request_policy" ADD CONSTRAINT "credential_group_connection_request_policy_Vhwy5QhAA7pp_fkey" FOREIGN KEY ("credential_group_id") REFERENCES "credential_group"("id") ON DELETE CASCADE;
+
+ALTER TABLE "credential_group_connection_request_policy" ADD CONSTRAINT "credential_group_connection_request_policy_oOl1DYnN82YV_fkey" FOREIGN KEY ("updated_by") REFERENCES "user"("id") ON DELETE SET NULL;
+```
+
+#### References
+
+- `credentialGroupId` → [credentialGroup.id](#table-credentialGroup) (one to one, on delete cascade)
+- `updatedBy` → [user.id](#table-user) (many to one, on delete set null)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of credentialGroupConnectionRequestPolicy.
+
+```ts
+db.select().from(credentialGroupConnectionRequestPolicy);
+```
+
+```sql
+select "credential_group_id", "policy", "revision", "updated_by", "created_at", "updated_at"
+from "credential_group_connection_request_policy"
+```
+
+**Count**: How many rows credentialGroupConnectionRequestPolicy has.
+
+```ts
+db.select({ count: count() }).from(credentialGroupConnectionRequestPolicy);
+```
+
+```sql
+select count(*)
+from "credential_group_connection_request_policy"
+```
+
+**Find many**: The rows of credentialGroupConnectionRequestPolicy, through the relational query API.
+
+```ts
+db.query.credentialGroupConnectionRequestPolicy.findMany();
+```
+
+```sql
+select "d0"."credential_group_id" as "credentialGroupId", "d0"."policy" as "policy", "d0"."revision" as "revision", "d0"."updated_by" as "updatedBy", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+from "credential_group_connection_request_policy" as "d0"
+```
+
+**Find by primary key**: One row of credentialGroupConnectionRequestPolicy, through the relational query API.
+
+```ts
+db.query.credentialGroupConnectionRequestPolicy.findFirst({
+  where: { credentialGroupId: "credentialGroupId" },
+});
+```
+
+```sql
+select "d0"."credential_group_id" as "credentialGroupId", "d0"."policy" as "policy", "d0"."revision" as "revision", "d0"."updated_by" as "updatedBy", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+from "credential_group_connection_request_policy" as "d0"
+where "d0"."credential_group_id" = $1
+limit $2
+-- params: ["credentialGroupId",1]
+```
+
+**Insert**: Adds a row to credentialGroupConnectionRequestPolicy, giving the columns that have no default.
+
+```ts
+db.insert(credentialGroupConnectionRequestPolicy).values({
+  credentialGroupId: "credentialGroupId",
+  policy: {},
+});
+```
+
+```sql
+insert into "credential_group_connection_request_policy" ("credential_group_id", "policy", "revision", "updated_by", "created_at", "updated_at")
+values ($1, $2, default, default, default, default)
+-- params: ["credentialGroupId",{}]
+```
+
+**Update**: Changes a row of credentialGroupConnectionRequestPolicy, found by its primary key.
+
+```ts
+db.update(credentialGroupConnectionRequestPolicy)
+  .set({ policy: {} })
+  .where(eq(credentialGroupConnectionRequestPolicy.credentialGroupId, "credentialGroupId"));
+```
+
+```sql
+update "credential_group_connection_request_policy"
+set "policy" = $1
+where "credential_group_connection_request_policy"."credential_group_id" = $2
+-- params: [{},"credentialGroupId"]
+```
+
+**Delete**: Deletes a row of credentialGroupConnectionRequestPolicy, found by its primary key.
+
+```ts
+db.delete(credentialGroupConnectionRequestPolicy).where(
+  eq(credentialGroupConnectionRequestPolicy.credentialGroupId, "credentialGroupId"),
+);
+```
+
+```sql
+delete from "credential_group_connection_request_policy"
+where "credential_group_connection_request_policy"."credential_group_id" = $1
+-- params: ["credentialGroupId"]
+```
+
+</details>
+
+<a id="table-credentialGroupConnectionRequest"></a>
+
+### credentialGroupConnectionRequest
+
+Table `credential_group_connection_request`. One row per person a workflow asked about each day, whatever the person's state: a repeat request for an address already logged in the last 24 hours writes nothing. The daily cap counts these rows, so it counts distinct people per day. Rows are never read after that 24-hour window and are pruned two days after they were written.
+
+![credentialGroupConnectionRequest and the tables it relates to](tables/credentialGroupConnectionRequest.svg)
+
+| Column                                      | Type        | Constraints                                             | Default         | Description |
+| ------------------------------------------- | ----------- | ------------------------------------------------------- | --------------- | ----------- |
+| `id`                                        | `text`      | PK NOT NULL                                             |                 |             |
+| `credentialGroupId` (`credential_group_id`) | `text`      | NOT NULL → [credentialGroup.id](#table-credentialGroup) |                 |             |
+| `email`                                     | `text`      | NOT NULL                                                |                 |             |
+| `workspaceId` (`workspace_id`)              | `text`      | NOT NULL                                                |                 |             |
+| `workflowId` (`workflow_id`)                | `text`      | NOT NULL                                                |                 |             |
+| `createdAt` (`created_at`)                  | `timestamp` | NOT NULL                                                | `.defaultNow()` |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "credential_group_connection_request" (
+	"id" text PRIMARY KEY,
+	"credential_group_id" text NOT NULL,
+	"email" text NOT NULL,
+	"workspace_id" text NOT NULL,
+	"workflow_id" text NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "credential_group_connection_request_normalized_email_check" CHECK ("email" = lower(btrim("email")) AND length("email") BETWEEN 3 AND 320)
+);
+
+CREATE INDEX "credential_group_connection_request_group_created_at_idx" ON "credential_group_connection_request" ("credential_group_id","created_at");
+
+CREATE INDEX "credential_group_connection_request_group_email_created_at_idx" ON "credential_group_connection_request" ("credential_group_id","email","created_at");
+
+CREATE INDEX "credential_group_connection_request_created_at_idx" ON "credential_group_connection_request" ("created_at");
+
+ALTER TABLE "credential_group_connection_request" ADD CONSTRAINT "credential_group_connection_request_TVZ0gv2aHwRe_fkey" FOREIGN KEY ("credential_group_id") REFERENCES "credential_group"("id") ON DELETE CASCADE;
+```
+
+#### Indexes
+
+- INDEX `credentialGroupId`, `createdAt`
+- INDEX `credentialGroupId`, `email`, `createdAt`
+- INDEX `createdAt`
+
+#### References
+
+- `credentialGroupId` → [credentialGroup.id](#table-credentialGroup) (many to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of credentialGroupConnectionRequest.
+
+```ts
+db.select().from(credentialGroupConnectionRequest);
+```
+
+```sql
+select "id", "credential_group_id", "email", "workspace_id", "workflow_id", "created_at"
+from "credential_group_connection_request"
+```
+
+**Count**: How many rows credentialGroupConnectionRequest has.
+
+```ts
+db.select({ count: count() }).from(credentialGroupConnectionRequest);
+```
+
+```sql
+select count(*)
+from "credential_group_connection_request"
+```
+
+**Find many**: The rows of credentialGroupConnectionRequest, through the relational query API.
+
+```ts
+db.query.credentialGroupConnectionRequest.findMany();
+```
+
+```sql
+select "d0"."id" as "id", "d0"."credential_group_id" as "credentialGroupId", "d0"."email" as "email", "d0"."workspace_id" as "workspaceId", "d0"."workflow_id" as "workflowId", "d0"."created_at" as "createdAt"
+from "credential_group_connection_request" as "d0"
+```
+
+**Find by primary key**: One row of credentialGroupConnectionRequest, through the relational query API.
+
+```ts
+db.query.credentialGroupConnectionRequest.findFirst({ where: { id: "id" } });
+```
+
+```sql
+select "d0"."id" as "id", "d0"."credential_group_id" as "credentialGroupId", "d0"."email" as "email", "d0"."workspace_id" as "workspaceId", "d0"."workflow_id" as "workflowId", "d0"."created_at" as "createdAt"
+from "credential_group_connection_request" as "d0"
+where "d0"."id" = $1
+limit $2
+-- params: ["id",1]
+```
+
+**Insert**: Adds a row to credentialGroupConnectionRequest, giving the columns that have no default.
+
+```ts
+db.insert(credentialGroupConnectionRequest).values({
+  id: "id",
+  credentialGroupId: "credentialGroupId",
+  email: "email",
+  workspaceId: "workspaceId",
+  workflowId: "workflowId",
+});
+```
+
+```sql
+insert into "credential_group_connection_request" ("id", "credential_group_id", "email", "workspace_id", "workflow_id", "created_at")
+values ($1, $2, $3, $4, $5, default)
+-- params: ["id","credentialGroupId","email","workspaceId","workflowId"]
+```
+
+**Update**: Changes a row of credentialGroupConnectionRequest, found by its primary key.
+
+```ts
+db.update(credentialGroupConnectionRequest)
+  .set({ credentialGroupId: "credentialGroupId" })
+  .where(eq(credentialGroupConnectionRequest.id, "id"));
+```
+
+```sql
+update "credential_group_connection_request"
+set "credential_group_id" = $1
+where "credential_group_connection_request"."id" = $2
+-- params: ["credentialGroupId","id"]
+```
+
+**Delete**: Deletes a row of credentialGroupConnectionRequest, found by its primary key.
+
+```ts
+db.delete(credentialGroupConnectionRequest).where(eq(credentialGroupConnectionRequest.id, "id"));
+```
+
+```sql
+delete from "credential_group_connection_request"
+where "credential_group_connection_request"."id" = $1
 -- params: ["id"]
 ```
 
@@ -35649,7 +37282,7 @@ db.insert(dataDrains).values({
   destinationType: "s3",
   destinationConfig: {},
   destinationCredentials: "destinationCredentials",
-  scheduleCadence: "hourly",
+  scheduleCadence: "every_15_minutes",
   createdBy: "createdBy",
 });
 ```
@@ -35657,7 +37290,7 @@ db.insert(dataDrains).values({
 ```sql
 insert into "data_drains" ("id", "organization_id", "name", "source", "destination_type", "destination_config", "destination_credentials", "schedule_cadence", "enabled", "cursor", "last_run_at", "last_success_at", "created_by", "created_at", "updated_at")
 values ($1, $2, $3, $4, $5, $6, $7, $8, default, default, default, default, $9, default, default)
--- params: ["id","organizationId","name","workflow_logs","s3",{},"destinationCredentials","hourly","createdBy"]
+-- params: ["id","organizationId","name","workflow_logs","s3",{},"destinationCredentials","every_15_minutes","createdBy"]
 ```
 
 **Update**: Changes a row of dataDrains, found by its primary key.
@@ -38271,6 +39904,22 @@ Type `credential_group_enrollment_status`.
 CREATE TYPE "credential_group_enrollment_status" AS ENUM('invited', 'delivery_failed', 'in_progress', 'completed', 'revoked');
 ```
 
+<a id="enum-credentialGroupEnrollmentLinkPurposeEnum"></a>
+
+### credentialGroupEnrollmentLinkPurposeEnum
+
+Type `credential_group_enrollment_link_purpose`.
+
+- `email`
+- `self`
+- `connect`
+
+#### Definition
+
+```sql
+CREATE TYPE "credential_group_enrollment_link_purpose" AS ENUM('email', 'self', 'connect');
+```
+
 <a id="enum-credentialMemberRoleEnum"></a>
 
 ### credentialMemberRoleEnum
@@ -38331,6 +39980,7 @@ Type `data_drain_destination`.
 - `azure_blob`
 - `sentinel`
 - `datadog`
+- `splunk`
 - `bigquery`
 - `snowflake`
 - `webhook`
@@ -38338,7 +39988,7 @@ Type `data_drain_destination`.
 #### Definition
 
 ```sql
-CREATE TYPE "data_drain_destination" AS ENUM('s3', 'gcs', 'azure_blob', 'sentinel', 'datadog', 'bigquery', 'snowflake', 'webhook');
+CREATE TYPE "data_drain_destination" AS ENUM('s3', 'gcs', 'azure_blob', 'sentinel', 'datadog', 'splunk', 'bigquery', 'snowflake', 'webhook');
 ```
 
 <a id="enum-dataDrainCadenceEnum"></a>
@@ -38347,13 +39997,14 @@ CREATE TYPE "data_drain_destination" AS ENUM('s3', 'gcs', 'azure_blob', 'sentine
 
 Type `data_drain_cadence`.
 
+- `every_15_minutes`
 - `hourly`
 - `daily`
 
 #### Definition
 
 ```sql
-CREATE TYPE "data_drain_cadence" AS ENUM('hourly', 'daily');
+CREATE TYPE "data_drain_cadence" AS ENUM('every_15_minutes', 'hourly', 'daily');
 ```
 
 <a id="enum-dataDrainRunStatusEnum"></a>

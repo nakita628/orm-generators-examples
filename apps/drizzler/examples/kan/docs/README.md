@@ -230,7 +230,8 @@ CREATE TABLE "card" (
 	"archivedBy" uuid,
 	"listId" bigint NOT NULL,
 	"importId" bigint,
-	"dueDate" timestamp
+	"dueDate" timestamp,
+	"searchVector" tsvector GENERATED ALWAYS AS (setweight(to_tsvector('simple', coalesce("title", '')), 'A') || setweight(to_tsvector('simple', regexp_replace(coalesce("description", ''), '<[^>]+>', ' ', 'g')), 'B')) STORED
 );
 
 ALTER TABLE "card" ENABLE ROW LEVEL SECURITY;
@@ -561,6 +562,8 @@ CREATE INDEX "card_activity_card_created_at_idx" ON "card_activity" ("cardId","c
 CREATE INDEX "card_attachment_card_created_at_idx" ON "card_attachment" ("cardId","createdAt");
 
 CREATE INDEX "card_list_number_idx" ON "card" ("listId","cardNumber");
+
+CREATE INDEX "card_search_vector_idx" ON "card" USING gin ("searchVector");
 
 CREATE INDEX "card_list_position_idx" ON "card" ("listId","position") WHERE "deletedAt" is null and "archivedAt" is null;
 
@@ -2140,25 +2143,26 @@ Table `card`.
 
 ![cards and the tables it relates to](tables/cards.svg)
 
-| Column        | Type               | Constraints                         | Default         | Description |
-| ------------- | ------------------ | ----------------------------------- | --------------- | ----------- |
-| `id`          | `bigserial`        | PK NOT NULL                         |                 |             |
-| `publicId`    | `varchar`          | UNIQUE NOT NULL                     |                 |             |
-| `title`       | `text`             | NOT NULL                            |                 |             |
-| `description` | `text`             | NULL                                |                 |             |
-| `index`       | `integer`          | NOT NULL                            | `.default(0)`   |             |
-| `position`    | `text COLLATE "C"` | NULL                                |                 |             |
-| `cardNumber`  | `integer`          | NULL                                |                 |             |
-| `createdBy`   | `uuid`             | NULL → [users.id](#table-users)     |                 |             |
-| `createdAt`   | `timestamp`        | NOT NULL                            | `.defaultNow()` |             |
-| `updatedAt`   | `timestamp`        | NULL                                |                 |             |
-| `deletedAt`   | `timestamp`        | NULL                                |                 |             |
-| `deletedBy`   | `uuid`             | NULL → [users.id](#table-users)     |                 |             |
-| `archivedAt`  | `timestamp`        | NULL                                |                 |             |
-| `archivedBy`  | `uuid`             | NULL → [users.id](#table-users)     |                 |             |
-| `listId`      | `bigint`           | NOT NULL → [lists.id](#table-lists) |                 |             |
-| `importId`    | `bigint`           | NULL → [imports.id](#table-imports) |                 |             |
-| `dueDate`     | `timestamp`        | NULL                                |                 |             |
+| Column         | Type               | Constraints                         | Default                | Description                                                                            |
+| -------------- | ------------------ | ----------------------------------- | ---------------------- | -------------------------------------------------------------------------------------- |
+| `id`           | `bigserial`        | PK NOT NULL                         |                        |                                                                                        |
+| `publicId`     | `varchar`          | UNIQUE NOT NULL                     |                        |                                                                                        |
+| `title`        | `text`             | NOT NULL                            |                        |                                                                                        |
+| `description`  | `text`             | NULL                                |                        |                                                                                        |
+| `index`        | `integer`          | NOT NULL                            | `.default(0)`          |                                                                                        |
+| `position`     | `text COLLATE "C"` | NULL                                |                        |                                                                                        |
+| `cardNumber`   | `integer`          | NULL                                |                        |                                                                                        |
+| `createdBy`    | `uuid`             | NULL → [users.id](#table-users)     |                        |                                                                                        |
+| `createdAt`    | `timestamp`        | NOT NULL                            | `.defaultNow()`        |                                                                                        |
+| `updatedAt`    | `timestamp`        | NULL                                |                        |                                                                                        |
+| `deletedAt`    | `timestamp`        | NULL                                |                        |                                                                                        |
+| `deletedBy`    | `uuid`             | NULL → [users.id](#table-users)     |                        |                                                                                        |
+| `archivedAt`   | `timestamp`        | NULL                                |                        |                                                                                        |
+| `archivedBy`   | `uuid`             | NULL → [users.id](#table-users)     |                        |                                                                                        |
+| `listId`       | `bigint`           | NOT NULL → [lists.id](#table-lists) |                        |                                                                                        |
+| `importId`     | `bigint`           | NULL → [imports.id](#table-imports) |                        |                                                                                        |
+| `dueDate`      | `timestamp`        | NULL                                |                        |                                                                                        |
+| `searchVector` | `tsvector`         | NULL                                | `.generatedAlwaysAs()` | Title words rank above description words; tags are stripped from the HTML description. |
 
 #### Definition
 
@@ -2180,12 +2184,15 @@ CREATE TABLE "card" (
 	"archivedBy" uuid,
 	"listId" bigint NOT NULL,
 	"importId" bigint,
-	"dueDate" timestamp
+	"dueDate" timestamp,
+	"searchVector" tsvector GENERATED ALWAYS AS (setweight(to_tsvector('simple', coalesce("title", '')), 'A') || setweight(to_tsvector('simple', regexp_replace(coalesce("description", ''), '<[^>]+>', ' ', 'g')), 'B')) STORED
 );
 
 ALTER TABLE "card" ENABLE ROW LEVEL SECURITY;
 
 CREATE INDEX "card_list_number_idx" ON "card" ("listId","cardNumber");
+
+CREATE INDEX "card_search_vector_idx" ON "card" USING gin ("searchVector");
 
 CREATE INDEX "card_list_position_idx" ON "card" ("listId","position") WHERE "deletedAt" is null and "archivedAt" is null;
 
@@ -2205,6 +2212,7 @@ ALTER TABLE "card" ADD CONSTRAINT "card_importId_import_id_fkey" FOREIGN KEY ("i
 #### Indexes
 
 - INDEX `listId`, `cardNumber`
+- INDEX `searchVector`
 - INDEX `listId`, `position`
 - INDEX `archivedAt`
 
@@ -2236,7 +2244,7 @@ db.select().from(cards);
 ```
 
 ```sql
-select "id", "publicId", "title", "description", "index", "position", "cardNumber", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "archivedAt", "archivedBy", "listId", "importId", "dueDate"
+select "id", "publicId", "title", "description", "index", "position", "cardNumber", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "archivedAt", "archivedBy", "listId", "importId", "dueDate", "searchVector"
 from "card"
 ```
 
@@ -2258,7 +2266,7 @@ db.query.cards.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."description" as "description", "d0"."index" as "index", "d0"."position" as "position", "d0"."cardNumber" as "cardNumber", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."archivedAt" as "archivedAt", "d0"."archivedBy" as "archivedBy", "d0"."listId" as "listId", "d0"."importId" as "importId", "d0"."dueDate" as "dueDate"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."description" as "description", "d0"."index" as "index", "d0"."position" as "position", "d0"."cardNumber" as "cardNumber", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."archivedAt" as "archivedAt", "d0"."archivedBy" as "archivedBy", "d0"."listId" as "listId", "d0"."importId" as "importId", "d0"."dueDate" as "dueDate", "d0"."searchVector" as "searchVector"
 from "card" as "d0"
 ```
 
@@ -2269,7 +2277,7 @@ db.query.cards.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."description" as "description", "d0"."index" as "index", "d0"."position" as "position", "d0"."cardNumber" as "cardNumber", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."archivedAt" as "archivedAt", "d0"."archivedBy" as "archivedBy", "d0"."listId" as "listId", "d0"."importId" as "importId", "d0"."dueDate" as "dueDate"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."title" as "title", "d0"."description" as "description", "d0"."index" as "index", "d0"."position" as "position", "d0"."cardNumber" as "cardNumber", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."archivedAt" as "archivedAt", "d0"."archivedBy" as "archivedBy", "d0"."listId" as "listId", "d0"."importId" as "importId", "d0"."dueDate" as "dueDate", "d0"."searchVector" as "searchVector"
 from "card" as "d0"
 where "d0"."id" = $1
 limit $2

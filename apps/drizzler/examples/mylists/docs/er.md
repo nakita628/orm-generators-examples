@@ -79,10 +79,7 @@ erDiagram
     user ||--o{ media_notifications : "(id) - (user_id)"
     user |o--o{ task_history : "(id) - (user_id)"
     user ||--o{ media_refresh_log : "(id) - (user_id)"
-    books ||--o{ book_merge_suggestion : "(id) - (target_book_id)"
-    books ||--o{ book_merge_suggestion_book : "(id) - (book_id)"
-    book_merge_suggestion ||--o{ book_merge_suggestion_book : "(id) - (suggestion_id)"
-    books ||--o| book_merge_review : "(id) - (book_id)"
+    books ||--o{ book_curation_edit : "(id) - (book_id)"
     user |o--o{ feature_requests : "(id) - (created_by)"
     user ||--o{ feature_votes : "(id) - (user_id)"
     feature_requests ||--o{ feature_votes : "(id) - (feature_id)"
@@ -361,6 +358,7 @@ erDiagram
         integer total_seasons
         integer total_episodes
         text origin_country
+        text original_language
         text prod_status
         real vote_average
         real vote_count
@@ -436,6 +434,7 @@ erDiagram
         integer total_seasons
         integer total_episodes
         text origin_country
+        text original_language
         text prod_status
         real vote_average
         real vote_count
@@ -872,23 +871,25 @@ erDiagram
         integer max_second_burst
         text status_counts
     }
-    book_merge_suggestion {
+    book_curation_suggestion {
         integer id PK
-        integer target_book_id FK
-        text reviewed_at
+        text kind
+        text dedupe_key
+        text payload
         text reason
-        text group_key
-        text created_at
-        text confidence
         text status
-    }
-    book_merge_suggestion_book {
-        integer book_id PK, FK
-        integer suggestion_id PK, FK
-    }
-    book_merge_review {
-        integer book_id PK, FK
+        text created_at
         text reviewed_at
+    }
+    book_curation_edit {
+        integer id PK
+        integer book_id FK
+        text next_synopsis
+        text previous_synopsis
+        text next_genres
+        text previous_genres
+        text created_at
+        integer synopsis_updated
     }
     feature_requests {
         integer id PK
@@ -942,6 +943,7 @@ erDiagram
         integer total_count
         integer failed_count
         integer skipped_count
+        integer existing_count
         integer completed_count
         integer processed_count
         text status
