@@ -1,0 +1,58 @@
+--- source.sql
++++ sql/django.sql
+@@ -2,32 +2,32 @@
+     id uuid DEFAULT gen_random_uuid() NOT NULL,
+     name text NOT NULL,
+     description text,
+-    type character varying DEFAULT 'custom'::character varying NOT NULL,
+-    priority integer DEFAULT 0 NOT NULL
++    type character varying NOT NULL,
++    priority integer NOT NULL
+ );
+ 
+ CREATE TABLE public.sys_user (
+     id uuid DEFAULT gen_random_uuid() NOT NULL,
+-    created_at timestamp with time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
++    created_at timestamp with time zone NOT NULL,
++    updated_at timestamp with time zone NOT NULL,
+     name text NOT NULL,
+     email text NOT NULL,
+-    email_verified boolean DEFAULT false,
++    email_verified boolean,
+     image text,
+     role character varying(50),
+-    banned boolean DEFAULT false,
++    banned boolean,
+     ban_reason text,
+     ban_expire_at timestamp with time zone,
+     phone text,
+     whatsapp character varying(50),
+     "position" character varying(100),
+-    is_active boolean DEFAULT true,
+-    is_super_admin boolean DEFAULT false
++    is_active boolean,
++    is_super_admin boolean
+ );
+ 
+ CREATE TABLE public.sys_user_role (
+-    user_id uuid NOT NULL,
+-    role_id uuid NOT NULL
++    role_id uuid NOT NULL,
++    user_id uuid NOT NULL
+ );
+ 
+ ALTER TABLE ONLY public.sys_role
+@@ -45,8 +45,10 @@
+ ALTER TABLE ONLY public.sys_user_role
+     ADD CONSTRAINT sys_user_role_user_id_key UNIQUE (user_id);
+ 
++CREATE INDEX sys_user_email_14adb720_like ON public.sys_user USING btree (email text_pattern_ops);
++
+ ALTER TABLE ONLY public.sys_user_role
+-    ADD CONSTRAINT sys_user_role_role_id_sys_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.sys_role(id) ON DELETE RESTRICT;
++    ADD CONSTRAINT sys_user_role_role_id_63624973_fk_sys_role_id FOREIGN KEY (role_id) REFERENCES public.sys_role(id) DEFERRABLE INITIALLY DEFERRED;
+ 
+ ALTER TABLE ONLY public.sys_user_role
+-    ADD CONSTRAINT sys_user_role_user_id_sys_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.sys_user(id) ON DELETE CASCADE;
++    ADD CONSTRAINT sys_user_role_user_id_5f2fb964_fk_sys_user_id FOREIGN KEY (user_id) REFERENCES public.sys_user(id) DEFERRABLE INITIALLY DEFERRED;

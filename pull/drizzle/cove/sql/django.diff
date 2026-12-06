@@ -1,0 +1,91 @@
+--- source.sql
++++ sql/django.sql
+@@ -2,24 +2,24 @@
+     id text NOT NULL,
+     account_id text NOT NULL,
+     provider_id text NOT NULL,
+-    user_id text NOT NULL,
+     access_token text,
+     refresh_token text,
+     id_token text,
+-    access_token_expires_at timestamp without time zone,
+-    refresh_token_expires_at timestamp without time zone,
++    access_token_expires_at timestamp(6) without time zone,
++    refresh_token_expires_at timestamp(6) without time zone,
+     scope text,
+     password text,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone NOT NULL
++    created_at timestamp(6) without time zone NOT NULL,
++    updated_at timestamp(6) without time zone NOT NULL,
++    user_id text NOT NULL
+ );
+ 
+ CREATE TABLE public.session (
+     id text NOT NULL,
+-    expires_at timestamp without time zone NOT NULL,
++    expires_at timestamp(6) without time zone NOT NULL,
+     token text NOT NULL,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone NOT NULL,
++    created_at timestamp(6) without time zone NOT NULL,
++    updated_at timestamp(6) without time zone NOT NULL,
+     ip_address text,
+     user_agent text,
+     user_id text NOT NULL
+@@ -29,19 +29,19 @@
+     id text NOT NULL,
+     name text NOT NULL,
+     email text NOT NULL,
+-    email_verified boolean DEFAULT false NOT NULL,
++    email_verified boolean NOT NULL,
+     image text,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone DEFAULT now() NOT NULL
++    created_at timestamp(6) without time zone NOT NULL,
++    updated_at timestamp(6) without time zone NOT NULL
+ );
+ 
+ CREATE TABLE public.verification (
+     id text NOT NULL,
+     identifier text NOT NULL,
+     value text NOT NULL,
+-    expires_at timestamp without time zone NOT NULL,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone DEFAULT now() NOT NULL
++    expires_at timestamp(6) without time zone NOT NULL,
++    created_at timestamp(6) without time zone NOT NULL,
++    updated_at timestamp(6) without time zone NOT NULL
+ );
+ 
+ ALTER TABLE ONLY public.account
+@@ -62,14 +62,26 @@
+ ALTER TABLE ONLY public.verification
+     ADD CONSTRAINT verification_pkey PRIMARY KEY (id);
+ 
++CREATE INDEX account_id_babe019f_like ON public.account USING btree (id text_pattern_ops);
++
+ CREATE INDEX "account_userId_idx" ON public.account USING btree (user_id);
+ 
++CREATE INDEX session_id_c26e8178_like ON public.session USING btree (id text_pattern_ops);
++
++CREATE INDEX session_token_65211ba7_like ON public.session USING btree (token text_pattern_ops);
++
+ CREATE INDEX "session_userId_idx" ON public.session USING btree (user_id);
+ 
+-CREATE INDEX verification_identifier_idx ON public.verification USING btree (identifier);
++CREATE INDEX user_email_54dc62b2_like ON public."user" USING btree (email text_pattern_ops);
++
++CREATE INDEX user_id_ea8f538c_like ON public."user" USING btree (id text_pattern_ops);
++
++CREATE INDEX verificatio_identif_b39f70_idx ON public.verification USING btree (identifier);
++
++CREATE INDEX verification_id_46e68d6c_like ON public.verification USING btree (id text_pattern_ops);
+ 
+ ALTER TABLE ONLY public.account
+-    ADD CONSTRAINT account_user_id_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
++    ADD CONSTRAINT account_user_id_2c86f506_fk_user_id FOREIGN KEY (user_id) REFERENCES public."user"(id) DEFERRABLE INITIALLY DEFERRED;
+ 
+ ALTER TABLE ONLY public.session
+-    ADD CONSTRAINT session_user_id_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON DELETE CASCADE;
++    ADD CONSTRAINT session_user_id_65cb3187_fk_user_id FOREIGN KEY (user_id) REFERENCES public."user"(id) DEFERRABLE INITIALLY DEFERRED;

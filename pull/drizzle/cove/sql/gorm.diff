@@ -1,0 +1,79 @@
+--- source.sql
++++ sql/gorm.sql
+@@ -6,20 +6,20 @@
+     access_token text,
+     refresh_token text,
+     id_token text,
+-    access_token_expires_at timestamp without time zone,
+-    refresh_token_expires_at timestamp without time zone,
++    access_token_expires_at timestamp(6) without time zone,
++    refresh_token_expires_at timestamp(6) without time zone,
+     scope text,
+     password text,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone NOT NULL
++    created_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
++    updated_at timestamp(6) without time zone NOT NULL
+ );
+ 
+ CREATE TABLE public.session (
+     id text NOT NULL,
+-    expires_at timestamp without time zone NOT NULL,
++    expires_at timestamp(6) without time zone NOT NULL,
+     token text NOT NULL,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone NOT NULL,
++    created_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
++    updated_at timestamp(6) without time zone NOT NULL,
+     ip_address text,
+     user_agent text,
+     user_id text NOT NULL
+@@ -31,17 +31,17 @@
+     email text NOT NULL,
+     email_verified boolean DEFAULT false NOT NULL,
+     image text,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone DEFAULT now() NOT NULL
++    created_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
++    updated_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+ );
+ 
+ CREATE TABLE public.verification (
+     id text NOT NULL,
+     identifier text NOT NULL,
+     value text NOT NULL,
+-    expires_at timestamp without time zone NOT NULL,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone DEFAULT now() NOT NULL
++    expires_at timestamp(6) without time zone NOT NULL,
++    created_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
++    updated_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+ );
+ 
+ ALTER TABLE ONLY public.account
+@@ -50,12 +50,6 @@
+ ALTER TABLE ONLY public.session
+     ADD CONSTRAINT session_pkey PRIMARY KEY (id);
+ 
+-ALTER TABLE ONLY public.session
+-    ADD CONSTRAINT session_token_key UNIQUE (token);
+-
+-ALTER TABLE ONLY public."user"
+-    ADD CONSTRAINT user_email_key UNIQUE (email);
+-
+ ALTER TABLE ONLY public."user"
+     ADD CONSTRAINT user_pkey PRIMARY KEY (id);
+ 
+@@ -64,8 +58,12 @@
+ 
+ CREATE INDEX "account_userId_idx" ON public.account USING btree (user_id);
+ 
++CREATE UNIQUE INDEX session_token_key ON public.session USING btree (token);
++
+ CREATE INDEX "session_userId_idx" ON public.session USING btree (user_id);
+ 
++CREATE UNIQUE INDEX user_email_key ON public."user" USING btree (email);
++
+ CREATE INDEX verification_identifier_idx ON public.verification USING btree (identifier);
+ 
+ ALTER TABLE ONLY public.account

@@ -1,0 +1,53 @@
+--- source.sql
++++ sql/exposed.sql
+@@ -6,20 +6,20 @@
+     access_token text,
+     refresh_token text,
+     id_token text,
+-    access_token_expires_at timestamp without time zone,
+-    refresh_token_expires_at timestamp without time zone,
++    access_token_expires_at timestamp(6) without time zone,
++    refresh_token_expires_at timestamp(6) without time zone,
+     scope text,
+     password text,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone NOT NULL
++    created_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
++    updated_at timestamp(6) without time zone NOT NULL
+ );
+ 
+ CREATE TABLE public.session (
+     id text NOT NULL,
+-    expires_at timestamp without time zone NOT NULL,
++    expires_at timestamp(6) without time zone NOT NULL,
+     token text NOT NULL,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone NOT NULL,
++    created_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
++    updated_at timestamp(6) without time zone NOT NULL,
+     ip_address text,
+     user_agent text,
+     user_id text NOT NULL
+@@ -31,17 +31,17 @@
+     email text NOT NULL,
+     email_verified boolean DEFAULT false NOT NULL,
+     image text,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone DEFAULT now() NOT NULL
++    created_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
++    updated_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+ );
+ 
+ CREATE TABLE public.verification (
+     id text NOT NULL,
+     identifier text NOT NULL,
+     value text NOT NULL,
+-    expires_at timestamp without time zone NOT NULL,
+-    created_at timestamp without time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp without time zone DEFAULT now() NOT NULL
++    expires_at timestamp(6) without time zone NOT NULL,
++    created_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
++    updated_at timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+ );
+ 
+ ALTER TABLE ONLY public.account

@@ -1,0 +1,194 @@
+{
+  "source": "drizzle/turborepo-elysia",
+  "about": "the Drizzle schema of [apps/drizzler/examples/turborepo-elysia](../../../apps/drizzler/examples/turborepo-elysia)",
+  "dialect": "postgresql",
+  "tables": 3,
+  "models": 3,
+  "prisma": "8.1.0-dev.9",
+  "pulled_at": "2026-12-06T05:01:44.552Z",
+  "sql": {
+    "prisma": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.sys_user",
+          "lines": [
+            "- created_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": []
+    },
+    "drizzle": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.sys_user",
+          "lines": [
+            "- created_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "identical"
+    },
+    "kysely": {
+      "status": "none"
+    },
+    "sqlalchemy": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.sys_user",
+          "lines": [
+            "- created_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "identical"
+    },
+    "django": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.sys_role",
+          "lines": [
+            "- type character varying DEFAULT 'custom'::character varying NOT NULL",
+            "+ type character varying NOT NULL",
+            "- priority integer DEFAULT 0 NOT NULL",
+            "+ priority integer NOT NULL"
+          ]
+        },
+        {
+          "name": "public.sys_user",
+          "lines": [
+            "- created_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp with time zone NOT NULL",
+            "- updated_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp with time zone NOT NULL",
+            "- email_verified boolean DEFAULT false",
+            "+ email_verified boolean",
+            "- banned boolean DEFAULT false",
+            "+ banned boolean",
+            "- is_active boolean DEFAULT true",
+            "+ is_active boolean",
+            "- is_super_admin boolean DEFAULT false",
+            "+ is_super_admin boolean",
+            "+ INDEX USING btree (email text_pattern_ops)"
+          ]
+        },
+        {
+          "name": "public.sys_user_role",
+          "lines": [
+            "- FOREIGN KEY (role_id) REFERENCES public.sys_role(id) ON DELETE RESTRICT",
+            "+ FOREIGN KEY (role_id) REFERENCES public.sys_role(id) DEFERRABLE INITIALLY DEFERRED",
+            "- FOREIGN KEY (user_id) REFERENCES public.sys_user(id) ON DELETE CASCADE",
+            "+ FOREIGN KEY (user_id) REFERENCES public.sys_user(id) DEFERRABLE INITIALLY DEFERRED"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "differs:3"
+    },
+    "gorm": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.sys_user",
+          "lines": [
+            "- created_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "identical"
+    },
+    "sea-orm": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.sys_user",
+          "lines": [
+            "- created_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.sys_user_role",
+          "lines": [
+            "- FOREIGN KEY (role_id) REFERENCES public.sys_role(id) ON DELETE RESTRICT",
+            "+ FOREIGN KEY (role_id) REFERENCES public.sys_role(id)"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "differs:1"
+    },
+    "ecto": {
+      "status": "none"
+    },
+    "activerecord": {
+      "status": "none"
+    },
+    "eloquent": {
+      "status": "none"
+    },
+    "efcore": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.sys_user",
+          "lines": [
+            "- created_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "identical"
+    },
+    "exposed": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.sys_user",
+          "lines": [
+            "- created_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp with time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "names"
+    }
+  },
+  "hekireki": "0.59.1",
+  "checked_at": "2026-12-06T05:05:46.173Z"
+}

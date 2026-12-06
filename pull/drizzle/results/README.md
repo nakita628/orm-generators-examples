@@ -5,7 +5,9 @@ Each project's tables as drizzle-kit created them (`<project>/source.sql`), writ
 | Schema | Models | hekireki | drizzle | kysely | sqlalchemy | django | gorm | sea-orm | ecto | activerecord | eloquent | efcore | exposed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [alchemy-d1](alchemy-d1.md) | 2 | 0.52.20 | ✅ 12/12 · tables ≠ | ✅ 10/10 · no tables | ✅ 12/12 · tables ≠ | ✅ 12/12 · tables ≠ | ✅ 12/12 · tables ≠ | ✅ 12/12 · tables ≠ | ✅ 12/12 · no tables | ✅ 12/12 · no tables | ✅ 12/12 · no tables | ✅ 12/12 · tables ✅ | not generated |
+| [cove](cove.md) | 4 | 0.59.1 | ✅ 24/24 · tables ✅ | ✅ 20/20 · no tables | ✅ 24/24 · tables ✅ | ✅ 24/24 · tables ≠ | ✅ 24/24 · tables ✅ | ✅ 24/24 · tables ≠ | ✅ 24/24 · no tables | ✅ 24/24 · no tables | ✅ 24/24 · no tables | ✅ 24/24 · tables ✅ | ✅ 24/24 · tables ✅ |
 | [northwind](northwind.md) | 6 | 0.52.2 | ✅ 33/33 · tables ≠ | ✅ 25/25 · no tables | ✅ 33/33 · tables ≠ | ✅ 33/33 · tables ≠ | ✅ 33/33 · tables ≠ | ✅ 31/31 · tables ≠ | ✅ 33/33 · no tables | ✅ 33/33 · no tables | ✅ 33/33 · no tables | ⚠️ 32/33 · tables ≠ | ⚠️ 31/33 · tables ≠ |
+| [turborepo-elysia](turborepo-elysia.md) | 3 | 0.59.1 | ✅ 18/18 · tables ✅ | ✅ 14/14 · no tables | ✅ 18/18 · tables ✅ | ✅ 18/18 · tables ≠ | ✅ 18/18 · tables ✅ | ✅ 18/18 · tables ≠ | ✅ 18/18 · no tables | ✅ 18/18 · no tables | ✅ 18/18 · no tables | ✅ 18/18 · tables ✅ | ✅ 16/16 · tables ✅ |
 
 ## The SQL each ORM creates from the write-up
 
@@ -16,7 +18,9 @@ Each project's tables as drizzle-kit created them (`<project>/source.sql`), writ
 | Project | prisma | drizzle | sqlalchemy | django | gorm | sea-orm | efcore | exposed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [alchemy-d1](../alchemy-d1/README.md) | ≈ | ≈ | ≈ | ≠ 2 | ≈ | ≠ 2 | ≠ 2 | not generated |
+| [cove](../cove/README.md) | ≠ 4 | ≠ 4 | ≠ 4 | ≠ 4 | ≠ 4 | ≠ 4 | ≠ 4 | ≠ 4 |
 | [northwind](../northwind/README.md) | = | ≠ 1 | ≠ 1 | ≠ 6 | ≠ 6 | ≠ 2 | ≠ 1 | ≠ 1 |
+| [turborepo-elysia](../turborepo-elysia/README.md) | ≠ 1 | ≠ 1 | ≠ 1 | ≠ 3 | ≠ 1 | ≠ 2 | ≠ 1 | ≠ 1 |
 
 ### Against prisma.sql, what Prisma itself creates from the same write-up
 
@@ -25,4 +29,6 @@ What the write-up cannot say (Django's identity columns become serial ones, chec
 | Project | drizzle | sqlalchemy | django | gorm | sea-orm | efcore | exposed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [alchemy-d1](../alchemy-d1/README.md) | ≈ | ≈ | ≠ 2 | ≈ | ≠ 2 | ≠ 2 | not generated |
+| [cove](../cove/README.md) | = | = | ≠ 4 | = | ≠ 3 | = | ≈ |
 | [northwind](../northwind/README.md) | ≠ 1 | ≠ 1 | ≠ 6 | ≠ 6 | ≠ 2 | ≠ 1 | ≠ 1 |
+| [turborepo-elysia](../turborepo-elysia/README.md) | = | = | ≠ 3 | = | ≠ 1 | = | ≈ |

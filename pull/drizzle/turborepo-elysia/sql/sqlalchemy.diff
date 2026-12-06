@@ -1,0 +1,42 @@
+--- source.sql
++++ sql/sqlalchemy.sql
+@@ -8,8 +8,8 @@
+ 
+ CREATE TABLE public.sys_user (
+     id uuid DEFAULT gen_random_uuid() NOT NULL,
+-    created_at timestamp with time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
++    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
++    updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+     name text NOT NULL,
+     email text NOT NULL,
+     email_verified boolean DEFAULT false,
+@@ -17,7 +17,7 @@
+     role character varying(50),
+     banned boolean DEFAULT false,
+     ban_reason text,
+-    ban_expire_at timestamp with time zone,
++    ban_expire_at timestamp(6) with time zone,
+     phone text,
+     whatsapp character varying(50),
+     "position" character varying(100),
+@@ -34,16 +34,14 @@
+     ADD CONSTRAINT sys_role_pkey PRIMARY KEY (id);
+ 
+ ALTER TABLE ONLY public.sys_user
+-    ADD CONSTRAINT sys_user_email_key UNIQUE (email);
+-
+-ALTER TABLE ONLY public.sys_user
+     ADD CONSTRAINT sys_user_pkey PRIMARY KEY (id);
+ 
+ ALTER TABLE ONLY public.sys_user_role
+     ADD CONSTRAINT sys_user_role_pkey PRIMARY KEY (user_id, role_id);
+ 
+-ALTER TABLE ONLY public.sys_user_role
+-    ADD CONSTRAINT sys_user_role_user_id_key UNIQUE (user_id);
++CREATE UNIQUE INDEX sys_user_email_key ON public.sys_user USING btree (email);
++
++CREATE UNIQUE INDEX sys_user_role_user_id_key ON public.sys_user_role USING btree (user_id);
+ 
+ ALTER TABLE ONLY public.sys_user_role
+     ADD CONSTRAINT sys_user_role_role_id_sys_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.sys_role(id) ON DELETE RESTRICT;

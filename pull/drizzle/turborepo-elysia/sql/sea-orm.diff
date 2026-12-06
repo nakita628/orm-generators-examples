@@ -1,0 +1,38 @@
+--- source.sql
++++ sql/sea-orm.sql
+@@ -8,8 +8,8 @@
+ 
+ CREATE TABLE public.sys_user (
+     id uuid DEFAULT gen_random_uuid() NOT NULL,
+-    created_at timestamp with time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
++    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
++    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+     name text NOT NULL,
+     email text NOT NULL,
+     email_verified boolean DEFAULT false,
+@@ -30,6 +30,9 @@
+     role_id uuid NOT NULL
+ );
+ 
++ALTER TABLE ONLY public.sys_user_role
++    ADD CONSTRAINT "pk-sys_user_role" PRIMARY KEY (user_id, role_id);
++
+ ALTER TABLE ONLY public.sys_role
+     ADD CONSTRAINT sys_role_pkey PRIMARY KEY (id);
+ 
+@@ -40,13 +43,10 @@
+     ADD CONSTRAINT sys_user_pkey PRIMARY KEY (id);
+ 
+ ALTER TABLE ONLY public.sys_user_role
+-    ADD CONSTRAINT sys_user_role_pkey PRIMARY KEY (user_id, role_id);
+-
+-ALTER TABLE ONLY public.sys_user_role
+     ADD CONSTRAINT sys_user_role_user_id_key UNIQUE (user_id);
+ 
+ ALTER TABLE ONLY public.sys_user_role
+-    ADD CONSTRAINT sys_user_role_role_id_sys_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.sys_role(id) ON DELETE RESTRICT;
++    ADD CONSTRAINT sys_user_role_role_id_sys_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.sys_role(id);
+ 
+ ALTER TABLE ONLY public.sys_user_role
+     ADD CONSTRAINT sys_user_role_user_id_sys_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.sys_user(id) ON DELETE CASCADE;

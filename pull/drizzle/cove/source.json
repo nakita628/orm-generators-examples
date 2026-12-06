@@ -1,0 +1,359 @@
+{
+  "source": "drizzle/cove",
+  "about": "the Drizzle schema of [apps/drizzler/examples/cove](../../../apps/drizzler/examples/cove)",
+  "dialect": "postgresql",
+  "tables": 4,
+  "models": 4,
+  "prisma": "8.1.0-dev.9",
+  "pulled_at": "2026-12-06T05:05:50.823Z",
+  "sql": {
+    "prisma": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.\"user\"",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.account",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.session",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.verification",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": []
+    },
+    "drizzle": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.\"user\"",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.account",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.session",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.verification",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "identical"
+    },
+    "kysely": {
+      "status": "none"
+    },
+    "sqlalchemy": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.\"user\"",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.account",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.session",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.verification",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "identical"
+    },
+    "django": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.\"user\"",
+          "lines": [
+            "- email_verified boolean DEFAULT false NOT NULL",
+            "+ email_verified boolean NOT NULL",
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone NOT NULL",
+            "+ INDEX USING btree (email text_pattern_ops)",
+            "+ INDEX USING btree (id text_pattern_ops)"
+          ]
+        },
+        {
+          "name": "public.account",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone NOT NULL",
+            "- FOREIGN KEY (user_id) REFERENCES public.\"user\"(id) ON DELETE CASCADE",
+            "+ FOREIGN KEY (user_id) REFERENCES public.\"user\"(id) DEFERRABLE INITIALLY DEFERRED",
+            "+ INDEX USING btree (id text_pattern_ops)"
+          ]
+        },
+        {
+          "name": "public.session",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone NOT NULL",
+            "- FOREIGN KEY (user_id) REFERENCES public.\"user\"(id) ON DELETE CASCADE",
+            "+ FOREIGN KEY (user_id) REFERENCES public.\"user\"(id) DEFERRABLE INITIALLY DEFERRED",
+            "+ INDEX USING btree (id text_pattern_ops)",
+            "+ INDEX USING btree (token text_pattern_ops)"
+          ]
+        },
+        {
+          "name": "public.verification",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone NOT NULL",
+            "+ INDEX USING btree (id text_pattern_ops)"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "differs:4"
+    },
+    "gorm": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.\"user\"",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.account",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.session",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.verification",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "identical"
+    },
+    "sea-orm": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.\"user\"",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.account",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- INDEX USING btree (user_id)"
+          ]
+        },
+        {
+          "name": "public.session",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- INDEX USING btree (user_id)"
+          ]
+        },
+        {
+          "name": "public.verification",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- INDEX USING btree (identifier)"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "differs:3"
+    },
+    "ecto": {
+      "status": "none"
+    },
+    "activerecord": {
+      "status": "none"
+    },
+    "eloquent": {
+      "status": "none"
+    },
+    "efcore": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.\"user\"",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.account",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.session",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.verification",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "identical"
+    },
+    "exposed": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "public.\"user\"",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.account",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.session",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        },
+        {
+          "name": "public.verification",
+          "lines": [
+            "- created_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL",
+            "- updated_at timestamp without time zone DEFAULT now() NOT NULL",
+            "+ updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "names"
+    }
+  },
+  "hekireki": "0.59.1",
+  "checked_at": "2026-12-06T05:07:07.251Z"
+}

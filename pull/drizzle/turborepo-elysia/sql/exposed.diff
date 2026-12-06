@@ -1,0 +1,22 @@
+--- source.sql
++++ sql/exposed.sql
+@@ -8,8 +8,8 @@
+ 
+ CREATE TABLE public.sys_user (
+     id uuid DEFAULT gen_random_uuid() NOT NULL,
+-    created_at timestamp with time zone DEFAULT now() NOT NULL,
+-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
++    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
++    updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+     name text NOT NULL,
+     email text NOT NULL,
+     email_verified boolean DEFAULT false,
+@@ -17,7 +17,7 @@
+     role character varying(50),
+     banned boolean DEFAULT false,
+     ban_reason text,
+-    ban_expire_at timestamp with time zone,
++    ban_expire_at timestamp(6) with time zone,
+     phone text,
+     whatsapp character varying(50),
+     "position" character varying(100),

@@ -6,6 +6,7 @@ Each project's tables as Django created them (`<project>/source.sql`), written u
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [django-cas-server](django-cas-server.md) | 24 | 0.52.20 | ✅ 158/158 · tables ≠ | ✅ 116/116 · no tables | ✅ 158/158 · tables ≠ | ✅ 158/158 · tables ≠ | ✅ 158/158 · tables ≠ | ✅ 158/158 · tables ≠ | ✅ 158/158 · no tables | ✅ 158/158 · no tables | ✅ 158/158 · no tables | ✅ 158/158 · tables ≠ | ✅ 158/158 · tables ✅ |
 | [django-categories](django-categories.md) | 11 | 0.52.2 | ✅ 75/75 · tables ≠ | ⚠️ 49/51 · no tables | ✅ 75/75 · tables ≠ | ✅ 75/75 · tables ❌ | ✅ 75/75 · tables ≠ | ⚠️ 63/66 · tables ≠ | ✅ 75/75 · no tables | ✅ 75/75 · no tables | ✅ 75/75 · no tables | ✅ 75/75 · tables ≠ | ✅ 75/75 · tables ✅ |
+| [django-huey-monitor](django-huey-monitor.md) | 11 | 0.59.1 | ✅ 75/75 · tables ✅ | ✅ 51/51 · no tables | ✅ 75/75 · tables ✅ | ✅ 75/75 · tables ≠ | ✅ 75/75 · tables ❌ | ✅ 73/73 · tables ❌ | ✅ 75/75 · no tables | ✅ 75/75 · no tables | ✅ 75/75 · no tables | ✅ 75/75 · tables ✅ | ✅ 75/75 · tables ✅ |
 | [django-oidc-provider](django-oidc-provider.md) | 16 | 0.52.2 | ✅ 111/111 · tables ≠ | ⚠️ 68/75 · no tables | ✅ 111/111 · tables ≠ | ✅ 111/111 · tables ❌ | ⚠️ 107/111 · tables ❌ | ⚠️ 101/104 · tables ≠ | ✅ 111/111 · no tables | ✅ 111/111 · no tables | ✅ 111/111 · no tables | ✅ 111/111 · tables ≠ | ✅ 111/111 · tables ✅ |
 | [django-simple-captcha](django-simple-captcha.md) | 10 | 0.52.2 | ✅ 64/64 · tables ≠ | ✅ 46/46 · no tables | ✅ 64/64 · tables ≠ | ✅ 64/64 · tables ❌ | ✅ 64/64 · tables ≠ | ⚠️ 54/57 · tables ≠ | ✅ 64/64 · no tables | ✅ 64/64 · no tables | ✅ 64/64 · no tables | ✅ 64/64 · tables ≠ | ✅ 64/64 · tables ✅ |
 | [django-user-accounts](django-user-accounts.md) | 18 | 0.52.20 | ✅ 120/120 · tables ≠ | ✅ 84/84 · no tables | ✅ 120/120 · tables ≠ | ✅ 120/120 · tables ≠ | ✅ 120/120 · tables ✅ | ✅ 120/120 · tables ≠ | ✅ 120/120 · no tables | ✅ 120/120 · no tables | ✅ 120/120 · no tables | ✅ 120/120 · tables ≠ | ✅ 120/120 · tables ✅ |
@@ -25,6 +26,7 @@ Each project's tables as Django created them (`<project>/source.sql`), written u
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [django-cas-server](../django-cas-server/README.md) | ≠ 24 | ≠ 24 | ≠ 24 | ≠ 2 | ≠ 24 | ≠ 24 | ≠ 24 | ≠ 24 |
 | [django-categories](../django-categories/README.md) | ≠ 11 | ≠ 11 | ≠ 11 | ❌ | ≠ 11 | ≠ 11 | ≠ 11 | ≠ 11 |
+| [django-huey-monitor](../django-huey-monitor/README.md) | ≠ 11 | ≠ 11 | ≠ 11 | ≠ 3 | ❌ | ❌ | ≠ 11 | ≠ 11 |
 | [django-oidc-provider](../django-oidc-provider/README.md) | ≠ 16 | ≠ 16 | ≠ 16 | ❌ | ❌ | ≠ 16 | ≠ 16 | ≠ 16 |
 | [django-simple-captcha](../django-simple-captcha/README.md) | ≠ 10 | ≠ 10 | ≠ 10 | ❌ | ≠ 10 | ≠ 10 | ≠ 10 | ≠ 10 |
 | [django-user-accounts](../django-user-accounts/README.md) | ≠ 18 | ≠ 18 | ≠ 18 | ≠ 3 | ≠ 18 | ≠ 18 | ≠ 18 | ≠ 18 |
@@ -42,6 +44,7 @@ What the write-up cannot say (Django's identity columns become serial ones, chec
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [django-cas-server](../django-cas-server/README.md) | ≈ | ≈ | ≠ 24 | ≠ 1 | ≠ 23 | ≈ | ≈ |
 | [django-categories](../django-categories/README.md) | ≈ | ≈ | ❌ | ≠ 10 | ≠ 11 | ≈ | ≈ |
+| [django-huey-monitor](../django-huey-monitor/README.md) | = | = | ≠ 11 | ❌ | ❌ | ≈ | ≈ |
 | [django-oidc-provider](../django-oidc-provider/README.md) | ≈ | ≈ | ❌ | ❌ | ≠ 16 | ≈ | ≈ |
 | [django-simple-captcha](../django-simple-captcha/README.md) | ≈ | ≈ | ❌ | ≠ 9 | ≠ 10 | ≈ | ≈ |
 | [django-user-accounts](../django-user-accounts/README.md) | ≈ | ≈ | ≠ 18 | = | ≠ 16 | ≈ | ≈ |
