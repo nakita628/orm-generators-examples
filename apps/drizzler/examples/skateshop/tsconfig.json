@@ -1,14 +1,4 @@
 {
   "extends": "@drizzler-examples/tsconfig/base.json",
-  "compilerOptions": {
-    "paths": {
-      "@/*": [
-        "./src/*"
-      ]
-    }
-  },
-  "include": [
-    "src",
-    "drizzle.config.ts"
-  ]
+  "include": ["src", "drizzle.config.ts"]
 }

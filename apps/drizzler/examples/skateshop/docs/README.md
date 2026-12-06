@@ -6,977 +6,241 @@
 <summary>The whole schema as SQL</summary>
 
 ```sql
-CREATE TYPE "product_status" AS ENUM('active', 'draft', 'archived');
+CREATE SCHEMA "skateshop";
 
-CREATE TYPE "store_plan" AS ENUM('free', 'standard', 'pro');
+CREATE TYPE "skateshop"."order_status" AS ENUM('pending', 'paid', 'fulfilled', 'canceled', 'refunded');
 
-CREATE TABLE "addresses" (
-	"id" varchar(30) PRIMARY KEY,
-	"line1" text,
-	"line2" text,
-	"city" text,
-	"state" text,
-	"postal_code" text,
-	"country" text,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
+CREATE TYPE "skateshop"."product_status" AS ENUM('draft', 'active', 'archived');
+
+CREATE TABLE "skateshop"."order_items" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"orderId" uuid NOT NULL,
+	"storeId" uuid NOT NULL,
+	"variantId" uuid,
+	"productName" text NOT NULL,
+	"variantName" text NOT NULL,
+	"unitPrice" integer NOT NULL,
+	"quantity" integer NOT NULL,
+	CONSTRAINT "order_items_unit_price_non_negative" CHECK ("unitPrice" >= 0),
+	CONSTRAINT "order_items_quantity_positive" CHECK ("quantity" > 0)
 );
 
-CREATE TABLE "carts" (
-	"id" varchar(30) PRIMARY KEY,
-	"payment_intent_id" varchar(256),
-	"client_secret" text,
-	"items" json DEFAULT 'null',
-	"closed" boolean DEFAULT false NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-
-CREATE TABLE "categories" (
-	"id" varchar(30) PRIMARY KEY,
-	"name" text NOT NULL UNIQUE,
-	"slug" text NOT NULL UNIQUE,
-	"image" text,
-	"description" text,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-
-CREATE TABLE "customers" (
-	"id" varchar(30) PRIMARY KEY,
-	"name" text,
+CREATE TABLE "skateshop"."orders" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"storeId" uuid NOT NULL,
+	"status" "skateshop"."order_status" DEFAULT 'pending'::"skateshop"."order_status" NOT NULL,
 	"email" text,
-	"store_connect_id" varchar UNIQUE,
-	"stripe_customer_id" varchar NOT NULL UNIQUE,
-	"store_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
+	"locale" text NOT NULL,
+	"currency" text NOT NULL,
+	"subtotal" integer NOT NULL,
+	"applicationFee" integer DEFAULT 0 NOT NULL,
+	"total" integer NOT NULL,
+	"stripeAccountId" text NOT NULL,
+	"stripeCheckoutSessionId" text NOT NULL UNIQUE,
+	"stripePaymentIntentId" text UNIQUE,
+	"shippingAddress" jsonb,
+	"paidAt" timestamp with time zone,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "orders_id_storeId_unique" UNIQUE("id","storeId"),
+	CONSTRAINT "orders_amounts_non_negative" CHECK ("subtotal" >= 0 and "applicationFee" >= 0 and "total" >= 0)
 );
 
-CREATE TABLE "notifications" (
-	"id" varchar(30) PRIMARY KEY,
-	"user_id" varchar(36),
-	"email" text NOT NULL UNIQUE,
-	"token" text NOT NULL UNIQUE,
-	"referred_by" text,
-	"communication" boolean DEFAULT false NOT NULL,
-	"newsletter" boolean DEFAULT false NOT NULL,
-	"marketing" boolean DEFAULT false NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-
-CREATE TABLE "orders" (
-	"id" varchar(30) PRIMARY KEY,
-	"store_id" varchar(30) NOT NULL,
-	"items" json DEFAULT 'null',
-	"quantity" integer,
-	"amount" numeric(10,2) DEFAULT '0' NOT NULL,
-	"stripe_payment_intent_id" text NOT NULL,
-	"stripe_payment_intent_status" text NOT NULL,
-	"name" text NOT NULL,
-	"email" text NOT NULL,
-	"address_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-
-CREATE TABLE "payments" (
-	"id" varchar(30) PRIMARY KEY,
-	"store_id" varchar(30) NOT NULL,
-	"stripe_account_id" varchar(256) NOT NULL,
-	"stripe_account_created_at" timestamp,
-	"stripe_account_expires_at" timestamp,
-	"details_submitted" boolean DEFAULT false NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-
-CREATE TABLE "product_tags" (
-	"product_id" varchar(30),
-	"tag_id" varchar(30),
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp,
-	CONSTRAINT "product_tags_pk" PRIMARY KEY("product_id","tag_id")
-);
-
-CREATE TABLE "product_variant_values" (
-	"product_variant_id" varchar(30),
-	"value" text,
-	"price" numeric(10,2) NOT NULL,
-	"stock_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp,
-	CONSTRAINT "product_variant_values_pk" PRIMARY KEY("product_variant_id","value")
-);
-
-CREATE TABLE "product_variants" (
-	"id" varchar(30) PRIMARY KEY,
-	"product_id" varchar(30) NOT NULL,
-	"variant_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-
-CREATE TABLE "products" (
-	"id" varchar(30) PRIMARY KEY,
+CREATE TABLE "skateshop"."product_translations" (
+	"productId" uuid,
+	"storeId" uuid NOT NULL,
+	"locale" text,
 	"name" text NOT NULL,
 	"description" text,
-	"images" json DEFAULT 'null',
-	"category_id" varchar(30) NOT NULL,
-	"subcategory_id" varchar(30),
-	"price" numeric(10,2) DEFAULT '0' NOT NULL,
-	"original_price" numeric(10,2) DEFAULT '0',
+	"slug" text NOT NULL,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "product_translations_pkey" PRIMARY KEY("productId","locale"),
+	CONSTRAINT "product_translations_storeId_locale_slug_unique" UNIQUE("storeId","locale","slug"),
+	CONSTRAINT "product_translations_slug_format" CHECK ("slug" ~ '^[^/?#%[:space:]]+$' and "slug" not in ('.', '..', 'checkout'))
+);
+
+CREATE TABLE "skateshop"."products" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"storeId" uuid NOT NULL,
+	"status" "skateshop"."product_status" DEFAULT 'draft'::"skateshop"."product_status" NOT NULL,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "products_id_storeId_unique" UNIQUE("id","storeId")
+);
+
+CREATE TABLE "skateshop"."stores" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"slug" text NOT NULL UNIQUE,
+	"name" text NOT NULL,
+	"description" text,
+	"ownerId" text NOT NULL,
+	"defaultLocale" text DEFAULT 'en' NOT NULL,
+	"locales" text[] DEFAULT '{en}'::text[] NOT NULL,
+	"country" text DEFAULT 'us' NOT NULL,
+	"currency" text DEFAULT 'usd' NOT NULL,
+	"stripeAccountId" text UNIQUE,
+	"canAcceptPayments" boolean DEFAULT false NOT NULL,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "stores_slug_format" CHECK ("slug" ~ '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$' and "slug" !~ '--' and "slug" not in ('accounts', 'admin', 'api', 'app', 'assets', 'auth', 'blog', 'cdn', 'clerk', 'clkmail', 'dashboard', 'docs', 'help', 'mail', 'new', 'preview', 'shop', 'static', 'status', 'store', 'support', 'www')),
+	CONSTRAINT "stores_default_locale_enabled" CHECK ("defaultLocale" = any("locales")),
+	CONSTRAINT "stores_country_format" CHECK ("country" ~ '^[a-z]{2}$'),
+	CONSTRAINT "stores_currency_format" CHECK ("currency" ~ '^[a-z]{3}$')
+);
+
+CREATE TABLE "skateshop"."users" (
+	"id" text PRIMARY KEY,
+	"email" text,
+	"name" text,
+	"imageUrl" text,
+	"clerkUpdatedAt" timestamp with time zone,
+	"deletedAt" timestamp with time zone,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE "skateshop"."variants" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"productId" uuid NOT NULL,
+	"storeId" uuid NOT NULL,
+	"name" text NOT NULL,
+	"options" jsonb DEFAULT '{}' NOT NULL,
+	"sku" text,
+	"price" integer NOT NULL,
 	"inventory" integer DEFAULT 0 NOT NULL,
-	"rating" integer DEFAULT 0 NOT NULL,
-	"status" "product_status" DEFAULT 'active'::"product_status" NOT NULL,
-	"store_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
+	"position" integer DEFAULT 0 NOT NULL,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "variants_id_storeId_unique" UNIQUE("id","storeId"),
+	CONSTRAINT "variants_price_non_negative" CHECK ("price" >= 0),
+	CONSTRAINT "variants_inventory_non_negative" CHECK ("inventory" >= 0)
 );
 
-CREATE TABLE "stocks" (
-	"id" varchar(30) PRIMARY KEY,
-	"product_variant_id" varchar(30) NOT NULL,
-	"quantity" integer DEFAULT 0 NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
+CREATE INDEX "order_items_orderId_index" ON "skateshop"."order_items" ("orderId");
 
-CREATE TABLE "stores" (
-	"id" varchar(30) PRIMARY KEY,
-	"user_id" varchar(36) NOT NULL,
-	"slug" text NOT NULL UNIQUE,
-	"name" text NOT NULL,
-	"description" text,
-	"plan" "store_plan" DEFAULT 'free'::"store_plan" NOT NULL,
-	"ends_at" timestamp,
-	"cancel_plan_at_end" boolean DEFAULT false,
-	"stripe_account_id" varchar UNIQUE,
-	"stripe_customer_id" varchar UNIQUE,
-	"product_limit" integer DEFAULT 10 NOT NULL,
-	"tag_limit" integer DEFAULT 5 NOT NULL,
-	"variant_limit" integer DEFAULT 5 NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
+CREATE INDEX "order_items_variantId_index" ON "skateshop"."order_items" ("variantId");
 
-CREATE TABLE "subcategories" (
-	"id" varchar(30) PRIMARY KEY,
-	"name" text NOT NULL UNIQUE,
-	"slug" text NOT NULL UNIQUE,
-	"description" text,
-	"category_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
+CREATE INDEX "orders_storeId_index" ON "skateshop"."orders" ("storeId");
 
-CREATE TABLE "tags" (
-	"id" varchar(30) PRIMARY KEY,
-	"name" text NOT NULL,
-	"color" text DEFAULT 'blue' NOT NULL,
-	"store_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp,
-	CONSTRAINT "tags_name_store_id_unique" UNIQUE NULLS NOT DISTINCT("name","store_id")
-);
+CREATE INDEX "orders_email_index" ON "skateshop"."orders" ("email");
 
-CREATE TABLE "variants" (
-	"id" varchar(30) PRIMARY KEY,
-	"store_id" varchar(30) NOT NULL,
-	"name" text NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp,
-	CONSTRAINT "variants_name_store_id_unique" UNIQUE NULLS NOT DISTINCT("name","store_id")
-);
+CREATE INDEX "products_storeId_index" ON "skateshop"."products" ("storeId");
 
-CREATE INDEX "customers_store_id_idx" ON "customers" ("store_id");
+CREATE INDEX "stores_ownerId_index" ON "skateshop"."stores" ("ownerId");
 
-CREATE INDEX "customers_stripe_customer_id_idx" ON "customers" ("stripe_customer_id");
+CREATE INDEX "variants_productId_index" ON "skateshop"."variants" ("productId");
 
-CREATE INDEX "orders_store_id_idx" ON "orders" ("store_id");
+CREATE UNIQUE INDEX "variants_storeId_sku_index" ON "skateshop"."variants" ("storeId","sku") WHERE "sku" is not null;
 
-CREATE INDEX "orders_address_id_idx" ON "orders" ("address_id");
+ALTER TABLE "skateshop"."order_items" ADD CONSTRAINT "order_items_order_fk" FOREIGN KEY ("orderId","storeId") REFERENCES "skateshop"."orders"("id","storeId") ON DELETE CASCADE;
 
-CREATE INDEX "payments_store_id_idx" ON "payments" ("store_id");
+ALTER TABLE "skateshop"."order_items" ADD CONSTRAINT "order_items_variant_fk" FOREIGN KEY ("variantId","storeId") REFERENCES "skateshop"."variants"("id","storeId");
 
-CREATE INDEX "product_tags_product_id_tag_id_idx" ON "product_tags" ("product_id","tag_id");
+ALTER TABLE "skateshop"."orders" ADD CONSTRAINT "orders_storeId_stores_id_fkey" FOREIGN KEY ("storeId") REFERENCES "skateshop"."stores"("id") ON DELETE RESTRICT;
 
-CREATE INDEX "variant_values_product_variant_id_idx" ON "product_variant_values" ("product_variant_id");
+ALTER TABLE "skateshop"."product_translations" ADD CONSTRAINT "product_translations_product_fk" FOREIGN KEY ("productId","storeId") REFERENCES "skateshop"."products"("id","storeId") ON DELETE CASCADE;
 
-CREATE INDEX "variant_values_stock_id_idx" ON "product_variant_values" ("stock_id");
+ALTER TABLE "skateshop"."products" ADD CONSTRAINT "products_storeId_stores_id_fkey" FOREIGN KEY ("storeId") REFERENCES "skateshop"."stores"("id") ON DELETE CASCADE;
 
-CREATE INDEX "product_variants_product_id_idx" ON "product_variants" ("product_id");
+ALTER TABLE "skateshop"."stores" ADD CONSTRAINT "stores_ownerId_users_id_fkey" FOREIGN KEY ("ownerId") REFERENCES "skateshop"."users"("id");
 
-CREATE INDEX "product_variants_variant_id_idx" ON "product_variants" ("variant_id");
-
-CREATE INDEX "products_store_id_idx" ON "products" ("store_id");
-
-CREATE INDEX "products_category_id_idx" ON "products" ("category_id");
-
-CREATE INDEX "products_subcategory_id_idx" ON "products" ("subcategory_id");
-
-CREATE INDEX "stocks_product_variant_id_idx" ON "stocks" ("product_variant_id");
-
-CREATE INDEX "subcategories_category_id_idx" ON "subcategories" ("category_id");
-
-CREATE INDEX "tags_store_id_idx" ON "tags" ("store_id");
-
-CREATE INDEX "variants_store_id_idx" ON "variants" ("store_id");
-
-ALTER TABLE "customers" ADD CONSTRAINT "customers_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
-
-ALTER TABLE "orders" ADD CONSTRAINT "orders_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
-
-ALTER TABLE "orders" ADD CONSTRAINT "orders_address_id_addresses_id_fkey" FOREIGN KEY ("address_id") REFERENCES "addresses"("id") ON DELETE CASCADE;
-
-ALTER TABLE "payments" ADD CONSTRAINT "payments_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
-
-ALTER TABLE "product_tags" ADD CONSTRAINT "product_tags_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE;
-
-ALTER TABLE "product_tags" ADD CONSTRAINT "product_tags_tag_id_tags_id_fkey" FOREIGN KEY ("tag_id") REFERENCES "tags"("id") ON DELETE CASCADE;
-
-ALTER TABLE "product_variant_values" ADD CONSTRAINT "product_variant_values_UA0iB4mOGIDb_fkey" FOREIGN KEY ("product_variant_id") REFERENCES "product_variants"("id") ON DELETE CASCADE;
-
-ALTER TABLE "product_variant_values" ADD CONSTRAINT "product_variant_values_stock_id_stocks_id_fkey" FOREIGN KEY ("stock_id") REFERENCES "stocks"("id") ON DELETE CASCADE;
-
-ALTER TABLE "product_variants" ADD CONSTRAINT "product_variants_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE;
-
-ALTER TABLE "product_variants" ADD CONSTRAINT "product_variants_variant_id_variants_id_fkey" FOREIGN KEY ("variant_id") REFERENCES "variants"("id") ON DELETE CASCADE;
-
-ALTER TABLE "products" ADD CONSTRAINT "products_category_id_categories_id_fkey" FOREIGN KEY ("category_id") REFERENCES "categories"("id") ON DELETE CASCADE;
-
-ALTER TABLE "products" ADD CONSTRAINT "products_subcategory_id_subcategories_id_fkey" FOREIGN KEY ("subcategory_id") REFERENCES "subcategories"("id") ON DELETE CASCADE;
-
-ALTER TABLE "products" ADD CONSTRAINT "products_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
-
-ALTER TABLE "stocks" ADD CONSTRAINT "stocks_product_variant_id_product_variants_id_fkey" FOREIGN KEY ("product_variant_id") REFERENCES "product_variants"("id") ON DELETE CASCADE;
-
-ALTER TABLE "subcategories" ADD CONSTRAINT "subcategories_category_id_categories_id_fkey" FOREIGN KEY ("category_id") REFERENCES "categories"("id") ON DELETE CASCADE;
-
-ALTER TABLE "tags" ADD CONSTRAINT "tags_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
-
-ALTER TABLE "variants" ADD CONSTRAINT "variants_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
+ALTER TABLE "skateshop"."variants" ADD CONSTRAINT "variants_product_fk" FOREIGN KEY ("productId","storeId") REFERENCES "skateshop"."products"("id","storeId") ON DELETE CASCADE;
 ```
 
 </details>
 
 ## Contents
 
-| Table                                               | Name in the database     | Description    |
-| --------------------------------------------------- | ------------------------ | -------------- |
-| [addresses](#table-addresses)                       | `addresses`              |                |
-| [carts](#table-carts)                               | `carts`                  |                |
-| [categories](#table-categories)                     | `categories`             |                |
-| [customers](#table-customers)                       | `customers`              |                |
-| [notifications](#table-notifications)               | `notifications`          |                |
-| [orders](#table-orders)                             | `orders`                 |                |
-| [payments](#table-payments)                         | `payments`               |                |
-| [products](#table-products)                         | `products`               |                |
-| [stocks](#table-stocks)                             | `stocks`                 |                |
-| [stores](#table-stores)                             | `stores`                 |                |
-| [subcategories](#table-subcategories)               | `subcategories`          |                |
-| [tags](#table-tags)                                 | `tags`                   | store tags     |
-| [productTags](#table-productTags)                   | `product_tags`           |                |
-| [variants](#table-variants)                         | `variants`               | store variants |
-| [productVariants](#table-productVariants)           | `product_variants`       |                |
-| [productVariantValues](#table-productVariantValues) | `product_variant_values` |                |
+| Table                                             | Name in the database             | Description |
+| ------------------------------------------------- | -------------------------------- | ----------- |
+| [orders](#table-orders)                           | `skateshop.orders`               |             |
+| [orderItems](#table-orderItems)                   | `skateshop.order_items`          |             |
+| [products](#table-products)                       | `skateshop.products`             |             |
+| [productTranslations](#table-productTranslations) | `skateshop.product_translations` |             |
+| [variants](#table-variants)                       | `skateshop.variants`             |             |
+| [stores](#table-stores)                           | `skateshop.stores`               |             |
+| [users](#table-users)                             | `skateshop.users`                |             |
 
-| Enum                                         | Name in the database | Description |
-| -------------------------------------------- | -------------------- | ----------- |
-| [productStatusEnum](#enum-productStatusEnum) | `product_status`     |             |
-| [storePlanEnum](#enum-storePlanEnum)         | `store_plan`         |             |
+| Enum                                 | Name in the database       | Description |
+| ------------------------------------ | -------------------------- | ----------- |
+| [orderStatus](#enum-orderStatus)     | `skateshop.order_status`   |             |
+| [productStatus](#enum-productStatus) | `skateshop.product_status` |             |
 
 ## Tables
-
-<a id="table-addresses"></a>
-
-### addresses
-
-![addresses and the tables it relates to](tables/addresses.svg)
-
-| Column                       | Type        | Constraints | Default                                             | Description |
-| ---------------------------- | ----------- | ----------- | --------------------------------------------------- | ----------- |
-| `id`                         | `varchar`   | PK NOT NULL | `.$defaultFn()`                                     |             |
-| `line1`                      | `text`      | NULL        |                                                     |             |
-| `line2`                      | `text`      | NULL        |                                                     |             |
-| `city`                       | `text`      | NULL        |                                                     |             |
-| `state`                      | `text`      | NULL        |                                                     |             |
-| `postalCode` (`postal_code`) | `text`      | NULL        |                                                     |             |
-| `country`                    | `text`      | NULL        |                                                     |             |
-| `createdAt` (`created_at`)   | `timestamp` | NOT NULL    | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`)   | `timestamp` | NULL        | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
-
-#### Definition
-
-```sql
-CREATE TABLE "addresses" (
-	"id" varchar(30) PRIMARY KEY,
-	"line1" text,
-	"line2" text,
-	"city" text,
-	"state" text,
-	"postal_code" text,
-	"country" text,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-```
-
-#### Referenced by
-
-- `id` → [orders.addressId](#table-orders) (one to many, on delete cascade)
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of addresses.
-
-```ts
-db.select().from(addresses);
-```
-
-```sql
-select "id", "line1", "line2", "city", "state", "postal_code", "country", "created_at", "updated_at"
-from "addresses"
-```
-
-**Count**: How many rows addresses has.
-
-```ts
-db.select({ count: count() }).from(addresses);
-```
-
-```sql
-select count(*)
-from "addresses"
-```
-
-**Find many**: The rows of addresses, through the relational query API.
-
-```ts
-db.query.addresses.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."line1" as "line1", "d0"."line2" as "line2", "d0"."city" as "city", "d0"."state" as "state", "d0"."postal_code" as "postalCode", "d0"."country" as "country", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "addresses" as "d0"
-```
-
-**Find by primary key**: One row of addresses, through the relational query API.
-
-```ts
-db.query.addresses.findFirst({ where: { id: "id" } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."line1" as "line1", "d0"."line2" as "line2", "d0"."city" as "city", "d0"."state" as "state", "d0"."postal_code" as "postalCode", "d0"."country" as "country", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "addresses" as "d0"
-where "d0"."id" = $1
-limit $2
--- params: ["id",1]
-```
-
-**Insert**: Adds a row to addresses, giving the columns that have no default.
-
-```ts
-db.insert(addresses).values({});
-```
-
-```sql
-insert into "addresses" ("id", "line1", "line2", "city", "state", "postal_code", "country", "created_at", "updated_at")
-values ($1, default, default, default, default, default, default, default, default)
--- params: ["000000000000"]
-```
-
-**Update**: Changes a row of addresses, found by its primary key.
-
-```ts
-db.update(addresses).set({ line1: "line1" }).where(eq(addresses.id, "id"));
-```
-
-```sql
-update "addresses"
-set "line1" = $1, "updated_at" = $2
-where "addresses"."id" = $3
--- params: ["line1","2026-01-01T00:00:00.000Z","id"]
-```
-
-**Delete**: Deletes a row of addresses, found by its primary key.
-
-```ts
-db.delete(addresses).where(eq(addresses.id, "id"));
-```
-
-```sql
-delete from "addresses"
-where "addresses"."id" = $1
--- params: ["id"]
-```
-
-</details>
-
-<a id="table-carts"></a>
-
-### carts
-
-![carts](tables/carts.svg)
-
-| Column                                  | Type        | Constraints | Default                                             | Description |
-| --------------------------------------- | ----------- | ----------- | --------------------------------------------------- | ----------- |
-| `id`                                    | `varchar`   | PK NOT NULL | `.$defaultFn()`                                     |             |
-| `paymentIntentId` (`payment_intent_id`) | `varchar`   | NULL        |                                                     |             |
-| `clientSecret` (`client_secret`)        | `text`      | NULL        |                                                     |             |
-| `items`                                 | `json`      | NULL        | `.default(null)`                                    |             |
-| `closed`                                | `boolean`   | NOT NULL    | `.default(false)`                                   |             |
-| `createdAt` (`created_at`)              | `timestamp` | NOT NULL    | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`)              | `timestamp` | NULL        | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
-
-#### Definition
-
-```sql
-CREATE TABLE "carts" (
-	"id" varchar(30) PRIMARY KEY,
-	"payment_intent_id" varchar(256),
-	"client_secret" text,
-	"items" json DEFAULT 'null',
-	"closed" boolean DEFAULT false NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-```
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of carts.
-
-```ts
-db.select().from(carts);
-```
-
-```sql
-select "id", "payment_intent_id", "client_secret", "items", "closed", "created_at", "updated_at"
-from "carts"
-```
-
-**Count**: How many rows carts has.
-
-```ts
-db.select({ count: count() }).from(carts);
-```
-
-```sql
-select count(*)
-from "carts"
-```
-
-**Find many**: The rows of carts, through the relational query API.
-
-```ts
-db.query.carts.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."payment_intent_id" as "paymentIntentId", "d0"."client_secret" as "clientSecret", "d0"."items" as "items", "d0"."closed" as "closed", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "carts" as "d0"
-```
-
-**Find by primary key**: One row of carts, through the relational query API.
-
-```ts
-db.query.carts.findFirst({ where: { id: "id" } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."payment_intent_id" as "paymentIntentId", "d0"."client_secret" as "clientSecret", "d0"."items" as "items", "d0"."closed" as "closed", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "carts" as "d0"
-where "d0"."id" = $1
-limit $2
--- params: ["id",1]
-```
-
-**Insert**: Adds a row to carts, giving the columns that have no default.
-
-```ts
-db.insert(carts).values({});
-```
-
-```sql
-insert into "carts" ("id", "payment_intent_id", "client_secret", "items", "closed", "created_at", "updated_at")
-values ($1, default, default, default, default, default, default)
--- params: ["000000000000"]
-```
-
-**Update**: Changes a row of carts, found by its primary key.
-
-```ts
-db.update(carts).set({ paymentIntentId: "paymentIntentId" }).where(eq(carts.id, "id"));
-```
-
-```sql
-update "carts"
-set "payment_intent_id" = $1, "updated_at" = $2
-where "carts"."id" = $3
--- params: ["paymentIntentId","2026-01-01T00:00:00.000Z","id"]
-```
-
-**Delete**: Deletes a row of carts, found by its primary key.
-
-```ts
-db.delete(carts).where(eq(carts.id, "id"));
-```
-
-```sql
-delete from "carts"
-where "carts"."id" = $1
--- params: ["id"]
-```
-
-</details>
-
-<a id="table-categories"></a>
-
-### categories
-
-![categories and the tables it relates to](tables/categories.svg)
-
-| Column                     | Type        | Constraints     | Default                                             | Description |
-| -------------------------- | ----------- | --------------- | --------------------------------------------------- | ----------- |
-| `id`                       | `varchar`   | PK NOT NULL     | `.$defaultFn()`                                     |             |
-| `name`                     | `text`      | UNIQUE NOT NULL |                                                     |             |
-| `slug`                     | `text`      | UNIQUE NOT NULL |                                                     |             |
-| `image`                    | `text`      | NULL            |                                                     |             |
-| `description`              | `text`      | NULL            |                                                     |             |
-| `createdAt` (`created_at`) | `timestamp` | NOT NULL        | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`) | `timestamp` | NULL            | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
-
-#### Definition
-
-```sql
-CREATE TABLE "categories" (
-	"id" varchar(30) PRIMARY KEY,
-	"name" text NOT NULL UNIQUE,
-	"slug" text NOT NULL UNIQUE,
-	"image" text,
-	"description" text,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-```
-
-#### Referenced by
-
-- `id` → [products.categoryId](#table-products) (one to many, on delete cascade)
-- `id` → [subcategories.categoryId](#table-subcategories) (one to many, on delete cascade)
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of categories.
-
-```ts
-db.select().from(categories);
-```
-
-```sql
-select "id", "name", "slug", "image", "description", "created_at", "updated_at"
-from "categories"
-```
-
-**Count**: How many rows categories has.
-
-```ts
-db.select({ count: count() }).from(categories);
-```
-
-```sql
-select count(*)
-from "categories"
-```
-
-**Find many**: The rows of categories, through the relational query API.
-
-```ts
-db.query.categories.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."image" as "image", "d0"."description" as "description", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "categories" as "d0"
-```
-
-**Find by primary key**: One row of categories, through the relational query API.
-
-```ts
-db.query.categories.findFirst({ where: { id: "id" } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."image" as "image", "d0"."description" as "description", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "categories" as "d0"
-where "d0"."id" = $1
-limit $2
--- params: ["id",1]
-```
-
-**Insert**: Adds a row to categories, giving the columns that have no default.
-
-```ts
-db.insert(categories).values({ name: "name", slug: "slug" });
-```
-
-```sql
-insert into "categories" ("id", "name", "slug", "image", "description", "created_at", "updated_at")
-values ($1, $2, $3, default, default, default, default)
--- params: ["000000000000","name","slug"]
-```
-
-**Update**: Changes a row of categories, found by its primary key.
-
-```ts
-db.update(categories).set({ name: "name" }).where(eq(categories.id, "id"));
-```
-
-```sql
-update "categories"
-set "name" = $1, "updated_at" = $2
-where "categories"."id" = $3
--- params: ["name","2026-01-01T00:00:00.000Z","id"]
-```
-
-**Delete**: Deletes a row of categories, found by its primary key.
-
-```ts
-db.delete(categories).where(eq(categories.id, "id"));
-```
-
-```sql
-delete from "categories"
-where "categories"."id" = $1
--- params: ["id"]
-```
-
-</details>
-
-<a id="table-customers"></a>
-
-### customers
-
-![customers and the tables it relates to](tables/customers.svg)
-
-| Column                                    | Type        | Constraints                           | Default                                             | Description |
-| ----------------------------------------- | ----------- | ------------------------------------- | --------------------------------------------------- | ----------- |
-| `id`                                      | `varchar`   | PK NOT NULL                           | `.$defaultFn()`                                     |             |
-| `name`                                    | `text`      | NULL                                  |                                                     |             |
-| `email`                                   | `text`      | NULL                                  |                                                     |             |
-| `storeConnectId` (`store_connect_id`)     | `varchar`   | UNIQUE NULL                           |                                                     |             |
-| `stripeCustomerId` (`stripe_customer_id`) | `varchar`   | UNIQUE NOT NULL                       |                                                     |             |
-| `storeId` (`store_id`)                    | `varchar`   | NOT NULL → [stores.id](#table-stores) |                                                     |             |
-| `createdAt` (`created_at`)                | `timestamp` | NOT NULL                              | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`)                | `timestamp` | NULL                                  | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
-
-#### Definition
-
-```sql
-CREATE TABLE "customers" (
-	"id" varchar(30) PRIMARY KEY,
-	"name" text,
-	"email" text,
-	"store_connect_id" varchar UNIQUE,
-	"stripe_customer_id" varchar NOT NULL UNIQUE,
-	"store_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-
-CREATE INDEX "customers_store_id_idx" ON "customers" ("store_id");
-
-CREATE INDEX "customers_stripe_customer_id_idx" ON "customers" ("stripe_customer_id");
-
-ALTER TABLE "customers" ADD CONSTRAINT "customers_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
-```
-
-#### Indexes
-
-- INDEX `storeId`
-- INDEX `stripeCustomerId`
-
-#### References
-
-- `storeId` → [stores.id](#table-stores) (many to one, on delete cascade)
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of customers.
-
-```ts
-db.select().from(customers);
-```
-
-```sql
-select "id", "name", "email", "store_connect_id", "stripe_customer_id", "store_id", "created_at", "updated_at"
-from "customers"
-```
-
-**Count**: How many rows customers has.
-
-```ts
-db.select({ count: count() }).from(customers);
-```
-
-```sql
-select count(*)
-from "customers"
-```
-
-**Find many**: The rows of customers, through the relational query API.
-
-```ts
-db.query.customers.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."email" as "email", "d0"."store_connect_id" as "storeConnectId", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."store_id" as "storeId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "customers" as "d0"
-```
-
-**Find by primary key**: One row of customers, through the relational query API.
-
-```ts
-db.query.customers.findFirst({ where: { id: "id" } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."email" as "email", "d0"."store_connect_id" as "storeConnectId", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."store_id" as "storeId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "customers" as "d0"
-where "d0"."id" = $1
-limit $2
--- params: ["id",1]
-```
-
-**Insert**: Adds a row to customers, giving the columns that have no default.
-
-```ts
-db.insert(customers).values({ stripeCustomerId: "stripeCustomerId", storeId: "storeId" });
-```
-
-```sql
-insert into "customers" ("id", "name", "email", "store_connect_id", "stripe_customer_id", "store_id", "created_at", "updated_at")
-values ($1, default, default, default, $2, $3, default, default)
--- params: ["000000000000","stripeCustomerId","storeId"]
-```
-
-**Update**: Changes a row of customers, found by its primary key.
-
-```ts
-db.update(customers).set({ name: "name" }).where(eq(customers.id, "id"));
-```
-
-```sql
-update "customers"
-set "name" = $1, "updated_at" = $2
-where "customers"."id" = $3
--- params: ["name","2026-01-01T00:00:00.000Z","id"]
-```
-
-**Delete**: Deletes a row of customers, found by its primary key.
-
-```ts
-db.delete(customers).where(eq(customers.id, "id"));
-```
-
-```sql
-delete from "customers"
-where "customers"."id" = $1
--- params: ["id"]
-```
-
-</details>
-
-<a id="table-notifications"></a>
-
-### notifications
-
-![notifications](tables/notifications.svg)
-
-| Column                       | Type        | Constraints     | Default                                             | Description |
-| ---------------------------- | ----------- | --------------- | --------------------------------------------------- | ----------- |
-| `id`                         | `varchar`   | PK NOT NULL     | `.$defaultFn()`                                     |             |
-| `userId` (`user_id`)         | `varchar`   | NULL            |                                                     |             |
-| `email`                      | `text`      | UNIQUE NOT NULL |                                                     |             |
-| `token`                      | `text`      | UNIQUE NOT NULL |                                                     |             |
-| `referredBy` (`referred_by`) | `text`      | NULL            |                                                     |             |
-| `communication`              | `boolean`   | NOT NULL        | `.default(false)`                                   |             |
-| `newsletter`                 | `boolean`   | NOT NULL        | `.default(false)`                                   |             |
-| `marketing`                  | `boolean`   | NOT NULL        | `.default(false)`                                   |             |
-| `createdAt` (`created_at`)   | `timestamp` | NOT NULL        | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`)   | `timestamp` | NULL            | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
-
-#### Definition
-
-```sql
-CREATE TABLE "notifications" (
-	"id" varchar(30) PRIMARY KEY,
-	"user_id" varchar(36),
-	"email" text NOT NULL UNIQUE,
-	"token" text NOT NULL UNIQUE,
-	"referred_by" text,
-	"communication" boolean DEFAULT false NOT NULL,
-	"newsletter" boolean DEFAULT false NOT NULL,
-	"marketing" boolean DEFAULT false NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-```
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of notifications.
-
-```ts
-db.select().from(notifications);
-```
-
-```sql
-select "id", "user_id", "email", "token", "referred_by", "communication", "newsletter", "marketing", "created_at", "updated_at"
-from "notifications"
-```
-
-**Count**: How many rows notifications has.
-
-```ts
-db.select({ count: count() }).from(notifications);
-```
-
-```sql
-select count(*)
-from "notifications"
-```
-
-**Find many**: The rows of notifications, through the relational query API.
-
-```ts
-db.query.notifications.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."email" as "email", "d0"."token" as "token", "d0"."referred_by" as "referredBy", "d0"."communication" as "communication", "d0"."newsletter" as "newsletter", "d0"."marketing" as "marketing", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "notifications" as "d0"
-```
-
-**Find by primary key**: One row of notifications, through the relational query API.
-
-```ts
-db.query.notifications.findFirst({ where: { id: "id" } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."email" as "email", "d0"."token" as "token", "d0"."referred_by" as "referredBy", "d0"."communication" as "communication", "d0"."newsletter" as "newsletter", "d0"."marketing" as "marketing", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "notifications" as "d0"
-where "d0"."id" = $1
-limit $2
--- params: ["id",1]
-```
-
-**Insert**: Adds a row to notifications, giving the columns that have no default.
-
-```ts
-db.insert(notifications).values({ email: "email", token: "token" });
-```
-
-```sql
-insert into "notifications" ("id", "user_id", "email", "token", "referred_by", "communication", "newsletter", "marketing", "created_at", "updated_at")
-values ($1, default, $2, $3, default, default, default, default, default, default)
--- params: ["000000000000","email","token"]
-```
-
-**Update**: Changes a row of notifications, found by its primary key.
-
-```ts
-db.update(notifications).set({ userId: "userId" }).where(eq(notifications.id, "id"));
-```
-
-```sql
-update "notifications"
-set "user_id" = $1, "updated_at" = $2
-where "notifications"."id" = $3
--- params: ["userId","2026-01-01T00:00:00.000Z","id"]
-```
-
-**Delete**: Deletes a row of notifications, found by its primary key.
-
-```ts
-db.delete(notifications).where(eq(notifications.id, "id"));
-```
-
-```sql
-delete from "notifications"
-where "notifications"."id" = $1
--- params: ["id"]
-```
-
-</details>
 
 <a id="table-orders"></a>
 
 ### orders
 
+Table `skateshop.orders`.
+
 ![orders and the tables it relates to](tables/orders.svg)
 
-| Column                                                       | Type        | Constraints                                 | Default                                             | Description |
-| ------------------------------------------------------------ | ----------- | ------------------------------------------- | --------------------------------------------------- | ----------- |
-| `id`                                                         | `varchar`   | PK NOT NULL                                 | `.$defaultFn()`                                     |             |
-| `storeId` (`store_id`)                                       | `varchar`   | NOT NULL → [stores.id](#table-stores)       |                                                     |             |
-| `items`                                                      | `json`      | NULL                                        | `.default(null)`                                    |             |
-| `quantity`                                                   | `integer`   | NULL                                        |                                                     |             |
-| `amount`                                                     | `decimal`   | NOT NULL                                    | `.default("0")`                                     |             |
-| `stripePaymentIntentId` (`stripe_payment_intent_id`)         | `text`      | NOT NULL                                    |                                                     |             |
-| `stripePaymentIntentStatus` (`stripe_payment_intent_status`) | `text`      | NOT NULL                                    |                                                     |             |
-| `name`                                                       | `text`      | NOT NULL                                    |                                                     |             |
-| `email`                                                      | `text`      | NOT NULL                                    |                                                     |             |
-| `addressId` (`address_id`)                                   | `varchar`   | NOT NULL → [addresses.id](#table-addresses) |                                                     |             |
-| `createdAt` (`created_at`)                                   | `timestamp` | NOT NULL                                    | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`)                                   | `timestamp` | NULL                                        | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
+| Column                    | Type                               | Constraints                           | Default                        | Description |
+| ------------------------- | ---------------------------------- | ------------------------------------- | ------------------------------ | ----------- |
+| `id`                      | `uuid`                             | PK NOT NULL                           | `.defaultRandom()`             |             |
+| `storeId`                 | `uuid`                             | NOT NULL → [stores.id](#table-stores) |                                |             |
+| `status`                  | [`orderStatus`](#enum-orderStatus) | NOT NULL                              | `.default("pending")`          |             |
+| `email`                   | `text`                             | NULL                                  |                                |             |
+| `locale`                  | `text`                             | NOT NULL                              |                                |             |
+| `currency`                | `text`                             | NOT NULL                              |                                |             |
+| `subtotal`                | `integer`                          | NOT NULL                              |                                |             |
+| `applicationFee`          | `integer`                          | NOT NULL                              | `.default(0)`                  |             |
+| `total`                   | `integer`                          | NOT NULL                              |                                |             |
+| `stripeAccountId`         | `text`                             | NOT NULL                              |                                |             |
+| `stripeCheckoutSessionId` | `text`                             | UNIQUE NOT NULL                       |                                |             |
+| `stripePaymentIntentId`   | `text`                             | UNIQUE NULL                           |                                |             |
+| `shippingAddress`         | `jsonb`                            | NULL                                  |                                |             |
+| `paidAt`                  | `timestamp`                        | NULL                                  |                                |             |
+| `createdAt`               | `timestamp`                        | NOT NULL                              | `.defaultNow()`                |             |
+| `updatedAt`               | `timestamp`                        | NOT NULL                              | `.defaultNow()` `.$onUpdate()` |             |
 
 #### Definition
 
 ```sql
-CREATE TABLE "orders" (
-	"id" varchar(30) PRIMARY KEY,
-	"store_id" varchar(30) NOT NULL,
-	"items" json DEFAULT 'null',
-	"quantity" integer,
-	"amount" numeric(10,2) DEFAULT '0' NOT NULL,
-	"stripe_payment_intent_id" text NOT NULL,
-	"stripe_payment_intent_status" text NOT NULL,
-	"name" text NOT NULL,
-	"email" text NOT NULL,
-	"address_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
+CREATE TABLE "skateshop"."orders" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"storeId" uuid NOT NULL,
+	"status" "skateshop"."order_status" DEFAULT 'pending'::"skateshop"."order_status" NOT NULL,
+	"email" text,
+	"locale" text NOT NULL,
+	"currency" text NOT NULL,
+	"subtotal" integer NOT NULL,
+	"applicationFee" integer DEFAULT 0 NOT NULL,
+	"total" integer NOT NULL,
+	"stripeAccountId" text NOT NULL,
+	"stripeCheckoutSessionId" text NOT NULL UNIQUE,
+	"stripePaymentIntentId" text UNIQUE,
+	"shippingAddress" jsonb,
+	"paidAt" timestamp with time zone,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "orders_id_storeId_unique" UNIQUE("id","storeId"),
+	CONSTRAINT "orders_amounts_non_negative" CHECK ("subtotal" >= 0 and "applicationFee" >= 0 and "total" >= 0)
 );
 
-CREATE INDEX "orders_store_id_idx" ON "orders" ("store_id");
+CREATE INDEX "orders_storeId_index" ON "skateshop"."orders" ("storeId");
 
-CREATE INDEX "orders_address_id_idx" ON "orders" ("address_id");
+CREATE INDEX "orders_email_index" ON "skateshop"."orders" ("email");
 
-ALTER TABLE "orders" ADD CONSTRAINT "orders_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
-
-ALTER TABLE "orders" ADD CONSTRAINT "orders_address_id_addresses_id_fkey" FOREIGN KEY ("address_id") REFERENCES "addresses"("id") ON DELETE CASCADE;
+ALTER TABLE "skateshop"."orders" ADD CONSTRAINT "orders_storeId_stores_id_fkey" FOREIGN KEY ("storeId") REFERENCES "skateshop"."stores"("id") ON DELETE RESTRICT;
 ```
 
 #### Indexes
 
 - INDEX `storeId`
-- INDEX `addressId`
+- INDEX `email`
+- UNIQUE `id`, `storeId`
 
 #### References
 
-- `storeId` → [stores.id](#table-stores) (many to one, on delete cascade)
-- `addressId` → [addresses.id](#table-addresses) (many to one, on delete cascade)
+- `storeId` → [stores.id](#table-stores) (many to one, on delete restrict)
+
+#### Referenced by
+
+- `id` → [orderItems.orderId](#table-orderItems) (one to many, on delete cascade)
+- `id` → [orderItems.orderId](#table-orderItems) (one to many, defineRelations)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -988,8 +252,8 @@ db.select().from(orders);
 ```
 
 ```sql
-select "id", "store_id", "items", "quantity", "amount", "stripe_payment_intent_id", "stripe_payment_intent_status", "name", "email", "address_id", "created_at", "updated_at"
-from "orders"
+select "id", "storeId", "status", "email", "locale", "currency", "subtotal", "applicationFee", "total", "stripeAccountId", "stripeCheckoutSessionId", "stripePaymentIntentId", "shippingAddress", "paidAt", "createdAt", "updatedAt"
+from "skateshop"."orders"
 ```
 
 **Count**: How many rows orders has.
@@ -1000,7 +264,7 @@ db.select({ count: count() }).from(orders);
 
 ```sql
 select count(*)
-from "orders"
+from "skateshop"."orders"
 ```
 
 **Find many**: The rows of orders, through the relational query API.
@@ -1010,199 +274,223 @@ db.query.orders.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."store_id" as "storeId", "d0"."items" as "items", "d0"."quantity" as "quantity", "d0"."amount" as "amount", "d0"."stripe_payment_intent_id" as "stripePaymentIntentId", "d0"."stripe_payment_intent_status" as "stripePaymentIntentStatus", "d0"."name" as "name", "d0"."email" as "email", "d0"."address_id" as "addressId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "orders" as "d0"
+select "d0"."id" as "id", "d0"."storeId" as "storeId", "d0"."status" as "status", "d0"."email" as "email", "d0"."locale" as "locale", "d0"."currency" as "currency", "d0"."subtotal" as "subtotal", "d0"."applicationFee" as "applicationFee", "d0"."total" as "total", "d0"."stripeAccountId" as "stripeAccountId", "d0"."stripeCheckoutSessionId" as "stripeCheckoutSessionId", "d0"."stripePaymentIntentId" as "stripePaymentIntentId", "d0"."shippingAddress" as "shippingAddress", "d0"."paidAt" as "paidAt", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."orders" as "d0"
 ```
 
 **Find by primary key**: One row of orders, through the relational query API.
 
 ```ts
-db.query.orders.findFirst({ where: { id: "id" } });
+db.query.orders.findFirst({ where: { id: "00000000-0000-0000-0000-000000000000" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."store_id" as "storeId", "d0"."items" as "items", "d0"."quantity" as "quantity", "d0"."amount" as "amount", "d0"."stripe_payment_intent_id" as "stripePaymentIntentId", "d0"."stripe_payment_intent_status" as "stripePaymentIntentStatus", "d0"."name" as "name", "d0"."email" as "email", "d0"."address_id" as "addressId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "orders" as "d0"
+select "d0"."id" as "id", "d0"."storeId" as "storeId", "d0"."status" as "status", "d0"."email" as "email", "d0"."locale" as "locale", "d0"."currency" as "currency", "d0"."subtotal" as "subtotal", "d0"."applicationFee" as "applicationFee", "d0"."total" as "total", "d0"."stripeAccountId" as "stripeAccountId", "d0"."stripeCheckoutSessionId" as "stripeCheckoutSessionId", "d0"."stripePaymentIntentId" as "stripePaymentIntentId", "d0"."shippingAddress" as "shippingAddress", "d0"."paidAt" as "paidAt", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."orders" as "d0"
 where "d0"."id" = $1
 limit $2
--- params: ["id",1]
+-- params: ["00000000-0000-0000-0000-000000000000",1]
 ```
 
 **Insert**: Adds a row to orders, giving the columns that have no default.
 
 ```ts
 db.insert(orders).values({
-  storeId: "storeId",
-  stripePaymentIntentId: "stripePaymentIntentId",
-  stripePaymentIntentStatus: "stripePaymentIntentStatus",
-  name: "name",
-  email: "email",
-  addressId: "addressId",
+  storeId: "00000000-0000-0000-0000-000000000000",
+  locale: "locale",
+  currency: "currency",
+  subtotal: 1,
+  total: 1,
+  stripeAccountId: "stripeAccountId",
+  stripeCheckoutSessionId: "stripeCheckoutSessionId",
 });
 ```
 
 ```sql
-insert into "orders" ("id", "store_id", "items", "quantity", "amount", "stripe_payment_intent_id", "stripe_payment_intent_status", "name", "email", "address_id", "created_at", "updated_at")
-values ($1, $2, default, default, default, $3, $4, $5, $6, $7, default, default)
--- params: ["000000000000","storeId","stripePaymentIntentId","stripePaymentIntentStatus","name","email","addressId"]
+insert into "skateshop"."orders" ("id", "storeId", "status", "email", "locale", "currency", "subtotal", "applicationFee", "total", "stripeAccountId", "stripeCheckoutSessionId", "stripePaymentIntentId", "shippingAddress", "paidAt", "createdAt", "updatedAt")
+values (default, $1, default, default, $2, $3, $4, default, $5, $6, $7, default, default, default, default, default)
+-- params: ["00000000-0000-0000-0000-000000000000","locale","currency",1,1,"stripeAccountId","stripeCheckoutSessionId"]
 ```
 
 **Update**: Changes a row of orders, found by its primary key.
 
 ```ts
-db.update(orders).set({ storeId: "storeId" }).where(eq(orders.id, "id"));
+db.update(orders)
+  .set({ storeId: "00000000-0000-0000-0000-000000000000" })
+  .where(eq(orders.id, "00000000-0000-0000-0000-000000000000"));
 ```
 
 ```sql
-update "orders"
-set "store_id" = $1, "updated_at" = $2
-where "orders"."id" = $3
--- params: ["storeId","2026-01-01T00:00:00.000Z","id"]
+update "skateshop"."orders"
+set "storeId" = $1, "updatedAt" = $2
+where "skateshop"."orders"."id" = $3
+-- params: ["00000000-0000-0000-0000-000000000000","2026-01-01T00:00:00.000Z","00000000-0000-0000-0000-000000000000"]
 ```
 
 **Delete**: Deletes a row of orders, found by its primary key.
 
 ```ts
-db.delete(orders).where(eq(orders.id, "id"));
+db.delete(orders).where(eq(orders.id, "00000000-0000-0000-0000-000000000000"));
 ```
 
 ```sql
-delete from "orders"
-where "orders"."id" = $1
--- params: ["id"]
+delete from "skateshop"."orders"
+where "skateshop"."orders"."id" = $1
+-- params: ["00000000-0000-0000-0000-000000000000"]
 ```
 
 </details>
 
-<a id="table-payments"></a>
+<a id="table-orderItems"></a>
 
-### payments
+### orderItems
 
-![payments and the tables it relates to](tables/payments.svg)
+Table `skateshop.order_items`.
 
-| Column                                                 | Type        | Constraints                           | Default                                             | Description |
-| ------------------------------------------------------ | ----------- | ------------------------------------- | --------------------------------------------------- | ----------- |
-| `id`                                                   | `varchar`   | PK NOT NULL                           | `.$defaultFn()`                                     |             |
-| `storeId` (`store_id`)                                 | `varchar`   | NOT NULL → [stores.id](#table-stores) |                                                     |             |
-| `stripeAccountId` (`stripe_account_id`)                | `varchar`   | NOT NULL                              |                                                     |             |
-| `stripeAccountCreatedAt` (`stripe_account_created_at`) | `timestamp` | NULL                                  |                                                     |             |
-| `stripeAccountExpiresAt` (`stripe_account_expires_at`) | `timestamp` | NULL                                  |                                                     |             |
-| `detailsSubmitted` (`details_submitted`)               | `boolean`   | NOT NULL                              | `.default(false)`                                   |             |
-| `createdAt` (`created_at`)                             | `timestamp` | NOT NULL                              | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`)                             | `timestamp` | NULL                                  | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
+![orderItems and the tables it relates to](tables/orderItems.svg)
+
+| Column        | Type      | Constraints                           | Default            | Description |
+| ------------- | --------- | ------------------------------------- | ------------------ | ----------- |
+| `id`          | `uuid`    | PK NOT NULL                           | `.defaultRandom()` |             |
+| `orderId`     | `uuid`    | NOT NULL → [orders.id](#table-orders) |                    |             |
+| `storeId`     | `uuid`    | NOT NULL                              |                    |             |
+| `variantId`   | `uuid`    | NULL → [variants.id](#table-variants) |                    |             |
+| `productName` | `text`    | NOT NULL                              |                    |             |
+| `variantName` | `text`    | NOT NULL                              |                    |             |
+| `unitPrice`   | `integer` | NOT NULL                              |                    |             |
+| `quantity`    | `integer` | NOT NULL                              |                    |             |
 
 #### Definition
 
 ```sql
-CREATE TABLE "payments" (
-	"id" varchar(30) PRIMARY KEY,
-	"store_id" varchar(30) NOT NULL,
-	"stripe_account_id" varchar(256) NOT NULL,
-	"stripe_account_created_at" timestamp,
-	"stripe_account_expires_at" timestamp,
-	"details_submitted" boolean DEFAULT false NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
+CREATE TABLE "skateshop"."order_items" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"orderId" uuid NOT NULL,
+	"storeId" uuid NOT NULL,
+	"variantId" uuid,
+	"productName" text NOT NULL,
+	"variantName" text NOT NULL,
+	"unitPrice" integer NOT NULL,
+	"quantity" integer NOT NULL,
+	CONSTRAINT "order_items_unit_price_non_negative" CHECK ("unitPrice" >= 0),
+	CONSTRAINT "order_items_quantity_positive" CHECK ("quantity" > 0)
 );
 
-CREATE INDEX "payments_store_id_idx" ON "payments" ("store_id");
+CREATE INDEX "order_items_orderId_index" ON "skateshop"."order_items" ("orderId");
 
-ALTER TABLE "payments" ADD CONSTRAINT "payments_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
+CREATE INDEX "order_items_variantId_index" ON "skateshop"."order_items" ("variantId");
+
+ALTER TABLE "skateshop"."order_items" ADD CONSTRAINT "order_items_order_fk" FOREIGN KEY ("orderId","storeId") REFERENCES "skateshop"."orders"("id","storeId") ON DELETE CASCADE;
+
+ALTER TABLE "skateshop"."order_items" ADD CONSTRAINT "order_items_variant_fk" FOREIGN KEY ("variantId","storeId") REFERENCES "skateshop"."variants"("id","storeId");
 ```
 
 #### Indexes
 
-- INDEX `storeId`
+- INDEX `orderId`
+- INDEX `variantId`
 
 #### References
 
-- `storeId` → [stores.id](#table-stores) (many to one, on delete cascade)
+- `orderId` → [orders.id](#table-orders) (many to one, on delete cascade)
+- `variantId` → [variants.id](#table-variants) (many to one)
+- `orderId` → [orders.id](#table-orders) (many to one, defineRelations, no foreign key)
+- `variantId` → [variants.id](#table-variants) (many to one, defineRelations, no foreign key)
 
 <details>
 <summary>Queries and their SQL</summary>
 
-**Select**: Every row of payments.
+**Select**: Every row of orderItems.
 
 ```ts
-db.select().from(payments);
+db.select().from(orderItems);
 ```
 
 ```sql
-select "id", "store_id", "stripe_account_id", "stripe_account_created_at", "stripe_account_expires_at", "details_submitted", "created_at", "updated_at"
-from "payments"
+select "id", "orderId", "storeId", "variantId", "productName", "variantName", "unitPrice", "quantity"
+from "skateshop"."order_items"
 ```
 
-**Count**: How many rows payments has.
+**Count**: How many rows orderItems has.
 
 ```ts
-db.select({ count: count() }).from(payments);
+db.select({ count: count() }).from(orderItems);
 ```
 
 ```sql
 select count(*)
-from "payments"
+from "skateshop"."order_items"
 ```
 
-**Find many**: The rows of payments, through the relational query API.
+**Find many**: The rows of orderItems, through the relational query API.
 
 ```ts
-db.query.payments.findMany();
+db.query.orderItems.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."store_id" as "storeId", "d0"."stripe_account_id" as "stripeAccountId", "d0"."stripe_account_created_at" as "stripeAccountCreatedAt", "d0"."stripe_account_expires_at" as "stripeAccountExpiresAt", "d0"."details_submitted" as "detailsSubmitted", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "payments" as "d0"
+select "d0"."id" as "id", "d0"."orderId" as "orderId", "d0"."storeId" as "storeId", "d0"."variantId" as "variantId", "d0"."productName" as "productName", "d0"."variantName" as "variantName", "d0"."unitPrice" as "unitPrice", "d0"."quantity" as "quantity"
+from "skateshop"."order_items" as "d0"
 ```
 
-**Find by primary key**: One row of payments, through the relational query API.
+**Find by primary key**: One row of orderItems, through the relational query API.
 
 ```ts
-db.query.payments.findFirst({ where: { id: "id" } });
+db.query.orderItems.findFirst({ where: { id: "00000000-0000-0000-0000-000000000000" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."store_id" as "storeId", "d0"."stripe_account_id" as "stripeAccountId", "d0"."stripe_account_created_at" as "stripeAccountCreatedAt", "d0"."stripe_account_expires_at" as "stripeAccountExpiresAt", "d0"."details_submitted" as "detailsSubmitted", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "payments" as "d0"
+select "d0"."id" as "id", "d0"."orderId" as "orderId", "d0"."storeId" as "storeId", "d0"."variantId" as "variantId", "d0"."productName" as "productName", "d0"."variantName" as "variantName", "d0"."unitPrice" as "unitPrice", "d0"."quantity" as "quantity"
+from "skateshop"."order_items" as "d0"
 where "d0"."id" = $1
 limit $2
--- params: ["id",1]
+-- params: ["00000000-0000-0000-0000-000000000000",1]
 ```
 
-**Insert**: Adds a row to payments, giving the columns that have no default.
+**Insert**: Adds a row to orderItems, giving the columns that have no default.
 
 ```ts
-db.insert(payments).values({ storeId: "storeId", stripeAccountId: "stripeAccountId" });
+db.insert(orderItems).values({
+  orderId: "00000000-0000-0000-0000-000000000000",
+  storeId: "00000000-0000-0000-0000-000000000000",
+  productName: "productName",
+  variantName: "variantName",
+  unitPrice: 1,
+  quantity: 1,
+});
 ```
 
 ```sql
-insert into "payments" ("id", "store_id", "stripe_account_id", "stripe_account_created_at", "stripe_account_expires_at", "details_submitted", "created_at", "updated_at")
-values ($1, $2, $3, default, default, default, default, default)
--- params: ["000000000000","storeId","stripeAccountId"]
+insert into "skateshop"."order_items" ("id", "orderId", "storeId", "variantId", "productName", "variantName", "unitPrice", "quantity")
+values (default, $1, $2, default, $3, $4, $5, $6)
+-- params: ["00000000-0000-0000-0000-000000000000","00000000-0000-0000-0000-000000000000","productName","variantName",1,1]
 ```
 
-**Update**: Changes a row of payments, found by its primary key.
+**Update**: Changes a row of orderItems, found by its primary key.
 
 ```ts
-db.update(payments).set({ storeId: "storeId" }).where(eq(payments.id, "id"));
+db.update(orderItems)
+  .set({ orderId: "00000000-0000-0000-0000-000000000000" })
+  .where(eq(orderItems.id, "00000000-0000-0000-0000-000000000000"));
 ```
 
 ```sql
-update "payments"
-set "store_id" = $1, "updated_at" = $2
-where "payments"."id" = $3
--- params: ["storeId","2026-01-01T00:00:00.000Z","id"]
+update "skateshop"."order_items"
+set "orderId" = $1
+where "skateshop"."order_items"."id" = $2
+-- params: ["00000000-0000-0000-0000-000000000000","00000000-0000-0000-0000-000000000000"]
 ```
 
-**Delete**: Deletes a row of payments, found by its primary key.
+**Delete**: Deletes a row of orderItems, found by its primary key.
 
 ```ts
-db.delete(payments).where(eq(payments.id, "id"));
+db.delete(orderItems).where(eq(orderItems.id, "00000000-0000-0000-0000-000000000000"));
 ```
 
 ```sql
-delete from "payments"
-where "payments"."id" = $1
--- params: ["id"]
+delete from "skateshop"."order_items"
+where "skateshop"."order_items"."id" = $1
+-- params: ["00000000-0000-0000-0000-000000000000"]
 ```
 
 </details>
@@ -1211,74 +499,50 @@ where "payments"."id" = $1
 
 ### products
 
+Table `skateshop.products`.
+
 ![products and the tables it relates to](tables/products.svg)
 
-| Column                             | Type                                           | Constraints                                     | Default                                             | Description                                                                                    |
-| ---------------------------------- | ---------------------------------------------- | ----------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `id`                               | `varchar`                                      | PK NOT NULL                                     | `.$defaultFn()`                                     |                                                                                                |
-| `name`                             | `text`                                         | NOT NULL                                        |                                                     |                                                                                                |
-| `description`                      | `text`                                         | NULL                                            |                                                     |                                                                                                |
-| `images`                           | `json`                                         | NULL                                            | `.default(null)`                                    |                                                                                                |
-| `categoryId` (`category_id`)       | `varchar`                                      | NOT NULL → [categories.id](#table-categories)   |                                                     |                                                                                                |
-| `subcategoryId` (`subcategory_id`) | `varchar`                                      | NULL → [subcategories.id](#table-subcategories) |                                                     |                                                                                                |
-| `price`                            | `decimal`                                      | NOT NULL                                        | `.default("0")`                                     | postgresql docs suggest using numeric for money numeric and decimal are the same in postgresql |
-| `originalPrice` (`original_price`) | `decimal`                                      | NULL                                            | `.default("0")`                                     |                                                                                                |
-| `inventory`                        | `integer`                                      | NOT NULL                                        | `.default(0)`                                       |                                                                                                |
-| `rating`                           | `integer`                                      | NOT NULL                                        | `.default(0)`                                       |                                                                                                |
-| `status`                           | [`productStatusEnum`](#enum-productStatusEnum) | NOT NULL                                        | `.default("active")`                                |                                                                                                |
-| `storeId` (`store_id`)             | `varchar`                                      | NOT NULL → [stores.id](#table-stores)           |                                                     |                                                                                                |
-| `createdAt` (`created_at`)         | `timestamp`                                    | NOT NULL                                        | `.defaultNow()`                                     |                                                                                                |
-| `updatedAt` (`updated_at`)         | `timestamp`                                    | NULL                                            | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |                                                                                                |
+| Column      | Type                                   | Constraints                           | Default                        | Description |
+| ----------- | -------------------------------------- | ------------------------------------- | ------------------------------ | ----------- |
+| `id`        | `uuid`                                 | PK NOT NULL                           | `.defaultRandom()`             |             |
+| `storeId`   | `uuid`                                 | NOT NULL → [stores.id](#table-stores) |                                |             |
+| `status`    | [`productStatus`](#enum-productStatus) | NOT NULL                              | `.default("draft")`            |             |
+| `createdAt` | `timestamp`                            | NOT NULL                              | `.defaultNow()`                |             |
+| `updatedAt` | `timestamp`                            | NOT NULL                              | `.defaultNow()` `.$onUpdate()` |             |
 
 #### Definition
 
 ```sql
-CREATE TABLE "products" (
-	"id" varchar(30) PRIMARY KEY,
-	"name" text NOT NULL,
-	"description" text,
-	"images" json DEFAULT 'null',
-	"category_id" varchar(30) NOT NULL,
-	"subcategory_id" varchar(30),
-	"price" numeric(10,2) DEFAULT '0' NOT NULL,
-	"original_price" numeric(10,2) DEFAULT '0',
-	"inventory" integer DEFAULT 0 NOT NULL,
-	"rating" integer DEFAULT 0 NOT NULL,
-	"status" "product_status" DEFAULT 'active'::"product_status" NOT NULL,
-	"store_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
+CREATE TABLE "skateshop"."products" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"storeId" uuid NOT NULL,
+	"status" "skateshop"."product_status" DEFAULT 'draft'::"skateshop"."product_status" NOT NULL,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "products_id_storeId_unique" UNIQUE("id","storeId")
 );
 
-CREATE INDEX "products_store_id_idx" ON "products" ("store_id");
+CREATE INDEX "products_storeId_index" ON "skateshop"."products" ("storeId");
 
-CREATE INDEX "products_category_id_idx" ON "products" ("category_id");
-
-CREATE INDEX "products_subcategory_id_idx" ON "products" ("subcategory_id");
-
-ALTER TABLE "products" ADD CONSTRAINT "products_category_id_categories_id_fkey" FOREIGN KEY ("category_id") REFERENCES "categories"("id") ON DELETE CASCADE;
-
-ALTER TABLE "products" ADD CONSTRAINT "products_subcategory_id_subcategories_id_fkey" FOREIGN KEY ("subcategory_id") REFERENCES "subcategories"("id") ON DELETE CASCADE;
-
-ALTER TABLE "products" ADD CONSTRAINT "products_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
+ALTER TABLE "skateshop"."products" ADD CONSTRAINT "products_storeId_stores_id_fkey" FOREIGN KEY ("storeId") REFERENCES "skateshop"."stores"("id") ON DELETE CASCADE;
 ```
 
 #### Indexes
 
 - INDEX `storeId`
-- INDEX `categoryId`
-- INDEX `subcategoryId`
+- UNIQUE `id`, `storeId`
 
 #### References
 
-- `categoryId` → [categories.id](#table-categories) (many to one, on delete cascade)
-- `subcategoryId` → [subcategories.id](#table-subcategories) (many to one, on delete cascade)
 - `storeId` → [stores.id](#table-stores) (many to one, on delete cascade)
 
 #### Referenced by
 
-- `id` → [productTags.productId](#table-productTags) (one to many, on delete cascade)
-- `id` → [productVariants.productId](#table-productVariants) (one to many, on delete cascade)
+- `id` → [productTranslations.productId](#table-productTranslations) (one to many, on delete cascade)
+- `id` → [variants.productId](#table-variants) (one to many, on delete cascade)
+- `id` → [productTranslations.productId](#table-productTranslations) (one to many, defineRelations)
+- `id` → [variants.productId](#table-variants) (one to many, defineRelations)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -1290,8 +554,8 @@ db.select().from(products);
 ```
 
 ```sql
-select "id", "name", "description", "images", "category_id", "subcategory_id", "price", "original_price", "inventory", "rating", "status", "store_id", "created_at", "updated_at"
-from "products"
+select "id", "storeId", "status", "createdAt", "updatedAt"
+from "skateshop"."products"
 ```
 
 **Count**: How many rows products has.
@@ -1302,7 +566,7 @@ db.select({ count: count() }).from(products);
 
 ```sql
 select count(*)
-from "products"
+from "skateshop"."products"
 ```
 
 **Find many**: The rows of products, through the relational query API.
@@ -1312,743 +576,219 @@ db.query.products.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."description" as "description", "d0"."images" as "images", "d0"."category_id" as "categoryId", "d0"."subcategory_id" as "subcategoryId", "d0"."price" as "price", "d0"."original_price" as "originalPrice", "d0"."inventory" as "inventory", "d0"."rating" as "rating", "d0"."status" as "status", "d0"."store_id" as "storeId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "products" as "d0"
+select "d0"."id" as "id", "d0"."storeId" as "storeId", "d0"."status" as "status", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."products" as "d0"
 ```
 
 **Find by primary key**: One row of products, through the relational query API.
 
 ```ts
-db.query.products.findFirst({ where: { id: "id" } });
+db.query.products.findFirst({ where: { id: "00000000-0000-0000-0000-000000000000" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."description" as "description", "d0"."images" as "images", "d0"."category_id" as "categoryId", "d0"."subcategory_id" as "subcategoryId", "d0"."price" as "price", "d0"."original_price" as "originalPrice", "d0"."inventory" as "inventory", "d0"."rating" as "rating", "d0"."status" as "status", "d0"."store_id" as "storeId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "products" as "d0"
+select "d0"."id" as "id", "d0"."storeId" as "storeId", "d0"."status" as "status", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."products" as "d0"
 where "d0"."id" = $1
 limit $2
--- params: ["id",1]
+-- params: ["00000000-0000-0000-0000-000000000000",1]
 ```
 
 **Insert**: Adds a row to products, giving the columns that have no default.
 
 ```ts
-db.insert(products).values({ name: "name", categoryId: "categoryId", storeId: "storeId" });
+db.insert(products).values({ storeId: "00000000-0000-0000-0000-000000000000" });
 ```
 
 ```sql
-insert into "products" ("id", "name", "description", "images", "category_id", "subcategory_id", "price", "original_price", "inventory", "rating", "status", "store_id", "created_at", "updated_at")
-values ($1, $2, default, default, $3, default, default, default, default, default, default, $4, default, default)
--- params: ["000000000000","name","categoryId","storeId"]
+insert into "skateshop"."products" ("id", "storeId", "status", "createdAt", "updatedAt")
+values (default, $1, default, default, default)
+-- params: ["00000000-0000-0000-0000-000000000000"]
 ```
 
 **Update**: Changes a row of products, found by its primary key.
 
 ```ts
-db.update(products).set({ name: "name" }).where(eq(products.id, "id"));
+db.update(products)
+  .set({ storeId: "00000000-0000-0000-0000-000000000000" })
+  .where(eq(products.id, "00000000-0000-0000-0000-000000000000"));
 ```
 
 ```sql
-update "products"
-set "name" = $1, "updated_at" = $2
-where "products"."id" = $3
--- params: ["name","2026-01-01T00:00:00.000Z","id"]
+update "skateshop"."products"
+set "storeId" = $1, "updatedAt" = $2
+where "skateshop"."products"."id" = $3
+-- params: ["00000000-0000-0000-0000-000000000000","2026-01-01T00:00:00.000Z","00000000-0000-0000-0000-000000000000"]
 ```
 
 **Delete**: Deletes a row of products, found by its primary key.
 
 ```ts
-db.delete(products).where(eq(products.id, "id"));
+db.delete(products).where(eq(products.id, "00000000-0000-0000-0000-000000000000"));
 ```
 
 ```sql
-delete from "products"
-where "products"."id" = $1
--- params: ["id"]
+delete from "skateshop"."products"
+where "skateshop"."products"."id" = $1
+-- params: ["00000000-0000-0000-0000-000000000000"]
 ```
 
 </details>
 
-<a id="table-stocks"></a>
+<a id="table-productTranslations"></a>
 
-### stocks
+### productTranslations
 
-![stocks and the tables it relates to](tables/stocks.svg)
+Table `skateshop.product_translations`.
 
-| Column                                    | Type        | Constraints                                             | Default                                             | Description |
-| ----------------------------------------- | ----------- | ------------------------------------------------------- | --------------------------------------------------- | ----------- |
-| `id`                                      | `varchar`   | PK NOT NULL                                             | `.$defaultFn()`                                     |             |
-| `productVariantId` (`product_variant_id`) | `varchar`   | NOT NULL → [productVariants.id](#table-productVariants) |                                                     |             |
-| `quantity`                                | `integer`   | NOT NULL                                                | `.default(0)`                                       |             |
-| `createdAt` (`created_at`)                | `timestamp` | NOT NULL                                                | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`)                | `timestamp` | NULL                                                    | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
+![productTranslations and the tables it relates to](tables/productTranslations.svg)
 
-#### Definition
-
-```sql
-CREATE TABLE "stocks" (
-	"id" varchar(30) PRIMARY KEY,
-	"product_variant_id" varchar(30) NOT NULL,
-	"quantity" integer DEFAULT 0 NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-
-CREATE INDEX "stocks_product_variant_id_idx" ON "stocks" ("product_variant_id");
-
-ALTER TABLE "stocks" ADD CONSTRAINT "stocks_product_variant_id_product_variants_id_fkey" FOREIGN KEY ("product_variant_id") REFERENCES "product_variants"("id") ON DELETE CASCADE;
-```
-
-#### Indexes
-
-- INDEX `productVariantId`
-
-#### References
-
-- `productVariantId` → [productVariants.id](#table-productVariants) (many to one, on delete cascade)
-- `productVariantId` → [productVariantValues.productVariantId](#table-productVariantValues) (many to one, defineRelations, no foreign key)
-
-#### Referenced by
-
-- `id` → [productVariantValues.stockId](#table-productVariantValues) (one to many, on delete cascade)
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of stocks.
-
-```ts
-db.select().from(stocks);
-```
-
-```sql
-select "id", "product_variant_id", "quantity", "created_at", "updated_at"
-from "stocks"
-```
-
-**Count**: How many rows stocks has.
-
-```ts
-db.select({ count: count() }).from(stocks);
-```
-
-```sql
-select count(*)
-from "stocks"
-```
-
-**Find many**: The rows of stocks, through the relational query API.
-
-```ts
-db.query.stocks.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."product_variant_id" as "productVariantId", "d0"."quantity" as "quantity", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "stocks" as "d0"
-```
-
-**Find by primary key**: One row of stocks, through the relational query API.
-
-```ts
-db.query.stocks.findFirst({ where: { id: "id" } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."product_variant_id" as "productVariantId", "d0"."quantity" as "quantity", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "stocks" as "d0"
-where "d0"."id" = $1
-limit $2
--- params: ["id",1]
-```
-
-**Insert**: Adds a row to stocks, giving the columns that have no default.
-
-```ts
-db.insert(stocks).values({ productVariantId: "productVariantId" });
-```
-
-```sql
-insert into "stocks" ("id", "product_variant_id", "quantity", "created_at", "updated_at")
-values ($1, $2, default, default, default)
--- params: ["000000000000","productVariantId"]
-```
-
-**Update**: Changes a row of stocks, found by its primary key.
-
-```ts
-db.update(stocks).set({ productVariantId: "productVariantId" }).where(eq(stocks.id, "id"));
-```
-
-```sql
-update "stocks"
-set "product_variant_id" = $1, "updated_at" = $2
-where "stocks"."id" = $3
--- params: ["productVariantId","2026-01-01T00:00:00.000Z","id"]
-```
-
-**Delete**: Deletes a row of stocks, found by its primary key.
-
-```ts
-db.delete(stocks).where(eq(stocks.id, "id"));
-```
-
-```sql
-delete from "stocks"
-where "stocks"."id" = $1
--- params: ["id"]
-```
-
-</details>
-
-<a id="table-stores"></a>
-
-### stores
-
-![stores and the tables it relates to](tables/stores.svg)
-
-| Column                                    | Type                                   | Constraints     | Default                                             | Description |
-| ----------------------------------------- | -------------------------------------- | --------------- | --------------------------------------------------- | ----------- |
-| `id`                                      | `varchar`                              | PK NOT NULL     | `.$defaultFn()`                                     |             |
-| `userId` (`user_id`)                      | `varchar`                              | NOT NULL        |                                                     |             |
-| `slug`                                    | `text`                                 | UNIQUE NOT NULL |                                                     |             |
-| `name`                                    | `text`                                 | NOT NULL        |                                                     |             |
-| `description`                             | `text`                                 | NULL            |                                                     |             |
-| `plan`                                    | [`storePlanEnum`](#enum-storePlanEnum) | NOT NULL        | `.default("free")`                                  |             |
-| `planEndsAt` (`ends_at`)                  | `timestamp`                            | NULL            |                                                     |             |
-| `cancelPlanAtEnd` (`cancel_plan_at_end`)  | `boolean`                              | NULL            | `.default(false)`                                   |             |
-| `stripeAccountId` (`stripe_account_id`)   | `varchar`                              | UNIQUE NULL     |                                                     |             |
-| `stripeCustomerId` (`stripe_customer_id`) | `varchar`                              | UNIQUE NULL     |                                                     |             |
-| `productLimit` (`product_limit`)          | `integer`                              | NOT NULL        | `.default(10)`                                      |             |
-| `tagLimit` (`tag_limit`)                  | `integer`                              | NOT NULL        | `.default(5)`                                       |             |
-| `variantLimit` (`variant_limit`)          | `integer`                              | NOT NULL        | `.default(5)`                                       |             |
-| `createdAt` (`created_at`)                | `timestamp`                            | NOT NULL        | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`)                | `timestamp`                            | NULL            | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
+| Column        | Type        | Constraints                                  | Default                        | Description |
+| ------------- | ----------- | -------------------------------------------- | ------------------------------ | ----------- |
+| `productId`   | `uuid`      | PK NOT NULL → [products.id](#table-products) |                                |             |
+| `storeId`     | `uuid`      | NOT NULL                                     |                                |             |
+| `locale`      | `text`      | PK NOT NULL                                  |                                |             |
+| `name`        | `text`      | NOT NULL                                     |                                |             |
+| `description` | `text`      | NULL                                         |                                |             |
+| `slug`        | `text`      | NOT NULL                                     |                                |             |
+| `createdAt`   | `timestamp` | NOT NULL                                     | `.defaultNow()`                |             |
+| `updatedAt`   | `timestamp` | NOT NULL                                     | `.defaultNow()` `.$onUpdate()` |             |
 
 #### Definition
 
 ```sql
-CREATE TABLE "stores" (
-	"id" varchar(30) PRIMARY KEY,
-	"user_id" varchar(36) NOT NULL,
-	"slug" text NOT NULL UNIQUE,
+CREATE TABLE "skateshop"."product_translations" (
+	"productId" uuid,
+	"storeId" uuid NOT NULL,
+	"locale" text,
 	"name" text NOT NULL,
 	"description" text,
-	"plan" "store_plan" DEFAULT 'free'::"store_plan" NOT NULL,
-	"ends_at" timestamp,
-	"cancel_plan_at_end" boolean DEFAULT false,
-	"stripe_account_id" varchar UNIQUE,
-	"stripe_customer_id" varchar UNIQUE,
-	"product_limit" integer DEFAULT 10 NOT NULL,
-	"tag_limit" integer DEFAULT 5 NOT NULL,
-	"variant_limit" integer DEFAULT 5 NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
-);
-```
-
-#### Referenced by
-
-- `id` → [customers.storeId](#table-customers) (one to many, on delete cascade)
-- `id` → [orders.storeId](#table-orders) (one to many, on delete cascade)
-- `id` → [payments.storeId](#table-payments) (one to many, on delete cascade)
-- `id` → [products.storeId](#table-products) (one to many, on delete cascade)
-- `id` → [tags.storeId](#table-tags) (one to many, on delete cascade)
-- `id` → [variants.storeId](#table-variants) (one to many, on delete cascade)
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of stores.
-
-```ts
-db.select().from(stores);
-```
-
-```sql
-select "id", "user_id", "slug", "name", "description", "plan", "ends_at", "cancel_plan_at_end", "stripe_account_id", "stripe_customer_id", "product_limit", "tag_limit", "variant_limit", "created_at", "updated_at"
-from "stores"
-```
-
-**Count**: How many rows stores has.
-
-```ts
-db.select({ count: count() }).from(stores);
-```
-
-```sql
-select count(*)
-from "stores"
-```
-
-**Find many**: The rows of stores, through the relational query API.
-
-```ts
-db.query.stores.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."slug" as "slug", "d0"."name" as "name", "d0"."description" as "description", "d0"."plan" as "plan", "d0"."ends_at" as "planEndsAt", "d0"."cancel_plan_at_end" as "cancelPlanAtEnd", "d0"."stripe_account_id" as "stripeAccountId", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."product_limit" as "productLimit", "d0"."tag_limit" as "tagLimit", "d0"."variant_limit" as "variantLimit", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "stores" as "d0"
-```
-
-**Find by primary key**: One row of stores, through the relational query API.
-
-```ts
-db.query.stores.findFirst({ where: { id: "id" } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."user_id" as "userId", "d0"."slug" as "slug", "d0"."name" as "name", "d0"."description" as "description", "d0"."plan" as "plan", "d0"."ends_at" as "planEndsAt", "d0"."cancel_plan_at_end" as "cancelPlanAtEnd", "d0"."stripe_account_id" as "stripeAccountId", "d0"."stripe_customer_id" as "stripeCustomerId", "d0"."product_limit" as "productLimit", "d0"."tag_limit" as "tagLimit", "d0"."variant_limit" as "variantLimit", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "stores" as "d0"
-where "d0"."id" = $1
-limit $2
--- params: ["id",1]
-```
-
-**Insert**: Adds a row to stores, giving the columns that have no default.
-
-```ts
-db.insert(stores).values({ userId: "userId", slug: "slug", name: "name" });
-```
-
-```sql
-insert into "stores" ("id", "user_id", "slug", "name", "description", "plan", "ends_at", "cancel_plan_at_end", "stripe_account_id", "stripe_customer_id", "product_limit", "tag_limit", "variant_limit", "created_at", "updated_at")
-values ($1, $2, $3, $4, default, default, default, default, default, default, default, default, default, default, default)
--- params: ["000000000000","userId","slug","name"]
-```
-
-**Update**: Changes a row of stores, found by its primary key.
-
-```ts
-db.update(stores).set({ userId: "userId" }).where(eq(stores.id, "id"));
-```
-
-```sql
-update "stores"
-set "user_id" = $1, "updated_at" = $2
-where "stores"."id" = $3
--- params: ["userId","2026-01-01T00:00:00.000Z","id"]
-```
-
-**Delete**: Deletes a row of stores, found by its primary key.
-
-```ts
-db.delete(stores).where(eq(stores.id, "id"));
-```
-
-```sql
-delete from "stores"
-where "stores"."id" = $1
--- params: ["id"]
-```
-
-</details>
-
-<a id="table-subcategories"></a>
-
-### subcategories
-
-![subcategories and the tables it relates to](tables/subcategories.svg)
-
-| Column                       | Type        | Constraints                                   | Default                                             | Description |
-| ---------------------------- | ----------- | --------------------------------------------- | --------------------------------------------------- | ----------- |
-| `id`                         | `varchar`   | PK NOT NULL                                   | `.$defaultFn()`                                     |             |
-| `name`                       | `text`      | UNIQUE NOT NULL                               |                                                     |             |
-| `slug`                       | `text`      | UNIQUE NOT NULL                               |                                                     |             |
-| `description`                | `text`      | NULL                                          |                                                     |             |
-| `categoryId` (`category_id`) | `varchar`   | NOT NULL → [categories.id](#table-categories) |                                                     |             |
-| `createdAt` (`created_at`)   | `timestamp` | NOT NULL                                      | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`)   | `timestamp` | NULL                                          | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
-
-#### Definition
-
-```sql
-CREATE TABLE "subcategories" (
-	"id" varchar(30) PRIMARY KEY,
-	"name" text NOT NULL UNIQUE,
-	"slug" text NOT NULL UNIQUE,
-	"description" text,
-	"category_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
+	"slug" text NOT NULL,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "product_translations_pkey" PRIMARY KEY("productId","locale"),
+	CONSTRAINT "product_translations_storeId_locale_slug_unique" UNIQUE("storeId","locale","slug"),
+	CONSTRAINT "product_translations_slug_format" CHECK ("slug" ~ '^[^/?#%[:space:]]+$' and "slug" not in ('.', '..', 'checkout'))
 );
 
-CREATE INDEX "subcategories_category_id_idx" ON "subcategories" ("category_id");
-
-ALTER TABLE "subcategories" ADD CONSTRAINT "subcategories_category_id_categories_id_fkey" FOREIGN KEY ("category_id") REFERENCES "categories"("id") ON DELETE CASCADE;
+ALTER TABLE "skateshop"."product_translations" ADD CONSTRAINT "product_translations_product_fk" FOREIGN KEY ("productId","storeId") REFERENCES "skateshop"."products"("id","storeId") ON DELETE CASCADE;
 ```
 
 #### Indexes
 
-- INDEX `categoryId`
-
-#### References
-
-- `categoryId` → [categories.id](#table-categories) (many to one, on delete cascade)
-
-#### Referenced by
-
-- `id` → [products.subcategoryId](#table-products) (one to many, on delete cascade)
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of subcategories.
-
-```ts
-db.select().from(subcategories);
-```
-
-```sql
-select "id", "name", "slug", "description", "category_id", "created_at", "updated_at"
-from "subcategories"
-```
-
-**Count**: How many rows subcategories has.
-
-```ts
-db.select({ count: count() }).from(subcategories);
-```
-
-```sql
-select count(*)
-from "subcategories"
-```
-
-**Find many**: The rows of subcategories, through the relational query API.
-
-```ts
-db.query.subcategories.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."description" as "description", "d0"."category_id" as "categoryId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "subcategories" as "d0"
-```
-
-**Find by primary key**: One row of subcategories, through the relational query API.
-
-```ts
-db.query.subcategories.findFirst({ where: { id: "id" } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."slug" as "slug", "d0"."description" as "description", "d0"."category_id" as "categoryId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "subcategories" as "d0"
-where "d0"."id" = $1
-limit $2
--- params: ["id",1]
-```
-
-**Insert**: Adds a row to subcategories, giving the columns that have no default.
-
-```ts
-db.insert(subcategories).values({ name: "name", slug: "slug", categoryId: "categoryId" });
-```
-
-```sql
-insert into "subcategories" ("id", "name", "slug", "description", "category_id", "created_at", "updated_at")
-values ($1, $2, $3, default, $4, default, default)
--- params: ["000000000000","name","slug","categoryId"]
-```
-
-**Update**: Changes a row of subcategories, found by its primary key.
-
-```ts
-db.update(subcategories).set({ name: "name" }).where(eq(subcategories.id, "id"));
-```
-
-```sql
-update "subcategories"
-set "name" = $1, "updated_at" = $2
-where "subcategories"."id" = $3
--- params: ["name","2026-01-01T00:00:00.000Z","id"]
-```
-
-**Delete**: Deletes a row of subcategories, found by its primary key.
-
-```ts
-db.delete(subcategories).where(eq(subcategories.id, "id"));
-```
-
-```sql
-delete from "subcategories"
-where "subcategories"."id" = $1
--- params: ["id"]
-```
-
-</details>
-
-<a id="table-tags"></a>
-
-### tags
-
-store tags
-
-![tags and the tables it relates to](tables/tags.svg)
-
-| Column                     | Type        | Constraints                           | Default                                             | Description |
-| -------------------------- | ----------- | ------------------------------------- | --------------------------------------------------- | ----------- |
-| `id`                       | `varchar`   | PK NOT NULL                           | `.$defaultFn()`                                     |             |
-| `name`                     | `text`      | NOT NULL                              |                                                     |             |
-| `color`                    | `text`      | NOT NULL                              | `.default("blue")`                                  |             |
-| `storeId` (`store_id`)     | `varchar`   | NOT NULL → [stores.id](#table-stores) |                                                     |             |
-| `createdAt` (`created_at`) | `timestamp` | NOT NULL                              | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`) | `timestamp` | NULL                                  | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
-
-#### Definition
-
-```sql
-CREATE TABLE "tags" (
-	"id" varchar(30) PRIMARY KEY,
-	"name" text NOT NULL,
-	"color" text DEFAULT 'blue' NOT NULL,
-	"store_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp,
-	CONSTRAINT "tags_name_store_id_unique" UNIQUE NULLS NOT DISTINCT("name","store_id")
-);
-
-CREATE INDEX "tags_store_id_idx" ON "tags" ("store_id");
-
-ALTER TABLE "tags" ADD CONSTRAINT "tags_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
-```
-
-#### Indexes
-
-- UNIQUE `name`, `storeId`
-- INDEX `storeId`
-
-#### References
-
-- `storeId` → [stores.id](#table-stores) (many to one, on delete cascade)
-
-#### Referenced by
-
-- `id` → [productTags.tagId](#table-productTags) (one to many, on delete cascade)
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of tags.
-
-```ts
-db.select().from(tags);
-```
-
-```sql
-select "id", "name", "color", "store_id", "created_at", "updated_at"
-from "tags"
-```
-
-**Count**: How many rows tags has.
-
-```ts
-db.select({ count: count() }).from(tags);
-```
-
-```sql
-select count(*)
-from "tags"
-```
-
-**Find many**: The rows of tags, through the relational query API.
-
-```ts
-db.query.tags.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."color" as "color", "d0"."store_id" as "storeId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "tags" as "d0"
-```
-
-**Find by primary key**: One row of tags, through the relational query API.
-
-```ts
-db.query.tags.findFirst({ where: { id: "id" } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."name" as "name", "d0"."color" as "color", "d0"."store_id" as "storeId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "tags" as "d0"
-where "d0"."id" = $1
-limit $2
--- params: ["id",1]
-```
-
-**Insert**: Adds a row to tags, giving the columns that have no default.
-
-```ts
-db.insert(tags).values({ name: "name", storeId: "storeId" });
-```
-
-```sql
-insert into "tags" ("id", "name", "color", "store_id", "created_at", "updated_at")
-values ($1, $2, default, $3, default, default)
--- params: ["000000000000","name","storeId"]
-```
-
-**Update**: Changes a row of tags, found by its primary key.
-
-```ts
-db.update(tags).set({ name: "name" }).where(eq(tags.id, "id"));
-```
-
-```sql
-update "tags"
-set "name" = $1, "updated_at" = $2
-where "tags"."id" = $3
--- params: ["name","2026-01-01T00:00:00.000Z","id"]
-```
-
-**Delete**: Deletes a row of tags, found by its primary key.
-
-```ts
-db.delete(tags).where(eq(tags.id, "id"));
-```
-
-```sql
-delete from "tags"
-where "tags"."id" = $1
--- params: ["id"]
-```
-
-</details>
-
-<a id="table-productTags"></a>
-
-### productTags
-
-Table `product_tags`.
-
-![productTags and the tables it relates to](tables/productTags.svg)
-
-| Column                     | Type        | Constraints                                  | Default                                             | Description |
-| -------------------------- | ----------- | -------------------------------------------- | --------------------------------------------------- | ----------- |
-| `productId` (`product_id`) | `varchar`   | PK NOT NULL → [products.id](#table-products) |                                                     |             |
-| `tagId` (`tag_id`)         | `varchar`   | PK NOT NULL → [tags.id](#table-tags)         |                                                     |             |
-| `createdAt` (`created_at`) | `timestamp` | NOT NULL                                     | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`) | `timestamp` | NULL                                         | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
-
-#### Definition
-
-```sql
-CREATE TABLE "product_tags" (
-	"product_id" varchar(30),
-	"tag_id" varchar(30),
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp,
-	CONSTRAINT "product_tags_pk" PRIMARY KEY("product_id","tag_id")
-);
-
-CREATE INDEX "product_tags_product_id_tag_id_idx" ON "product_tags" ("product_id","tag_id");
-
-ALTER TABLE "product_tags" ADD CONSTRAINT "product_tags_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE;
-
-ALTER TABLE "product_tags" ADD CONSTRAINT "product_tags_tag_id_tags_id_fkey" FOREIGN KEY ("tag_id") REFERENCES "tags"("id") ON DELETE CASCADE;
-```
-
-#### Indexes
-
-- PRIMARY KEY `productId`, `tagId`
-- INDEX `productId`, `tagId`
+- PRIMARY KEY `productId`, `locale`
+- UNIQUE `storeId`, `locale`, `slug`
 
 #### References
 
 - `productId` → [products.id](#table-products) (many to one, on delete cascade)
-- `tagId` → [tags.id](#table-tags) (many to one, on delete cascade)
+- `productId` → [products.id](#table-products) (many to one, defineRelations, no foreign key)
 
 <details>
 <summary>Queries and their SQL</summary>
 
-**Select**: Every row of productTags.
+**Select**: Every row of productTranslations.
 
 ```ts
-db.select().from(productTags);
+db.select().from(productTranslations);
 ```
 
 ```sql
-select "product_id", "tag_id", "created_at", "updated_at"
-from "product_tags"
+select "productId", "storeId", "locale", "name", "description", "slug", "createdAt", "updatedAt"
+from "skateshop"."product_translations"
 ```
 
-**Count**: How many rows productTags has.
+**Count**: How many rows productTranslations has.
 
 ```ts
-db.select({ count: count() }).from(productTags);
+db.select({ count: count() }).from(productTranslations);
 ```
 
 ```sql
 select count(*)
-from "product_tags"
+from "skateshop"."product_translations"
 ```
 
-**Find many**: The rows of productTags, through the relational query API.
+**Find many**: The rows of productTranslations, through the relational query API.
 
 ```ts
-db.query.productTags.findMany();
+db.query.productTranslations.findMany();
 ```
 
 ```sql
-select "d0"."product_id" as "productId", "d0"."tag_id" as "tagId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "product_tags" as "d0"
+select "d0"."productId" as "productId", "d0"."storeId" as "storeId", "d0"."locale" as "locale", "d0"."name" as "name", "d0"."description" as "description", "d0"."slug" as "slug", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."product_translations" as "d0"
 ```
 
-**Find by primary key**: One row of productTags, through the relational query API.
+**Find by primary key**: One row of productTranslations, through the relational query API.
 
 ```ts
-db.query.productTags.findFirst({ where: { productId: "productId", tagId: "tagId" } });
+db.query.productTranslations.findFirst({
+  where: { productId: "00000000-0000-0000-0000-000000000000", locale: "locale" },
+});
 ```
 
 ```sql
-select "d0"."product_id" as "productId", "d0"."tag_id" as "tagId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "product_tags" as "d0"
-where (("d0"."product_id" = $1) and ("d0"."tag_id" = $2))
+select "d0"."productId" as "productId", "d0"."storeId" as "storeId", "d0"."locale" as "locale", "d0"."name" as "name", "d0"."description" as "description", "d0"."slug" as "slug", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."product_translations" as "d0"
+where (("d0"."productId" = $1) and ("d0"."locale" = $2))
 limit $3
--- params: ["productId","tagId",1]
+-- params: ["00000000-0000-0000-0000-000000000000","locale",1]
 ```
 
-**Insert**: Adds a row to productTags, giving the columns that have no default.
+**Insert**: Adds a row to productTranslations, giving the columns that have no default.
 
 ```ts
-db.insert(productTags).values({ productId: "productId", tagId: "tagId" });
+db.insert(productTranslations).values({
+  productId: "00000000-0000-0000-0000-000000000000",
+  storeId: "00000000-0000-0000-0000-000000000000",
+  locale: "locale",
+  name: "name",
+  slug: "slug",
+});
 ```
 
 ```sql
-insert into "product_tags" ("product_id", "tag_id", "created_at", "updated_at")
-values ($1, $2, default, default)
--- params: ["productId","tagId"]
+insert into "skateshop"."product_translations" ("productId", "storeId", "locale", "name", "description", "slug", "createdAt", "updatedAt")
+values ($1, $2, $3, $4, default, $5, default, default)
+-- params: ["00000000-0000-0000-0000-000000000000","00000000-0000-0000-0000-000000000000","locale","name","slug"]
 ```
 
-**Update**: Changes a row of productTags, found by its primary key.
+**Update**: Changes a row of productTranslations, found by its primary key.
 
 ```ts
-db.update(productTags)
-  .set({ createdAt: new Date("2026-01-01T00:00:00.000Z") })
-  .where(and(eq(productTags.productId, "productId"), eq(productTags.tagId, "tagId")));
+db.update(productTranslations)
+  .set({ storeId: "00000000-0000-0000-0000-000000000000" })
+  .where(
+    and(
+      eq(productTranslations.productId, "00000000-0000-0000-0000-000000000000"),
+      eq(productTranslations.locale, "locale"),
+    ),
+  );
 ```
 
 ```sql
-update "product_tags"
-set "created_at" = $1, "updated_at" = $2
-where (("product_tags"."product_id" = $3) and ("product_tags"."tag_id" = $4))
--- params: ["2026-01-01T00:00:00.000Z","2026-01-01T00:00:00.000Z","productId","tagId"]
+update "skateshop"."product_translations"
+set "storeId" = $1, "updatedAt" = $2
+where (("skateshop"."product_translations"."productId" = $3) and ("skateshop"."product_translations"."locale" = $4))
+-- params: ["00000000-0000-0000-0000-000000000000","2026-01-01T00:00:00.000Z","00000000-0000-0000-0000-000000000000","locale"]
 ```
 
-**Delete**: Deletes a row of productTags, found by its primary key.
+**Delete**: Deletes a row of productTranslations, found by its primary key.
 
 ```ts
-db.delete(productTags).where(
-  and(eq(productTags.productId, "productId"), eq(productTags.tagId, "tagId")),
+db.delete(productTranslations).where(
+  and(
+    eq(productTranslations.productId, "00000000-0000-0000-0000-000000000000"),
+    eq(productTranslations.locale, "locale"),
+  ),
 );
 ```
 
 ```sql
-delete from "product_tags"
-where (("product_tags"."product_id" = $1) and ("product_tags"."tag_id" = $2))
--- params: ["productId","tagId"]
+delete from "skateshop"."product_translations"
+where (("skateshop"."product_translations"."productId" = $1) and ("skateshop"."product_translations"."locale" = $2))
+-- params: ["00000000-0000-0000-0000-000000000000","locale"]
 ```
 
 </details>
@@ -2057,47 +797,66 @@ where (("product_tags"."product_id" = $1) and ("product_tags"."tag_id" = $2))
 
 ### variants
 
-store variants
+Table `skateshop.variants`.
 
 ![variants and the tables it relates to](tables/variants.svg)
 
-| Column                     | Type        | Constraints                           | Default                                             | Description |
-| -------------------------- | ----------- | ------------------------------------- | --------------------------------------------------- | ----------- |
-| `id`                       | `varchar`   | PK NOT NULL                           | `.$defaultFn()`                                     |             |
-| `storeId` (`store_id`)     | `varchar`   | NOT NULL → [stores.id](#table-stores) |                                                     |             |
-| `name`                     | `text`      | NOT NULL                              |                                                     |             |
-| `createdAt` (`created_at`) | `timestamp` | NOT NULL                              | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`) | `timestamp` | NULL                                  | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
+| Column      | Type        | Constraints                               | Default                        | Description |
+| ----------- | ----------- | ----------------------------------------- | ------------------------------ | ----------- |
+| `id`        | `uuid`      | PK NOT NULL                               | `.defaultRandom()`             |             |
+| `productId` | `uuid`      | NOT NULL → [products.id](#table-products) |                                |             |
+| `storeId`   | `uuid`      | NOT NULL                                  |                                |             |
+| `name`      | `text`      | NOT NULL                                  |                                |             |
+| `options`   | `jsonb`     | NOT NULL                                  | `.default({})`                 |             |
+| `sku`       | `text`      | NULL                                      |                                |             |
+| `price`     | `integer`   | NOT NULL                                  |                                |             |
+| `inventory` | `integer`   | NOT NULL                                  | `.default(0)`                  |             |
+| `position`  | `integer`   | NOT NULL                                  | `.default(0)`                  |             |
+| `createdAt` | `timestamp` | NOT NULL                                  | `.defaultNow()`                |             |
+| `updatedAt` | `timestamp` | NOT NULL                                  | `.defaultNow()` `.$onUpdate()` |             |
 
 #### Definition
 
 ```sql
-CREATE TABLE "variants" (
-	"id" varchar(30) PRIMARY KEY,
-	"store_id" varchar(30) NOT NULL,
+CREATE TABLE "skateshop"."variants" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"productId" uuid NOT NULL,
+	"storeId" uuid NOT NULL,
 	"name" text NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp,
-	CONSTRAINT "variants_name_store_id_unique" UNIQUE NULLS NOT DISTINCT("name","store_id")
+	"options" jsonb DEFAULT '{}' NOT NULL,
+	"sku" text,
+	"price" integer NOT NULL,
+	"inventory" integer DEFAULT 0 NOT NULL,
+	"position" integer DEFAULT 0 NOT NULL,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "variants_id_storeId_unique" UNIQUE("id","storeId"),
+	CONSTRAINT "variants_price_non_negative" CHECK ("price" >= 0),
+	CONSTRAINT "variants_inventory_non_negative" CHECK ("inventory" >= 0)
 );
 
-CREATE INDEX "variants_store_id_idx" ON "variants" ("store_id");
+CREATE INDEX "variants_productId_index" ON "skateshop"."variants" ("productId");
 
-ALTER TABLE "variants" ADD CONSTRAINT "variants_store_id_stores_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE;
+CREATE UNIQUE INDEX "variants_storeId_sku_index" ON "skateshop"."variants" ("storeId","sku") WHERE "sku" is not null;
+
+ALTER TABLE "skateshop"."variants" ADD CONSTRAINT "variants_product_fk" FOREIGN KEY ("productId","storeId") REFERENCES "skateshop"."products"("id","storeId") ON DELETE CASCADE;
 ```
 
 #### Indexes
 
-- UNIQUE `name`, `storeId`
-- INDEX `storeId`
+- INDEX `productId`
+- UNIQUE `id`, `storeId`
+- UNIQUE `storeId`, `sku`
 
 #### References
 
-- `storeId` → [stores.id](#table-stores) (many to one, on delete cascade)
+- `productId` → [products.id](#table-products) (many to one, on delete cascade)
+- `productId` → [products.id](#table-products) (many to one, defineRelations, no foreign key)
 
 #### Referenced by
 
-- `id` → [productVariants.variantId](#table-productVariants) (one to many, on delete cascade)
+- `id` → [orderItems.variantId](#table-orderItems) (one to many)
+- `id` → [orderItems.variantId](#table-orderItems) (one to many, defineRelations)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -2109,8 +868,8 @@ db.select().from(variants);
 ```
 
 ```sql
-select "id", "store_id", "name", "created_at", "updated_at"
-from "variants"
+select "id", "productId", "storeId", "name", "options", "sku", "price", "inventory", "position", "createdAt", "updatedAt"
+from "skateshop"."variants"
 ```
 
 **Count**: How many rows variants has.
@@ -2121,7 +880,7 @@ db.select({ count: count() }).from(variants);
 
 ```sql
 select count(*)
-from "variants"
+from "skateshop"."variants"
 ```
 
 **Find many**: The rows of variants, through the relational query API.
@@ -2131,397 +890,385 @@ db.query.variants.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."store_id" as "storeId", "d0"."name" as "name", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "variants" as "d0"
+select "d0"."id" as "id", "d0"."productId" as "productId", "d0"."storeId" as "storeId", "d0"."name" as "name", "d0"."options" as "options", "d0"."sku" as "sku", "d0"."price" as "price", "d0"."inventory" as "inventory", "d0"."position" as "position", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."variants" as "d0"
 ```
 
 **Find by primary key**: One row of variants, through the relational query API.
 
 ```ts
-db.query.variants.findFirst({ where: { id: "id" } });
+db.query.variants.findFirst({ where: { id: "00000000-0000-0000-0000-000000000000" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."store_id" as "storeId", "d0"."name" as "name", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "variants" as "d0"
+select "d0"."id" as "id", "d0"."productId" as "productId", "d0"."storeId" as "storeId", "d0"."name" as "name", "d0"."options" as "options", "d0"."sku" as "sku", "d0"."price" as "price", "d0"."inventory" as "inventory", "d0"."position" as "position", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."variants" as "d0"
 where "d0"."id" = $1
 limit $2
--- params: ["id",1]
+-- params: ["00000000-0000-0000-0000-000000000000",1]
 ```
 
 **Insert**: Adds a row to variants, giving the columns that have no default.
 
 ```ts
-db.insert(variants).values({ storeId: "storeId", name: "name" });
+db.insert(variants).values({
+  productId: "00000000-0000-0000-0000-000000000000",
+  storeId: "00000000-0000-0000-0000-000000000000",
+  name: "name",
+  price: 1,
+});
 ```
 
 ```sql
-insert into "variants" ("id", "store_id", "name", "created_at", "updated_at")
-values ($1, $2, $3, default, default)
--- params: ["000000000000","storeId","name"]
+insert into "skateshop"."variants" ("id", "productId", "storeId", "name", "options", "sku", "price", "inventory", "position", "createdAt", "updatedAt")
+values (default, $1, $2, $3, default, default, $4, default, default, default, default)
+-- params: ["00000000-0000-0000-0000-000000000000","00000000-0000-0000-0000-000000000000","name",1]
 ```
 
 **Update**: Changes a row of variants, found by its primary key.
 
 ```ts
-db.update(variants).set({ storeId: "storeId" }).where(eq(variants.id, "id"));
+db.update(variants)
+  .set({ productId: "00000000-0000-0000-0000-000000000000" })
+  .where(eq(variants.id, "00000000-0000-0000-0000-000000000000"));
 ```
 
 ```sql
-update "variants"
-set "store_id" = $1, "updated_at" = $2
-where "variants"."id" = $3
--- params: ["storeId","2026-01-01T00:00:00.000Z","id"]
+update "skateshop"."variants"
+set "productId" = $1, "updatedAt" = $2
+where "skateshop"."variants"."id" = $3
+-- params: ["00000000-0000-0000-0000-000000000000","2026-01-01T00:00:00.000Z","00000000-0000-0000-0000-000000000000"]
 ```
 
 **Delete**: Deletes a row of variants, found by its primary key.
 
 ```ts
-db.delete(variants).where(eq(variants.id, "id"));
+db.delete(variants).where(eq(variants.id, "00000000-0000-0000-0000-000000000000"));
 ```
 
 ```sql
-delete from "variants"
-where "variants"."id" = $1
--- params: ["id"]
+delete from "skateshop"."variants"
+where "skateshop"."variants"."id" = $1
+-- params: ["00000000-0000-0000-0000-000000000000"]
 ```
 
 </details>
 
-<a id="table-productVariants"></a>
+<a id="table-stores"></a>
 
-### productVariants
+### stores
 
-Table `product_variants`.
+Table `skateshop.stores`.
 
-![productVariants and the tables it relates to](tables/productVariants.svg)
+![stores and the tables it relates to](tables/stores.svg)
 
-| Column                     | Type        | Constraints                               | Default                                             | Description |
-| -------------------------- | ----------- | ----------------------------------------- | --------------------------------------------------- | ----------- |
-| `id`                       | `varchar`   | PK NOT NULL                               | `.$defaultFn()`                                     |             |
-| `productId` (`product_id`) | `varchar`   | NOT NULL → [products.id](#table-products) |                                                     |             |
-| `variantId` (`variant_id`) | `varchar`   | NOT NULL → [variants.id](#table-variants) |                                                     |             |
-| `createdAt` (`created_at`) | `timestamp` | NOT NULL                                  | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`) | `timestamp` | NULL                                      | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
+| Column              | Type        | Constraints                         | Default                           | Description |
+| ------------------- | ----------- | ----------------------------------- | --------------------------------- | ----------- |
+| `id`                | `uuid`      | PK NOT NULL                         | `.defaultRandom()`                |             |
+| `slug`              | `text`      | UNIQUE NOT NULL                     |                                   |             |
+| `name`              | `text`      | NOT NULL                            |                                   |             |
+| `description`       | `text`      | NULL                                |                                   |             |
+| `ownerId`           | `text`      | NOT NULL → [users.id](#table-users) |                                   |             |
+| `defaultLocale`     | `text`      | NOT NULL                            | `.default("en")`                  |             |
+| `locales`           | `text[]`    | NOT NULL                            | ``.default(sql`'{en}'::text[]`)`` |             |
+| `country`           | `text`      | NOT NULL                            | `.default("us")`                  |             |
+| `currency`          | `text`      | NOT NULL                            | `.default("usd")`                 |             |
+| `stripeAccountId`   | `text`      | UNIQUE NULL                         |                                   |             |
+| `canAcceptPayments` | `boolean`   | NOT NULL                            | `.default(false)`                 |             |
+| `createdAt`         | `timestamp` | NOT NULL                            | `.defaultNow()`                   |             |
+| `updatedAt`         | `timestamp` | NOT NULL                            | `.defaultNow()` `.$onUpdate()`    |             |
 
 #### Definition
 
 ```sql
-CREATE TABLE "product_variants" (
-	"id" varchar(30) PRIMARY KEY,
-	"product_id" varchar(30) NOT NULL,
-	"variant_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp
+CREATE TABLE "skateshop"."stores" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"slug" text NOT NULL UNIQUE,
+	"name" text NOT NULL,
+	"description" text,
+	"ownerId" text NOT NULL,
+	"defaultLocale" text DEFAULT 'en' NOT NULL,
+	"locales" text[] DEFAULT '{en}'::text[] NOT NULL,
+	"country" text DEFAULT 'us' NOT NULL,
+	"currency" text DEFAULT 'usd' NOT NULL,
+	"stripeAccountId" text UNIQUE,
+	"canAcceptPayments" boolean DEFAULT false NOT NULL,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "stores_slug_format" CHECK ("slug" ~ '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$' and "slug" !~ '--' and "slug" not in ('accounts', 'admin', 'api', 'app', 'assets', 'auth', 'blog', 'cdn', 'clerk', 'clkmail', 'dashboard', 'docs', 'help', 'mail', 'new', 'preview', 'shop', 'static', 'status', 'store', 'support', 'www')),
+	CONSTRAINT "stores_default_locale_enabled" CHECK ("defaultLocale" = any("locales")),
+	CONSTRAINT "stores_country_format" CHECK ("country" ~ '^[a-z]{2}$'),
+	CONSTRAINT "stores_currency_format" CHECK ("currency" ~ '^[a-z]{3}$')
 );
 
-CREATE INDEX "product_variants_product_id_idx" ON "product_variants" ("product_id");
+CREATE INDEX "stores_ownerId_index" ON "skateshop"."stores" ("ownerId");
 
-CREATE INDEX "product_variants_variant_id_idx" ON "product_variants" ("variant_id");
-
-ALTER TABLE "product_variants" ADD CONSTRAINT "product_variants_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE;
-
-ALTER TABLE "product_variants" ADD CONSTRAINT "product_variants_variant_id_variants_id_fkey" FOREIGN KEY ("variant_id") REFERENCES "variants"("id") ON DELETE CASCADE;
+ALTER TABLE "skateshop"."stores" ADD CONSTRAINT "stores_ownerId_users_id_fkey" FOREIGN KEY ("ownerId") REFERENCES "skateshop"."users"("id");
 ```
 
 #### Indexes
 
-- INDEX `productId`
-- INDEX `variantId`
+- INDEX `ownerId`
 
 #### References
 
-- `productId` → [products.id](#table-products) (many to one, on delete cascade)
-- `variantId` → [variants.id](#table-variants) (many to one, on delete cascade)
+- `ownerId` → [users.id](#table-users) (many to one)
 
 #### Referenced by
 
-- `id` → [stocks.productVariantId](#table-stocks) (one to many, on delete cascade)
-- `id` → [productVariantValues.productVariantId](#table-productVariantValues) (one to many, on delete cascade)
-- `productId` → [productVariantValues.productVariantId](#table-productVariantValues) (one to many, on delete cascade, defineRelations)
+- `id` → [orders.storeId](#table-orders) (one to many, on delete restrict)
+- `id` → [products.storeId](#table-products) (one to many, on delete cascade)
 
 <details>
 <summary>Queries and their SQL</summary>
 
-**Select**: Every row of productVariants.
+**Select**: Every row of stores.
 
 ```ts
-db.select().from(productVariants);
+db.select().from(stores);
 ```
 
 ```sql
-select "id", "product_id", "variant_id", "created_at", "updated_at"
-from "product_variants"
+select "id", "slug", "name", "description", "ownerId", "defaultLocale", "locales", "country", "currency", "stripeAccountId", "canAcceptPayments", "createdAt", "updatedAt"
+from "skateshop"."stores"
 ```
 
-**Count**: How many rows productVariants has.
+**Count**: How many rows stores has.
 
 ```ts
-db.select({ count: count() }).from(productVariants);
+db.select({ count: count() }).from(stores);
 ```
 
 ```sql
 select count(*)
-from "product_variants"
+from "skateshop"."stores"
 ```
 
-**Find many**: The rows of productVariants, through the relational query API.
+**Find many**: The rows of stores, through the relational query API.
 
 ```ts
-db.query.productVariants.findMany();
+db.query.stores.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."product_id" as "productId", "d0"."variant_id" as "variantId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "product_variants" as "d0"
+select "d0"."id" as "id", "d0"."slug" as "slug", "d0"."name" as "name", "d0"."description" as "description", "d0"."ownerId" as "ownerId", "d0"."defaultLocale" as "defaultLocale", "d0"."locales" as "locales", "d0"."country" as "country", "d0"."currency" as "currency", "d0"."stripeAccountId" as "stripeAccountId", "d0"."canAcceptPayments" as "canAcceptPayments", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."stores" as "d0"
 ```
 
-**Find by primary key**: One row of productVariants, through the relational query API.
+**Find by primary key**: One row of stores, through the relational query API.
 
 ```ts
-db.query.productVariants.findFirst({ where: { id: "id" } });
+db.query.stores.findFirst({ where: { id: "00000000-0000-0000-0000-000000000000" } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."product_id" as "productId", "d0"."variant_id" as "variantId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "product_variants" as "d0"
+select "d0"."id" as "id", "d0"."slug" as "slug", "d0"."name" as "name", "d0"."description" as "description", "d0"."ownerId" as "ownerId", "d0"."defaultLocale" as "defaultLocale", "d0"."locales" as "locales", "d0"."country" as "country", "d0"."currency" as "currency", "d0"."stripeAccountId" as "stripeAccountId", "d0"."canAcceptPayments" as "canAcceptPayments", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."stores" as "d0"
+where "d0"."id" = $1
+limit $2
+-- params: ["00000000-0000-0000-0000-000000000000",1]
+```
+
+**Insert**: Adds a row to stores, giving the columns that have no default.
+
+```ts
+db.insert(stores).values({ slug: "slug", name: "name", ownerId: "ownerId" });
+```
+
+```sql
+insert into "skateshop"."stores" ("id", "slug", "name", "description", "ownerId", "defaultLocale", "locales", "country", "currency", "stripeAccountId", "canAcceptPayments", "createdAt", "updatedAt")
+values (default, $1, $2, default, $3, default, default, default, default, default, default, default, default)
+-- params: ["slug","name","ownerId"]
+```
+
+**Update**: Changes a row of stores, found by its primary key.
+
+```ts
+db.update(stores)
+  .set({ slug: "slug" })
+  .where(eq(stores.id, "00000000-0000-0000-0000-000000000000"));
+```
+
+```sql
+update "skateshop"."stores"
+set "slug" = $1, "updatedAt" = $2
+where "skateshop"."stores"."id" = $3
+-- params: ["slug","2026-01-01T00:00:00.000Z","00000000-0000-0000-0000-000000000000"]
+```
+
+**Delete**: Deletes a row of stores, found by its primary key.
+
+```ts
+db.delete(stores).where(eq(stores.id, "00000000-0000-0000-0000-000000000000"));
+```
+
+```sql
+delete from "skateshop"."stores"
+where "skateshop"."stores"."id" = $1
+-- params: ["00000000-0000-0000-0000-000000000000"]
+```
+
+</details>
+
+<a id="table-users"></a>
+
+### users
+
+Table `skateshop.users`.
+
+![users and the tables it relates to](tables/users.svg)
+
+| Column           | Type        | Constraints | Default                        | Description |
+| ---------------- | ----------- | ----------- | ------------------------------ | ----------- |
+| `id`             | `text`      | PK NOT NULL |                                |             |
+| `email`          | `text`      | NULL        |                                |             |
+| `name`           | `text`      | NULL        |                                |             |
+| `imageUrl`       | `text`      | NULL        |                                |             |
+| `clerkUpdatedAt` | `timestamp` | NULL        |                                |             |
+| `deletedAt`      | `timestamp` | NULL        |                                |             |
+| `createdAt`      | `timestamp` | NOT NULL    | `.defaultNow()`                |             |
+| `updatedAt`      | `timestamp` | NOT NULL    | `.defaultNow()` `.$onUpdate()` |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "skateshop"."users" (
+	"id" text PRIMARY KEY,
+	"email" text,
+	"name" text,
+	"imageUrl" text,
+	"clerkUpdatedAt" timestamp with time zone,
+	"deletedAt" timestamp with time zone,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL
+);
+```
+
+#### Referenced by
+
+- `id` → [stores.ownerId](#table-stores) (one to many)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of users.
+
+```ts
+db.select().from(users);
+```
+
+```sql
+select "id", "email", "name", "imageUrl", "clerkUpdatedAt", "deletedAt", "createdAt", "updatedAt"
+from "skateshop"."users"
+```
+
+**Count**: How many rows users has.
+
+```ts
+db.select({ count: count() }).from(users);
+```
+
+```sql
+select count(*)
+from "skateshop"."users"
+```
+
+**Find many**: The rows of users, through the relational query API.
+
+```ts
+db.query.users.findMany();
+```
+
+```sql
+select "d0"."id" as "id", "d0"."email" as "email", "d0"."name" as "name", "d0"."imageUrl" as "imageUrl", "d0"."clerkUpdatedAt" as "clerkUpdatedAt", "d0"."deletedAt" as "deletedAt", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."users" as "d0"
+```
+
+**Find by primary key**: One row of users, through the relational query API.
+
+```ts
+db.query.users.findFirst({ where: { id: "id" } });
+```
+
+```sql
+select "d0"."id" as "id", "d0"."email" as "email", "d0"."name" as "name", "d0"."imageUrl" as "imageUrl", "d0"."clerkUpdatedAt" as "clerkUpdatedAt", "d0"."deletedAt" as "deletedAt", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."users" as "d0"
 where "d0"."id" = $1
 limit $2
 -- params: ["id",1]
 ```
 
-**Insert**: Adds a row to productVariants, giving the columns that have no default.
+**Insert**: Adds a row to users, giving the columns that have no default.
 
 ```ts
-db.insert(productVariants).values({ productId: "productId", variantId: "variantId" });
+db.insert(users).values({ id: "id" });
 ```
 
 ```sql
-insert into "product_variants" ("id", "product_id", "variant_id", "created_at", "updated_at")
-values ($1, $2, $3, default, default)
--- params: ["000000000000","productId","variantId"]
-```
-
-**Update**: Changes a row of productVariants, found by its primary key.
-
-```ts
-db.update(productVariants).set({ productId: "productId" }).where(eq(productVariants.id, "id"));
-```
-
-```sql
-update "product_variants"
-set "product_id" = $1, "updated_at" = $2
-where "product_variants"."id" = $3
--- params: ["productId","2026-01-01T00:00:00.000Z","id"]
-```
-
-**Delete**: Deletes a row of productVariants, found by its primary key.
-
-```ts
-db.delete(productVariants).where(eq(productVariants.id, "id"));
-```
-
-```sql
-delete from "product_variants"
-where "product_variants"."id" = $1
+insert into "skateshop"."users" ("id", "email", "name", "imageUrl", "clerkUpdatedAt", "deletedAt", "createdAt", "updatedAt")
+values ($1, default, default, default, default, default, default, default)
 -- params: ["id"]
 ```
 
-</details>
-
-<a id="table-productVariantValues"></a>
-
-### productVariantValues
-
-Table `product_variant_values`.
-
-![productVariantValues and the tables it relates to](tables/productVariantValues.svg)
-
-| Column                                    | Type        | Constraints                                                | Default                                             | Description |
-| ----------------------------------------- | ----------- | ---------------------------------------------------------- | --------------------------------------------------- | ----------- |
-| `productVariantId` (`product_variant_id`) | `varchar`   | PK NOT NULL → [productVariants.id](#table-productVariants) |                                                     |             |
-| `value`                                   | `text`      | PK NOT NULL                                                |                                                     |             |
-| `price`                                   | `decimal`   | NOT NULL                                                   |                                                     |             |
-| `stockId` (`stock_id`)                    | `varchar`   | NOT NULL → [stocks.id](#table-stocks)                      |                                                     |             |
-| `createdAt` (`created_at`)                | `timestamp` | NOT NULL                                                   | `.defaultNow()`                                     |             |
-| `updatedAt` (`updated_at`)                | `timestamp` | NULL                                                       | ``.default(sql`current_timestamp`)`` `.$onUpdate()` |             |
-
-#### Definition
-
-```sql
-CREATE TABLE "product_variant_values" (
-	"product_variant_id" varchar(30),
-	"value" text,
-	"price" numeric(10,2) NOT NULL,
-	"stock_id" varchar(30) NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT current_timestamp,
-	CONSTRAINT "product_variant_values_pk" PRIMARY KEY("product_variant_id","value")
-);
-
-CREATE INDEX "variant_values_product_variant_id_idx" ON "product_variant_values" ("product_variant_id");
-
-CREATE INDEX "variant_values_stock_id_idx" ON "product_variant_values" ("stock_id");
-
-ALTER TABLE "product_variant_values" ADD CONSTRAINT "product_variant_values_UA0iB4mOGIDb_fkey" FOREIGN KEY ("product_variant_id") REFERENCES "product_variants"("id") ON DELETE CASCADE;
-
-ALTER TABLE "product_variant_values" ADD CONSTRAINT "product_variant_values_stock_id_stocks_id_fkey" FOREIGN KEY ("stock_id") REFERENCES "stocks"("id") ON DELETE CASCADE;
-```
-
-#### Indexes
-
-- PRIMARY KEY `productVariantId`, `value`
-- INDEX `productVariantId`
-- INDEX `stockId`
-
-#### References
-
-- `productVariantId` → [productVariants.id](#table-productVariants) (many to one, on delete cascade)
-- `stockId` → [stocks.id](#table-stocks) (many to one, on delete cascade)
-- `productVariantId` → [productVariants.productId](#table-productVariants) (many to one, on delete cascade, defineRelations, no foreign key)
-
-#### Referenced by
-
-- `productVariantId` → [stocks.productVariantId](#table-stocks) (one to many, defineRelations)
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of productVariantValues.
+**Update**: Changes a row of users, found by its primary key.
 
 ```ts
-db.select().from(productVariantValues);
+db.update(users).set({ email: "email" }).where(eq(users.id, "id"));
 ```
 
 ```sql
-select "product_variant_id", "value", "price", "stock_id", "created_at", "updated_at"
-from "product_variant_values"
+update "skateshop"."users"
+set "email" = $1, "updatedAt" = $2
+where "skateshop"."users"."id" = $3
+-- params: ["email","2026-01-01T00:00:00.000Z","id"]
 ```
 
-**Count**: How many rows productVariantValues has.
+**Delete**: Deletes a row of users, found by its primary key.
 
 ```ts
-db.select({ count: count() }).from(productVariantValues);
+db.delete(users).where(eq(users.id, "id"));
 ```
 
 ```sql
-select count(*)
-from "product_variant_values"
-```
-
-**Find many**: The rows of productVariantValues, through the relational query API.
-
-```ts
-db.query.productVariantValues.findMany();
-```
-
-```sql
-select "d0"."product_variant_id" as "productVariantId", "d0"."value" as "value", "d0"."price" as "price", "d0"."stock_id" as "stockId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "product_variant_values" as "d0"
-```
-
-**Find by primary key**: One row of productVariantValues, through the relational query API.
-
-```ts
-db.query.productVariantValues.findFirst({
-  where: { productVariantId: "productVariantId", value: "value" },
-});
-```
-
-```sql
-select "d0"."product_variant_id" as "productVariantId", "d0"."value" as "value", "d0"."price" as "price", "d0"."stock_id" as "stockId", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "product_variant_values" as "d0"
-where (("d0"."product_variant_id" = $1) and ("d0"."value" = $2))
-limit $3
--- params: ["productVariantId","value",1]
-```
-
-**Insert**: Adds a row to productVariantValues, giving the columns that have no default.
-
-```ts
-db.insert(productVariantValues).values({
-  productVariantId: "productVariantId",
-  value: "value",
-  price: "1.00",
-  stockId: "stockId",
-});
-```
-
-```sql
-insert into "product_variant_values" ("product_variant_id", "value", "price", "stock_id", "created_at", "updated_at")
-values ($1, $2, $3, $4, default, default)
--- params: ["productVariantId","value","1.00","stockId"]
-```
-
-**Update**: Changes a row of productVariantValues, found by its primary key.
-
-```ts
-db.update(productVariantValues)
-  .set({ price: "1.00" })
-  .where(
-    and(
-      eq(productVariantValues.productVariantId, "productVariantId"),
-      eq(productVariantValues.value, "value"),
-    ),
-  );
-```
-
-```sql
-update "product_variant_values"
-set "price" = $1, "updated_at" = $2
-where (("product_variant_values"."product_variant_id" = $3) and ("product_variant_values"."value" = $4))
--- params: ["1.00","2026-01-01T00:00:00.000Z","productVariantId","value"]
-```
-
-**Delete**: Deletes a row of productVariantValues, found by its primary key.
-
-```ts
-db.delete(productVariantValues).where(
-  and(
-    eq(productVariantValues.productVariantId, "productVariantId"),
-    eq(productVariantValues.value, "value"),
-  ),
-);
-```
-
-```sql
-delete from "product_variant_values"
-where (("product_variant_values"."product_variant_id" = $1) and ("product_variant_values"."value" = $2))
--- params: ["productVariantId","value"]
+delete from "skateshop"."users"
+where "skateshop"."users"."id" = $1
+-- params: ["id"]
 ```
 
 </details>
 
 ## Enums
 
-<a id="enum-productStatusEnum"></a>
+<a id="enum-orderStatus"></a>
 
-### productStatusEnum
+### orderStatus
 
-Type `product_status`.
+Type `skateshop.order_status`.
 
-- `active`
+- `pending`
+- `paid`
+- `fulfilled`
+- `canceled`
+- `refunded`
+
+#### Definition
+
+```sql
+CREATE TYPE "skateshop"."order_status" AS ENUM('pending', 'paid', 'fulfilled', 'canceled', 'refunded');
+```
+
+<a id="enum-productStatus"></a>
+
+### productStatus
+
+Type `skateshop.product_status`.
+
 - `draft`
+- `active`
 - `archived`
 
 #### Definition
 
 ```sql
-CREATE TYPE "product_status" AS ENUM('active', 'draft', 'archived');
-```
-
-<a id="enum-storePlanEnum"></a>
-
-### storePlanEnum
-
-Type `store_plan`.
-
-- `free`
-- `standard`
-- `pro`
-
-#### Definition
-
-```sql
-CREATE TYPE "store_plan" AS ENUM('free', 'standard', 'pro');
+CREATE TYPE "skateshop"."product_status" AS ENUM('draft', 'active', 'archived');
 ```

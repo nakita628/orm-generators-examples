@@ -1,16 +1,15 @@
 # skateshop
 
-The schema of Skateshop, sadmann7's open-source e-commerce skateshop built with Next.js: stores, products, categories and subcategories, carts, orders, payments, addresses, customers, notifications and newsletter subscriptions.
+The schema of Skateshop, sadmann7's open-source multi-store commerce app built with Next.js, where every store has its own Stripe account through Stripe Connect and users sign in with Clerk: users, stores, products with their translations and variants, and orders with their items, all in a `skateshop` PostgreSQL schema. Skateshop is being rebuilt upstream; this is the rebuilt schema (the previous app is tagged `v1`).
 
-- Source: [sadmann7/skateshop `src/db/schema`](https://github.com/sadmann7/skateshop/tree/e954d54379a7a6f798d3f49ffc6664449220adfc/src/db/schema), with [`src/lib/id.ts`](https://github.com/sadmann7/skateshop/blob/e954d54379a7a6f798d3f49ffc6664449220adfc/src/lib/id.ts) and [`src/lib/validations/cart.ts`](https://github.com/sadmann7/skateshop/blob/e954d54379a7a6f798d3f49ffc6664449220adfc/src/lib/validations/cart.ts) (MIT)
+- Source: [sadmann7/skateshop `packages/db/src/schema`](https://github.com/sadmann7/skateshop/tree/26bacf83a5ebf5985495a02dd5ff75cfef6c110b/packages/db/src/schema) (MIT)
 - Dialect: PostgreSQL
-- Covers: a directory of one file per table behind an `index.ts`, a shared `lifecycleDates` object spread into tables, `$defaultFn(() => generateId("store"))` ids from `nanoid`, `pgEnum`, `decimal`, `json().$type<...>()` with zod-inferred types, and v1 `relations`
+- Covers: a `pgSchema` whose `.table()` and `.enum()` build every table and enum, a directory of one file per table behind an `index.ts` (imports spelled with `.ts` extensions), a shared `id()` helper (`uuid().primaryKey().defaultRandom()`) and a `timestamps` object spread into tables (`$onUpdate`), unnamed columns (`text()`), `check` constraints built from `sql`, composite primary and foreign keys with `onDelete`, a partial unique index, `text().array()`, `jsonb().$type<...>()`, and v1 `relations`
 
 ## Changes from upstream
 
 - `relations` is imported from `drizzle-orm/_relations` instead of `drizzle-orm`, because drizzle-orm 1.0 moved the v1 relational API there.
-- `src/lib/id.ts` and `src/lib/validations/cart.ts` are copied as they are, with `nanoid` and `zod` at upstream's versions. `src/types/index.ts` is a stand-in that holds only `StoredFile`. `tsconfig.json` keeps upstream's `@/*` path alias.
-- `drizzle.config.ts` drops the database URL.
+- `drizzle.config.ts` drops the `.env.local` loading, the database URL and `casing: "snake_case"`, which drizzle-kit 1.0 no longer accepts. The columns are unnamed, so the docs show the TypeScript keys (`storeId`) as the SQL names where upstream's drizzle-kit 0.31 writes `store_id`.
 
 ## Generate
 

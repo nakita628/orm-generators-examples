@@ -7,8 +7,6 @@
     "typecheck": "tsc"
   },
   "devDependencies": {
-    "nanoid": "^5.0.7",
-    "zod": "^3.23.8",
     "@drizzler-examples/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-kit": "catalog:",

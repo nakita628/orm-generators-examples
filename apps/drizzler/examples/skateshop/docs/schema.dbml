@@ -1,258 +1,136 @@
-Table addresses {
-  id varchar [pk, not null]
-  line1 text
-  line2 text
-  city text
-  state text
-  postal_code text
-  country text
-  created_at timestamp [not null]
-  updated_at timestamp
-}
-
-Table carts {
-  id varchar [pk, not null]
-  payment_intent_id varchar
-  client_secret text
-  items json
-  closed boolean [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
-}
-
-Table categories {
-  id varchar [pk, not null]
-  name text [not null, unique]
-  slug text [not null, unique]
-  image text
-  description text
-  created_at timestamp [not null]
-  updated_at timestamp
-}
-
-Table customers {
-  id varchar [pk, not null]
-  name text
+Table skateshop.orders {
+  id uuid [pk, not null]
+  storeId uuid [not null]
+  status skateshop.order_status [not null]
   email text
-  store_connect_id varchar [unique]
-  stripe_customer_id varchar [not null, unique]
-  store_id varchar [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
+  locale text [not null]
+  currency text [not null]
+  subtotal integer [not null]
+  applicationFee integer [not null]
+  total integer [not null]
+  stripeAccountId text [not null]
+  stripeCheckoutSessionId text [not null, unique]
+  stripePaymentIntentId text [unique]
+  shippingAddress jsonb
+  paidAt timestamptz
+  createdAt timestamptz [not null]
+  updatedAt timestamptz [not null]
   indexes {
-    (store_id) [name: 'customers_store_id_idx']
-    (stripe_customer_id) [name: 'customers_stripe_customer_id_idx']
+    (storeId)
+    (email)
+    (id, storeId) [unique]
   }
 }
 
-Table notifications {
-  id varchar [pk, not null]
-  user_id varchar
-  email text [not null, unique]
-  token text [not null, unique]
-  referred_by text
-  communication boolean [not null]
-  newsletter boolean [not null]
-  marketing boolean [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
-}
-
-Table orders {
-  id varchar [pk, not null]
-  store_id varchar [not null]
-  items json
-  quantity integer
-  amount decimal [not null]
-  stripe_payment_intent_id text [not null]
-  stripe_payment_intent_status text [not null]
-  name text [not null]
-  email text [not null]
-  address_id varchar [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
-  indexes {
-    (store_id) [name: 'orders_store_id_idx']
-    (address_id) [name: 'orders_address_id_idx']
-  }
-}
-
-Table payments {
-  id varchar [pk, not null]
-  store_id varchar [not null]
-  stripe_account_id varchar [not null]
-  stripe_account_created_at timestamp
-  stripe_account_expires_at timestamp
-  details_submitted boolean [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
-  indexes {
-    (store_id) [name: 'payments_store_id_idx']
-  }
-}
-
-Table products {
-  id varchar [pk, not null]
-  name text [not null]
-  description text
-  images json
-  category_id varchar [not null]
-  subcategory_id varchar
-  price decimal [not null, note: 'postgresql docs suggest using numeric for money numeric and decimal are the same in postgresql']
-  original_price decimal
-  inventory integer [not null]
-  rating integer [not null]
-  status product_status [not null]
-  store_id varchar [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
-  indexes {
-    (store_id) [name: 'products_store_id_idx']
-    (category_id) [name: 'products_category_id_idx']
-    (subcategory_id) [name: 'products_subcategory_id_idx']
-  }
-}
-
-Table stocks {
-  id varchar [pk, not null]
-  product_variant_id varchar [not null]
+Table skateshop.order_items {
+  id uuid [pk, not null]
+  orderId uuid [not null]
+  storeId uuid [not null]
+  variantId uuid
+  productName text [not null]
+  variantName text [not null]
+  unitPrice integer [not null]
   quantity integer [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
   indexes {
-    (product_variant_id) [name: 'stocks_product_variant_id_idx']
+    (orderId)
+    (variantId)
   }
 }
 
-Table stores {
-  id varchar [pk, not null]
-  user_id varchar [not null]
+Table skateshop.products {
+  id uuid [pk, not null]
+  storeId uuid [not null]
+  status skateshop.product_status [not null]
+  createdAt timestamptz [not null]
+  updatedAt timestamptz [not null]
+  indexes {
+    (storeId)
+    (id, storeId) [unique]
+  }
+}
+
+Table skateshop.product_translations {
+  productId uuid [not null]
+  storeId uuid [not null]
+  locale text [not null]
+  name text [not null]
+  description text
+  slug text [not null]
+  createdAt timestamptz [not null]
+  updatedAt timestamptz [not null]
+  indexes {
+    (productId, locale) [pk]
+    (storeId, locale, slug) [unique]
+  }
+}
+
+Table skateshop.variants {
+  id uuid [pk, not null]
+  productId uuid [not null]
+  storeId uuid [not null]
+  name text [not null]
+  options jsonb [not null]
+  sku text
+  price integer [not null]
+  inventory integer [not null]
+  position integer [not null]
+  createdAt timestamptz [not null]
+  updatedAt timestamptz [not null]
+  indexes {
+    (productId)
+    (id, storeId) [unique]
+    (storeId, sku) [unique]
+  }
+}
+
+Table skateshop.stores {
+  id uuid [pk, not null]
   slug text [not null, unique]
   name text [not null]
   description text
-  plan store_plan [not null]
-  ends_at timestamp
-  cancel_plan_at_end boolean
-  stripe_account_id varchar [unique]
-  stripe_customer_id varchar [unique]
-  product_limit integer [not null]
-  tag_limit integer [not null]
-  variant_limit integer [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
-}
-
-Table subcategories {
-  id varchar [pk, not null]
-  name text [not null, unique]
-  slug text [not null, unique]
-  description text
-  category_id varchar [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
+  ownerId text [not null]
+  defaultLocale text [not null]
+  locales text [not null]
+  country text [not null]
+  currency text [not null]
+  stripeAccountId text [unique]
+  canAcceptPayments boolean [not null]
+  createdAt timestamptz [not null]
+  updatedAt timestamptz [not null]
   indexes {
-    (category_id) [name: 'subcategories_category_id_idx']
+    (ownerId)
   }
 }
 
-Table tags {
-  id varchar [pk, not null]
-  name text [not null]
-  color text [not null]
-  store_id varchar [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
-  indexes {
-    (name, store_id) [unique, name: 'tags_name_store_id_unique']
-    (store_id) [name: 'tags_store_id_idx']
-  }
-  Note: 'store tags'
+Table skateshop.users {
+  id text [pk, not null]
+  email text
+  name text
+  imageUrl text
+  clerkUpdatedAt timestamptz
+  deletedAt timestamptz
+  createdAt timestamptz [not null]
+  updatedAt timestamptz [not null]
 }
 
-Table product_tags {
-  product_id varchar [not null]
-  tag_id varchar [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
-  indexes {
-    (product_id, tag_id) [pk]
-    (product_id, tag_id) [name: 'product_tags_product_id_tag_id_idx']
-  }
-}
+Ref orders_storeId_stores_id_fk: skateshop.orders.storeId > skateshop.stores.id [delete: restrict]
 
-Table variants {
-  id varchar [pk, not null]
-  store_id varchar [not null]
-  name text [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
-  indexes {
-    (name, store_id) [unique, name: 'variants_name_store_id_unique']
-    (store_id) [name: 'variants_store_id_idx']
-  }
-  Note: 'store variants'
-}
+Ref order_items_order_fk: skateshop.order_items.(orderId, storeId) > skateshop.orders.(id, storeId) [delete: cascade]
 
-Table product_variants {
-  id varchar [pk, not null]
-  product_id varchar [not null]
-  variant_id varchar [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
-  indexes {
-    (product_id) [name: 'product_variants_product_id_idx']
-    (variant_id) [name: 'product_variants_variant_id_idx']
-  }
-}
+Ref order_items_variant_fk: skateshop.order_items.(variantId, storeId) > skateshop.variants.(id, storeId)
 
-Table product_variant_values {
-  product_variant_id varchar [not null]
-  value text [not null]
-  price decimal [not null]
-  stock_id varchar [not null]
-  created_at timestamp [not null]
-  updated_at timestamp
-  indexes {
-    (product_variant_id, value) [pk]
-    (product_variant_id) [name: 'variant_values_product_variant_id_idx']
-    (stock_id) [name: 'variant_values_stock_id_idx']
-  }
-}
+Ref products_storeId_stores_id_fk: skateshop.products.storeId > skateshop.stores.id [delete: cascade]
 
-Ref customers_store_id_stores_id_fk: customers.store_id > stores.id [delete: cascade]
+Ref product_translations_product_fk: skateshop.product_translations.(productId, storeId) > skateshop.products.(id, storeId) [delete: cascade]
 
-Ref orders_store_id_stores_id_fk: orders.store_id > stores.id [delete: cascade]
+Ref variants_product_fk: skateshop.variants.(productId, storeId) > skateshop.products.(id, storeId) [delete: cascade]
 
-Ref orders_address_id_addresses_id_fk: orders.address_id > addresses.id [delete: cascade]
+Ref stores_ownerId_users_id_fk: skateshop.stores.ownerId > skateshop.users.id
 
-Ref payments_store_id_stores_id_fk: payments.store_id > stores.id [delete: cascade]
+Ref product_translations_productId_products_id: skateshop.product_translations.productId > skateshop.products.id
 
-Ref products_category_id_categories_id_fk: products.category_id > categories.id [delete: cascade]
+Ref variants_productId_products_id: skateshop.variants.productId > skateshop.products.id
 
-Ref products_subcategory_id_subcategories_id_fk: products.subcategory_id > subcategories.id [delete: cascade]
+Ref order_items_orderId_orders_id: skateshop.order_items.orderId > skateshop.orders.id
 
-Ref products_store_id_stores_id_fk: products.store_id > stores.id [delete: cascade]
-
-Ref stocks_product_variant_id_product_variants_id_fk: stocks.product_variant_id > product_variants.id [delete: cascade]
-
-Ref subcategories_category_id_categories_id_fk: subcategories.category_id > categories.id [delete: cascade]
-
-Ref tags_store_id_stores_id_fk: tags.store_id > stores.id [delete: cascade]
-
-Ref product_tags_product_id_products_id_fk: product_tags.product_id > products.id [delete: cascade]
-
-Ref product_tags_tag_id_tags_id_fk: product_tags.tag_id > tags.id [delete: cascade]
-
-Ref variants_store_id_stores_id_fk: variants.store_id > stores.id [delete: cascade]
-
-Ref product_variants_product_id_products_id_fk: product_variants.product_id > products.id [delete: cascade]
-
-Ref product_variants_variant_id_variants_id_fk: product_variants.variant_id > variants.id [delete: cascade]
-
-Ref product_variant_values_product_variant_id_product_variants_id_fk: product_variant_values.product_variant_id > product_variants.id [delete: cascade]
-
-Ref product_variant_values_stock_id_stocks_id_fk: product_variant_values.stock_id > stocks.id [delete: cascade]
-
-Ref stocks_product_variant_id_product_variant_values_product_variant_id: stocks.product_variant_id > product_variant_values.product_variant_id
-
-Ref product_variant_values_product_variant_id_product_variants_product_id: product_variant_values.product_variant_id > product_variants.product_id [delete: cascade]
+Ref order_items_variantId_variants_id: skateshop.order_items.variantId > skateshop.variants.id
