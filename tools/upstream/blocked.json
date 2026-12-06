@@ -19,5 +19,12 @@
     "target": "django-simple-sso v1.3.0 -> v1.4.1",
     "issue": "https://github.com/nakita628/djangoer/issues/46",
     "reason": "a callable object as default (ConsumerSecretKeyGenerator, TokenSecretKeyGenerator) prints its memory address, so the generate test cannot pass; the committed output is also an earlier run's"
+  },
+  {
+    "app": "hekireki",
+    "name": "chibisafe",
+    "target": "*",
+    "issue": null,
+    "reason": "chibisafe/chibisafe dropped Prisma: packages/backend/src/prisma is gone and no .prisma file remains at HEAD 3aafb388 (the database is now Drizzle, apps/api/src/db/schema), so the example stays at its last Prisma schema (ce46719e)"
   }
 ]
