@@ -37,6 +37,8 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "AnnotationQueue_projectId_fkey"
     )]
     Project,

@@ -24,6 +24,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_budget_table::Entity",
         from = "Column::BudgetId",
         to = "super::lite_llm_budget_table::Column::BudgetId",
+        on_update = "Cascade",
         on_delete = "Restrict",
         fk_name = "LiteLLM_AppGroupCustomerOrgTable_budget_id_fkey"
     )]
@@ -32,6 +33,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_app_group_table::Entity",
         from = "Column::AppGroupId",
         to = "super::lite_llm_app_group_table::Column::AppGroupId",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "LiteLLM_AppGroupCustomerOrgTable_app_group_id_fkey"
     )]
@@ -40,6 +42,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_customer_organization_table::Entity",
         from = "Column::CustomerOrgId",
         to = "super::lite_llm_customer_organization_table::Column::CustomerOrgId",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "LiteLLM_AppGroupCustomerOrgTable_customer_org_id_fkey"
     )]

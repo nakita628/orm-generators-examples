@@ -28,6 +28,7 @@ pub enum Relation {
         belongs_to = "super::booking::Entity",
         from = "Column::BookingId",
         to = "super::booking::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Attendee_bookingId_fkey"
     )]

@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::integration_attribute_sync::Entity",
         from = "Column::IntegrationAttributeSyncId",
         to = "super::integration_attribute_sync::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AttributeSyncRule_integrationAttributeSyncId_fkey"
     )]

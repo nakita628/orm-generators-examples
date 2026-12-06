@@ -46,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::workflow::Entity",
         from = "Column::WorkflowId",
         to = "super::workflow::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "workflow_executions_workflowId_fkey"
     )]
@@ -54,6 +55,7 @@ pub enum Relation {
         belongs_to = "super::contact::Entity",
         from = "Column::ContactId",
         to = "super::contact::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "workflow_executions_contactId_fkey"
     )]
@@ -62,6 +64,8 @@ pub enum Relation {
         belongs_to = "super::workflow_step::Entity",
         from = "Column::CurrentStepId",
         to = "super::workflow_step::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "workflow_executions_currentStepId_fkey"
     )]
     CurrentStep,

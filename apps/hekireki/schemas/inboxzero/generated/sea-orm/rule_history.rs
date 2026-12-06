@@ -56,6 +56,7 @@ pub enum Relation {
         belongs_to = "super::rule::Entity",
         from = "Column::RuleId",
         to = "super::rule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RuleHistory_ruleId_fkey"
     )]

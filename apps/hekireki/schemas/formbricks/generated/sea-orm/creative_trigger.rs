@@ -29,6 +29,7 @@ pub enum Relation {
         belongs_to = "super::creative::Entity",
         from = "Column::CreativeId",
         to = "super::creative::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CreativeTrigger_creativeId_fkey"
     )]
@@ -37,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::action_class::Entity",
         from = "Column::ActionClassId",
         to = "super::action_class::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CreativeTrigger_actionClassId_fkey"
     )]

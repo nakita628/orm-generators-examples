@@ -38,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Host_userId_fkey"
     )]
@@ -46,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::event_type::Entity",
         from = "Column::EventTypeId",
         to = "super::event_type::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Host_eventTypeId_fkey"
     )]
@@ -54,6 +56,8 @@ pub enum Relation {
         belongs_to = "super::schedule::Entity",
         from = "Column::ScheduleId",
         to = "super::schedule::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Host_scheduleId_fkey"
     )]
     Schedule,
@@ -61,6 +65,8 @@ pub enum Relation {
         belongs_to = "super::host_group::Entity",
         from = "Column::GroupId",
         to = "super::host_group::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Host_groupId_fkey"
     )]
     Group,
@@ -68,6 +74,7 @@ pub enum Relation {
         belongs_to = "super::membership::Entity",
         from = "Column::MemberId",
         to = "super::membership::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Host_memberId_fkey"
     )]

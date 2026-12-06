@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::internal_note_preset::Entity",
         from = "Column::NotePresetId",
         to = "super::internal_note_preset::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "BookingInternalNote_notePresetId_fkey"
     )]
@@ -38,6 +39,7 @@ pub enum Relation {
         belongs_to = "super::booking::Entity",
         from = "Column::BookingId",
         to = "super::booking::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "BookingInternalNote_bookingId_fkey"
     )]
@@ -46,6 +48,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "BookingInternalNote_createdById_fkey"
     )]
     CreatedBy,

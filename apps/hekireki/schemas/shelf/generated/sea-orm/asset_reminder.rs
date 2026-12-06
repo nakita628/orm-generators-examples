@@ -54,6 +54,8 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "AssetReminder_organizationId_fkey"
     )]
     Organization,
@@ -61,6 +63,7 @@ pub enum Relation {
         belongs_to = "super::asset::Entity",
         from = "Column::AssetId",
         to = "super::asset::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AssetReminder_assetId_fkey"
     )]
@@ -69,6 +72,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "AssetReminder_createdById_fkey"
     )]
     CreatedBy,

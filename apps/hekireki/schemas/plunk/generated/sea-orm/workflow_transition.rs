@@ -33,6 +33,7 @@ pub enum Relation {
         belongs_to = "super::workflow_step::Entity",
         from = "Column::FromStepId",
         to = "super::workflow_step::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "workflow_transitions_fromStepId_fkey"
     )]
@@ -41,6 +42,7 @@ pub enum Relation {
         belongs_to = "super::workflow_step::Entity",
         from = "Column::ToStepId",
         to = "super::workflow_step::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "workflow_transitions_toStepId_fkey"
     )]

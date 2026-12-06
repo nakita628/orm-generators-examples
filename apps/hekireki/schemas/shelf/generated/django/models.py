@@ -8,6 +8,7 @@ from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -665,7 +666,7 @@ class Image(models.Model):
     content_type = models.TextField(db_column="contentType")
     alt_text = models.TextField(null=True, db_column="altText")
     blob = models.BinaryField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     owner_org = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="images", db_column="ownerOrgId", db_index=False)
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="images", db_column="userId", db_index=False)
@@ -687,16 +688,16 @@ class User(models.Model):
     last_name = models.TextField(null=True, db_column="lastName")
     display_name = models.TextField(null=True, db_column="displayName")
     profile_picture = models.TextField(null=True, db_column="profilePicture")
-    used_free_trial = models.BooleanField(db_column="usedFreeTrial", default=False)
-    onboarded = models.BooleanField(default=False)
+    used_free_trial = models.BooleanField(db_column="usedFreeTrial", default=False, db_default=False)
+    onboarded = models.BooleanField(default=False, db_default=False)
     customer_id = models.TextField(null=True, unique=True, db_column="customerId")
-    sso = models.BooleanField(default=False)
-    created_with_invite = models.BooleanField(db_column="createdWithInvite", default=False)
-    skip_subscription_check = models.BooleanField(db_column="skipSubscriptionCheck", default=False)
-    has_unpaid_invoice = models.BooleanField(db_column="hasUnpaidInvoice", default=False)
-    warn_for_no_payment_method = models.BooleanField(db_column="warnForNoPaymentMethod", default=False)
+    sso = models.BooleanField(default=False, db_default=False)
+    created_with_invite = models.BooleanField(db_column="createdWithInvite", default=False, db_default=False)
+    skip_subscription_check = models.BooleanField(db_column="skipSubscriptionCheck", default=False, db_default=False)
+    has_unpaid_invoice = models.BooleanField(db_column="hasUnpaidInvoice", default=False, db_default=False)
+    warn_for_no_payment_method = models.BooleanField(db_column="warnForNoPaymentMethod", default=False, db_default=False)
     last_selected_organization = models.ForeignKey("Organization", on_delete=models.SET_NULL, related_name="users_with_last_selected", db_column="lastSelectedOrganizationId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deletedAt")
     last_mobile_active_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastMobileActiveAt")
@@ -704,7 +705,7 @@ class User(models.Model):
     time_format = models.TextField(choices=TimeFormatPreference.choices, null=True, db_column="timeFormat")
     week_start = models.TextField(choices=WeekStartPreference.choices, null=True, db_column="weekStart")
     time_zone = models.TextField(null=True, db_column="timeZone")
-    tier = models.ForeignKey("Tier", on_delete=models.RESTRICT, related_name="subscribers", db_column="tierId", db_index=False, default=TierId.free)
+    tier = models.ForeignKey("Tier", on_delete=models.RESTRICT, related_name="subscribers", db_column="tierId", db_index=False, default=TierId.free, db_default=TierId.free)
     referral_source = models.TextField(null=True, db_column="referralSource")
     objects = AutoNowQuerySet.as_manager()
 
@@ -730,7 +731,7 @@ class UserContact(models.Model):
     zip_postal_code = models.TextField(null=True, db_column="zipPostalCode")
     country_region = models.TextField(null=True, db_column="countryRegion")
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="contact", db_column="userId")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -762,7 +763,7 @@ class UserBusinessIntel(models.Model):
     utm_campaign = models.TextField(null=True, db_column="utmCampaign")
     utm_content = models.TextField(null=True, db_column="utmContent")
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="business_intel", db_column="userId")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -785,12 +786,12 @@ class Asset(models.Model):
     main_image = models.TextField(null=True, db_column="mainImage")
     thumbnail_image = models.TextField(null=True, db_column="thumbnailImage")
     main_image_expiration = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="mainImageExpiration")
-    status = models.TextField(choices=AssetStatus.choices, default=AssetStatus.AVAILABLE)
+    status = models.TextField(choices=AssetStatus.choices, default=AssetStatus.AVAILABLE, db_default=AssetStatus.AVAILABLE)
     valuation = models.FloatField(null=True, db_column="value")
-    available_to_book = models.BooleanField(db_column="availableToBook", default=True)
+    available_to_book = models.BooleanField(db_column="availableToBook", default=True, db_default=True)
     sequential_id = models.TextField(null=True, db_column="sequentialId")
     archived_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="archivedAt")
-    type = models.TextField(choices=AssetType.choices, default=AssetType.INDIVIDUAL)
+    type = models.TextField(choices=AssetType.choices, default=AssetType.INDIVIDUAL, db_default=AssetType.INDIVIDUAL)
     asset_model = models.ForeignKey("AssetModel", on_delete=models.SET_NULL, related_name="assets", db_column="assetModelId", null=True, db_index=False)
     quantity = models.IntegerField(null=True)
     min_quantity = models.IntegerField(null=True, db_column="minQuantity")
@@ -798,7 +799,7 @@ class Asset(models.Model):
     unit_of_measure = models.TextField(null=True, db_column="unitOfMeasure")
     low_stock_notified_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lowStockNotifiedAt")
     stock_ledger_started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="stockLedgerStartedAt")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="assets", db_column="userId", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="assets", db_column="organizationId", db_index=False)
@@ -834,8 +835,8 @@ class AssetFilterPreset(models.Model):
     owner = models.ForeignKey("User", on_delete=models.CASCADE, related_name="asset_filter_presets", db_column="ownerId", db_index=False)
     name = models.TextField()
     query = models.TextField()
-    starred = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    starred = models.BooleanField(default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -853,11 +854,11 @@ class AssetIndexSettings(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="asset_index_settings", db_column="userId", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="asset_index_settings", db_column="organizationId", db_index=False)
-    mode = models.TextField(choices=AssetIndexMode.choices, default=AssetIndexMode.SIMPLE)
+    mode = models.TextField(choices=AssetIndexMode.choices, default=AssetIndexMode.SIMPLE, db_default=AssetIndexMode.SIMPLE)
     columns = models.JSONField(default=asset_index_settings_columns_default)
-    freeze_column = models.BooleanField(db_column="freezeColumn", default=True)
-    show_asset_image = models.BooleanField(db_column="showAssetImage", default=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    freeze_column = models.BooleanField(db_column="freezeColumn", default=True, db_default=True)
+    show_asset_image = models.BooleanField(db_column="showAssetImage", default=True, db_default=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -880,13 +881,13 @@ class PdfTemplate(models.Model):
 
     id = models.TextField(primary_key=True, default=cuid_str)
     name = models.TextField()
-    kind = models.TextField(choices=PdfTemplateKind.choices, default=PdfTemplateKind.BOOKING)
+    kind = models.TextField(choices=PdfTemplateKind.choices, default=PdfTemplateKind.BOOKING, db_default=PdfTemplateKind.BOOKING)
     config = models.JSONField(default=dict)
     """The layout's switches. Read through `parseBookingTemplateConfig`,
     which fills any key a stored row lacks from the Checklist template's
     values.
     """
-    is_default = models.BooleanField(db_column="isDefault", default=False)
+    is_default = models.BooleanField(db_column="isDefault", default=False, db_default=False)
     """The template the PDF dialog offers first. One per workspace and kind,
     enforced by a partial unique index in raw SQL (migration
     20261103120000_add_pdf_templates). Names are also unique per workspace
@@ -894,7 +895,7 @@ class PdfTemplate(models.Model):
     migration.
     """
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="pdf_templates", db_column="organizationId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -910,7 +911,7 @@ class Category(models.Model):
     name = models.TextField()
     description = models.TextField(null=True)
     color = models.TextField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="categories", db_column="userId", db_index=False)
     custom_fields: "models.ManyToManyField[CustomField, CategoryToCustomField]" = models.ManyToManyField("CustomField", through="CategoryToCustomField", related_name="categories")
@@ -950,7 +951,7 @@ class AssetModel(models.Model):
     default_valuation = models.FloatField(null=True, db_column="defaultValuation")
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="asset_models", db_column="organizationId", db_index=False)
     created_by = models.ForeignKey("User", on_delete=models.CASCADE, related_name="asset_models", db_column="userId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -985,7 +986,7 @@ class BookingModelRequest(models.Model):
     operator edits (upsert) — never decremented on materialisation.
     This preserves the audit trail of "how many were planned".
     """
-    fulfilled_quantity = models.IntegerField(db_column="fulfilledQuantity", default=0)
+    fulfilled_quantity = models.IntegerField(db_column="fulfilledQuantity", default=0, db_default=0)
     """Units already assigned to concrete `BookingAsset` rows via
     `materializeModelRequestForAsset`. Scans increment it.
 
@@ -1013,7 +1014,7 @@ class BookingModelRequest(models.Model):
     statement guarded by `WHERE "fulfilledQuantity" < "quantity"`; upsert
     rejects a shrink below it), so any decrement re-opens the row.
     """
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1035,7 +1036,7 @@ class Tag(models.Model):
     use_for = EnumArrayField(models.TextField(choices=TagUseFor.choices), db_enum="\"TagUseFor\"", db_column="useFor", default=tag_use_for_default)
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="tags", db_column="userId", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="tags", db_column="organizationId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1051,8 +1052,8 @@ class Tag(models.Model):
 class Note(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     content = models.TextField()
-    type = models.TextField(choices=NoteType.choices, default=NoteType.COMMENT)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    type = models.TextField(choices=NoteType.choices, default=NoteType.COMMENT, db_default=NoteType.COMMENT)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="notes", db_column="userId", null=True, db_index=False)
     asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="notes", db_column="assetId", db_index=False)
@@ -1069,8 +1070,8 @@ class Note(models.Model):
 class BookingNote(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     content = models.TextField()
-    type = models.TextField(choices=NoteType.choices, default=NoteType.COMMENT)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    type = models.TextField(choices=NoteType.choices, default=NoteType.COMMENT, db_default=NoteType.COMMENT)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="booking_notes", db_column="userId", null=True, db_index=False)
     booking = models.ForeignKey("Booking", on_delete=models.CASCADE, related_name="notes", db_column="bookingId", db_index=False)
@@ -1087,8 +1088,8 @@ class BookingNote(models.Model):
 class LocationNote(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     content = models.TextField()
-    type = models.TextField(choices=NoteType.choices, default=NoteType.COMMENT)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    type = models.TextField(choices=NoteType.choices, default=NoteType.COMMENT, db_default=NoteType.COMMENT)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="location_notes", db_column="userId", null=True, db_index=False)
     location = models.ForeignKey("Location", on_delete=models.CASCADE, related_name="notes", db_column="locationId", db_index=False)
@@ -1104,14 +1105,14 @@ class LocationNote(models.Model):
 
 class Qr(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    version = models.IntegerField(default=0)
-    error_correction = models.TextField(choices=ErrorCorrection.choices, db_column="errorCorrection", default=ErrorCorrection.L)
+    version = models.IntegerField(default=0, db_default=0)
+    error_correction = models.TextField(choices=ErrorCorrection.choices, db_column="errorCorrection", default=ErrorCorrection.L, db_default=ErrorCorrection.L)
     asset = models.ForeignKey("Asset", on_delete=models.SET_NULL, related_name="qr_codes", db_column="assetId", null=True, db_index=False)
     kit = models.ForeignKey("Kit", on_delete=models.SET_NULL, related_name="qr_codes", db_column="kitId", null=True, db_index=False)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="qr_codes", db_column="userId", null=True, db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.SET_NULL, related_name="qr_codes", db_column="organizationId", null=True, db_index=False)
     batch = models.ForeignKey("PrintBatch", on_delete=models.SET_NULL, related_name="qr_codes", db_column="batchId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1130,11 +1131,11 @@ class Qr(models.Model):
 class Barcode(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     value = models.TextField()
-    type = models.TextField(choices=BarcodeType.choices, default=BarcodeType.Code128)
+    type = models.TextField(choices=BarcodeType.choices, default=BarcodeType.Code128, db_default=BarcodeType.Code128)
     asset = models.ForeignKey("Asset", on_delete=models.SET_NULL, related_name="barcodes", db_column="assetId", null=True, db_index=False)
     kit = models.ForeignKey("Kit", on_delete=models.SET_NULL, related_name="barcodes", db_column="kitId", null=True, db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="barcodes", db_column="organizationId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1155,8 +1156,8 @@ class Barcode(models.Model):
 class PrintBatch(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     name = models.TextField(unique=True)
-    printed = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    printed = models.BooleanField(default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1168,7 +1169,7 @@ class ReportFound(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     email = models.TextField()
     content = models.TextField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="reports", db_column="assetId", null=True, db_index=False)
     kit = models.ForeignKey("Kit", on_delete=models.CASCADE, related_name="reports", db_column="kitId", null=True, db_index=False)
@@ -1185,7 +1186,7 @@ class ReportFound(models.Model):
 class ProblemReport(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     content = models.TextField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="problem_reports", db_column="assetId", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="problem_reports", db_column="organizationId", db_index=False)
@@ -1214,15 +1215,15 @@ class Scan(models.Model):
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="scans", db_column="userId", null=True, db_index=False)
     qr = models.ForeignKey("Qr", on_delete=models.SET_NULL, related_name="scans", db_column="qrId", null=True, db_index=False)
     raw_qr_id = models.TextField(null=True, db_column="rawQrId")
-    code_type = models.TextField(choices=ScanCodeType.choices, db_column="codeType", default=ScanCodeType.QR)
+    code_type = models.TextField(choices=ScanCodeType.choices, db_column="codeType", default=ScanCodeType.QR, db_default=ScanCodeType.QR)
     code = models.TextField(null=True)
     barcode = models.ForeignKey("Barcode", on_delete=models.SET_NULL, related_name="scans", db_column="barcodeId", null=True, db_index=False)
     asset = models.ForeignKey("Asset", on_delete=models.SET_NULL, related_name="scans", db_column="assetId", null=True, db_index=False)
     kit = models.ForeignKey("Kit", on_delete=models.SET_NULL, related_name="scans", db_column="kitId", null=True, db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="scans", db_column="organizationId", db_index=False)
     source = models.TextField(choices=ScanSource.choices, null=True)
-    manually_generated = models.BooleanField(db_column="manuallyGenerated", default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    manually_generated = models.BooleanField(db_column="manuallyGenerated", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1249,7 +1250,7 @@ class Location(models.Model):
     image_url = models.TextField(null=True, db_column="imageUrl")
     thumbnail_url = models.TextField(null=True, db_column="thumbnailUrl")
     image = models.OneToOneField("Image", on_delete=models.SET_NULL, related_name="location", db_column="imageId", null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="locations", db_column="userId", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="locations", db_column="organizationId", db_index=False)
@@ -1270,8 +1271,8 @@ class Location(models.Model):
 
 class Role(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    name = models.TextField(choices=Roles.choices, unique=True, default=Roles.USER)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    name = models.TextField(choices=Roles.choices, unique=True, default=Roles.USER, db_default=Roles.USER)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     users: "models.ManyToManyField[User, RoleToUser]" = models.ManyToManyField("User", through="RoleToUser", related_name="roles")
     objects = AutoNowQuerySet.as_manager()
@@ -1285,7 +1286,7 @@ class TeamMember(models.Model):
     name = models.TextField()
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="members", db_column="organizationId", db_index=False)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="team_members", db_column="userId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deletedAt")
     objects = AutoNowQuerySet.as_manager()
@@ -1304,10 +1305,10 @@ class Custody(models.Model):
     custodian = models.ForeignKey("TeamMember", on_delete=models.RESTRICT, related_name="custodies", db_column="teamMemberId", db_index=False)
     asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="custody", db_column="assetId", db_index=False)
     kit_custody = models.ForeignKey("KitCustody", on_delete=models.CASCADE, related_name="inherited_custody", db_column="kitCustodyId", null=True, db_index=False)
-    quantity = models.IntegerField(default=1)
+    quantity = models.IntegerField(default=1, db_default=1)
     location = models.ForeignKey("Location", on_delete=models.SET_NULL, related_name="custodies", db_column="locationId", null=True, db_index=False)
-    source_unknown = models.BooleanField(db_column="sourceUnknown", default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    source_unknown = models.BooleanField(db_column="sourceUnknown", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1323,31 +1324,31 @@ class Custody(models.Model):
 
 class Organization(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    name = models.TextField(default="Personal")
-    type = models.TextField(choices=OrganizationType.choices, default=OrganizationType.PERSONAL)
+    name = models.TextField(default="Personal", db_default="Personal")
+    type = models.TextField(choices=OrganizationType.choices, default=OrganizationType.PERSONAL, db_default=OrganizationType.PERSONAL)
     owner = models.ForeignKey("User", on_delete=models.CASCADE, related_name="organizations", db_column="userId", db_index=False)
-    currency = models.TextField(choices=Currency.choices, default=Currency.USD)
+    currency = models.TextField(choices=Currency.choices, default=Currency.USD, db_default=Currency.USD)
     image = models.OneToOneField("Image", on_delete=models.SET_NULL, related_name="organization", db_column="imageId", null=True)
-    enabled_sso = models.BooleanField(db_column="enabledSso", default=False)
+    enabled_sso = models.BooleanField(db_column="enabledSso", default=False, db_default=False)
     sso_details = models.ForeignKey("SsoDetails", on_delete=models.SET_NULL, related_name="organizations", db_column="ssoDetailsId", null=True, db_index=False)
-    self_service_can_see_custody = models.BooleanField(db_column="selfServiceCanSeeCustody", default=False)
-    self_service_can_see_bookings = models.BooleanField(db_column="selfServiceCanSeeBookings", default=False)
-    base_user_can_see_custody = models.BooleanField(db_column="baseUserCanSeeCustody", default=False)
-    base_user_can_see_bookings = models.BooleanField(db_column="baseUserCanSeeBookings", default=False)
-    managers_can_edit_assets = models.BooleanField(db_column="managersCanEditAssets", default=False)
-    barcodes_enabled = models.BooleanField(db_column="barcodesEnabled", default=False)
+    self_service_can_see_custody = models.BooleanField(db_column="selfServiceCanSeeCustody", default=False, db_default=False)
+    self_service_can_see_bookings = models.BooleanField(db_column="selfServiceCanSeeBookings", default=False, db_default=False)
+    base_user_can_see_custody = models.BooleanField(db_column="baseUserCanSeeCustody", default=False, db_default=False)
+    base_user_can_see_bookings = models.BooleanField(db_column="baseUserCanSeeBookings", default=False, db_default=False)
+    managers_can_edit_assets = models.BooleanField(db_column="managersCanEditAssets", default=False, db_default=False)
+    barcodes_enabled = models.BooleanField(db_column="barcodesEnabled", default=False, db_default=False)
     barcodes_enabled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="barcodesEnabledAt")
-    used_barcode_trial = models.BooleanField(db_column="usedBarcodeTrial", default=False)
-    audits_enabled = models.BooleanField(db_column="auditsEnabled", default=False)
+    used_barcode_trial = models.BooleanField(db_column="usedBarcodeTrial", default=False, db_default=False)
+    audits_enabled = models.BooleanField(db_column="auditsEnabled", default=False, db_default=False)
     audits_enabled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="auditsEnabledAt")
-    used_audit_trial = models.BooleanField(db_column="usedAuditTrial", default=False)
-    workspace_disabled = models.BooleanField(db_column="workspaceDisabled", default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    used_audit_trial = models.BooleanField(db_column="usedAuditTrial", default=False, db_default=False)
+    workspace_disabled = models.BooleanField(db_column="workspaceDisabled", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    has_sequential_ids_migrated = models.BooleanField(db_column="hasSequentialIdsMigrated", default=False)
-    qr_id_display_preference = models.TextField(choices=QrIdDisplayPreference.choices, db_column="qrIdDisplayPreference", default=QrIdDisplayPreference.QR_ID)
-    show_shelf_branding = models.BooleanField(db_column="showShelfBranding", default=True)
-    show_qr_codes_on_pdfs = models.BooleanField(db_column="showQrCodesOnPdfs", default=True)
+    has_sequential_ids_migrated = models.BooleanField(db_column="hasSequentialIdsMigrated", default=False, db_default=False)
+    qr_id_display_preference = models.TextField(choices=QrIdDisplayPreference.choices, db_column="qrIdDisplayPreference", default=QrIdDisplayPreference.QR_ID, db_default=QrIdDisplayPreference.QR_ID)
+    show_shelf_branding = models.BooleanField(db_column="showShelfBranding", default=True, db_default=True)
+    show_qr_codes_on_pdfs = models.BooleanField(db_column="showQrCodesOnPdfs", default=True, db_default=True)
     custom_email_footer = models.CharField(max_length=500, null=True, db_column="customEmailFooter")
     objects = AutoNowQuerySet.as_manager()
 
@@ -1364,7 +1365,7 @@ class UserOrganization(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="user_organizations", db_column="userId", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="user_organizations", db_column="organizationId", db_index=False)
     roles = EnumArrayField(models.TextField(choices=OrganizationRoles.choices), db_enum="\"OrganizationRoles\"")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     calendar_token_id = models.TextField(null=True, unique=True, db_column="calendarTokenId")
     """Secret, unguessable token for this member's iCal calendar-feed subscription
@@ -1391,8 +1392,8 @@ class SsoDetails(models.Model):
     self_service_group_id = models.TextField(null=True, db_column="selfServiceGroupId")
     admin_group_id = models.TextField(null=True, db_column="adminGroupId")
     manager_group_id = models.TextField(null=True, db_column="managerGroupId")
-    require_sso_login = models.BooleanField(db_column="requireSsoLogin", default=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    require_sso_login = models.BooleanField(db_column="requireSsoLogin", default=True, db_default=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1406,7 +1407,7 @@ class ScimToken(models.Model):
     label = models.TextField()
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="scim_tokens", db_column="organizationId", db_index=False)
     created_by_id = models.TextField(db_column="createdById")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
 
     class Meta:
@@ -1428,7 +1429,7 @@ class UserScimExternalId(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="scim_external_ids", db_column="userId", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="scim_external_ids", db_column="organizationId", db_index=False)
     scim_external_id = models.TextField(db_column="scimExternalId")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1447,7 +1448,7 @@ class Tier(models.Model):
     id = models.TextField(choices=TierId.choices, primary_key=True, default=None)
     name = models.TextField()
     tier_limit = models.OneToOneField("TierLimit", on_delete=models.SET_NULL, related_name="tier", db_column="tierLimitId", null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1457,16 +1458,16 @@ class Tier(models.Model):
 
 class TierLimit(models.Model):
     id = models.TextField(choices=TierId.choices, primary_key=True, default=None)
-    can_import_assets = models.BooleanField(db_column="canImportAssets", default=False)
-    can_export_assets = models.BooleanField(db_column="canExportAssets", default=False)
-    can_import_nrm = models.BooleanField(db_column="canImportNRM", default=False)
-    can_hide_shelf_branding = models.BooleanField(db_column="canHideShelfBranding", default=False)
-    can_use_reports = models.BooleanField(db_column="canUseReports", default=False)
-    can_use_recurring_reminders = models.BooleanField(db_column="canUseRecurringReminders", default=False)
-    can_use_push_notifications = models.BooleanField(db_column="canUsePushNotifications", default=False)
-    max_custom_fields = models.IntegerField(db_column="maxCustomFields", default=0)
-    max_organizations = models.IntegerField(db_column="maxOrganizations", default=1)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    can_import_assets = models.BooleanField(db_column="canImportAssets", default=False, db_default=False)
+    can_export_assets = models.BooleanField(db_column="canExportAssets", default=False, db_default=False)
+    can_import_nrm = models.BooleanField(db_column="canImportNRM", default=False, db_default=False)
+    can_hide_shelf_branding = models.BooleanField(db_column="canHideShelfBranding", default=False, db_default=False)
+    can_use_reports = models.BooleanField(db_column="canUseReports", default=False, db_default=False)
+    can_use_recurring_reminders = models.BooleanField(db_column="canUseRecurringReminders", default=False, db_default=False)
+    can_use_push_notifications = models.BooleanField(db_column="canUsePushNotifications", default=False, db_default=False)
+    max_custom_fields = models.IntegerField(db_column="maxCustomFields", default=0, db_default=0)
+    max_organizations = models.IntegerField(db_column="maxOrganizations", default=1, db_default=1)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1477,17 +1478,17 @@ class TierLimit(models.Model):
 class CustomTierLimit(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.OneToOneField("User", on_delete=models.SET_NULL, related_name="custom_tier_limit", db_column="userId", null=True)
-    can_import_assets = models.BooleanField(db_column="canImportAssets", default=True)
-    can_export_assets = models.BooleanField(db_column="canExportAssets", default=True)
-    can_import_nrm = models.BooleanField(db_column="canImportNRM", default=True)
-    can_hide_shelf_branding = models.BooleanField(db_column="canHideShelfBranding", default=True)
-    can_use_reports = models.BooleanField(db_column="canUseReports", default=True)
-    can_use_recurring_reminders = models.BooleanField(db_column="canUseRecurringReminders", default=True)
-    can_use_push_notifications = models.BooleanField(db_column="canUsePushNotifications", default=True)
-    max_custom_fields = models.IntegerField(db_column="maxCustomFields", default=1000)
-    max_organizations = models.IntegerField(db_column="maxOrganizations", default=1)
-    is_enterprise = models.BooleanField(db_column="isEnterprise", default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    can_import_assets = models.BooleanField(db_column="canImportAssets", default=True, db_default=True)
+    can_export_assets = models.BooleanField(db_column="canExportAssets", default=True, db_default=True)
+    can_import_nrm = models.BooleanField(db_column="canImportNRM", default=True, db_default=True)
+    can_hide_shelf_branding = models.BooleanField(db_column="canHideShelfBranding", default=True, db_default=True)
+    can_use_reports = models.BooleanField(db_column="canUseReports", default=True, db_default=True)
+    can_use_recurring_reminders = models.BooleanField(db_column="canUseRecurringReminders", default=True, db_default=True)
+    can_use_push_notifications = models.BooleanField(db_column="canUsePushNotifications", default=True, db_default=True)
+    max_custom_fields = models.IntegerField(db_column="maxCustomFields", default=1000, db_default=1000)
+    max_organizations = models.IntegerField(db_column="maxOrganizations", default=1, db_default=1)
+    is_enterprise = models.BooleanField(db_column="isEnterprise", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1499,17 +1500,17 @@ class CustomField(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     name = models.TextField()
     help_text = models.TextField(null=True, db_column="helpText")
-    required = models.BooleanField(default=False)
-    active = models.BooleanField(default=True)
-    type = models.TextField(choices=CustomFieldType.choices, default=CustomFieldType.TEXT)
+    required = models.BooleanField(default=False, db_default=False)
+    active = models.BooleanField(default=True, db_default=True)
+    type = models.TextField(choices=CustomFieldType.choices, default=CustomFieldType.TEXT, db_default=CustomFieldType.TEXT)
     options = ArrayField(models.TextField())
-    format = models.TextField(choices=CustomFieldFormat.choices, default=CustomFieldFormat.PLAIN)
+    format = models.TextField(choices=CustomFieldFormat.choices, default=CustomFieldFormat.PLAIN, db_default=CustomFieldFormat.PLAIN)
     """How a TEXT field's values are read. LINK requires a web link in every
     value; any other type stays PLAIN (enforced by a CHECK constraint).
     """
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="custom_fields", db_column="organizationId", db_index=False)
     created_by = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="custom_fields", db_column="userId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deletedAt")
     objects = AutoNowQuerySet.as_manager()
@@ -1528,7 +1529,7 @@ class AssetCustomFieldValue(models.Model):
     value = models.JSONField()
     asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="custom_fields", db_column="assetId", db_index=False)
     custom_field = models.ForeignKey("CustomField", on_delete=models.CASCADE, related_name="asset_custom_fields_values", db_column="customFieldId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1551,7 +1552,7 @@ class AssetModelCustomFieldDefault(models.Model):
     value = models.JSONField()
     asset_model = models.ForeignKey("AssetModel", on_delete=models.CASCADE, related_name="custom_field_defaults", db_column="assetModelId", db_index=False)
     custom_field_id = models.TextField(db_column="customFieldId")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1572,12 +1573,12 @@ class Invite(models.Model):
     invitee_user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="received_invites", db_column="inviteeUserId", null=True, db_index=False)
     invitee_team_member = models.ForeignKey("TeamMember", on_delete=models.RESTRICT, related_name="received_invites", db_column="teamMemberId", db_index=False)
     invitee_email = models.TextField(db_column="inviteeEmail")
-    status = models.TextField(choices=InviteStatuses.choices, default=InviteStatuses.PENDING)
+    status = models.TextField(choices=InviteStatuses.choices, default=InviteStatuses.PENDING, db_default=InviteStatuses.PENDING)
     invite_code = models.TextField(db_column="inviteCode")
     roles = EnumArrayField(models.TextField(choices=OrganizationRoles.choices), db_enum="\"OrganizationRoles\"")
     invite_message = models.CharField(max_length=1000, null=True, db_column="inviteMessage")
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1597,8 +1598,8 @@ class Announcement(models.Model):
     content = models.TextField()
     link = models.TextField(null=True)
     link_text = models.TextField(null=True, db_column="linkText")
-    published = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    published = models.BooleanField(default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1625,7 +1626,7 @@ class ConsumptionLog(models.Model):
     booking_asset_id = models.TextField(null=True, db_column="bookingAssetId")
     location = models.ForeignKey("Location", on_delete=models.SET_NULL, related_name="consumption_logs", db_column="locationId", null=True, db_index=False)
     stock_change = models.IntegerField(null=True, db_column="stockChange")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "ConsumptionLog"
@@ -1648,7 +1649,7 @@ class BookingAsset(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     booking = models.ForeignKey("Booking", on_delete=models.CASCADE, related_name="booking_assets", db_column="bookingId", db_index=False)
     asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="booking_assets", db_column="assetId", db_index=False)
-    quantity = models.IntegerField(default=1)
+    quantity = models.IntegerField(default=1, db_default=1)
     booking_model_request_id = models.TextField(null=True, db_column="bookingModelRequestId")
     asset_kit_id = models.TextField(null=True, db_column="assetKitId")
     source_kit_id = models.TextField(null=True, db_column="sourceKitId")
@@ -1656,7 +1657,7 @@ class BookingAsset(models.Model):
     checked_out_by_id = models.TextField(null=True, db_column="checkedOutById")
     checked_in_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="checkedInAt")
     checked_in_by_id = models.TextField(null=True, db_column="checkedInById")
-    checked_out_quantity = models.IntegerField(db_column="checkedOutQuantity", default=0)
+    checked_out_quantity = models.IntegerField(db_column="checkedOutQuantity", default=0, db_default=0)
     source_location_id = models.TextField(null=True, db_column="sourceLocationId")
 
     class Meta:
@@ -1672,22 +1673,22 @@ class BookingAsset(models.Model):
 class Booking(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     name = models.TextField()
-    status = models.TextField(choices=BookingStatus.choices, default=BookingStatus.DRAFT)
-    description = models.TextField(null=True, default="")
+    status = models.TextField(choices=BookingStatus.choices, default=BookingStatus.DRAFT, db_default=BookingStatus.DRAFT)
+    description = models.TextField(null=True, default="", db_default="")
     active_scheduler_reference = models.TextField(null=True, db_column="activeSchedulerReference")
     creator = models.ForeignKey("User", on_delete=models.CASCADE, related_name="bookings", db_column="creatorId", db_index=False)
     custodian_user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="custodies", db_column="custodianUserId", null=True, db_index=False)
     custodian_team_member = models.ForeignKey("TeamMember", on_delete=models.CASCADE, related_name="bookings", db_column="custodianTeamMemberId", null=True, db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="bookings", db_column="organizationId", db_index=False)
     tags: "models.ManyToManyField[Tag, BookingToTag]" = models.ManyToManyField("Tag", through="BookingToTag", related_name="bookings")
-    created_at = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(db_column_type="timestamptz(3)", db_column="updatedAt", auto_now=True)
     from_field = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="from")
     to = NativeDateTimeField(db_column_type="timestamptz(3)")
     original_from = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="originalFrom")
     original_to = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="originalTo")
     auto_archived_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="autoArchivedAt")
-    archived_without_checkin = models.BooleanField(db_column="archivedWithoutCheckin", default=False)
+    archived_without_checkin = models.BooleanField(db_column="archivedWithoutCheckin", default=False, db_default=False)
     cancellation_reason = models.TextField(null=True, db_column="cancellationReason")
     approved_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="approvedAt")
     approved_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="approved_bookings", db_column="approvedById", null=True, db_index=False)
@@ -1709,25 +1710,25 @@ class Booking(models.Model):
 
 class BookingSettings(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    buffer_start_time = models.IntegerField(db_column="bufferStartTime", default=0)
-    tags_required = models.BooleanField(db_column="tagsRequired", default=False)
+    buffer_start_time = models.IntegerField(db_column="bufferStartTime", default=0, db_default=0)
+    tags_required = models.BooleanField(db_column="tagsRequired", default=False, db_default=False)
     max_booking_length = models.IntegerField(null=True, db_column="maxBookingLength")
-    max_booking_length_skip_closed_days = models.BooleanField(db_column="maxBookingLengthSkipClosedDays", default=False)
-    auto_archive_bookings = models.BooleanField(db_column="autoArchiveBookings", default=False)
-    auto_archive_days = models.IntegerField(db_column="autoArchiveDays", default=2)
-    auto_archive_expired_reservations = models.BooleanField(db_column="autoArchiveExpiredReservations", default=False)
-    require_approval_for_base = models.BooleanField(db_column="requireApprovalForBase", default=False)
-    require_approval_for_self_service = models.BooleanField(db_column="requireApprovalForSelfService", default=False)
-    require_explicit_checkin_for_admin = models.BooleanField(db_column="requireExplicitCheckinForAdmin", default=False)
-    require_explicit_checkin_for_self_service = models.BooleanField(db_column="requireExplicitCheckinForSelfService", default=False)
-    require_explicit_checkout_for_admin = models.BooleanField(db_column="requireExplicitCheckoutForAdmin", default=False)
-    require_explicit_checkout_for_self_service = models.BooleanField(db_column="requireExplicitCheckoutForSelfService", default=False)
-    count_kits_as_single_unit = models.BooleanField(db_column="countKitsAsSingleUnit", default=False)
-    notify_booking_creator = models.BooleanField(db_column="notifyBookingCreator", default=True)
-    notify_admins_on_new_booking = models.BooleanField(db_column="notifyAdminsOnNewBooking", default=True)
+    max_booking_length_skip_closed_days = models.BooleanField(db_column="maxBookingLengthSkipClosedDays", default=False, db_default=False)
+    auto_archive_bookings = models.BooleanField(db_column="autoArchiveBookings", default=False, db_default=False)
+    auto_archive_days = models.IntegerField(db_column="autoArchiveDays", default=2, db_default=2)
+    auto_archive_expired_reservations = models.BooleanField(db_column="autoArchiveExpiredReservations", default=False, db_default=False)
+    require_approval_for_base = models.BooleanField(db_column="requireApprovalForBase", default=False, db_default=False)
+    require_approval_for_self_service = models.BooleanField(db_column="requireApprovalForSelfService", default=False, db_default=False)
+    require_explicit_checkin_for_admin = models.BooleanField(db_column="requireExplicitCheckinForAdmin", default=False, db_default=False)
+    require_explicit_checkin_for_self_service = models.BooleanField(db_column="requireExplicitCheckinForSelfService", default=False, db_default=False)
+    require_explicit_checkout_for_admin = models.BooleanField(db_column="requireExplicitCheckoutForAdmin", default=False, db_default=False)
+    require_explicit_checkout_for_self_service = models.BooleanField(db_column="requireExplicitCheckoutForSelfService", default=False, db_default=False)
+    count_kits_as_single_unit = models.BooleanField(db_column="countKitsAsSingleUnit", default=False, db_default=False)
+    notify_booking_creator = models.BooleanField(db_column="notifyBookingCreator", default=True, db_default=True)
+    notify_admins_on_new_booking = models.BooleanField(db_column="notifyAdminsOnNewBooking", default=True, db_default=True)
     always_notify_team_members: "models.ManyToManyField[TeamMember, BookingSettingsAlwaysNotify]" = models.ManyToManyField("TeamMember", through="BookingSettingsAlwaysNotify", related_name="always_notify_booking_settings")
     organization = models.OneToOneField("Organization", on_delete=models.CASCADE, related_name="booking_settings", db_column="organizationId")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1751,10 +1752,10 @@ class PartialBookingCheckin(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     asset_ids = ArrayField(models.TextField(), db_column="assetIds")
     checkin_count = models.IntegerField(db_column="checkinCount")
-    checkin_timestamp = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="checkinTimestamp", default=now_milliseconds)
+    checkin_timestamp = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="checkinTimestamp", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     booking = models.ForeignKey("Booking", on_delete=models.CASCADE, related_name="partial_checkins", db_column="bookingId", db_index=False)
     checked_in_by = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="partial_checkins", db_column="checkedInById", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1782,13 +1783,13 @@ class PartialBookingCheckout(models.Model):
 
     id = models.TextField(primary_key=True, default=cuid_str)
     asset_ids = ArrayField(models.TextField(), db_column="assetIds")
-    quantities = ArrayField(models.IntegerField(), default=list)
-    booking_asset_ids = ArrayField(models.TextField(), db_column="bookingAssetIds", default=list)
+    quantities = ArrayField(models.IntegerField(), default=list, db_default=[])
+    booking_asset_ids = ArrayField(models.TextField(), db_column="bookingAssetIds", default=list, db_default=[])
     checkout_count = models.IntegerField(db_column="checkoutCount")
-    checkout_timestamp = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="checkoutTimestamp", default=now_milliseconds)
+    checkout_timestamp = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="checkoutTimestamp", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     booking = models.ForeignKey("Booking", on_delete=models.CASCADE, related_name="partial_checkouts", db_column="bookingId", db_index=False)
     checked_out_by = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="partial_checkouts", db_column="checkedOutById", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1814,7 +1815,7 @@ class MobileAuthCode(models.Model):
     session_ciphertext = models.TextField(null=True, db_column="sessionCiphertext")
     consumed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="consumedAt")
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "MobileAuthCode"
@@ -1839,7 +1840,7 @@ class PushToken(models.Model):
     last_seen_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="lastSeenAt")
     disabled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="disabledAt")
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="push_tokens", db_column="userId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1857,10 +1858,10 @@ class NotificationPreference(models.Model):
     """
 
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="notification_preference", primary_key=True, db_column="userId")
-    push_enabled = models.BooleanField(db_column="pushEnabled", default=True)
-    bookings = models.BooleanField(default=True)
-    audits = models.BooleanField(default=True)
-    stock_and_reminders = models.BooleanField(db_column="stockAndReminders", default=True)
+    push_enabled = models.BooleanField(db_column="pushEnabled", default=True, db_default=True)
+    bookings = models.BooleanField(default=True, db_default=True)
+    audits = models.BooleanField(default=True, db_default=True)
+    stock_and_reminders = models.BooleanField(db_column="stockAndReminders", default=True, db_default=True)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1872,13 +1873,13 @@ class Kit(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     name = models.TextField()
     description = models.TextField(null=True)
-    status = models.TextField(choices=KitStatus.choices, default=KitStatus.AVAILABLE)
+    status = models.TextField(choices=KitStatus.choices, default=KitStatus.AVAILABLE, db_default=KitStatus.AVAILABLE)
     image = models.TextField(null=True)
     image_expiration = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="imageExpiration")
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="kits", db_column="organizationId", db_index=False)
     created_by = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="created_kits", db_column="createdById", db_index=False)
     category = models.ForeignKey("Category", on_delete=models.SET_NULL, related_name="kits", db_column="categoryId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     location = models.ForeignKey("Location", on_delete=models.SET_NULL, related_name="kits", db_column="locationId", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -1899,7 +1900,7 @@ class KitCustody(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     custodian = models.ForeignKey("TeamMember", on_delete=models.RESTRICT, related_name="kit_custodies", db_column="custodianId", db_index=False)
     kit = models.OneToOneField("Kit", on_delete=models.CASCADE, related_name="custody", db_column="kitId")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1924,8 +1925,8 @@ class AssetKit(models.Model):
     asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="asset_kits", db_column="assetId", db_index=False)
     kit = models.ForeignKey("Kit", on_delete=models.CASCADE, related_name="asset_kits", db_column="kitId", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="asset_kits", db_column="organizationId", db_index=False)
-    quantity = models.IntegerField(default=1)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    quantity = models.IntegerField(default=1, db_default=1)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1945,9 +1946,9 @@ class AssetLocation(models.Model):
     asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="asset_locations", db_column="assetId", db_index=False)
     location = models.ForeignKey("Location", on_delete=models.CASCADE, related_name="asset_locations", db_column="locationId", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="asset_locations", db_column="organizationId", db_index=False)
-    quantity = models.IntegerField(default=1)
+    quantity = models.IntegerField(default=1, db_default=1)
     asset_kit = models.ForeignKey("AssetKit", on_delete=models.CASCADE, related_name="asset_locations", db_column="assetKitId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1975,7 +1976,7 @@ class AssetReminder(models.Model):
     asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="reminders", db_column="assetId", db_index=False)
     team_members: "models.ManyToManyField[TeamMember, AssetReminderToTeamMember]" = models.ManyToManyField("TeamMember", through="AssetReminderToTeamMember", related_name="asset_reminders")
     created_by = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="asset_reminders", db_column="createdById", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1992,10 +1993,10 @@ class AssetReminder(models.Model):
 
 class WorkingHours(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    enabled = models.BooleanField(default=False)
+    enabled = models.BooleanField(default=False, db_default=False)
     weekly_schedule = models.JSONField(db_column="weeklySchedule", default=working_hours_weekly_schedule_default)
     organization = models.OneToOneField("Organization", on_delete=models.CASCADE, related_name="working_hours", db_column="organizationId")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2009,12 +2010,12 @@ class WorkingHours(models.Model):
 class WorkingHoursOverride(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     date = models.DateField()
-    is_open = models.BooleanField(db_column="isOpen", default=False)
+    is_open = models.BooleanField(db_column="isOpen", default=False, db_default=False)
     open_time = models.TextField(null=True, db_column="openTime")
     close_time = models.TextField(null=True, db_column="closeTime")
     reason = models.TextField(null=True)
     working_hours = models.ForeignKey("WorkingHours", on_delete=models.CASCADE, related_name="overrides", db_column="workingHoursId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2036,12 +2037,12 @@ class Update(models.Model):
     url = models.TextField(null=True)
     image_url = models.TextField(null=True, db_column="imageUrl")
     publish_date = UtcDateTimeField(db_column_type="timestamp(3)", db_column="publishDate")
-    status = models.TextField(choices=UpdateStatus.choices, default=UpdateStatus.DRAFT)
+    status = models.TextField(choices=UpdateStatus.choices, default=UpdateStatus.DRAFT, db_default=UpdateStatus.DRAFT)
     target_roles = EnumArrayField(models.TextField(choices=OrganizationRoles.choices), db_enum="\"OrganizationRoles\"", db_column="targetRoles")
-    click_count = models.IntegerField(db_column="clickCount", default=0)
-    view_count = models.IntegerField(db_column="viewCount", default=0)
+    click_count = models.IntegerField(db_column="clickCount", default=0, db_default=0)
+    view_count = models.IntegerField(db_column="viewCount", default=0, db_default=0)
     created_by = models.ForeignKey("User", on_delete=models.CASCADE, related_name="created_updates", db_column="createdById", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2058,7 +2059,7 @@ class UserUpdateRead(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="update_reads", db_column="userId", db_index=False)
     update = models.ForeignKey("Update", on_delete=models.CASCADE, related_name="user_reads", db_column="updateId", db_index=False)
-    read_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="readAt", default=now_milliseconds)
+    read_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="readAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "UserUpdateRead"
@@ -2075,8 +2076,8 @@ class UserUpdateRead(models.Model):
 class AuditNote(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     content = models.TextField()
-    type = models.TextField(choices=NoteType.choices, default=NoteType.COMMENT)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    type = models.TextField(choices=NoteType.choices, default=NoteType.COMMENT, db_default=NoteType.COMMENT)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="audit_notes", db_column="userId", null=True, db_index=False)
     audit_session = models.ForeignKey("AuditSession", on_delete=models.CASCADE, related_name="notes", db_column="auditSessionId", db_index=False)
@@ -2095,8 +2096,8 @@ class AuditNote(models.Model):
 class TeamMemberNote(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     content = models.TextField()
-    type = models.TextField(choices=NoteType.choices, default=NoteType.COMMENT)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    type = models.TextField(choices=NoteType.choices, default=NoteType.COMMENT, db_default=NoteType.COMMENT)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="team_member_notes_authored", db_column="userId", null=True, db_index=False)
     team_member = models.ForeignKey("TeamMember", on_delete=models.CASCADE, related_name="team_member_notes", db_column="teamMemberId", db_index=False)
@@ -2118,12 +2119,12 @@ class AuditSession(models.Model):
     name = models.TextField()
     description = models.TextField(null=True)
     target_id = models.TextField(null=True, db_column="targetId")
-    status = models.TextField(choices=AuditStatus.choices, default=AuditStatus.PENDING)
+    status = models.TextField(choices=AuditStatus.choices, default=AuditStatus.PENDING, db_default=AuditStatus.PENDING)
     scope_meta = models.JSONField(null=True, db_column="scopeMeta")
-    expected_asset_count = models.IntegerField(db_column="expectedAssetCount", default=0)
-    found_asset_count = models.IntegerField(db_column="foundAssetCount", default=0)
-    missing_asset_count = models.IntegerField(db_column="missingAssetCount", default=0)
-    unexpected_asset_count = models.IntegerField(db_column="unexpectedAssetCount", default=0)
+    expected_asset_count = models.IntegerField(db_column="expectedAssetCount", default=0, db_default=0)
+    found_asset_count = models.IntegerField(db_column="foundAssetCount", default=0, db_default=0)
+    missing_asset_count = models.IntegerField(db_column="missingAssetCount", default=0, db_default=0)
+    unexpected_asset_count = models.IntegerField(db_column="unexpectedAssetCount", default=0, db_default=0)
     started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="startedAt")
     due_date = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="dueDate")
     completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
@@ -2131,7 +2132,7 @@ class AuditSession(models.Model):
     active_scheduler_reference = models.TextField(null=True, db_column="activeSchedulerReference")
     created_by = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="audits_created", db_column="createdById", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="audit_sessions", db_column="organizationId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2153,29 +2154,29 @@ class AssetImport(models.Model):
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
-    status = models.TextField(choices=AssetImportStatus.choices, default=AssetImportStatus.DRAFT)
-    phase = models.TextField(choices=AssetImportPhase.choices, default=AssetImportPhase.PREPARE)
+    status = models.TextField(choices=AssetImportStatus.choices, default=AssetImportStatus.DRAFT, db_default=AssetImportStatus.DRAFT)
+    phase = models.TextField(choices=AssetImportPhase.choices, default=AssetImportPhase.PREPARE, db_default=AssetImportPhase.PREPARE)
     file_name = models.TextField(null=True, db_column="fileName")
     total_rows = models.IntegerField(db_column="totalRows")
-    processed_rows = models.IntegerField(db_column="processedRows", default=0)
+    processed_rows = models.IntegerField(db_column="processedRows", default=0, db_default=0)
     """Rows committed so far. Advanced in the same transaction as each chunk."""
     rows = models.JSONField(null=True)
     """Parsed rows (`StoredImportRow[]`). Cleared when the import completes."""
     resolved = models.JSONField(null=True)
     """Name to id maps written by the PREPARE step (`ResolvedImportEntities`)."""
-    can_use_barcodes = models.BooleanField(db_column="canUseBarcodes", default=False)
+    can_use_barcodes = models.BooleanField(db_column="canUseBarcodes", default=False, db_default=False)
     error_message = models.TextField(null=True, db_column="errorMessage")
     """User-facing reason the import failed. Null unless status is FAILED."""
     warnings = models.JSONField(null=True)
     """Rows imported without a conflicting piece (`ImportWarning[]`), capped at 500."""
-    warning_count = models.IntegerField(db_column="warningCount", default=0)
+    warning_count = models.IntegerField(db_column="warningCount", default=0, db_default=0)
     """Exact number of warnings, including any beyond the stored cap."""
     locked_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lockedUntil")
     """A step holds the import until this time. Null when no step is running."""
     confirmed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="confirmedAt")
     started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="startedAt")
     completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     created_by = models.ForeignKey("User", on_delete=models.CASCADE, related_name="asset_imports", db_column="createdById", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="asset_imports", db_column="organizationId", db_index=False)
@@ -2203,15 +2204,15 @@ class LinkPreview(models.Model):
     page_title = models.TextField(null=True, db_column="pageTitle")
     outcome = models.TextField(choices=LinkPreviewOutcome.choices, null=True)
     """Null until the first fetch finishes."""
-    attempts = models.IntegerField(default=0)
+    attempts = models.IntegerField(default=0, db_default=0)
     fetched_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="fetchedAt")
-    next_fetch_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="nextFetchAt", default=now_milliseconds)
+    next_fetch_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="nextFetchAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     """When the link may be fetched next; null means never again. A claim moves
     it a few minutes ahead, which is also the lease on a fetch in flight.
     """
     custom_title = models.TextField(null=True, db_column="customTitle")
     """The name a person gave the link in this workspace; wins over pageTitle."""
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="link_previews", db_column="organizationId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -2228,7 +2229,7 @@ class AuditAssignment(models.Model):
     audit_session = models.ForeignKey("AuditSession", on_delete=models.CASCADE, related_name="assignments", db_column="auditSessionId", db_index=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="audit_assignments", db_column="userId", db_index=False)
     role = models.TextField(choices=AuditAssignmentRole.choices, null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2246,8 +2247,8 @@ class AuditAsset(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     audit_session = models.ForeignKey("AuditSession", on_delete=models.CASCADE, related_name="assets", db_column="auditSessionId", db_index=False)
     asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="audit_entries", db_column="assetId", db_index=False)
-    expected = models.BooleanField(default=True)
-    status = models.TextField(choices=AuditAssetStatus.choices, default=AuditAssetStatus.PENDING)
+    expected = models.BooleanField(default=True, db_default=True)
+    status = models.TextField(choices=AuditAssetStatus.choices, default=AuditAssetStatus.PENDING, db_default=AuditAssetStatus.PENDING)
     scanned_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="audit_assets_scanned", db_column="scannedById", null=True, db_index=False)
     scanned_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="scannedAt")
     metadata = models.JSONField(null=True)
@@ -2270,7 +2271,7 @@ class AuditAsset(models.Model):
     Both columns are non-negative, enforced by CHECK constraints in raw SQL
     (migration `20261104120000_add_audit_asset_quantities`).
     """
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2312,8 +2313,8 @@ class AuditScan(models.Model):
     """
     was_expected = models.BooleanField(null=True, db_column="wasExpected")
     metadata = models.JSONField(null=True)
-    scanned_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="scannedAt", default=now_milliseconds)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    scanned_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="scannedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "AuditScan"
@@ -2342,7 +2343,7 @@ class AuditImage(models.Model):
     """How the photo reached Shelf. Null only for photos uploaded before this
     field existed; a phone upload with no or an unknown source is PHONE.
     """
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2360,9 +2361,9 @@ class RoleChangeLog(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     previous_role = models.TextField(choices=OrganizationRoles.choices, db_column="previousRole")
     new_role = models.TextField(choices=OrganizationRoles.choices, db_column="newRole")
-    source = models.TextField(choices=RoleChangeSource.choices, default=RoleChangeSource.MANUAL)
+    source = models.TextField(choices=RoleChangeSource.choices, default=RoleChangeSource.MANUAL, db_default=RoleChangeSource.MANUAL)
     """How the change was made. SSO rows name the member themself as `changedBy`."""
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="role_changes_received", db_column="userId", db_index=False)
     changed_by = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="role_changes_performed", db_column="changedById", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.RESTRICT, related_name="role_change_logs", db_column="organizationId", db_index=False)
@@ -2378,7 +2379,7 @@ class RoleChangeLog(models.Model):
 class ActivityEvent(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="activity_events", db_column="organizationId", db_index=False)
-    occurred_at = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="occurredAt", default=now_milliseconds)
+    occurred_at = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="occurredAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     actor_user_id = models.TextField(null=True, db_column="actorUserId")
     actor_snapshot = models.JSONField(null=True, db_column="actorSnapshot")
     action = models.TextField(choices=ActivityAction.choices)

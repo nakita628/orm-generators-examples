@@ -32,6 +32,7 @@ pub enum Relation {
         belongs_to = "super::user_program_enrollment::Entity",
         from = "Column::EnrollmentId",
         to = "super::user_program_enrollment::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "user_session_progress_enrollmentId_fkey"
     )]
@@ -40,6 +41,8 @@ pub enum Relation {
         belongs_to = "super::program_session::Entity",
         from = "Column::SessionId",
         to = "super::program_session::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "user_session_progress_sessionId_fkey"
     )]
     Session,
@@ -47,6 +50,8 @@ pub enum Relation {
         belongs_to = "super::workout_session::Entity",
         from = "Column::WorkoutSessionId",
         to = "super::workout_session::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "user_session_progress_workoutSessionId_fkey"
     )]
     WorkoutSession,

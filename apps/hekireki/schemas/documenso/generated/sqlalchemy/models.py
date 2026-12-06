@@ -1346,7 +1346,7 @@ class AdminTag(Base):
         Index("AdminTag_organisationId_idx", "organisationId"),
     )
 
-    user: Mapped[Optional["User"]] = relationship(foreign_keys=[user_id], back_populates="admin_tags")
+    user: Mapped[Optional["User"]] = relationship(foreign_keys="AdminTag.user_id", back_populates="admin_tags")
     organisation: Mapped[Optional["Organisation"]] = relationship(back_populates="admin_tags")
-    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_user_id], back_populates="created_admin_tags")
+    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="AdminTag.created_by_user_id", back_populates="created_admin_tags")
     admin_rule: Mapped[Optional["AdminRule"]] = relationship(back_populates="admin_tags")

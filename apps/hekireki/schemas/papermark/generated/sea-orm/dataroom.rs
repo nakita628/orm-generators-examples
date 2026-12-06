@@ -92,6 +92,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Dataroom_teamId_fkey"
     )]
@@ -100,6 +101,7 @@ pub enum Relation {
         belongs_to = "super::brand::Entity",
         from = "Column::BrandId",
         to = "super::brand::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Dataroom_brandId_fkey"
     )]
@@ -108,6 +110,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::FrozenBy",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Dataroom_frozenBy_fkey"
     )]

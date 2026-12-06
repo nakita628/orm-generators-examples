@@ -18,6 +18,8 @@ pub enum Relation {
         belongs_to = "super::integration::Entity",
         from = "Column::IntegrationId",
         to = "super::integration::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "IntegrationsWebhooks_integrationId_fkey"
     )]
     Integration,
@@ -25,6 +27,8 @@ pub enum Relation {
         belongs_to = "super::webhooks::Entity",
         from = "Column::WebhookId",
         to = "super::webhooks::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "IntegrationsWebhooks_webhookId_fkey"
     )]
     Webhook,

@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::dataroom::Entity",
         from = "Column::DataroomId",
         to = "super::dataroom::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DataroomDocument_dataroomId_fkey"
     )]
@@ -45,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::document::Entity",
         from = "Column::DocumentId",
         to = "super::document::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DataroomDocument_documentId_fkey"
     )]
@@ -53,6 +55,7 @@ pub enum Relation {
         belongs_to = "super::dataroom_folder::Entity",
         from = "Column::FolderId",
         to = "super::dataroom_folder::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "DataroomDocument_folderId_fkey"
     )]

@@ -257,9 +257,7 @@ public partial class SuperProductivityContext : DbContext
 
             entity.ToTable("user_sync_state");
 
-            entity.Property(e => e.UserId)
-                .ValueGeneratedNever()
-                .HasColumnName("user_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
             entity.Property(e => e.LastSeq)
                 .ValueGeneratedNever()
                 .HasDefaultValue(0)
@@ -313,9 +311,7 @@ public partial class SuperProductivityContext : DbContext
 
             entity.ToTable("capture_keys");
 
-            entity.Property(e => e.UserId)
-                .ValueGeneratedNever()
-                .HasColumnName("user_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
             entity.Property(e => e.PublicKey).HasColumnName("public_key");
             entity.Property(e => e.Fingerprint).HasColumnName("fingerprint");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
@@ -390,9 +386,7 @@ public partial class SuperProductivityContext : DbContext
 
             entity.HasIndex(e => e.CodeHash, "capture_connect_codes_code_hash_key").IsUnique();
 
-            entity.Property(e => e.UserId)
-                .ValueGeneratedNever()
-                .HasColumnName("user_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
             entity.Property(e => e.CodeHash).HasColumnName("code_hash");
             entity.Property(e => e.TokenVersion).HasColumnName("token_version");
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");

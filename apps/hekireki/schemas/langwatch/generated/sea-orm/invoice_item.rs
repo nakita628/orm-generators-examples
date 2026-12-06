@@ -34,6 +34,8 @@ pub enum Relation {
         belongs_to = "super::invoice::Entity",
         from = "Column::InvoiceId",
         to = "super::invoice::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "InvoiceItem_invoiceId_fkey"
     )]
     Invoice,

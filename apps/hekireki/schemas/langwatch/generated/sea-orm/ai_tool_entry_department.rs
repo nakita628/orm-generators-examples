@@ -25,6 +25,7 @@ pub enum Relation {
         belongs_to = "super::ai_tool_entry::Entity",
         from = "Column::EntryId",
         to = "super::ai_tool_entry::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AiToolEntryDepartment_entryId_fkey"
     )]

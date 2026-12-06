@@ -43,6 +43,8 @@ pub enum Relation {
         belongs_to = "super::workspace::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspace::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "ConfigurationObjectLink_workspaceId_fkey"
     )]
     Workspace,
@@ -50,6 +52,8 @@ pub enum Relation {
         belongs_to = "super::configuration_object::Entity",
         from = "Column::FromId",
         to = "super::configuration_object::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "ConfigurationObjectLink_fromId_fkey"
     )]
     From,
@@ -57,6 +61,8 @@ pub enum Relation {
         belongs_to = "super::configuration_object::Entity",
         from = "Column::ToId",
         to = "super::configuration_object::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "ConfigurationObjectLink_toId_fkey"
     )]
     To,

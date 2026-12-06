@@ -32,6 +32,7 @@ pub enum Relation {
         belongs_to = "super::envelope::Entity",
         from = "Column::EnvelopeId",
         to = "super::envelope::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "TemplateDirectLink_envelopeId_fkey"
     )]

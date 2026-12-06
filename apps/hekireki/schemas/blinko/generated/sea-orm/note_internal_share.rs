@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::notes::Entity",
         from = "Column::NoteId",
         to = "super::notes::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "noteInternalShare_noteId_fkey"
     )]
@@ -38,6 +39,8 @@ pub enum Relation {
         belongs_to = "super::accounts::Entity",
         from = "Column::AccountId",
         to = "super::accounts::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "noteInternalShare_accountId_fkey"
     )]
     Account,

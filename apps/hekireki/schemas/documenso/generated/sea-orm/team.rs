@@ -34,6 +34,7 @@ pub enum Relation {
         belongs_to = "super::avatar_image::Entity",
         from = "Column::AvatarImageId",
         to = "super::avatar_image::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Team_avatarImageId_fkey"
     )]
@@ -42,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::organisation::Entity",
         from = "Column::OrganisationId",
         to = "super::organisation::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Team_organisationId_fkey"
     )]
@@ -50,6 +52,7 @@ pub enum Relation {
         belongs_to = "super::team_global_settings::Entity",
         from = "Column::TeamGlobalSettingsId",
         to = "super::team_global_settings::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Team_teamGlobalSettingsId_fkey"
     )]

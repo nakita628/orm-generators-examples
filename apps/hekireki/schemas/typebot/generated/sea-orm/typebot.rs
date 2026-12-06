@@ -71,6 +71,8 @@ pub enum Relation {
         belongs_to = "super::dashboard_folder::Entity",
         from = "Column::FolderId",
         to = "super::dashboard_folder::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Typebot_folderId_fkey"
     )]
     Folder,
@@ -78,6 +80,7 @@ pub enum Relation {
         belongs_to = "super::workspace::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspace::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Typebot_workspaceId_fkey"
     )]
@@ -86,6 +89,7 @@ pub enum Relation {
         belongs_to = "super::space::Entity",
         from = "Column::SpaceId",
         to = "super::space::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Typebot_spaceId_fkey"
     )]

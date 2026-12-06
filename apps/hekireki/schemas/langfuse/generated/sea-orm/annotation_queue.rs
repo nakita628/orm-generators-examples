@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::session_view::Entity",
         from = "(Column::ProjectId, Column::SessionViewId)",
         to = "(super::session_view::Column::ProjectId, super::session_view::Column::Id)",
+        on_update = "Cascade",
         on_delete = "NoAction",
         fk_name = "annotation_queues_project_id_session_view_id_fkey"
     )]
@@ -45,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "annotation_queues_project_id_fkey"
     )]

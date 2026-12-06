@@ -25,6 +25,7 @@ pub enum Relation {
         belongs_to = "super::users::Entity",
         from = "Column::UserId",
         to = "super::users::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "browser_extension_api_keys_user_id_fkey"
     )]

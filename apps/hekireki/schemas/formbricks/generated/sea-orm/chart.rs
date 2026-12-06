@@ -51,6 +51,7 @@ pub enum Relation {
         belongs_to = "super::workspace::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspace::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Chart_workspaceId_fkey"
     )]
@@ -59,6 +60,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedBy",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Chart_createdBy_fkey"
     )]
@@ -67,6 +69,8 @@ pub enum Relation {
         belongs_to = "super::feedback_directory::Entity",
         from = "Column::FeedbackDirectoryId",
         to = "super::feedback_directory::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Chart_feedbackDirectoryId_fkey"
     )]
     FeedbackDirectory,

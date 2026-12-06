@@ -41,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::mcp_integration::Entity",
         from = "Column::IntegrationId",
         to = "super::mcp_integration::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "McpConnection_integrationId_fkey"
     )]
@@ -49,6 +50,7 @@ pub enum Relation {
         belongs_to = "super::email_account::Entity",
         from = "Column::EmailAccountId",
         to = "super::email_account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "McpConnection_emailAccountId_fkey"
     )]

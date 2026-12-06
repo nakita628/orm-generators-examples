@@ -38,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::membership::Entity",
         from = "Column::MemberId",
         to = "super::membership::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AttributeToUser_memberId_fkey"
     )]
@@ -46,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::attribute_option::Entity",
         from = "Column::AttributeOptionId",
         to = "super::attribute_option::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AttributeToUser_attributeOptionId_fkey"
     )]
@@ -54,6 +56,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "AttributeToUser_createdById_fkey"
     )]
@@ -62,6 +65,7 @@ pub enum Relation {
         belongs_to = "super::dsync_data::Entity",
         from = "Column::CreatedByDsyncId",
         to = "super::dsync_data::Column::DirectoryId",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "AttributeToUser_createdByDSyncId_fkey"
     )]
@@ -70,6 +74,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UpdatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "AttributeToUser_updatedById_fkey"
     )]
@@ -78,6 +83,7 @@ pub enum Relation {
         belongs_to = "super::dsync_data::Entity",
         from = "Column::UpdatedByDsyncId",
         to = "super::dsync_data::Column::DirectoryId",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "AttributeToUser_updatedByDSyncId_fkey"
     )]

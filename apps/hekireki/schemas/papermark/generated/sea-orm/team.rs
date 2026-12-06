@@ -110,6 +110,7 @@ pub enum Relation {
         belongs_to = "super::brand::Entity",
         from = "Column::DefaultBrandId",
         to = "super::brand::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Team_defaultBrandId_fkey"
     )]

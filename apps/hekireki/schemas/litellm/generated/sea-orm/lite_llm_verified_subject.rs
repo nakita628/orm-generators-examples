@@ -34,6 +34,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_user_table::Entity",
         from = "Column::UserId",
         to = "super::lite_llm_user_table::Column::UserId",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "LiteLLM_VerifiedSubject_user_id_fkey"
     )]

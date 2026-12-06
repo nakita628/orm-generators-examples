@@ -54,6 +54,7 @@ pub enum Relation {
         belongs_to = "super::email_account::Entity",
         from = "Column::EmailAccountId",
         to = "super::email_account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "BookingLink_emailAccountId_fkey"
     )]
@@ -62,6 +63,7 @@ pub enum Relation {
         belongs_to = "super::calendar::Entity",
         from = "Column::DestinationCalendarId",
         to = "super::calendar::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "BookingLink_destinationCalendarId_fkey"
     )]
@@ -70,6 +72,7 @@ pub enum Relation {
         belongs_to = "super::availability_schedule::Entity",
         from = "(Column::AvailabilityScheduleId, Column::EmailAccountId)",
         to = "(super::availability_schedule::Column::Id, super::availability_schedule::Column::EmailAccountId)",
+        on_update = "Cascade",
         on_delete = "NoAction",
         fk_name = "BookingLink_availabilityScheduleId_emailAccountId_fkey"
     )]

@@ -30,6 +30,8 @@ pub enum Relation {
         belongs_to = "super::tier_limit::Entity",
         from = "Column::TierLimitId",
         to = "super::tier_limit::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Tier_tierLimitId_fkey"
     )]
     TierLimit,

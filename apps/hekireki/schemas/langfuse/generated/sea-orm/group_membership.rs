@@ -26,6 +26,7 @@ pub enum Relation {
         belongs_to = "super::group::Entity",
         from = "Column::GroupId",
         to = "super::group::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "group_memberships_group_id_fkey"
     )]
@@ -34,6 +35,7 @@ pub enum Relation {
         belongs_to = "super::organization_membership::Entity",
         from = "Column::OrgMembershipId",
         to = "super::organization_membership::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "group_memberships_org_membership_id_fkey"
     )]

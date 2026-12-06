@@ -81,6 +81,8 @@ pub enum Relation {
         belongs_to = "super::asset_model::Entity",
         from = "Column::AssetModelId",
         to = "super::asset_model::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Asset_assetModelId_fkey"
     )]
     AssetModel,
@@ -106,6 +108,8 @@ pub enum Relation {
         belongs_to = "super::category::Entity",
         from = "Column::CategoryId",
         to = "super::category::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Asset_categoryId_fkey"
     )]
     Category,
@@ -113,6 +117,7 @@ pub enum Relation {
         belongs_to = "super::barcode::Entity",
         from = "Column::PreferredBarcodeId",
         to = "super::barcode::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Asset_preferredBarcodeId_fkey"
     )]

@@ -32,6 +32,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "UserFilterSegmentPreference_userId_fkey"
     )]
@@ -40,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::filter_segment::Entity",
         from = "Column::SegmentId",
         to = "super::filter_segment::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "UserFilterSegmentPreference_segmentId_fkey"
     )]

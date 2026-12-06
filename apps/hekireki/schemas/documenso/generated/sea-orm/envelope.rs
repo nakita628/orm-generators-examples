@@ -87,6 +87,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Envelope_userId_fkey"
     )]
@@ -95,6 +96,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Envelope_teamId_fkey"
     )]
@@ -103,6 +105,7 @@ pub enum Relation {
         belongs_to = "super::folder::Entity",
         from = "Column::FolderId",
         to = "super::folder::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Envelope_folderId_fkey"
     )]
@@ -111,6 +114,8 @@ pub enum Relation {
         belongs_to = "super::document_meta::Entity",
         from = "Column::DocumentMetaId",
         to = "super::document_meta::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Envelope_documentMetaId_fkey"
     )]
     DocumentMeta,

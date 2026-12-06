@@ -33,6 +33,7 @@ pub enum Relation {
         belongs_to = "super::account::Entity",
         from = "Column::AccountId",
         to = "super::account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "reset_password_accountId_fkey"
     )]

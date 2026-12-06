@@ -65,6 +65,7 @@ pub enum Relation {
         belongs_to = "super::avatar_image::Entity",
         from = "Column::AvatarImageId",
         to = "super::avatar_image::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "User_avatarImageId_fkey"
     )]

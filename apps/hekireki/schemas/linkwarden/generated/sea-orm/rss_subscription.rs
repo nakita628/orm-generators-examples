@@ -41,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::collection::Entity",
         from = "Column::CollectionId",
         to = "super::collection::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RssSubscription_collectionId_fkey"
     )]

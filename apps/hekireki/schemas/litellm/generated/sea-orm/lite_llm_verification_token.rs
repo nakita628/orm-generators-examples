@@ -114,6 +114,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_budget_table::Entity",
         from = "Column::BudgetId",
         to = "super::lite_llm_budget_table::Column::BudgetId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_VerificationToken_budget_id_fkey"
     )]
     LitellmBudgetTable,
@@ -121,6 +123,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_organization_table::Entity",
         from = "Column::OrganizationId",
         to = "super::lite_llm_organization_table::Column::OrganizationId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_VerificationToken_organization_id_fkey"
     )]
     LitellmOrganizationTable,
@@ -128,6 +132,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_project_table::Entity",
         from = "Column::ProjectId",
         to = "super::lite_llm_project_table::Column::ProjectId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_VerificationToken_project_id_fkey"
     )]
     LitellmProjectTable,
@@ -135,6 +141,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_object_permission_table::Entity",
         from = "Column::ObjectPermissionId",
         to = "super::lite_llm_object_permission_table::Column::ObjectPermissionId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_VerificationToken_object_permission_id_fkey"
     )]
     ObjectPermission,

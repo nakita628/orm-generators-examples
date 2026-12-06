@@ -38,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::webhook::Entity",
         from = "Column::WebhookId",
         to = "super::webhook::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "WebhookScheduledTriggers_webhookId_fkey"
     )]
@@ -46,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::booking::Entity",
         from = "Column::BookingId",
         to = "super::booking::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "WebhookScheduledTriggers_bookingId_fkey"
     )]

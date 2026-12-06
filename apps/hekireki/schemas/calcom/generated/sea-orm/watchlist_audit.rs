@@ -35,6 +35,7 @@ pub enum Relation {
         belongs_to = "super::watchlist::Entity",
         from = "Column::WatchlistId",
         to = "super::watchlist::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "WatchlistAudit_watchlistId_fkey"
     )]

@@ -33,6 +33,7 @@ pub enum Relation {
         belongs_to = "super::dataroom::Entity",
         from = "Column::DataroomId",
         to = "super::dataroom::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "PermissionGroup_dataroomId_fkey"
     )]
@@ -41,6 +42,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "PermissionGroup_teamId_fkey"
     )]

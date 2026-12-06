@@ -629,10 +629,10 @@ class Post(Base):
 
     integration: Mapped["Integration"] = relationship(back_populates="posts")
     last_message: Mapped[Optional["Messages"]] = relationship(back_populates="posts")
-    organization: Mapped["Organization"] = relationship(foreign_keys=[organization_id], back_populates="post")
+    organization: Mapped["Organization"] = relationship(foreign_keys="Post.organization_id", back_populates="post")
     parent_post: Mapped[Optional["Post"]] = relationship(remote_side=[id], back_populates="children_post")
     submitted_for_order: Mapped[Optional["Orders"]] = relationship(back_populates="posts")
-    submitted_for_organization: Mapped[Optional["Organization"]] = relationship(foreign_keys=[submitted_for_organization_id], back_populates="submitted_post")
+    submitted_for_organization: Mapped[Optional["Organization"]] = relationship(foreign_keys="Post.submitted_for_organization_id", back_populates="submitted_post")
     comments: Mapped[list["Comments"]] = relationship(passive_deletes="all", back_populates="post")
     errors: Mapped[list["Errors"]] = relationship(passive_deletes="all", back_populates="post")
     payout_problems: Mapped[list["PayoutProblems"]] = relationship(back_populates="post")
@@ -675,9 +675,9 @@ class MessagesGroup(Base):
         Index("MessagesGroup_buyerId_sellerId_key", "buyerId", "sellerId", unique=True),
     )
 
-    buyer: Mapped["User"] = relationship(foreign_keys=[buyer_id], back_populates="group_buyer")
+    buyer: Mapped["User"] = relationship(foreign_keys="MessagesGroup.buyer_id", back_populates="group_buyer")
     buyer_organization: Mapped["Organization"] = relationship(back_populates="buyer_organization")
-    seller: Mapped["User"] = relationship(foreign_keys=[seller_id], back_populates="group_seller")
+    seller: Mapped["User"] = relationship(foreign_keys="MessagesGroup.seller_id", back_populates="group_seller")
     messages: Mapped[list["Messages"]] = relationship(passive_deletes="all", back_populates="group")
     orders: Mapped[list["Orders"]] = relationship(passive_deletes="all", back_populates="message_group")
 
@@ -717,9 +717,9 @@ class Orders(Base):
         Index("Orders_messageGroupId_idx", "messageGroupId"),
     )
 
-    buyer: Mapped["User"] = relationship(foreign_keys=[buyer_id], back_populates="order_buyer")
+    buyer: Mapped["User"] = relationship(foreign_keys="Orders.buyer_id", back_populates="order_buyer")
     message_group: Mapped["MessagesGroup"] = relationship(back_populates="orders")
-    seller: Mapped["User"] = relationship(foreign_keys=[seller_id], back_populates="order_seller")
+    seller: Mapped["User"] = relationship(foreign_keys="Orders.seller_id", back_populates="order_seller")
     orders_items: Mapped[list["OrderItems"]] = relationship(passive_deletes="all", back_populates="order")
     payout_problems: Mapped[list["PayoutProblems"]] = relationship(passive_deletes="all", back_populates="order")
     posts: Mapped[list["Post"]] = relationship(back_populates="submitted_for_order")

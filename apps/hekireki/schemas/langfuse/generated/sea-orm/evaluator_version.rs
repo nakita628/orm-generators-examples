@@ -51,6 +51,7 @@ pub enum Relation {
         belongs_to = "super::evaluator::Entity",
         from = "Column::EvaluatorId",
         to = "super::evaluator::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "evaluator_versions_evaluator_id_fkey"
     )]
@@ -59,6 +60,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedByUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "evaluator_versions_created_by_user_id_fkey"
     )]

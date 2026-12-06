@@ -29,6 +29,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::LastModifiedByUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "SiteSettings_lastModifiedByUserId_fkey"
     )]

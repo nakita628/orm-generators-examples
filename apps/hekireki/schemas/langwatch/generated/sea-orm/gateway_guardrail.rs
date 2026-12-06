@@ -48,6 +48,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "GatewayGuardrail_projectId_fkey"
     )]
@@ -56,6 +57,7 @@ pub enum Relation {
         belongs_to = "super::evaluator::Entity",
         from = "Column::EvaluatorId",
         to = "super::evaluator::Column::Id",
+        on_update = "Cascade",
         on_delete = "Restrict",
         fk_name = "GatewayGuardrail_evaluatorId_fkey"
     )]
@@ -64,6 +66,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "GatewayGuardrail_createdById_fkey"
     )]
@@ -72,6 +75,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UpdatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "GatewayGuardrail_updatedById_fkey"
     )]

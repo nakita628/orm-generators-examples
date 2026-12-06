@@ -58,6 +58,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "AuditSession_createdById_fkey"
     )]
     CreatedBy,

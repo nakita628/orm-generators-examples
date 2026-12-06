@@ -52,6 +52,7 @@ pub enum Relation {
         belongs_to = "super::recipient::Entity",
         from = "Column::RecipientId",
         to = "super::recipient::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CscSession_recipientId_fkey"
     )]

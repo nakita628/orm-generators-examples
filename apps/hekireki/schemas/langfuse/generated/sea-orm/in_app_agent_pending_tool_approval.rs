@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "in_app_agent_pending_tool_approvals_project_id_fkey"
     )]
@@ -45,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::in_app_agent_conversation::Entity",
         from = "(Column::ConversationId, Column::ProjectId)",
         to = "(super::in_app_agent_conversation::Column::Id, super::in_app_agent_conversation::Column::ProjectId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "in_app_agent_pending_tool_approvals_conversation_id_projec_fkey"
     )]

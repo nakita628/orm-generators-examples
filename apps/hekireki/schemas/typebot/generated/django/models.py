@@ -6,6 +6,7 @@ import cuid  # type: ignore[import-untyped, unused-ignore]
 from django.conf import settings
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -158,9 +159,9 @@ class Session(models.Model):
 
 class User(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    last_activity_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="lastActivityAt", default=now_milliseconds)
+    last_activity_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="lastActivityAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     name = models.TextField(null=True)
     email = models.TextField(null=True, unique=True)
     email_verified = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="emailVerified")
@@ -182,7 +183,7 @@ class User(models.Model):
 
 class ApiToken(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     token = models.TextField(unique=True)
     name = models.TextField()
     owner = models.ForeignKey("User", on_delete=models.CASCADE, related_name="api_tokens", db_column="ownerId", db_index=False)
@@ -193,14 +194,14 @@ class ApiToken(models.Model):
 
 class Workspace(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     icon = models.TextField(null=True)
-    plan = models.TextField(choices=Plan.choices, default=Plan.FREE)
+    plan = models.TextField(choices=Plan.choices, default=Plan.FREE, db_default=Plan.FREE)
     stripe_id = models.TextField(null=True, unique=True, db_column="stripeId")
-    additional_chats_index = models.IntegerField(db_column="additionalChatsIndex", default=0)
-    additional_storage_index = models.IntegerField(db_column="additionalStorageIndex", default=0)
+    additional_chats_index = models.IntegerField(db_column="additionalChatsIndex", default=0, db_default=0)
+    additional_storage_index = models.IntegerField(db_column="additionalStorageIndex", default=0, db_default=0)
     chats_limit_first_email_sent_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="chatsLimitFirstEmailSentAt")
     storage_limit_first_email_sent_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="storageLimitFirstEmailSentAt")
     chats_limit_second_email_sent_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="chatsLimitSecondEmailSentAt")
@@ -208,9 +209,9 @@ class Workspace(models.Model):
     custom_chats_limit = models.IntegerField(null=True, db_column="customChatsLimit")
     custom_storage_limit = models.IntegerField(null=True, db_column="customStorageLimit")
     custom_seats_limit = models.IntegerField(null=True, db_column="customSeatsLimit")
-    is_quarantined = models.BooleanField(db_column="isQuarantined", default=False)
-    is_suspended = models.BooleanField(db_column="isSuspended", default=False)
-    is_past_due = models.BooleanField(db_column="isPastDue", default=False)
+    is_quarantined = models.BooleanField(db_column="isQuarantined", default=False, db_default=False)
+    is_suspended = models.BooleanField(db_column="isSuspended", default=False, db_default=False)
+    is_past_due = models.BooleanField(db_column="isPastDue", default=False, db_default=False)
     is_verified = models.BooleanField(null=True, db_column="isVerified")
     chats_hard_limit = models.IntegerField(null=True, db_column="chatsHardLimit")
     settings = models.JSONField(null=True)
@@ -223,7 +224,7 @@ class Workspace(models.Model):
 
 class Space(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     icon = models.TextField(null=True)
@@ -239,7 +240,7 @@ class Space(models.Model):
 
 class MemberInWorkspace(models.Model):
     pk = models.CompositePrimaryKey("user_id", "workspace_id")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="workspaces", db_column="userId", db_index=False)
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="members", db_column="workspaceId", db_index=False)
@@ -255,7 +256,7 @@ class MemberInWorkspace(models.Model):
 
 class WorkspaceInvitation(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     email = models.TextField()
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="invitations", db_column="workspaceId", db_index=False)
@@ -268,7 +269,7 @@ class WorkspaceInvitation(models.Model):
 
 class CustomDomain(models.Model):
     name = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="custom_domains", db_column="workspaceId", db_index=False)
 
     class Meta:
@@ -277,7 +278,7 @@ class CustomDomain(models.Model):
 
 class Credentials(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="credentials", db_column="workspaceId", db_index=False)
     data = models.TextField()
     name = models.TextField()
@@ -290,7 +291,7 @@ class Credentials(models.Model):
 
 class UserCredentials(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="credentials", db_column="userId", db_index=False)
     data = models.TextField()
     name = models.TextField()
@@ -305,7 +306,7 @@ class VerificationToken(models.Model):
     identifier = models.TextField()
     token = models.TextField(primary_key=True, default=None)
     value = models.TextField(null=True)
-    failed_attempts = models.IntegerField(db_column="failedAttempts", default=0)
+    failed_attempts = models.IntegerField(db_column="failedAttempts", default=0, db_default=0)
     expires = UtcDateTimeField(db_column_type="timestamp(3)")
 
     class Meta:
@@ -317,7 +318,7 @@ class VerificationToken(models.Model):
 
 class DashboardFolder(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     parent_folder = models.ForeignKey("self", on_delete=models.SET_NULL, related_name="children_folder", db_column="parentFolderId", null=True, db_index=False)
@@ -331,7 +332,7 @@ class DashboardFolder(models.Model):
 class Typebot(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     version = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     icon = models.TextField(null=True)
     name = models.TextField()
@@ -347,8 +348,8 @@ class Typebot(models.Model):
     custom_domain = models.TextField(null=True, unique=True, db_column="customDomain")
     workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="typebots", db_column="workspaceId", db_index=False)
     results_table_preferences = models.JSONField(null=True, db_column="resultsTablePreferences")
-    is_archived = models.BooleanField(db_column="isArchived", default=False)
-    is_closed = models.BooleanField(db_column="isClosed", default=False)
+    is_archived = models.BooleanField(db_column="isArchived", default=False, db_default=False)
+    is_closed = models.BooleanField(db_column="isClosed", default=False, db_default=False)
     whats_app_credentials_id = models.TextField(null=True, db_column="whatsAppCredentialsId")
     risk_level = models.IntegerField(null=True, db_column="riskLevel")
     space = models.ForeignKey("Space", on_delete=models.SET_NULL, related_name="typebots", db_column="spaceId", null=True, db_index=False)
@@ -364,7 +365,7 @@ class Typebot(models.Model):
 
 class Invitation(models.Model):
     pk = models.CompositePrimaryKey("email", "typebot_id")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     email = models.TextField()
     typebot = models.ForeignKey("Typebot", on_delete=models.CASCADE, related_name="invitations", db_column="typebotId", db_index=False)
@@ -380,7 +381,7 @@ class Invitation(models.Model):
 
 class CollaboratorsOnTypebots(models.Model):
     pk = models.CompositePrimaryKey("user_id", "typebot_id")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="collaborators_on_typebots", db_column="userId", db_index=False)
     typebot = models.ForeignKey("Typebot", on_delete=models.CASCADE, related_name="collaborators", db_column="typebotId", db_index=False)
@@ -397,8 +398,8 @@ class CollaboratorsOnTypebots(models.Model):
 class PublicTypebot(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     version = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
-    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     last_activity_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastActivityAt")
     typebot = models.OneToOneField("Typebot", on_delete=models.CASCADE, related_name="published_typebot", db_column="typebotId")
     groups = models.JSONField()
@@ -435,12 +436,12 @@ class RuntimeMediaIdCache(models.Model):
 
 class Result(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     typebot = models.ForeignKey("Typebot", on_delete=models.CASCADE, related_name="results", db_column="typebotId", db_index=False)
     variables = models.JSONField()
     is_completed = models.BooleanField(db_column="isCompleted")
     has_started = models.BooleanField(null=True, db_column="hasStarted")
-    is_archived = models.BooleanField(null=True, db_column="isArchived", default=False)
+    is_archived = models.BooleanField(null=True, db_column="isArchived", default=False, db_default=False)
     last_chat_session_id = models.TextField(null=True, db_column="lastChatSessionId")
 
     class Meta:
@@ -482,7 +483,7 @@ class VisitedEdge(models.Model):
 
 class Log(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     result = models.ForeignKey("Result", on_delete=models.CASCADE, related_name="logs", db_column="resultId", db_index=False)
     status = models.TextField()
     context = models.TextField(null=True)
@@ -515,7 +516,7 @@ class Answer(models.Model):
 
 class AnswerV2(models.Model):
     id = models.AutoField(primary_key=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     block_id = models.TextField(db_column="blockId")
     content = models.TextField()
     attached_file_urls = models.JSONField(null=True, db_column="attachedFileUrls")
@@ -539,7 +540,7 @@ class Coupon(models.Model):
 
 class Webhook(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     url = models.TextField(null=True)
     method = models.TextField()
@@ -555,7 +556,7 @@ class Webhook(models.Model):
 
 class ClaimableCustomPlan(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     claimed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="claimedAt")
     name = models.TextField()
     description = models.TextField(null=True)
@@ -565,7 +566,7 @@ class ClaimableCustomPlan(models.Model):
     chats_limit = models.IntegerField(db_column="chatsLimit")
     storage_limit = models.IntegerField(db_column="storageLimit")
     seats_limit = models.IntegerField(db_column="seatsLimit")
-    is_yearly = models.BooleanField(db_column="isYearly", default=False)
+    is_yearly = models.BooleanField(db_column="isYearly", default=False, db_default=False)
     company_name = models.TextField(null=True, db_column="companyName")
     vat_type = models.TextField(null=True, db_column="vatType")
     vat_value = models.TextField(null=True, db_column="vatValue")
@@ -576,7 +577,7 @@ class ClaimableCustomPlan(models.Model):
 
 class ChatSession(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     state = models.JSONField()
     is_replying = models.BooleanField(null=True, db_column="isReplying")
@@ -588,7 +589,7 @@ class ChatSession(models.Model):
 
 class ThemeTemplate(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     theme = models.JSONField()
@@ -601,7 +602,7 @@ class ThemeTemplate(models.Model):
 
 class BannedIp(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     ip = models.TextField(unique=True)
     responsible_typebot = models.ForeignKey("Typebot", on_delete=models.RESTRICT, related_name="banned_ips", db_column="responsibleTypebotId", db_index=False)
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="banned_ips", db_column="userId", db_index=False)
@@ -612,10 +613,10 @@ class BannedIp(models.Model):
 
 class SuppressedEmail(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     email = models.TextField(unique=True)
-    transient_general_bounce_count = models.IntegerField(db_column="transientGeneralBounceCount", default=0)
+    transient_general_bounce_count = models.IntegerField(db_column="transientGeneralBounceCount", default=0, db_default=0)
     suppressed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="suppressedAt")
     last_webhook_id = models.TextField(null=True, db_column="lastWebhookId")
     objects = AutoNowQuerySet.as_manager()

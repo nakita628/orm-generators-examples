@@ -40,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::survey::Entity",
         from = "(Column::SurveyId, Column::WorkspaceId)",
         to = "(super::survey::Column::Id, super::survey::Column::WorkspaceId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SurveyEmbeddedData_surveyId_workspaceId_fkey"
     )]
@@ -48,6 +49,7 @@ pub enum Relation {
         belongs_to = "super::embedded_data::Entity",
         from = "(Column::EmbeddedDataId, Column::WorkspaceId)",
         to = "(super::embedded_data::Column::Id, super::embedded_data::Column::WorkspaceId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SurveyEmbeddedData_embeddedDataId_workspaceId_fkey"
     )]

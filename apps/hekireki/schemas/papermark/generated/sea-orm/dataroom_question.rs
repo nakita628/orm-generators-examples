@@ -47,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::dataroom::Entity",
         from = "Column::DataroomId",
         to = "super::dataroom::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DataroomQuestion_dataroomId_fkey"
     )]
@@ -55,6 +56,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DataroomQuestion_teamId_fkey"
     )]
@@ -63,6 +65,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedByUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "DataroomQuestion_createdByUserId_fkey"
     )]
@@ -71,6 +74,7 @@ pub enum Relation {
         belongs_to = "super::dataroom_document::Entity",
         from = "Column::DataroomDocumentId",
         to = "super::dataroom_document::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "DataroomQuestion_dataroomDocumentId_fkey"
     )]

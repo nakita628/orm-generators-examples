@@ -21,6 +21,7 @@ pub enum Relation {
         belongs_to = "super::computed_update_outbox::Entity",
         from = "Column::TaskId",
         to = "super::computed_update_outbox::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "computed_update_outbox_seed_task_id_fkey"
     )]

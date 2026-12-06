@@ -37,6 +37,8 @@ pub enum Relation {
         belongs_to = "super::base_node::Entity",
         from = "Column::ParentId",
         to = "super::base_node::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "base_node_parent_id_fkey"
     )]
     Parent,

@@ -59,6 +59,7 @@ pub enum Relation {
         belongs_to = "super::meeting_recording::Entity",
         from = "Column::RecordingId",
         to = "super::meeting_recording::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Meeting_recordingId_fkey"
     )]
@@ -67,6 +68,7 @@ pub enum Relation {
         belongs_to = "super::email_account::Entity",
         from = "Column::EmailAccountId",
         to = "super::email_account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Meeting_emailAccountId_fkey"
     )]

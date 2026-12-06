@@ -18,6 +18,8 @@ pub enum Relation {
         belongs_to = "super::report::Entity",
         from = "Column::ReportId",
         to = "super::report::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "ReportIssue_reportId_fkey"
     )]
     Report,

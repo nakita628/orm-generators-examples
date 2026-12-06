@@ -137,8 +137,8 @@ class Organization(Base):
         Index("organizations_windDownStartedAt_idx", "windDownStartedAt"),
     )
 
-    created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_user_id], back_populates="created_organizations")
-    subscription_created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[subscription_created_by_user_id], back_populates="subscriptions")
+    created_by: Mapped[Optional["User"]] = relationship(foreign_keys="Organization.created_by_user_id", back_populates="created_organizations")
+    subscription_created_by: Mapped[Optional["User"]] = relationship(foreign_keys="Organization.subscription_created_by_user_id", back_populates="subscriptions")
     projects: Mapped[list["Project"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     members: Mapped[list["Member"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     client: Mapped[list["Client"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
@@ -304,8 +304,8 @@ class Member(Base):
         Index("members_organizationId_userId_key", "organizationId", "userId", unique=True),
     )
 
-    user: Mapped[Optional["User"]] = relationship(foreign_keys=[user_id], back_populates="membership")
-    invited_by: Mapped[Optional["User"]] = relationship(foreign_keys=[invited_by_id], back_populates="sent_invites")
+    user: Mapped[Optional["User"]] = relationship(foreign_keys="Member.user_id", back_populates="membership")
+    invited_by: Mapped[Optional["User"]] = relationship(foreign_keys="Member.invited_by_id", back_populates="sent_invites")
     organization: Mapped["Organization"] = relationship(back_populates="members")
     projects: Mapped[list["MemberProject"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="member")
 

@@ -76,6 +76,7 @@ pub enum Relation {
         belongs_to = "super::chat::Entity",
         from = "Column::ChatId",
         to = "super::chat::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "BulkInboxActionJob_chatId_fkey"
     )]
@@ -84,6 +85,7 @@ pub enum Relation {
         belongs_to = "super::email_account::Entity",
         from = "Column::EmailAccountId",
         to = "super::email_account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "BulkInboxActionJob_emailAccountId_fkey"
     )]

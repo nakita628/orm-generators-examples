@@ -42,6 +42,7 @@ pub enum Relation {
         belongs_to = "super::trusted_deploy_repository::Entity",
         from = "Column::TrustedDeployRepositoryId",
         to = "super::trusted_deploy_repository::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "TrustedDeployEnvironment_trustedDeployRepositoryId_fkey"
     )]
@@ -50,6 +51,7 @@ pub enum Relation {
         belongs_to = "super::runtime_environment::Entity",
         from = "Column::RuntimeEnvironmentId",
         to = "super::runtime_environment::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "TrustedDeployEnvironment_runtimeEnvironmentId_fkey"
     )]

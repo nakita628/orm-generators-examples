@@ -70,8 +70,8 @@ class Access(Base):
         Index("Access_userId_idx", "userId"),
     )
 
-    grantee_user: Mapped[Optional["User"]] = relationship(foreign_keys=[grantee_user_id], back_populates="accesses_get")
-    user: Mapped["User"] = relationship(foreign_keys=[user_id], back_populates="accesses_give")
+    grantee_user: Mapped[Optional["User"]] = relationship(foreign_keys="Access.grantee_user_id", back_populates="accesses_get")
+    user: Mapped["User"] = relationship(foreign_keys="Access.user_id", back_populates="accesses_give")
 
 class Account(Base):
     __tablename__ = "Account"

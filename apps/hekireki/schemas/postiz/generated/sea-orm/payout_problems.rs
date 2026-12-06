@@ -34,6 +34,8 @@ pub enum Relation {
         belongs_to = "super::orders::Entity",
         from = "Column::OrderId",
         to = "super::orders::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "PayoutProblems_orderId_fkey"
     )]
     Order,
@@ -41,6 +43,8 @@ pub enum Relation {
         belongs_to = "super::post::Entity",
         from = "Column::PostId",
         to = "super::post::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "PayoutProblems_postId_fkey"
     )]
     Post,
@@ -48,6 +52,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "PayoutProblems_userId_fkey"
     )]
     User,

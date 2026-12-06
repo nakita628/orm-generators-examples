@@ -18,6 +18,8 @@ pub enum Relation {
         belongs_to = "super::annotation_score::Entity",
         from = "Column::AnnotationScoreId",
         to = "super::annotation_score::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "AnnotationQueueScores_annotationScoreId_fkey"
     )]
     AnnotationScore,
@@ -25,6 +27,8 @@ pub enum Relation {
         belongs_to = "super::annotation_queue::Entity",
         from = "Column::AnnotationQueueId",
         to = "super::annotation_queue::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "AnnotationQueueScores_annotationQueueId_fkey"
     )]
     AnnotationQueue,

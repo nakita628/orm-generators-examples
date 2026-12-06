@@ -487,9 +487,9 @@ class McpClientBlock(Base):
     )
 
     organization: Mapped["Organization"] = relationship(back_populates="mcp_client_blocks")
-    user: Mapped[Optional["User"]] = relationship(foreign_keys=[user_id], back_populates="mcp_client_blocks")
+    user: Mapped[Optional["User"]] = relationship(foreign_keys="McpClientBlock.user_id", back_populates="mcp_client_blocks")
     oauth_client: Mapped["OAuthClient"] = relationship(back_populates="mcp_client_blocks")
-    blocked_by: Mapped[Optional["User"]] = relationship(foreign_keys=[blocked_by_id], back_populates="mcp_client_blocks_made")
+    blocked_by: Mapped[Optional["User"]] = relationship(foreign_keys="McpClientBlock.blocked_by_id", back_populates="mcp_client_blocks_made")
 
 class OrgMember(Base):
     __tablename__ = "OrgMember"
@@ -612,7 +612,7 @@ class RuntimeEnvironment(Base):
     organization: Mapped["Organization"] = relationship(back_populates="environments")
     project: Mapped["Project"] = relationship(back_populates="environments")
     org_member: Mapped[Optional["OrgMember"]] = relationship(back_populates="environments")
-    current_session: Mapped[Optional["RuntimeEnvironmentSession"]] = relationship(foreign_keys=[current_session_id], back_populates="current_environments")
+    current_session: Mapped[Optional["RuntimeEnvironmentSession"]] = relationship(foreign_keys="RuntimeEnvironment.current_session_id", back_populates="current_environments")
     encryption_keys: Mapped[list["EnvironmentEncryptionKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="environment")
     child_environments: Mapped[list["RuntimeEnvironment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="parent_environment")
     skew_protection_threshold_changes: Mapped[list["SkewProtectionThresholdChange"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="environment")
@@ -730,7 +730,7 @@ class Project(Base):
     )
 
     organization: Mapped["Organization"] = relationship(back_populates="projects")
-    default_worker_group: Mapped[Optional["WorkerInstanceGroup"]] = relationship(foreign_keys=[default_worker_group_id], back_populates="default_for_projects")
+    default_worker_group: Mapped[Optional["WorkerInstanceGroup"]] = relationship(foreign_keys="Project.default_worker_group_id", back_populates="default_for_projects")
     worker_groups: Mapped[list["WorkerInstanceGroup"]] = relationship(foreign_keys="WorkerInstanceGroup.project_id", cascade="all, delete", passive_deletes=True, back_populates="project")
     workers: Mapped[list["WorkerInstance"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
     environments: Mapped[list["RuntimeEnvironment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
@@ -1509,11 +1509,11 @@ class TaskRun(Base):
     project: Mapped["Project"] = relationship(back_populates="task_runs")
     locked_by: Mapped[Optional["BackgroundWorkerTask"]] = relationship(back_populates="runs")
     locked_to_version: Mapped[Optional["BackgroundWorker"]] = relationship(back_populates="locked_runs")
-    root_task_run: Mapped[Optional["TaskRun"]] = relationship(remote_side=[id], foreign_keys=[root_task_run_id], back_populates="descendant_runs")
+    root_task_run: Mapped[Optional["TaskRun"]] = relationship(remote_side=[id], foreign_keys="TaskRun.root_task_run_id", back_populates="descendant_runs")
     """This represents the original task that that was triggered outside of a Trigger.dev task"""
-    parent_task_run: Mapped[Optional["TaskRun"]] = relationship(remote_side=[id], foreign_keys=[parent_task_run_id], back_populates="child_runs")
+    parent_task_run: Mapped[Optional["TaskRun"]] = relationship(remote_side=[id], foreign_keys="TaskRun.parent_task_run_id", back_populates="child_runs")
     """The immediate parent run of this task run"""
-    parent_task_run_attempt: Mapped[Optional["TaskRunAttempt"]] = relationship(foreign_keys=[parent_task_run_attempt_id], back_populates="child_runs")
+    parent_task_run_attempt: Mapped[Optional["TaskRunAttempt"]] = relationship(foreign_keys="TaskRun.parent_task_run_attempt_id", back_populates="child_runs")
     """The immediate parent attempt of this task run"""
     batch: Mapped[Optional["BatchTaskRun"]] = relationship(back_populates="runs")
     """The batch run that this task run is a part of"""
@@ -1828,9 +1828,9 @@ class WorkerInstanceGroup(Base):
         Index("WorkerInstanceGroup_tokenId_key", "tokenId", unique=True),
     )
 
-    token: Mapped["WorkerGroupToken"] = relationship(foreign_keys=[token_id], back_populates="worker_group")
+    token: Mapped["WorkerGroupToken"] = relationship(foreign_keys="WorkerInstanceGroup.token_id", back_populates="worker_group")
     organization: Mapped[Optional["Organization"]] = relationship(back_populates="worker_groups")
-    project: Mapped[Optional["Project"]] = relationship(foreign_keys=[project_id], back_populates="worker_groups")
+    project: Mapped[Optional["Project"]] = relationship(foreign_keys="WorkerInstanceGroup.project_id", back_populates="worker_groups")
     child_tokens: Mapped[list["WorkerGroupToken"]] = relationship(foreign_keys="WorkerGroupToken.worker_group_id", cascade="all, delete", passive_deletes=True, back_populates="child_of")
     workers: Mapped[list["WorkerInstance"]] = relationship(passive_deletes="all", back_populates="worker_group")
     background_workers: Mapped[list["BackgroundWorker"]] = relationship(back_populates="worker_group")
@@ -1853,7 +1853,7 @@ class WorkerGroupToken(Base):
         Index("WorkerGroupToken_workerGroupId_idx", "workerGroupId"),
     )
 
-    child_of: Mapped[Optional["WorkerInstanceGroup"]] = relationship(foreign_keys=[worker_group_id], back_populates="child_tokens")
+    child_of: Mapped[Optional["WorkerInstanceGroup"]] = relationship(foreign_keys="WorkerGroupToken.worker_group_id", back_populates="child_tokens")
     worker_group: Mapped[Optional["WorkerInstanceGroup"]] = relationship(foreign_keys="WorkerInstanceGroup.token_id", cascade="all, delete", passive_deletes=True, back_populates="token")
 
 class TaskRunTag(Base):
@@ -1955,7 +1955,7 @@ class TaskRunAttempt(Base):
         Index("TaskRunAttempt_taskRunId_number_key", "taskRunId", "number", unique=True),
     )
 
-    task_run: Mapped["TaskRun"] = relationship(foreign_keys=[task_run_id], back_populates="attempts")
+    task_run: Mapped["TaskRun"] = relationship(foreign_keys="TaskRunAttempt.task_run_id", back_populates="attempts")
     background_worker: Mapped["BackgroundWorker"] = relationship(back_populates="attempts")
     background_worker_task: Mapped["BackgroundWorkerTask"] = relationship(back_populates="attempts")
     runtime_environment: Mapped["RuntimeEnvironment"] = relationship(back_populates="task_run_attempts")
@@ -2576,7 +2576,7 @@ class RuntimeEnvironmentSession(Base):
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
     disconnected_at: Mapped[Optional[datetime]] = mapped_column("disconnectedAt")
 
-    environment: Mapped["RuntimeEnvironment"] = relationship(foreign_keys=[environment_id], back_populates="sessions")
+    environment: Mapped["RuntimeEnvironment"] = relationship(foreign_keys="RuntimeEnvironmentSession.environment_id", back_populates="sessions")
     current_environments: Mapped[list["RuntimeEnvironment"]] = relationship(foreign_keys="RuntimeEnvironment.current_session_id", back_populates="current_session")
 
 class ProjectAlertChannel(Base):
@@ -2772,9 +2772,9 @@ class BulkActionItem(Base):
         Index("BulkActionItem_groupId_createdAt_idx", "groupId", "createdAt"),
     )
 
-    source_run: Mapped["TaskRun"] = relationship(foreign_keys=[source_run_id], back_populates="source_bulk_action_items")
+    source_run: Mapped["TaskRun"] = relationship(foreign_keys="BulkActionItem.source_run_id", back_populates="source_bulk_action_items")
     """The run that is the source of the action, e.g. when replaying this is the original run"""
-    destination_run: Mapped[Optional["TaskRun"]] = relationship(foreign_keys=[destination_run_id], back_populates="destination_bulk_action_items")
+    destination_run: Mapped[Optional["TaskRun"]] = relationship(foreign_keys="BulkActionItem.destination_run_id", back_populates="destination_bulk_action_items")
     """The run that's a result of the action, this will be set when the run has been created"""
 
 class RealtimeStreamChunk(Base):
@@ -2991,9 +2991,9 @@ class ImpersonationAuditLog(Base):
         Index("ImpersonationAuditLog_createdAt_idx", "createdAt"),
     )
 
-    admin: Mapped["User"] = relationship(foreign_keys=[admin_id], back_populates="impersonations_performed")
+    admin: Mapped["User"] = relationship(foreign_keys="ImpersonationAuditLog.admin_id", back_populates="impersonations_performed")
     """The admin user who initiated/ended the impersonation"""
-    target: Mapped["User"] = relationship(foreign_keys=[target_id], back_populates="impersonations_received")
+    target: Mapped["User"] = relationship(foreign_keys="ImpersonationAuditLog.target_id", back_populates="impersonations_received")
     """The user being impersonated"""
 
 class SupportAccessRequest(Base):
@@ -3019,8 +3019,8 @@ class SupportAccessRequest(Base):
     )
 
     organization: Mapped["Organization"] = relationship(back_populates="support_access_requests")
-    requested_by: Mapped[Optional["User"]] = relationship(foreign_keys=[requested_by_id], back_populates="support_access_requests_made")
-    approved_by: Mapped[Optional["User"]] = relationship(foreign_keys=[approved_by_id], back_populates="support_access_requests_approved")
+    requested_by: Mapped[Optional["User"]] = relationship(foreign_keys="SupportAccessRequest.requested_by_id", back_populates="support_access_requests_made")
+    approved_by: Mapped[Optional["User"]] = relationship(foreign_keys="SupportAccessRequest.approved_by_id", back_populates="support_access_requests_approved")
 
 class CustomerQuery(Base):
     __tablename__ = "CustomerQuery"

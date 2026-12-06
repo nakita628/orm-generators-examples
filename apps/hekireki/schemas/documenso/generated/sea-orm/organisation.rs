@@ -51,6 +51,8 @@ pub enum Relation {
         belongs_to = "super::organisation_claim::Entity",
         from = "Column::OrganisationClaimId",
         to = "super::organisation_claim::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Organisation_organisationClaimId_fkey"
     )]
     OrganisationClaim,
@@ -58,6 +60,7 @@ pub enum Relation {
         belongs_to = "super::avatar_image::Entity",
         from = "Column::AvatarImageId",
         to = "super::avatar_image::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Organisation_avatarImageId_fkey"
     )]
@@ -66,6 +69,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::OwnerUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Organisation_ownerUserId_fkey"
     )]
@@ -74,6 +78,8 @@ pub enum Relation {
         belongs_to = "super::organisation_global_settings::Entity",
         from = "Column::OrganisationGlobalSettingsId",
         to = "super::organisation_global_settings::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Organisation_organisationGlobalSettingsId_fkey"
     )]
     OrganisationGlobalSettings,
@@ -81,6 +87,8 @@ pub enum Relation {
         belongs_to = "super::organisation_authentication_portal::Entity",
         from = "Column::OrganisationAuthenticationPortalId",
         to = "super::organisation_authentication_portal::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Organisation_organisationAuthenticationPortalId_fkey"
     )]
     OrganisationAuthenticationPortal,

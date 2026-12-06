@@ -8,6 +8,7 @@ from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -508,16 +509,16 @@ class ConversationActivityKind(models.TextChoices):
 class Account(models.Model):
     password = models.TextField(null=True)
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="accounts", db_column="userId", db_index=False)
     provider = models.TextField()
-    type = models.TextField(default="oidc")
+    type = models.TextField(default="oidc", db_default="oidc")
     provider_account_id = models.TextField(db_column="providerAccountId")
     refresh_token = models.TextField(null=True)
     refresh_token_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="refreshTokenExpiresAt")
     access_token = models.TextField(null=True)
-    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, default=now_milliseconds)
+    expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     disconnected_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="disconnectedAt")
     token_type = models.TextField(null=True)
     scope = models.TextField(null=True)
@@ -540,10 +541,10 @@ class Session(models.Model):
     session_token = models.TextField(unique=True, db_column="sessionToken")
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="sessions", db_column="userId", db_index=False)
     expires = UtcDateTimeField(db_column_type="timestamp(3)")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    email_otp = models.BooleanField(db_column="emailOtp", default=False)
-    email_otp_version = models.IntegerField(db_column="emailOtpVersion", default=0)
+    email_otp = models.BooleanField(db_column="emailOtp", default=False, db_default=False)
+    email_otp_version = models.IntegerField(db_column="emailOtpVersion", default=0, db_default=0)
     ip_address = models.TextField(null=True, db_column="ipAddress")
     user_agent = models.TextField(null=True, db_column="userAgent")
     active_organization = models.ForeignKey("Organization", on_delete=models.SET_NULL, related_name="sessions", db_column="activeOrganizationId", null=True, db_index=False)
@@ -559,11 +560,11 @@ class Session(models.Model):
 
 class User(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField(null=True)
     email = models.TextField(unique=True)
-    email_verified = models.BooleanField(null=True, db_column="emailVerified", default=False)
+    email_verified = models.BooleanField(null=True, db_column="emailVerified", default=False, db_default=False)
     image = models.TextField(null=True)
     completed_onboarding_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedOnboardingAt")
     signup_intent = models.TextField(choices=SignupIntent.choices, null=True, db_column="signupIntent")
@@ -572,17 +573,17 @@ class User(models.Model):
     utms = models.JSONField(null=True)
     error_messages = models.JSONField(null=True, db_column="errorMessages")
     announcement_dismissed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="announcementDismissedAt")
-    dismissed_hints = ArrayField(models.TextField(), db_column="dismissedHints", default=list)
+    dismissed_hints = ArrayField(models.TextField(), db_column="dismissedHints", default=list, db_default=[])
     survey_features = ArrayField(models.TextField(), db_column="surveyFeatures")
     survey_role = models.TextField(null=True, db_column="surveyRole")
     survey_goal = models.TextField(null=True, db_column="surveyGoal")
     survey_company_size = models.IntegerField(null=True, db_column="surveyCompanySize")
     survey_source = models.TextField(null=True, db_column="surveySource")
     survey_improvements = models.TextField(null=True, db_column="surveyImprovements")
-    mcp_server_enabled = models.BooleanField(db_column="mcpServerEnabled", default=False)
-    mcp_token_version = models.IntegerField(db_column="mcpTokenVersion", default=0)
-    email_otp_enabled = models.BooleanField(db_column="emailOtpEnabled", default=False)
-    email_otp_version = models.IntegerField(db_column="emailOtpVersion", default=0)
+    mcp_server_enabled = models.BooleanField(db_column="mcpServerEnabled", default=False, db_default=False)
+    mcp_token_version = models.IntegerField(db_column="mcpTokenVersion", default=0, db_default=0)
+    email_otp_enabled = models.BooleanField(db_column="emailOtpEnabled", default=False, db_default=False)
+    email_otp_version = models.IntegerField(db_column="emailOtpVersion", default=0, db_default=0)
     ai_provider = models.TextField(null=True, db_column="aiProvider")
     ai_model = models.TextField(null=True, db_column="aiModel")
     ai_api_key = models.TextField(null=True, db_column="aiApiKey")
@@ -591,7 +592,7 @@ class User(models.Model):
     referral_code = models.TextField(null=True, unique=True, db_column="referralCode")
     premium = models.ForeignKey("Premium", on_delete=models.SET_NULL, related_name="users", db_column="premiumId", null=True, db_index=False)
     premium_admin = models.ForeignKey("Premium", on_delete=models.SET_NULL, related_name="admins", db_column="premiumAdminId", null=True, db_index=False)
-    scim_access_disabled = models.BooleanField(db_column="scimAccessDisabled", default=False)
+    scim_access_disabled = models.BooleanField(db_column="scimAccessDisabled", default=False, db_default=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -601,7 +602,7 @@ class User(models.Model):
 class EmailAccount(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     email = models.TextField(unique=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField(null=True)
     image = models.TextField(null=True)
@@ -611,9 +612,9 @@ class EmailAccount(models.Model):
     signature = models.TextField(null=True)
     sent_signature_scan = models.JSONField(null=True, db_column="sentSignatureScan")
     sent_signature_scanned_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="sentSignatureScannedAt")
-    include_referral_signature = models.BooleanField(db_column="includeReferralSignature", default=False)
-    include_sent_with_signature = models.BooleanField(db_column="includeSentWithSignature", default=True)
-    sent_message_open_tracking_enabled = models.BooleanField(db_column="sentMessageOpenTrackingEnabled", default=True)
+    include_referral_signature = models.BooleanField(db_column="includeReferralSignature", default=False, db_default=False)
+    include_sent_with_signature = models.BooleanField(db_column="includeSentWithSignature", default=True, db_default=True)
+    sent_message_open_tracking_enabled = models.BooleanField(db_column="sentMessageOpenTrackingEnabled", default=True, db_default=True)
     watch_emails_expiration_date = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="watchEmailsExpirationDate")
     snooze_mutation_lease_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="snoozeMutationLeaseUntil")
     watch_emails_subscription_id = models.TextField(null=True, db_column="watchEmailsSubscriptionId")
@@ -624,47 +625,47 @@ class EmailAccount(models.Model):
     role = models.TextField(null=True)
     timezone = models.TextField(null=True)
     calendar_booking_link = models.TextField(null=True, db_column="calendarBookingLink")
-    draft_docs_urls = ArrayField(models.TextField(), db_column="draftDocsUrls", default=list)
-    stats_email_frequency = models.TextField(choices=Frequency.choices, db_column="statsEmailFrequency", default=Frequency.WEEKLY)
-    summary_email_frequency = models.TextField(choices=Frequency.choices, db_column="summaryEmailFrequency", default=Frequency.WEEKLY)
+    draft_docs_urls = ArrayField(models.TextField(), db_column="draftDocsUrls", default=list, db_default=[])
+    stats_email_frequency = models.TextField(choices=Frequency.choices, db_column="statsEmailFrequency", default=Frequency.WEEKLY, db_default=Frequency.WEEKLY)
+    summary_email_frequency = models.TextField(choices=Frequency.choices, db_column="summaryEmailFrequency", default=Frequency.WEEKLY, db_default=Frequency.WEEKLY)
     last_summary_email_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastSummaryEmailAt")
     last_inbox_health_email_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastInboxHealthEmailAt")
     cold_email_blocker = models.TextField(choices=ColdEmailSetting.choices, null=True, db_column="coldEmailBlocker")
-    cold_email_digest = models.BooleanField(db_column="coldEmailDigest", default=False)
+    cold_email_digest = models.BooleanField(db_column="coldEmailDigest", default=False, db_default=False)
     cold_email_prompt = models.TextField(null=True, db_column="coldEmailPrompt")
     rules_prompt = models.TextField(null=True, db_column="rulesPrompt")
-    auto_categorize_senders = models.BooleanField(db_column="autoCategorizeSenders", default=False)
-    multi_rule_selection_enabled = models.BooleanField(db_column="multiRuleSelectionEnabled", default=False)
+    auto_categorize_senders = models.BooleanField(db_column="autoCategorizeSenders", default=False, db_default=False)
+    multi_rule_selection_enabled = models.BooleanField(db_column="multiRuleSelectionEnabled", default=False, db_default=False)
     sensitive_data_policy = models.TextField(null=True, db_column="sensitiveDataPolicy")
-    draft_reply_confidence = models.TextField(choices=DraftReplyConfidence.choices, db_column="draftReplyConfidence", default=DraftReplyConfidence.ALL_EMAILS)
-    draft_cleanup_days = models.IntegerField(null=True, db_column="draftCleanupDays", default=14)
-    allow_hidden_ai_draft_links = models.BooleanField(db_column="allowHiddenAiDraftLinks", default=False)
-    rules_revision = models.IntegerField(db_column="rulesRevision", default=0)
-    mail_layout = models.TextField(choices=MailLayout.choices, db_column="mailLayout", default=MailLayout.LIST)
-    mail_expanded_preview = models.BooleanField(db_column="mailExpandedPreview", default=False)
+    draft_reply_confidence = models.TextField(choices=DraftReplyConfidence.choices, db_column="draftReplyConfidence", default=DraftReplyConfidence.ALL_EMAILS, db_default=DraftReplyConfidence.ALL_EMAILS)
+    draft_cleanup_days = models.IntegerField(null=True, db_column="draftCleanupDays", default=14, db_default=14)
+    allow_hidden_ai_draft_links = models.BooleanField(db_column="allowHiddenAiDraftLinks", default=False, db_default=False)
+    rules_revision = models.IntegerField(db_column="rulesRevision", default=0, db_default=0)
+    mail_layout = models.TextField(choices=MailLayout.choices, db_column="mailLayout", default=MailLayout.LIST, db_default=MailLayout.LIST)
+    mail_expanded_preview = models.BooleanField(db_column="mailExpandedPreview", default=False, db_default=False)
     mail_bundle_inbox = models.BooleanField(null=True, db_column="mailBundleInbox")
     """Collapses threads from bundled splits into one row each in the inbox.
     Null until first turned on, which is when default bundles are chosen.
     """
-    mail_group_by_sender = models.BooleanField(db_column="mailGroupBySender", default=True)
+    mail_group_by_sender = models.BooleanField(db_column="mailGroupBySender", default=True, db_default=True)
     """Collapses the inbox's other mail from one sender into one row."""
     mail_default_split_id = models.TextField(null=True, db_column="mailDefaultSplitId")
-    mail_setup = models.TextField(choices=MailSetupState.choices, db_column="mailSetup", default=MailSetupState.PENDING)
-    include_in_all_accounts = models.BooleanField(db_column="includeInAllAccounts", default=True)
-    meeting_briefings_enabled = models.BooleanField(db_column="meetingBriefingsEnabled", default=False)
-    meeting_briefings_minutes_before = models.IntegerField(db_column="meetingBriefingsMinutesBefore", default=240)
-    meeting_briefs_send_email = models.BooleanField(db_column="meetingBriefsSendEmail", default=True)
-    meeting_recorder_enabled = models.BooleanField(db_column="meetingRecorderEnabled", default=False)
-    meeting_recorder_join_rule = models.TextField(choices=MeetingJoinRule.choices, db_column="meetingRecorderJoinRule", default=MeetingJoinRule.ALL)
-    meeting_recorder_recap_email_enabled = models.BooleanField(db_column="meetingRecorderRecapEmailEnabled", default=True)
-    meeting_recorder_follow_up_draft_enabled = models.BooleanField(db_column="meetingRecorderFollowUpDraftEnabled", default=True)
-    filing_enabled = models.BooleanField(db_column="filingEnabled", default=False)
+    mail_setup = models.TextField(choices=MailSetupState.choices, db_column="mailSetup", default=MailSetupState.PENDING, db_default=MailSetupState.PENDING)
+    include_in_all_accounts = models.BooleanField(db_column="includeInAllAccounts", default=True, db_default=True)
+    meeting_briefings_enabled = models.BooleanField(db_column="meetingBriefingsEnabled", default=False, db_default=False)
+    meeting_briefings_minutes_before = models.IntegerField(db_column="meetingBriefingsMinutesBefore", default=240, db_default=240)
+    meeting_briefs_send_email = models.BooleanField(db_column="meetingBriefsSendEmail", default=True, db_default=True)
+    meeting_recorder_enabled = models.BooleanField(db_column="meetingRecorderEnabled", default=False, db_default=False)
+    meeting_recorder_join_rule = models.TextField(choices=MeetingJoinRule.choices, db_column="meetingRecorderJoinRule", default=MeetingJoinRule.ALL, db_default=MeetingJoinRule.ALL)
+    meeting_recorder_recap_email_enabled = models.BooleanField(db_column="meetingRecorderRecapEmailEnabled", default=True, db_default=True)
+    meeting_recorder_follow_up_draft_enabled = models.BooleanField(db_column="meetingRecorderFollowUpDraftEnabled", default=True, db_default=True)
+    filing_enabled = models.BooleanField(db_column="filingEnabled", default=False, db_default=False)
     filing_prompt = models.TextField(null=True, db_column="filingPrompt")
-    filing_confirmation_send_email = models.BooleanField(db_column="filingConfirmationSendEmail", default=True)
+    filing_confirmation_send_email = models.BooleanField(db_column="filingConfirmationSendEmail", default=True, db_default=True)
     follow_up_awaiting_reply_days = models.FloatField(null=True, db_column="followUpAwaitingReplyDays")
     follow_up_needs_reply_days = models.FloatField(null=True, db_column="followUpNeedsReplyDays")
-    follow_up_auto_draft_enabled = models.BooleanField(db_column="followUpAutoDraftEnabled", default=False)
-    digest_send_email = models.BooleanField(db_column="digestSendEmail", default=True)
+    follow_up_auto_draft_enabled = models.BooleanField(db_column="followUpAutoDraftEnabled", default=False, db_default=False)
+    digest_send_email = models.BooleanField(db_column="digestSendEmail", default=True, db_default=True)
     learned_writing_style = models.TextField(null=True, db_column="learnedWritingStyle")
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="email_accounts", db_column="userId", db_index=False)
     account = models.OneToOneField("Account", on_delete=models.CASCADE, related_name="email_account", db_column="accountId")
@@ -683,17 +684,17 @@ class EmailAccount(models.Model):
 
 class MailSplit(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     order = models.IntegerField()
-    match_all = models.BooleanField(db_column="matchAll", default=True)
+    match_all = models.BooleanField(db_column="matchAll", default=True, db_default=True)
     """Whether every filter must match, or any one of them ("Show mail matching
     all/any of these conditions"). A split with no filters is the plain inbox.
     """
-    bundle_in_inbox = models.BooleanField(db_column="bundleInInbox", default=False)
+    bundle_in_inbox = models.BooleanField(db_column="bundleInInbox", default=False, db_default=False)
     """Shown as one collapsed row in the inbox when the account bundles its inbox."""
-    hide_from_all = models.BooleanField(db_column="hideFromAll", default=False)
+    hide_from_all = models.BooleanField(db_column="hideFromAll", default=False, db_default=False)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="mail_splits", db_column="emailAccountId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -735,7 +736,7 @@ class Organization(models.Model):
     slug = models.TextField(unique=True)
     logo = models.TextField(null=True)
     metadata = models.JSONField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -745,14 +746,14 @@ class Organization(models.Model):
 
 class OrganizationRule(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="rules", db_column="organizationId", db_index=False)
-    enabled = models.BooleanField(default=True)
+    enabled = models.BooleanField(default=True, db_default=True)
     name = models.TextField()
     instructions = models.TextField(null=True)
-    run_on_threads = models.BooleanField(db_column="runOnThreads", default=False)
-    conditional_operator = models.TextField(choices=LogicalOperator.choices, db_column="conditionalOperator", default=LogicalOperator.AND)
+    run_on_threads = models.BooleanField(db_column="runOnThreads", default=False, db_default=False)
+    conditional_operator = models.TextField(choices=LogicalOperator.choices, db_column="conditionalOperator", default=LogicalOperator.AND, db_default=LogicalOperator.AND)
     from_field = models.TextField(null=True, db_column="from")
     to = models.TextField(null=True)
     subject = models.TextField(null=True)
@@ -771,7 +772,7 @@ class OrganizationRule(models.Model):
 
 class OrganizationRuleAction(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     organization_rule = models.ForeignKey("OrganizationRule", on_delete=models.CASCADE, related_name="actions", db_column="organizationRuleId", db_index=False)
     type = models.TextField(choices=ActionType.choices)
@@ -798,9 +799,9 @@ class Member(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="members", db_column="organizationId", db_index=False)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.RESTRICT, related_name="members", db_column="emailAccountId", db_index=False)
-    role = models.TextField(default="member")
-    allow_org_admin_analytics = models.BooleanField(db_column="allowOrgAdminAnalytics", default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    role = models.TextField(default="member", db_default="member")
+    allow_org_admin_analytics = models.BooleanField(db_column="allowOrgAdminAnalytics", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -814,14 +815,14 @@ class Member(models.Model):
 
 class Conversation(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="conversations", db_column="organizationId", db_index=False)
     publisher = models.ForeignKey("Member", on_delete=models.CASCADE, related_name="conversations", db_column="publisherId", db_index=False)
     thread_id = models.TextField(db_column="threadId")
-    status = models.TextField(choices=ConversationStatus.choices, default=ConversationStatus.ACTIVE)
-    revision = models.IntegerField(default=0)
-    generation = models.IntegerField(default=1)
+    status = models.TextField(choices=ConversationStatus.choices, default=ConversationStatus.ACTIVE, db_default=ConversationStatus.ACTIVE)
+    revision = models.IntegerField(default=0, db_default=0)
+    generation = models.IntegerField(default=1, db_default=1)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -839,10 +840,10 @@ class ConversationParticipant(models.Model):
     conversation = models.ForeignKey("Conversation", on_delete=models.CASCADE, related_name="participants", db_column="conversationId", db_index=False)
     member = models.ForeignKey("Member", on_delete=models.CASCADE, related_name="conversation_participants", db_column="memberId", db_index=False)
     generation = models.IntegerField()
-    active = models.BooleanField(default=True)
-    read_revision = models.IntegerField(db_column="readRevision", default=0)
-    muted = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    active = models.BooleanField(default=True, db_default=True)
+    read_revision = models.IntegerField(db_column="readRevision", default=0, db_default=0)
+    muted = models.BooleanField(default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "ConversationParticipant"
@@ -862,7 +863,7 @@ class ConversationComment(models.Model):
     body = models.TextField()
     revision = models.IntegerField()
     deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deletedAt")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "ConversationComment"
@@ -878,7 +879,7 @@ class ConversationActivity(models.Model):
     comment = models.ForeignKey("ConversationComment", on_delete=models.SET_NULL, related_name="activity", db_column="commentId", null=True, db_index=False)
     kind = models.TextField(choices=ConversationActivityKind.choices)
     revision = models.IntegerField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "ConversationActivity"
@@ -912,7 +913,7 @@ class Verification(models.Model):
     identifier = models.TextField()
     value = models.TextField()
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -940,11 +941,11 @@ class SsoProvider(models.Model):
 
 class Digest(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="digests", db_column="emailAccountId", db_index=False)
     sent_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="sentAt")
-    status = models.TextField(choices=DigestStatus.choices, default=DigestStatus.PENDING)
+    status = models.TextField(choices=DigestStatus.choices, default=DigestStatus.PENDING, db_default=DigestStatus.PENDING)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -956,7 +957,7 @@ class Digest(models.Model):
 
 class DigestItem(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     message_id = models.TextField(db_column="messageId")
     thread_id = models.TextField(db_column="threadId")
@@ -979,7 +980,7 @@ class DigestItem(models.Model):
 
 class Schedule(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     interval_days = models.IntegerField(null=True, db_column="intervalDays")
     occurrences = models.IntegerField(null=True)
@@ -999,7 +1000,7 @@ class Schedule(models.Model):
 
 class Premium(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     pending_invites = ArrayField(models.TextField(), db_column="pendingInvites")
     lemon_squeezy_renews_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lemonSqueezyRenewsAt")
@@ -1032,7 +1033,7 @@ class Premium(models.Model):
     stripe_ai_overage_last_invoice_id = models.TextField(null=True, db_column="stripeAiOverageLastInvoiceId")
     stripe_ai_overage_last_period_end = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="stripeAiOverageLastPeriodEnd")
     stripe_ai_overage_last_units = models.IntegerField(null=True, db_column="stripeAiOverageLastUnits")
-    stripe_invoice_emails_enabled = models.BooleanField(db_column="stripeInvoiceEmailsEnabled", default=False)
+    stripe_invoice_emails_enabled = models.BooleanField(db_column="stripeInvoiceEmailsEnabled", default=False, db_default=False)
     apple_original_transaction_id = models.TextField(null=True, unique=True, db_column="appleOriginalTransactionId")
     apple_latest_transaction_id = models.TextField(null=True, unique=True, db_column="appleLatestTransactionId")
     apple_product_id = models.TextField(null=True, db_column="appleProductId")
@@ -1063,11 +1064,11 @@ class Premium(models.Model):
 
 class PendingPremiumGrant(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     email = models.TextField(unique=True)
     tier = models.TextField(choices=PremiumTier.choices)
-    count = models.IntegerField(default=1)
+    count = models.IntegerField(default=1, db_default=1)
     email_accounts_access = models.IntegerField(null=True, db_column="emailAccountsAccess")
     objects = AutoNowQuerySet.as_manager()
 
@@ -1077,7 +1078,7 @@ class PendingPremiumGrant(models.Model):
 
 class VerificationToken(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     identifier = models.TextField()
     token = models.TextField(unique=True)
@@ -1093,12 +1094,12 @@ class VerificationToken(models.Model):
 
 class Label(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     gmail_label_id = models.TextField(db_column="gmailLabelId")
     name = models.TextField()
     description = models.TextField(null=True)
-    enabled = models.BooleanField(default=True)
+    enabled = models.BooleanField(default=True, db_default=True)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="labels", db_column="emailAccountId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1115,16 +1116,16 @@ class Label(models.Model):
 
 class Rule(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
-    enabled = models.BooleanField(default=True)
-    automate = models.BooleanField(default=True)
-    run_on_threads = models.BooleanField(db_column="runOnThreads", default=False)
+    enabled = models.BooleanField(default=True, db_default=True)
+    automate = models.BooleanField(default=True, db_default=True)
+    run_on_threads = models.BooleanField(db_column="runOnThreads", default=False, db_default=False)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="rules", db_column="emailAccountId", db_index=False)
     organization_rule = models.ForeignKey("OrganizationRule", on_delete=models.CASCADE, related_name="member_rules", db_column="organizationRuleId", null=True, db_index=False)
     organization_rule_member_enabled = models.BooleanField(null=True, db_column="organizationRuleMemberEnabled")
-    conditional_operator = models.TextField(choices=LogicalOperator.choices, db_column="conditionalOperator", default=LogicalOperator.AND)
+    conditional_operator = models.TextField(choices=LogicalOperator.choices, db_column="conditionalOperator", default=LogicalOperator.AND, db_default=LogicalOperator.AND)
     instructions = models.TextField(null=True)
     group = models.OneToOneField("Group", on_delete=models.CASCADE, related_name="rule", db_column="groupId", null=True)
     from_field = models.TextField(null=True, db_column="from")
@@ -1152,7 +1153,7 @@ class Rule(models.Model):
 
 class Action(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     type = models.TextField(choices=ActionType.choices)
     rule_id = models.TextField(db_column="ruleId")
@@ -1187,7 +1188,7 @@ class Action(models.Model):
 
 class RuleHistory(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     rule = models.ForeignKey("Rule", on_delete=models.CASCADE, related_name="history", db_column="ruleId", db_index=False)
     version = models.IntegerField()
     trigger_type = models.TextField(db_column="triggerType")
@@ -1219,7 +1220,7 @@ class RuleHistory(models.Model):
 
 class ExecutedRule(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     thread_id = models.TextField(db_column="threadId")
     message_id = models.TextField(db_column="messageId")
@@ -1246,14 +1247,14 @@ class ExecutedRule(models.Model):
 
 class ExecutedAction(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     type = models.TextField(choices=ActionType.choices)
     execution_status = models.TextField(choices=ExecutedActionStatus.choices, null=True, db_column="executionStatus")
     execution_started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="executionStartedAt")
     executed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="executedAt")
     execution_error = models.JSONField(null=True, db_column="executionError")
-    sent_message_ids = ArrayField(models.TextField(), db_column="sentMessageIds", default=list)
+    sent_message_ids = ArrayField(models.TextField(), db_column="sentMessageIds", default=list, db_default=[])
     executed_rule = models.ForeignKey("ExecutedRule", on_delete=models.CASCADE, related_name="action_items", db_column="executedRuleId", db_index=False)
     messaging_channel = models.ForeignKey("MessagingChannel", on_delete=models.SET_NULL, related_name="executed_actions", db_column="messagingChannelId", null=True, db_index=False)
     messaging_message_id = models.TextField(null=True, db_column="messagingMessageId")
@@ -1299,7 +1300,7 @@ class ExecutedAction(models.Model):
 
 class ScheduledAction(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     executed_rule = models.ForeignKey("ExecutedRule", on_delete=models.CASCADE, related_name="scheduled_actions", db_column="executedRuleId", db_index=False)
     action_type = models.TextField(choices=ActionType.choices, db_column="actionType")
@@ -1307,8 +1308,8 @@ class ScheduledAction(models.Model):
     thread_id = models.TextField(db_column="threadId")
     scheduled_for = UtcDateTimeField(db_column_type="timestamp(3)", db_column="scheduledFor")
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="scheduled_actions", db_column="emailAccountId", db_index=False)
-    status = models.TextField(choices=ScheduledActionStatus.choices, default=ScheduledActionStatus.PENDING)
-    scheduling_status = models.TextField(choices=SchedulingStatus.choices, db_column="schedulingStatus", default=SchedulingStatus.PENDING)
+    status = models.TextField(choices=ScheduledActionStatus.choices, default=ScheduledActionStatus.PENDING, db_default=ScheduledActionStatus.PENDING)
+    scheduling_status = models.TextField(choices=SchedulingStatus.choices, db_column="schedulingStatus", default=SchedulingStatus.PENDING, db_default=SchedulingStatus.PENDING)
     label = models.TextField(null=True)
     label_id = models.TextField(null=True, db_column="labelId")
     subject = models.TextField(null=True)
@@ -1340,20 +1341,20 @@ class SnoozedThread(models.Model):
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     thread_id = models.TextField(db_column="threadId")
     scheduled_for = UtcDateTimeField(db_column_type="timestamp(3)", db_column="scheduledFor")
-    status = models.TextField(choices=SnoozedThreadStatus.choices, default=SnoozedThreadStatus.PENDING)
+    status = models.TextField(choices=SnoozedThreadStatus.choices, default=SnoozedThreadStatus.PENDING, db_default=SnoozedThreadStatus.PENDING)
     client_mutation_id = models.TextField(null=True, db_column="clientMutationId")
     client_mutation_payload_hash = models.TextField(null=True, db_column="clientMutationPayloadHash")
-    archive_started = models.BooleanField(db_column="archiveStarted", default=False)
+    archive_started = models.BooleanField(db_column="archiveStarted", default=False, db_default=False)
     archive_claimed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="archiveClaimedAt")
     pending_archive_message_id = models.TextField(null=True, db_column="pendingArchiveMessageId")
     pending_archive_dispatched_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="pendingArchiveDispatchedAt")
     archive_folder_id = models.TextField(null=True, db_column="archiveFolderId")
     inbox_folder_id = models.TextField(null=True, db_column="inboxFolderId")
-    restore_message_ids = ArrayField(models.TextField(), db_column="restoreMessageIds", default=list)
+    restore_message_ids = ArrayField(models.TextField(), db_column="restoreMessageIds", default=list, db_default=[])
     target_outcomes = models.JSONField(null=True, db_column="targetOutcomes")
-    pending_rollback_message_ids = ArrayField(models.TextField(), db_column="pendingRollbackMessageIds", default=list)
+    pending_rollback_message_ids = ArrayField(models.TextField(), db_column="pendingRollbackMessageIds", default=list, db_default=[])
     rollback_dispatched_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="rollbackDispatchedAt")
-    rollback_archive_observed_ids = ArrayField(models.TextField(), db_column="rollbackArchiveObservedIds", default=list)
+    rollback_archive_observed_ids = ArrayField(models.TextField(), db_column="rollbackArchiveObservedIds", default=list, db_default=[])
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="snoozed_threads", db_column="emailAccountId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1370,7 +1371,7 @@ class SnoozedThread(models.Model):
 
 class ScheduledEmail(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="scheduled_emails", db_column="emailAccountId", db_index=False)
     client_mutation_id = models.TextField(db_column="clientMutationId")
@@ -1378,16 +1379,16 @@ class ScheduledEmail(models.Model):
     payload = models.JSONField()
     thread_id = models.TextField(null=True, db_column="threadId")
     send_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="sendAt")
-    status = models.TextField(choices=ScheduledEmailStatus.choices, default=ScheduledEmailStatus.PENDING)
+    status = models.TextField(choices=ScheduledEmailStatus.choices, default=ScheduledEmailStatus.PENDING, db_default=ScheduledEmailStatus.PENDING)
     processing_started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="processingStartedAt")
     execution_queued_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="executionQueuedAt")
     sent_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="sentAt")
     error = models.TextField(null=True)
     remind_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="remindAt")
-    reminder_status = models.TextField(choices=EmailReminderStatus.choices, db_column="reminderStatus", default=EmailReminderStatus.NONE)
+    reminder_status = models.TextField(choices=EmailReminderStatus.choices, db_column="reminderStatus", default=EmailReminderStatus.NONE, db_default=EmailReminderStatus.NONE)
     reminder_started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reminderStartedAt")
-    held_for_undo = models.BooleanField(db_column="heldForUndo", default=False)
-    draft_message_ids = ArrayField(models.TextField(), db_column="draftMessageIds", default=list)
+    held_for_undo = models.BooleanField(db_column="heldForUndo", default=False, db_default=False)
+    draft_message_ids = ArrayField(models.TextField(), db_column="draftMessageIds", default=list, db_default=[])
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1406,12 +1407,12 @@ class ScheduledEmail(models.Model):
 
 class EmailSendOperation(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     client_mutation_id = models.TextField(db_column="clientMutationId")
     payload_hash = models.TextField(db_column="payloadHash")
-    status = models.TextField(choices=EmailSendOperationStatus.choices, default=EmailSendOperationStatus.PROCESSING)
-    processing_started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="processingStartedAt", default=now_milliseconds)
+    status = models.TextField(choices=EmailSendOperationStatus.choices, default=EmailSendOperationStatus.PROCESSING, db_default=EmailSendOperationStatus.PROCESSING)
+    processing_started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="processingStartedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     result = models.JSONField(null=True)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="email_send_operations", db_column="emailAccountId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -1428,7 +1429,7 @@ class EmailSendOperation(models.Model):
 
 class SentMessageOpen(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     token = models.TextField(unique=True)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="sent_message_opens", db_column="emailAccountId", db_index=False)
@@ -1436,7 +1437,7 @@ class SentMessageOpen(models.Model):
     message_id = models.TextField(null=True, db_column="messageId")
     first_opened_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="firstOpenedAt")
     last_opened_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastOpenedAt")
-    open_count = models.IntegerField(db_column="openCount", default=0)
+    open_count = models.IntegerField(db_column="openCount", default=0, db_default=0)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1451,7 +1452,7 @@ class SentMessageOpen(models.Model):
 
 class Group(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     prompt = models.TextField(null=True)
@@ -1470,12 +1471,12 @@ class Group(models.Model):
 
 class GroupItem(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     group = models.ForeignKey("Group", on_delete=models.CASCADE, related_name="items", db_column="groupId", null=True, db_index=False)
     type = models.TextField(choices=GroupItemType.choices)
     value = models.TextField()
-    exclude = models.BooleanField(default=False)
+    exclude = models.BooleanField(default=False, db_default=False)
     reason = models.TextField(null=True)
     thread_id = models.TextField(null=True, db_column="threadId")
     message_id = models.TextField(null=True, db_column="messageId")
@@ -1491,7 +1492,7 @@ class GroupItem(models.Model):
 
 class ClassificationFeedback(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     sender = models.TextField()
     event_type = models.TextField(choices=ClassificationFeedbackEventType.choices, db_column="eventType")
     rule = models.ForeignKey("Rule", on_delete=models.CASCADE, related_name="classification_feedback", db_column="ruleId", db_index=False)
@@ -1511,7 +1512,7 @@ class ClassificationFeedback(models.Model):
 
 class Category(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     description = models.TextField(null=True)
@@ -1531,12 +1532,12 @@ class Category(models.Model):
 
 class Newsletter(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     email = models.TextField()
     name = models.TextField(null=True)
     status = models.TextField(choices=NewsletterStatus.choices, null=True)
-    pattern_analyzed = models.BooleanField(db_column="patternAnalyzed", default=False)
+    pattern_analyzed = models.BooleanField(db_column="patternAnalyzed", default=False, db_default=False)
     last_analyzed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastAnalyzedAt")
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="newsletters", db_column="emailAccountId", db_index=False)
     category = models.ForeignKey("Category", on_delete=models.SET_NULL, related_name="email_senders", db_column="categoryId", null=True, db_index=False)
@@ -1555,7 +1556,7 @@ class Newsletter(models.Model):
 
 class ColdEmail(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     from_email = models.TextField(db_column="fromEmail")
     message_id = models.TextField(null=True, db_column="messageId")
@@ -1578,7 +1579,7 @@ class ColdEmail(models.Model):
 
 class EmailMessage(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     thread_id = models.TextField(db_column="threadId")
     message_id = models.TextField(db_column="messageId")
@@ -1610,7 +1611,7 @@ class EmailMessage(models.Model):
 
 class ResponseTime(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     thread_id = models.TextField(db_column="threadId")
     sent_message_id = models.TextField(db_column="sentMessageId")
     received_message_id = models.TextField(db_column="receivedMessageId")
@@ -1631,12 +1632,12 @@ class ResponseTime(models.Model):
 
 class ThreadTracker(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     sent_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="sentAt")
     thread_id = models.TextField(db_column="threadId")
     message_id = models.TextField(db_column="messageId")
-    resolved = models.BooleanField(default=False)
+    resolved = models.BooleanField(default=False, db_default=False)
     type = models.TextField(choices=ThreadTrackerType.choices)
     follow_up_applied_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="followUpAppliedAt")
     follow_up_draft_id = models.TextField(null=True, db_column="followUpDraftId")
@@ -1663,10 +1664,10 @@ class ThreadTracker(models.Model):
 
 class CleanupJob(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    action = models.TextField(choices=CleanAction.choices, default=CleanAction.ARCHIVE)
-    days_old = models.IntegerField(db_column="daysOld", default=7)
+    action = models.TextField(choices=CleanAction.choices, default=CleanAction.ARCHIVE, db_default=CleanAction.ARCHIVE)
+    days_old = models.IntegerField(db_column="daysOld", default=7, db_default=7)
     instructions = models.TextField(null=True)
     skip_reply = models.BooleanField(null=True, db_column="skipReply")
     skip_starred = models.BooleanField(null=True, db_column="skipStarred")
@@ -1686,7 +1687,7 @@ class CleanupJob(models.Model):
 
 class CleanupThread(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     thread_id = models.TextField(db_column="threadId")
     archived = models.BooleanField()
@@ -1704,9 +1705,9 @@ class CleanupThread(models.Model):
 
 class BulkInboxActionJob(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    status = models.TextField(choices=BulkInboxActionJobStatus.choices, default=BulkInboxActionJobStatus.RUNNING)
+    status = models.TextField(choices=BulkInboxActionJobStatus.choices, default=BulkInboxActionJobStatus.RUNNING, db_default=BulkInboxActionJobStatus.RUNNING)
     search = models.JSONField()
     action = models.TextField()
     label_id = models.TextField(null=True, db_column="labelId")
@@ -1716,13 +1717,13 @@ class BulkInboxActionJob(models.Model):
     rate_limited_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="rateLimitedUntil")
     lease_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="leaseExpiresAt")
     chunk_token = models.TextField(null=True, db_column="chunkToken")
-    recovery_count = models.IntegerField(db_column="recoveryCount", default=0)
-    processed_count = models.IntegerField(db_column="processedCount", default=0)
-    matched_count = models.IntegerField(db_column="matchedCount", default=0)
-    acted_count = models.IntegerField(db_column="actedCount", default=0)
-    skipped_count = models.IntegerField(db_column="skippedCount", default=0)
-    failed_count = models.IntegerField(db_column="failedCount", default=0)
-    limit_reached = models.BooleanField(db_column="limitReached", default=False)
+    recovery_count = models.IntegerField(db_column="recoveryCount", default=0, db_default=0)
+    processed_count = models.IntegerField(db_column="processedCount", default=0, db_default=0)
+    matched_count = models.IntegerField(db_column="matchedCount", default=0, db_default=0)
+    acted_count = models.IntegerField(db_column="actedCount", default=0, db_default=0)
+    skipped_count = models.IntegerField(db_column="skippedCount", default=0, db_default=0)
+    failed_count = models.IntegerField(db_column="failedCount", default=0, db_default=0)
+    limit_reached = models.BooleanField(db_column="limitReached", default=False, db_default=False)
     error = models.TextField(null=True)
     completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
     confirmation_key = models.TextField(db_column="confirmationKey")
@@ -1751,7 +1752,7 @@ class BulkInboxActionThread(models.Model):
 
 class Knowledge(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     title = models.TextField()
     content = models.TextField()
@@ -1767,7 +1768,7 @@ class Knowledge(models.Model):
 
 class Snippet(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     shortcut = models.TextField()
     content = models.TextField()
@@ -1786,7 +1787,7 @@ class Snippet(models.Model):
 
 class EmailSignature(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     html = models.TextField()
@@ -1802,13 +1803,13 @@ class EmailSignature(models.Model):
 
 class ReplyMemory(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     content = models.TextField()
     kind = models.TextField(choices=ReplyMemoryKind.choices)
     scope_type = models.TextField(choices=ReplyMemoryScopeType.choices, db_column="scopeType")
     scope_value = models.TextField(db_column="scopeValue")
-    is_learned_style_evidence = models.BooleanField(db_column="isLearnedStyleEvidence", default=False)
+    is_learned_style_evidence = models.BooleanField(db_column="isLearnedStyleEvidence", default=False, db_default=False)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="reply_memories", db_column="emailAccountId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1825,7 +1826,7 @@ class ReplyMemory(models.Model):
 
 class ReplyMemorySource(models.Model):
     pk = models.CompositePrimaryKey("reply_memory_id", "draft_send_log_id")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     learned_writing_style_analyzed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="learnedWritingStyleAnalyzedAt")
     reply_memory = models.ForeignKey("ReplyMemory", on_delete=models.CASCADE, related_name="sources", db_column="replyMemoryId", db_index=False)
     draft_send_log = models.ForeignKey("DraftSendLog", on_delete=models.CASCADE, related_name="reply_memory_sources", db_column="draftSendLogId", db_index=False)
@@ -1840,11 +1841,11 @@ class ReplyMemorySource(models.Model):
 
 class ApiKey(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField(null=True)
     hashed_key = models.TextField(unique=True, db_column="hashedKey")
-    is_active = models.BooleanField(db_column="isActive", default=True)
+    is_active = models.BooleanField(db_column="isActive", default=True, db_default=True)
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiresAt")
     last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
     scopes = EnumArrayField(models.TextField(choices=ApiKeyScope.choices), db_enum="\"ApiKeyScope\"", default=list)
@@ -1862,7 +1863,7 @@ class ApiKey(models.Model):
 
 class EmailToken(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     token = models.TextField(unique=True)
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="email_tokens", db_column="emailAccountId", db_index=False)
@@ -1879,7 +1880,7 @@ class Payment(models.Model):
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
     updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt")
     premium = models.ForeignKey("Premium", on_delete=models.SET_NULL, related_name="payments", db_column="premiumId", null=True, db_index=False)
-    processor_type = models.TextField(choices=ProcessorType.choices, db_column="processorType", default=ProcessorType.LEMON_SQUEEZY)
+    processor_type = models.TextField(choices=ProcessorType.choices, db_column="processorType", default=ProcessorType.LEMON_SQUEEZY, db_default=ProcessorType.LEMON_SQUEEZY)
     processor_id = models.TextField(null=True, unique=True, db_column="processorId")
     processor_subscription_id = models.TextField(null=True, db_column="processorSubscriptionId")
     processor_customer_id = models.TextField(null=True, db_column="processorCustomerId")
@@ -1888,7 +1889,7 @@ class Payment(models.Model):
     status = models.TextField()
     tax = models.IntegerField()
     tax_inclusive = models.BooleanField(db_column="taxInclusive")
-    refunded = models.BooleanField(default=False)
+    refunded = models.BooleanField(default=False, db_default=False)
     refunded_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="refundedAt")
     refunded_amount = models.IntegerField(null=True, db_column="refundedAmount")
     billing_reason = models.TextField(null=True, db_column="billingReason")
@@ -1903,7 +1904,7 @@ class Payment(models.Model):
 
 class DraftSendLog(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     executed_action = models.OneToOneField("ExecutedAction", on_delete=models.CASCADE, related_name="draft_send_log", db_column="executedActionId")
     sent_message_id = models.TextField(db_column="sentMessageId")
     similarity_score = models.FloatField(db_column="similarityScore")
@@ -1912,7 +1913,7 @@ class DraftSendLog(models.Model):
     similarity_metadata = models.JSONField(null=True, db_column="similarityMetadata")
     sent_text = models.TextField(null=True, db_column="sentText")
     reply_memory_sent_text = models.TextField(null=True, db_column="replyMemorySentText")
-    reply_memory_attempt_count = models.IntegerField(db_column="replyMemoryAttemptCount", default=0)
+    reply_memory_attempt_count = models.IntegerField(db_column="replyMemoryAttemptCount", default=0, db_default=0)
     reply_memory_processed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="replyMemoryProcessedAt")
 
     class Meta:
@@ -1925,11 +1926,11 @@ class DraftSendLog(models.Model):
 
 class Chat(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deletedAt")
     name = models.TextField(null=True)
-    compaction_count = models.IntegerField(db_column="compactionCount", default=0)
+    compaction_count = models.IntegerField(db_column="compactionCount", default=0, db_default=0)
     last_seen_rules_revision = models.IntegerField(null=True, db_column="lastSeenRulesRevision")
     active_stream_id = models.TextField(null=True, db_column="activeStreamId")
     active_stream_started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="activeStreamStartedAt")
@@ -1946,7 +1947,7 @@ class Chat(models.Model):
 
 class ChatMessage(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     role = models.TextField()
     parts = models.JSONField()
@@ -1963,7 +1964,7 @@ class ChatMessage(models.Model):
 
 class ChatCompaction(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     summary = models.TextField()
     message_count = models.IntegerField(db_column="messageCount")
     compacted_before_created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="compactedBeforeCreatedAt")
@@ -1978,10 +1979,10 @@ class ChatCompaction(models.Model):
 
 class ChatActionTotal(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     action = models.TextField()
-    count = models.IntegerField(default=0)
+    count = models.IntegerField(default=0, db_default=0)
     chat = models.ForeignKey("Chat", on_delete=models.CASCADE, related_name="action_totals", db_column="chatId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1994,7 +1995,7 @@ class ChatActionTotal(models.Model):
 
 class ChatMemory(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     content = models.TextField()
     chat = models.ForeignKey("Chat", on_delete=models.SET_NULL, related_name="memories", db_column="chatId", null=True, db_index=False)
@@ -2010,14 +2011,14 @@ class ChatMemory(models.Model):
 
 class CalendarConnection(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     provider = models.TextField()
     email = models.TextField()
     access_token = models.TextField(null=True, db_column="accessToken")
     refresh_token = models.TextField(null=True, db_column="refreshToken")
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiresAt")
-    is_connected = models.BooleanField(db_column="isConnected", default=True)
+    is_connected = models.BooleanField(db_column="isConnected", default=True, db_default=True)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="calendar_connections", db_column="emailAccountId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2030,13 +2031,13 @@ class CalendarConnection(models.Model):
 
 class Calendar(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     calendar_id = models.TextField(db_column="calendarId")
     name = models.TextField()
     description = models.TextField(null=True)
-    primary = models.BooleanField(default=False)
-    is_enabled = models.BooleanField(db_column="isEnabled", default=True)
+    primary = models.BooleanField(default=False, db_default=False)
+    is_enabled = models.BooleanField(db_column="isEnabled", default=True, db_default=True)
     timezone = models.TextField(null=True)
     connection = models.ForeignKey("CalendarConnection", on_delete=models.CASCADE, related_name="calendars", db_column="connectionId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -2050,18 +2051,18 @@ class Calendar(models.Model):
 
 class BookingLink(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     slug = models.TextField(unique=True)
     title = models.TextField()
     description = models.TextField(null=True)
-    is_active = models.BooleanField(db_column="isActive", default=True)
+    is_active = models.BooleanField(db_column="isActive", default=True, db_default=True)
     duration_minutes = models.IntegerField(db_column="durationMinutes")
     slot_interval_minutes = models.IntegerField(db_column="slotIntervalMinutes")
-    location_type = models.TextField(choices=BookingLinkLocationType.choices, db_column="locationType", default=BookingLinkLocationType.CUSTOM)
+    location_type = models.TextField(choices=BookingLinkLocationType.choices, db_column="locationType", default=BookingLinkLocationType.CUSTOM, db_default=BookingLinkLocationType.CUSTOM)
     location_value = models.TextField(null=True, db_column="locationValue")
-    minimum_notice_minutes = models.IntegerField(db_column="minimumNoticeMinutes", default=120)
-    max_days_ahead = models.IntegerField(db_column="maxDaysAhead", default=90)
+    minimum_notice_minutes = models.IntegerField(db_column="minimumNoticeMinutes", default=120, db_default=120)
+    max_days_ahead = models.IntegerField(db_column="maxDaysAhead", default=90, db_default=90)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="booking_links", db_column="emailAccountId", db_index=False)
     destination_calendar = models.ForeignKey("Calendar", on_delete=models.SET_NULL, related_name="booking_links", db_column="destinationCalendarId", null=True, db_index=False)
     availability_schedule_id = models.TextField(db_column="availabilityScheduleId")
@@ -2077,11 +2078,11 @@ class BookingLink(models.Model):
 
 class AvailabilitySchedule(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
-    is_default = models.BooleanField(db_column="isDefault", default=False)
-    timezone = models.TextField(default="UTC")
+    is_default = models.BooleanField(db_column="isDefault", default=False, db_default=False)
+    timezone = models.TextField(default="UTC", db_default="UTC")
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="availability_schedules", db_column="emailAccountId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2098,7 +2099,7 @@ class AvailabilitySchedule(models.Model):
 
 class AvailabilityWindow(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     weekday = models.IntegerField()
     start_minutes = models.IntegerField(db_column="startMinutes")
@@ -2115,14 +2116,14 @@ class AvailabilityWindow(models.Model):
 
 class Booking(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     guest_name = models.TextField(db_column="guestName")
     guest_email = models.TextField(db_column="guestEmail")
     guest_note = models.TextField(null=True, db_column="guestNote")
     start_time = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startTime")
     end_time = UtcDateTimeField(db_column_type="timestamp(3)", db_column="endTime")
-    status = models.TextField(choices=BookingStatus.choices, default=BookingStatus.PENDING_PROVIDER_EVENT)
+    status = models.TextField(choices=BookingStatus.choices, default=BookingStatus.PENDING_PROVIDER_EVENT, db_default=BookingStatus.PENDING_PROVIDER_EVENT)
     provider = models.TextField(null=True)
     provider_connection_id = models.TextField(null=True, db_column="providerConnectionId")
     provider_calendar_id = models.TextField(null=True, db_column="providerCalendarId")
@@ -2149,7 +2150,7 @@ class Booking(models.Model):
 
 class MeetingBriefing(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     calendar_event_id = models.TextField(db_column="calendarEventId")
     event_title = models.TextField(db_column="eventTitle")
     event_start_time = UtcDateTimeField(db_column_type="timestamp(3)", db_column="eventStartTime")
@@ -2169,14 +2170,14 @@ class MeetingBriefing(models.Model):
 
 class ContactResearch(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     email = models.TextField()
     research_started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="researchStartedAt")
     found = models.BooleanField()
     role = models.TextField(null=True)
     confidence = models.TextField(null=True)
     company = models.JSONField(null=True)
-    sources = ArrayField(models.TextField(), default=list)
+    sources = ArrayField(models.TextField(), default=list, db_default=[])
 
     class Meta:
         db_table = "ContactResearch"
@@ -2187,9 +2188,9 @@ class ContactResearch(models.Model):
 
 class MeetingRecording(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    bot_provider = models.TextField(db_column="botProvider", default="recall")
+    bot_provider = models.TextField(db_column="botProvider", default="recall", db_default="recall")
     external_bot_id = models.TextField(null=True, db_column="externalBotId")
     bot_name = models.TextField(null=True, db_column="botName")
     external_recording_id = models.TextField(null=True, db_column="externalRecordingId")
@@ -2199,7 +2200,7 @@ class MeetingRecording(models.Model):
     normalized_meeting_url = models.TextField(db_column="normalizedMeetingUrl")
     active_key = models.TextField(null=True, db_column="activeKey")
     meeting_start_time = UtcDateTimeField(db_column_type="timestamp(3)", db_column="meetingStartTime")
-    status = models.TextField(choices=MeetingRecordingStatus.choices, default=MeetingRecordingStatus.PENDING)
+    status = models.TextField(choices=MeetingRecordingStatus.choices, default=MeetingRecordingStatus.PENDING, db_default=MeetingRecordingStatus.PENDING)
     failure_reason = models.TextField(null=True, db_column="failureReason")
     transcript = models.JSONField(null=True)
     transcript_fetched_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="transcriptFetchedAt")
@@ -2223,7 +2224,7 @@ class MeetingRecording(models.Model):
 
 class Meeting(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     calendar_event_id = models.TextField(db_column="calendarEventId")
     event_title = models.TextField(db_column="eventTitle")
@@ -2232,8 +2233,8 @@ class Meeting(models.Model):
     attendees = models.JSONField()
     organizer_email = models.TextField(null=True, db_column="organizerEmail")
     join_override = models.BooleanField(null=True, db_column="joinOverride")
-    processing_status = models.TextField(choices=MeetingProcessingStatus.choices, db_column="processingStatus", default=MeetingProcessingStatus.PENDING)
-    processing_attempts = models.IntegerField(db_column="processingAttempts", default=0)
+    processing_status = models.TextField(choices=MeetingProcessingStatus.choices, db_column="processingStatus", default=MeetingProcessingStatus.PENDING, db_default=MeetingProcessingStatus.PENDING)
+    processing_attempts = models.IntegerField(db_column="processingAttempts", default=0, db_default=0)
     summary = models.JSONField(null=True)
     follow_up_draft_started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="followUpDraftStartedAt")
     follow_up_draft_id = models.TextField(null=True, db_column="followUpDraftId")
@@ -2257,10 +2258,10 @@ class Meeting(models.Model):
 
 class MessagingChannel(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     provider = models.TextField(choices=MessagingProvider.choices)
-    is_connected = models.BooleanField(db_column="isConnected", default=True)
+    is_connected = models.BooleanField(db_column="isConnected", default=True, db_default=True)
     team_id = models.TextField(db_column="teamId")
     team_name = models.TextField(null=True, db_column="teamName")
     provider_user_id = models.TextField(null=True, db_column="providerUserId")
@@ -2285,7 +2286,7 @@ class MessagingChannel(models.Model):
 
 class MessagingRoute(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     purpose = models.TextField(choices=MessagingRoutePurpose.choices)
     target_type = models.TextField(choices=MessagingRouteTargetType.choices, db_column="targetType")
@@ -2302,10 +2303,10 @@ class MessagingRoute(models.Model):
 
 class AutomationJob(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
-    enabled = models.BooleanField(default=True)
+    enabled = models.BooleanField(default=True, db_default=True)
     prompt = models.TextField(null=True)
     cron_expression = models.TextField(db_column="cronExpression")
     next_run_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="nextRunAt")
@@ -2327,11 +2328,11 @@ class AutomationJob(models.Model):
 
 class AutomationJobRun(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
-    status = models.TextField(choices=AutomationJobRunStatus.choices, default=AutomationJobRunStatus.PENDING)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    status = models.TextField(choices=AutomationJobRunStatus.choices, default=AutomationJobRunStatus.PENDING, db_default=AutomationJobRunStatus.PENDING)
     scheduled_for = UtcDateTimeField(db_column_type="timestamp(3)", db_column="scheduledFor")
     processed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="processedAt")
-    attempts = models.IntegerField(default=0)
+    attempts = models.IntegerField(default=0, db_default=0)
     outbound_message = models.TextField(null=True, db_column="outboundMessage")
     provider_message_id = models.TextField(null=True, db_column="providerMessageId")
     error = models.TextField(null=True)
@@ -2350,14 +2351,14 @@ class AutomationJobRun(models.Model):
 
 class DriveConnection(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     provider = models.TextField()
     email = models.TextField()
     access_token = models.TextField(null=True, db_column="accessToken")
     refresh_token = models.TextField(null=True, db_column="refreshToken")
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiresAt")
-    is_connected = models.BooleanField(db_column="isConnected", default=True)
+    is_connected = models.BooleanField(db_column="isConnected", default=True, db_default=True)
     email_account = models.ForeignKey("EmailAccount", on_delete=models.CASCADE, related_name="drive_connections", db_column="emailAccountId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2373,7 +2374,7 @@ class DriveConnection(models.Model):
 
 class FilingFolder(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     folder_id = models.TextField(db_column="folderId")
     folder_name = models.TextField(db_column="folderName")
@@ -2394,7 +2395,7 @@ class FilingFolder(models.Model):
 
 class DocumentFiling(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     message_id = models.TextField(db_column="messageId")
     attachment_id = models.TextField(db_column="attachmentId")
@@ -2404,9 +2405,9 @@ class DocumentFiling(models.Model):
     file_id = models.TextField(null=True, db_column="fileId")
     reasoning = models.TextField(null=True)
     confidence = models.FloatField(null=True)
-    status = models.TextField(choices=DocumentFilingStatus.choices, default=DocumentFilingStatus.FILED)
-    was_asked = models.BooleanField(db_column="wasAsked", default=False)
-    was_corrected = models.BooleanField(db_column="wasCorrected", default=False)
+    status = models.TextField(choices=DocumentFilingStatus.choices, default=DocumentFilingStatus.FILED, db_default=DocumentFilingStatus.FILED)
+    was_asked = models.BooleanField(db_column="wasAsked", default=False, db_default=False)
+    was_corrected = models.BooleanField(db_column="wasCorrected", default=False, db_default=False)
     original_path = models.TextField(null=True, db_column="originalPath")
     corrected_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="correctedAt")
     feedback_positive = models.BooleanField(null=True, db_column="feedbackPositive")
@@ -2433,7 +2434,7 @@ class DocumentFiling(models.Model):
 
 class AttachmentSource(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     type = models.TextField(choices=AttachmentSourceType.choices)
@@ -2456,7 +2457,7 @@ class AttachmentSource(models.Model):
 
 class AttachmentDocument(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     attachment_source = models.ForeignKey("AttachmentSource", on_delete=models.CASCADE, related_name="documents", db_column="attachmentSourceId", db_index=False)
     file_id = models.TextField(db_column="fileId")
@@ -2482,12 +2483,12 @@ class AttachmentDocument(models.Model):
 
 class Referral(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     referrer_user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="referrals_made", db_column="referrerUserId", db_index=False)
     referred_user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="referral_received", db_column="referredUserId")
     referral_code_used = models.TextField(db_column="referralCodeUsed")
-    status = models.TextField(choices=ReferralStatus.choices, default=ReferralStatus.PENDING)
+    status = models.TextField(choices=ReferralStatus.choices, default=ReferralStatus.PENDING, db_default=ReferralStatus.PENDING)
     reward_granted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="rewardGrantedAt")
     stripe_balance_transaction_id = models.TextField(null=True, db_column="stripeBalanceTransactionId")
     reward_amount = models.IntegerField(null=True, db_column="rewardAmount")
@@ -2503,7 +2504,7 @@ class Referral(models.Model):
 
 class McpIntegration(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField(unique=True)
     registered_server_url = models.TextField(null=True, db_column="registeredServerUrl")
@@ -2526,10 +2527,10 @@ class McpIntegration(models.Model):
 
 class McpConnection(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
-    is_active = models.BooleanField(db_column="isActive", default=True)
+    is_active = models.BooleanField(db_column="isActive", default=True, db_default=True)
     access_token = models.TextField(null=True, db_column="accessToken")
     refresh_token = models.TextField(null=True, db_column="refreshToken")
     api_key = models.TextField(null=True, db_column="apiKey")
@@ -2547,13 +2548,13 @@ class McpConnection(models.Model):
 
 class McpTool(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     name = models.TextField()
     description = models.TextField(null=True)
     schema = models.JSONField(null=True)
-    is_enabled = models.BooleanField(db_column="isEnabled", default=True)
-    is_write = models.BooleanField(db_column="isWrite", default=False)
+    is_enabled = models.BooleanField(db_column="isEnabled", default=True, db_default=True)
+    is_write = models.BooleanField(db_column="isWrite", default=False, db_default=False)
     connection = models.ForeignKey("McpConnection", on_delete=models.CASCADE, related_name="tools", db_column="connectionId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2566,11 +2567,11 @@ class McpTool(models.Model):
 
 class MobilePushToken(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     token = models.TextField(unique=True)
     platform = models.TextField(choices=MobilePushPlatform.choices)
-    token_type = models.TextField(choices=MobilePushTokenType.choices, db_column="tokenType", default=MobilePushTokenType.EXPO)
+    token_type = models.TextField(choices=MobilePushTokenType.choices, db_column="tokenType", default=MobilePushTokenType.EXPO, db_default=MobilePushTokenType.EXPO)
     app_version = models.TextField(null=True, db_column="appVersion")
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="mobile_push_tokens", db_column="userId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -2584,7 +2585,7 @@ class MobilePushToken(models.Model):
 
 class MobilePushDelivery(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     deduplication_key = models.TextField(db_column="deduplicationKey")
     mobile_push_token = models.ForeignKey("MobilePushToken", on_delete=models.CASCADE, related_name="mobile_push_deliveries", db_column="mobilePushTokenId", db_index=False)
 
@@ -2604,12 +2605,12 @@ class OauthClient(models.Model):
     client_id = models.TextField(unique=True, db_column="clientId")
     client_secret = models.TextField(null=True, db_column="clientSecret")
     client_discovery_id = models.TextField(null=True, db_column="clientDiscoveryId")
-    disabled = models.BooleanField(null=True, default=False)
+    disabled = models.BooleanField(null=True, default=False, db_default=False)
     skip_consent = models.BooleanField(null=True, db_column="skipConsent")
     enable_end_session = models.BooleanField(null=True, db_column="enableEndSession")
     subject_type = models.TextField(null=True, db_column="subjectType")
     scopes = ArrayField(models.TextField())
-    client_credentials_scopes = ArrayField(models.TextField(), db_column="clientCredentialsScopes", default=list)
+    client_credentials_scopes = ArrayField(models.TextField(), db_column="clientCredentialsScopes", default=list, db_default=[])
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="oauth_client_records", db_column="userId", null=True, db_index=False)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt")
     updated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt")
@@ -2633,7 +2634,7 @@ class OauthClient(models.Model):
     grant_types = ArrayField(models.TextField(), db_column="grantTypes")
     response_types = ArrayField(models.TextField(), db_column="responseTypes")
     require_pkce = models.BooleanField(null=True, db_column="requirePKCE")
-    dpop_bound_access_tokens = models.BooleanField(null=True, db_column="dpopBoundAccessTokens", default=False)
+    dpop_bound_access_tokens = models.BooleanField(null=True, db_column="dpopBoundAccessTokens", default=False, db_default=False)
     reference_id = models.TextField(null=True, db_column="referenceId")
     metadata = models.JSONField(null=True)
 
@@ -2755,11 +2756,11 @@ class OauthResource(models.Model):
     signing_key_id = models.TextField(null=True, db_column="signingKeyId")
     allowed_scopes = ArrayField(models.TextField(), db_column="allowedScopes")
     custom_claims = models.JSONField(null=True, db_column="customClaims")
-    dpop_bound_access_tokens_required = models.BooleanField(null=True, db_column="dpopBoundAccessTokensRequired", default=False)
-    disabled = models.BooleanField(null=True, default=False)
+    dpop_bound_access_tokens_required = models.BooleanField(null=True, db_column="dpopBoundAccessTokensRequired", default=False, db_default=False)
+    disabled = models.BooleanField(null=True, default=False, db_default=False)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt")
     updated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt")
-    policy_version = models.IntegerField(null=True, db_column="policyVersion", default=1)
+    policy_version = models.IntegerField(null=True, db_column="policyVersion", default=1, db_default=1)
     metadata = models.JSONField(null=True)
 
     class Meta:
@@ -2875,11 +2876,11 @@ class ScimConnectionBinding(models.Model):
     provisioning_domain_id = models.TextField(db_column="provisioningDomainId")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
     decommissioned_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="decommissionedAt")
-    decommission_status = models.TextField(db_column="decommissionStatus", default="active")
+    decommission_status = models.TextField(db_column="decommissionStatus", default="active", db_default="active")
     decommission_cursor_user_id = models.TextField(null=True, db_column="decommissionCursorUserId")
-    decommission_reconciled_user_count = models.IntegerField(db_column="decommissionReconciledUserCount", default=0)
-    decommission_batch_count = models.IntegerField(db_column="decommissionBatchCount", default=0)
-    decommission_revision = models.IntegerField(db_column="decommissionRevision", default=0)
+    decommission_reconciled_user_count = models.IntegerField(db_column="decommissionReconciledUserCount", default=0, db_default=0)
+    decommission_batch_count = models.IntegerField(db_column="decommissionBatchCount", default=0, db_default=0)
+    decommission_revision = models.IntegerField(db_column="decommissionRevision", default=0, db_default=0)
     decommission_completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="decommissionCompletedAt")
     decommission_lease_id = models.TextField(null=True, db_column="decommissionLeaseId")
     decommission_lease_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="decommissionLeaseExpiresAt")
@@ -3004,7 +3005,7 @@ class ScimGroup(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     connection_id = models.TextField(db_column="connectionId")
     provisioning_domain_id = models.TextField(db_column="provisioningDomainId")
-    revision = models.IntegerField(default=0)
+    revision = models.IntegerField(default=0, db_default=0)
     display_name = models.TextField(db_column="displayName")
     display_name_key = models.TextField(unique=True, db_column="displayNameKey")
     external_id = models.TextField(null=True, db_column="externalId")
@@ -3064,7 +3065,7 @@ class ScimIdentityLink(models.Model):
 
 class LoopsEmailSource(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     email_message_id = models.TextField(null=True, unique=True, db_column="emailMessageId")
     loop_id = models.TextField(null=True, db_column="loopId")

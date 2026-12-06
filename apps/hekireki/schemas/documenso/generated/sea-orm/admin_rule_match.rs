@@ -43,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::admin_rule::Entity",
         from = "Column::RuleId",
         to = "super::admin_rule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AdminRuleMatch_ruleId_fkey"
     )]
@@ -51,6 +52,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::ActorUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "AdminRuleMatch_actorUserId_fkey"
     )]

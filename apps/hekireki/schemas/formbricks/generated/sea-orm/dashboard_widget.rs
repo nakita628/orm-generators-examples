@@ -53,6 +53,7 @@ pub enum Relation {
         belongs_to = "super::dashboard::Entity",
         from = "Column::DashboardId",
         to = "super::dashboard::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DashboardWidget_dashboardId_fkey"
     )]
@@ -61,6 +62,7 @@ pub enum Relation {
         belongs_to = "super::dashboard_page::Entity",
         from = "Column::PageId",
         to = "super::dashboard_page::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DashboardWidget_pageId_fkey"
     )]
@@ -69,6 +71,7 @@ pub enum Relation {
         belongs_to = "super::chart::Entity",
         from = "Column::ChartId",
         to = "super::chart::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DashboardWidget_chartId_fkey"
     )]

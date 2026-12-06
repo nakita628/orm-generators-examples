@@ -37,6 +37,8 @@ role_to_user = Table(
     Index("_RoleToUser_B_index", "B"),
     mysql_charset="utf8mb4",
     mysql_collate="utf8mb4_unicode_ci",
+    mariadb_charset="utf8mb4",
+    mariadb_collate="utf8mb4_unicode_ci",
 )
 
 user_to_user_link = Table(
@@ -48,6 +50,8 @@ user_to_user_link = Table(
     Index("_UserToUserLink_B_index", "B"),
     mysql_charset="utf8mb4",
     mysql_collate="utf8mb4_unicode_ci",
+    mariadb_charset="utf8mb4",
+    mariadb_collate="utf8mb4_unicode_ci",
 )
 
 track_to_user = Table(
@@ -59,6 +63,8 @@ track_to_user = Table(
     Index("_TrackToUser_B_index", "B"),
     mysql_charset="utf8mb4",
     mysql_collate="utf8mb4_unicode_ci",
+    mariadb_charset="utf8mb4",
+    mariadb_collate="utf8mb4_unicode_ci",
 )
 
 challenge_to_tag = Table(
@@ -70,6 +76,8 @@ challenge_to_tag = Table(
     Index("_ChallengeToTag_B_index", "B"),
     mysql_charset="utf8mb4",
     mysql_collate="utf8mb4_unicode_ci",
+    mariadb_charset="utf8mb4",
+    mariadb_collate="utf8mb4_unicode_ci",
 )
 
 
@@ -92,7 +100,7 @@ class Account(Base):
     __table_args__ = (
         Index("Account_userId_idx", "userId"),
         Index("Account_provider_providerAccountId_key", "provider", "providerAccountId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="accounts")
@@ -108,7 +116,7 @@ class Session(Base):
     __table_args__ = (
         Index("Session_sessionToken_key", "sessionToken", unique=True),
         Index("Session_userId_idx", "userId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="sessions")
@@ -121,7 +129,7 @@ class Role(Base):
 
     __table_args__ = (
         Index("Role_role_key", "role", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped[list["User"]] = relationship(secondary=role_to_user, back_populates="roles")
@@ -137,7 +145,7 @@ class UserLink(Base):
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
 
     __table_args__ = (
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped[list["User"]] = relationship(secondary=user_to_user_link, back_populates="user_links")
@@ -159,7 +167,7 @@ class User(Base):
 
     __table_args__ = (
         Index("User_email_key", "email", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     accounts: Mapped[list["Account"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
@@ -194,7 +202,7 @@ class VerificationToken(Base):
     __table_args__ = (
         Index("VerificationToken_token_key", "token", unique=True),
         Index("VerificationToken_identifier_token_key", "identifier", "token", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     __mapper_args__ = {"primary_key": [token]}
@@ -207,7 +215,7 @@ class Tag(Base):
 
     __table_args__ = (
         Index("Tag_tag_key", "tag", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     challenges: Mapped[list["Challenge"]] = relationship(secondary=challenge_to_tag, back_populates="tags")
@@ -237,7 +245,7 @@ class Challenge(Base):
         Index("Challenge_name_key", "name", unique=True),
         Index("Challenge_slug_key", "slug", unique=True),
         Index("Challenge_userId_idx", "userId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="challenge")
@@ -268,7 +276,7 @@ class Vote(Base):
         Index("Vote_commentId_idx", "commentId"),
         Index("Vote_submissionId_idx", "submissionId"),
         Index("Vote_sharedSolutionId_idx", "sharedSolutionId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="vote")
@@ -293,7 +301,7 @@ class SharedSolution(Base):
     __table_args__ = (
         Index("SharedSolution_userId_idx", "userId"),
         Index("SharedSolution_challengeId_idx", "challengeId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped[Optional["User"]] = relationship(back_populates="shared_solution")
@@ -318,7 +326,7 @@ class Submission(Base):
     __table_args__ = (
         Index("Submission_userId_idx", "userId"),
         Index("Submission_challengeId_idx", "challengeId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="submission")
@@ -337,7 +345,7 @@ class Bookmark(Base):
         Index("Bookmark_userId_idx", "userId"),
         Index("Bookmark_challengeId_idx", "challengeId"),
         Index("Bookmark_userId_challengeId_key", "userId", "challengeId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="bookmark")
@@ -353,7 +361,7 @@ class ReportIssue(Base):
     __table_args__ = (
         Index("ReportIssue_reportId_idx", "reportId"),
         Index("ReportIssue_id_key", "id", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     report: Mapped["Report"] = relationship(back_populates="issues")
@@ -382,15 +390,15 @@ class Report(Base):
         Index("Report_solutionId_idx", "solutionId"),
         Index("Report_moderatorId_idx", "moderatorId"),
         Index("Report_id_key", "id", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
-    reporter: Mapped["User"] = relationship(foreign_keys=[reporter_id], back_populates="reports")
-    user: Mapped[Optional["User"]] = relationship(foreign_keys=[user_id], back_populates="reports_about")
+    reporter: Mapped["User"] = relationship(foreign_keys="Report.reporter_id", back_populates="reports")
+    user: Mapped[Optional["User"]] = relationship(foreign_keys="Report.user_id", back_populates="reports_about")
     challenge: Mapped[Optional["Challenge"]] = relationship(back_populates="report")
     comment: Mapped[Optional["Comment"]] = relationship(back_populates="report")
     solution: Mapped[Optional["SharedSolution"]] = relationship(back_populates="report")
-    moderator: Mapped[Optional["User"]] = relationship(foreign_keys=[moderator_id], back_populates="moderated")
+    moderator: Mapped[Optional["User"]] = relationship(foreign_keys="Report.moderator_id", back_populates="moderated")
     issues: Mapped[list["ReportIssue"]] = relationship(passive_deletes="all", back_populates="report")
 
 class Comment(Base):
@@ -412,7 +420,7 @@ class Comment(Base):
         Index("Comment_rootChallengeId_idx", "rootChallengeId"),
         Index("Comment_parentId_idx", "parentId"),
         Index("Comment_userId_idx", "userId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     parent_comment: Mapped[Optional["Comment"]] = relationship(remote_side=[id], back_populates="replies")
@@ -438,7 +446,7 @@ class ImageUpload(Base):
 
     __table_args__ = (
         Index("ImageUpload_userId_idx", "userId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="image_upload")
@@ -455,7 +463,7 @@ class TrackChallenge(Base):
     __table_args__ = (
         Index("TrackChallenge_challengeId_idx", "challengeId"),
         Index("TrackChallenge_trackId_idx", "trackId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     challenge: Mapped["Challenge"] = relationship(back_populates="track_challenge")
@@ -476,7 +484,7 @@ class Track(Base):
     __table_args__ = (
         Index("Track_name_key", "name", unique=True),
         Index("Track_slug_key", "slug", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     track_challenges: Mapped[list["TrackChallenge"]] = relationship(back_populates="track")
@@ -492,7 +500,7 @@ class BetaTokens(Base):
     __table_args__ = (
         Index("BetaTokens_token_key", "token", unique=True),
         Index("BetaTokens_userId_idx", "userId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped[Optional["User"]] = relationship(back_populates="beta_tokens")
@@ -509,7 +517,7 @@ class Donation(Base):
     __table_args__ = (
         Index("Donation_stripeCheckoutSessionId_key", "stripeCheckoutSessionId", unique=True),
         Index("Donation_userId_idx", "userId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="donations")
@@ -540,11 +548,11 @@ class Notification(Base):
         Index("Notification_commentId_idx", "commentId"),
         Index("Notification_challengeId_idx", "challengeId"),
         Index("Notification_sharedSolutionId_idx", "sharedSolutionId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
-    to_user: Mapped["User"] = relationship(foreign_keys=[to_user_id], back_populates="to_user_notification")
-    from_user: Mapped["User"] = relationship(foreign_keys=[from_user_id], back_populates="from_user_notification")
+    to_user: Mapped["User"] = relationship(foreign_keys="Notification.to_user_id", back_populates="to_user_notification")
+    from_user: Mapped["User"] = relationship(foreign_keys="Notification.from_user_id", back_populates="from_user_notification")
     comment: Mapped[Optional["Comment"]] = relationship(back_populates="notification")
     challenge: Mapped[Optional["Challenge"]] = relationship(back_populates="notification")
     shared_solution: Mapped[Optional["SharedSolution"]] = relationship(back_populates="notification")
@@ -568,7 +576,7 @@ class ShortURL(Base):
         Index("ShortURL_shortUrlSlug_key", "shortUrlSlug", unique=True),
         Index("ShortURL_userId_idx", "userId"),
         Index("ShortURL_shortUrlSlug_idx", "shortUrlSlug"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped[Optional["User"]] = relationship(back_populates="short_urls")

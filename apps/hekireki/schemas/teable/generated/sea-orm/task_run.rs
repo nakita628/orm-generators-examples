@@ -41,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::task::Entity",
         from = "Column::TaskId",
         to = "super::task::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "task_run_task_id_fkey"
     )]

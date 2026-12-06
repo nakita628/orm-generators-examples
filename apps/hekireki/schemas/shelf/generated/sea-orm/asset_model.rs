@@ -51,6 +51,8 @@ pub enum Relation {
         belongs_to = "super::category::Entity",
         from = "Column::DefaultCategoryId",
         to = "super::category::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "AssetModel_defaultCategoryId_fkey"
     )]
     DefaultCategory,

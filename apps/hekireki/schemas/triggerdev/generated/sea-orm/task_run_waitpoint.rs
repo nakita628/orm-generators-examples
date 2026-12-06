@@ -38,6 +38,8 @@ pub enum Relation {
         belongs_to = "super::task_run::Entity",
         from = "Column::TaskRunId",
         to = "super::task_run::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "TaskRunWaitpoint_taskRunId_fkey"
     )]
     TaskRun,
@@ -45,6 +47,8 @@ pub enum Relation {
         belongs_to = "super::waitpoint::Entity",
         from = "Column::WaitpointId",
         to = "super::waitpoint::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "TaskRunWaitpoint_waitpointId_fkey"
     )]
     Waitpoint,
@@ -61,6 +65,8 @@ pub enum Relation {
         belongs_to = "super::batch_task_run::Entity",
         from = "Column::BatchId",
         to = "super::batch_task_run::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "TaskRunWaitpoint_batchId_fkey"
     )]
     Batch,

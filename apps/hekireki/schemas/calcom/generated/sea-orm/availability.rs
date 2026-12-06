@@ -27,6 +27,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Availability_userId_fkey"
     )]
@@ -35,6 +36,8 @@ pub enum Relation {
         belongs_to = "super::event_type::Entity",
         from = "Column::EventTypeId",
         to = "super::event_type::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Availability_eventTypeId_fkey"
     )]
     EventType,
@@ -42,6 +45,8 @@ pub enum Relation {
         belongs_to = "super::schedule::Entity",
         from = "Column::ScheduleId",
         to = "super::schedule::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Availability_scheduleId_fkey"
     )]
     Schedule,

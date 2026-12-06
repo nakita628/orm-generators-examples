@@ -47,6 +47,8 @@ pub enum Relation {
         belongs_to = "super::clipping::Entity",
         from = "Column::ClippingId",
         to = "super::clipping::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "ClippingClip_clippingId_fkey"
     )]
     Clipping,

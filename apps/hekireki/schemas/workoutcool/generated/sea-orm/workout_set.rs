@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::workout_session_exercise::Entity",
         from = "Column::WorkoutSessionExerciseId",
         to = "super::workout_session_exercise::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "workout_sets_workoutSessionExerciseId_fkey"
     )]

@@ -48,6 +48,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Chat_teamId_fkey"
     )]
@@ -56,6 +57,7 @@ pub enum Relation {
         belongs_to = "super::document::Entity",
         from = "Column::DocumentId",
         to = "super::document::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Chat_documentId_fkey"
     )]
@@ -64,6 +66,7 @@ pub enum Relation {
         belongs_to = "super::dataroom::Entity",
         from = "Column::DataroomId",
         to = "super::dataroom::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Chat_dataroomId_fkey"
     )]
@@ -72,6 +75,7 @@ pub enum Relation {
         belongs_to = "super::link::Entity",
         from = "Column::LinkId",
         to = "super::link::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Chat_linkId_fkey"
     )]
@@ -80,6 +84,7 @@ pub enum Relation {
         belongs_to = "super::view::Entity",
         from = "Column::ViewId",
         to = "super::view::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Chat_viewId_fkey"
     )]
@@ -88,6 +93,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Chat_userId_fkey"
     )]
@@ -96,6 +102,7 @@ pub enum Relation {
         belongs_to = "super::viewer::Entity",
         from = "Column::ViewerId",
         to = "super::viewer::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Chat_viewerId_fkey"
     )]

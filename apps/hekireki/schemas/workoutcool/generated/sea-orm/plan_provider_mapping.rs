@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::subscription_plan::Entity",
         from = "Column::PlanId",
         to = "super::subscription_plan::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "plan_provider_mappings_planId_fkey"
     )]

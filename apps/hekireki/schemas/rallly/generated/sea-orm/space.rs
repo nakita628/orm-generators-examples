@@ -50,6 +50,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::OwnerId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "spaces_owner_id_fkey"
     )]

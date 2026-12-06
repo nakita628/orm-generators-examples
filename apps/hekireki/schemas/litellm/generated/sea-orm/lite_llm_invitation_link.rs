@@ -32,6 +32,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_user_table::Entity",
         from = "Column::UserId",
         to = "super::lite_llm_user_table::Column::UserId",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "LiteLLM_InvitationLink_user_id_fkey"
     )]
     LiteLLMUserTableUser,
@@ -39,6 +41,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_user_table::Entity",
         from = "Column::CreatedBy",
         to = "super::lite_llm_user_table::Column::UserId",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "LiteLLM_InvitationLink_created_by_fkey"
     )]
     LiteLLMUserTableCreated,
@@ -46,6 +50,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_user_table::Entity",
         from = "Column::UpdatedBy",
         to = "super::lite_llm_user_table::Column::UserId",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "LiteLLM_InvitationLink_updated_by_fkey"
     )]
     LiteLLMUserTableUpdated,

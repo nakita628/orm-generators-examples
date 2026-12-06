@@ -36,6 +36,8 @@ pub enum Relation {
         belongs_to = "super::platform::Entity",
         from = "Column::PlatformId",
         to = "super::platform::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Account_platformId_fkey"
     )]
     Platform,
@@ -43,6 +45,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Account_userId_fkey"
     )]

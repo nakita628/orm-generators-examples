@@ -31,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::folder::Entity",
         from = "Column::FolderId",
         to = "super::folder::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "FolderUser_folderId_fkey"
     )]
@@ -39,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "FolderUser_userId_fkey"
     )]

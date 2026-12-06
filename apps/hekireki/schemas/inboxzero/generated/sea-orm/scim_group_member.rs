@@ -26,6 +26,7 @@ pub enum Relation {
         belongs_to = "super::scim_group::Entity",
         from = "Column::GroupId",
         to = "super::scim_group::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "scimGroupMember_groupId_fkey"
     )]
@@ -34,6 +35,7 @@ pub enum Relation {
         belongs_to = "super::scim_user::Entity",
         from = "Column::ScimUserId",
         to = "super::scim_user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "scimGroupMember_scimUserId_fkey"
     )]

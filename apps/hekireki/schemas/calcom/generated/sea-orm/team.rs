@@ -99,6 +99,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::ParentId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Team_parentId_fkey"
     )]
@@ -107,6 +108,7 @@ pub enum Relation {
         belongs_to = "super::platform_oauth_client::Entity",
         from = "Column::CreatedByOauthClientId",
         to = "super::platform_oauth_client::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Team_createdByOAuthClientId_fkey"
     )]

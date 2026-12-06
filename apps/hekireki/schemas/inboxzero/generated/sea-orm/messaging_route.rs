@@ -34,6 +34,7 @@ pub enum Relation {
         belongs_to = "super::messaging_channel::Entity",
         from = "Column::MessagingChannelId",
         to = "super::messaging_channel::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "MessagingRoute_messagingChannelId_fkey"
     )]

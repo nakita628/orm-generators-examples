@@ -35,6 +35,8 @@ pub enum Relation {
         belongs_to = "super::dashboard_folder::Entity",
         from = "Column::ParentFolderId",
         to = "super::dashboard_folder::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "DashboardFolder_parentFolderId_fkey"
     )]
     ParentFolder,
@@ -42,6 +44,7 @@ pub enum Relation {
         belongs_to = "super::workspace::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspace::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DashboardFolder_workspaceId_fkey"
     )]

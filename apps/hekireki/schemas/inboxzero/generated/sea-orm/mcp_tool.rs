@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::mcp_connection::Entity",
         from = "Column::ConnectionId",
         to = "super::mcp_connection::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "McpTool_connectionId_fkey"
     )]

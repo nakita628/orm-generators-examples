@@ -29,6 +29,7 @@ pub enum Relation {
         belongs_to = "super::role::Entity",
         from = "Column::RoleId",
         to = "super::role::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RolePermission_roleId_fkey"
     )]

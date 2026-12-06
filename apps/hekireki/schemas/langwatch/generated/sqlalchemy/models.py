@@ -3799,8 +3799,8 @@ class ProjectSecret(Base):
     )
 
     project: Mapped["Project"] = relationship(back_populates="project_secrets")
-    created_by: Mapped["User"] = relationship(foreign_keys=[created_by_id], back_populates="secrets_created")
-    updated_by: Mapped["User"] = relationship(foreign_keys=[updated_by_id], back_populates="secrets_updated")
+    created_by: Mapped["User"] = relationship(foreign_keys="ProjectSecret.created_by_id", back_populates="secrets_created")
+    updated_by: Mapped["User"] = relationship(foreign_keys="ProjectSecret.updated_by_id", back_populates="secrets_updated")
 
 class TriggerSent(Base):
     __tablename__ = "TriggerSent"
@@ -3968,8 +3968,8 @@ class AnnotationQueueItem(Base):
     )
 
     annotation_queue: Mapped[Optional["AnnotationQueue"]] = relationship(back_populates="annotation_queue_items")
-    user: Mapped[Optional["User"]] = relationship(foreign_keys=[user_id], back_populates="assigned_queue_items")
-    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_user_id], back_populates="created_queue_items")
+    user: Mapped[Optional["User"]] = relationship(foreign_keys="AnnotationQueueItem.user_id", back_populates="assigned_queue_items")
+    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="AnnotationQueueItem.created_by_user_id", back_populates="created_queue_items")
     project: Mapped["Project"] = relationship(back_populates="annotation_queue_item")
 
 class ShareLink(Base):
@@ -4035,8 +4035,8 @@ class TraceEditOverlay(Base):
     )
 
     project: Mapped["Project"] = relationship(back_populates="trace_edit_overlays")
-    created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_id], back_populates="trace_edit_overlays_created")
-    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by_id], back_populates="trace_edit_overlays_updated")
+    created_by: Mapped[Optional["User"]] = relationship(foreign_keys="TraceEditOverlay.created_by_id", back_populates="trace_edit_overlays_created")
+    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys="TraceEditOverlay.updated_by_id", back_populates="trace_edit_overlays_updated")
 
 class TraceErasureRequest(Base):
     """The `trace_erasure` aggregate's Postgres projection (ADR-217): one GDPR erasure request, who
@@ -4227,8 +4227,8 @@ class Workflow(Base):
     )
 
     project: Mapped["Project"] = relationship(back_populates="workflows")
-    latest_version: Mapped[Optional["WorkflowVersion"]] = relationship(foreign_keys=[latest_version_id], back_populates="workflow_as_latest_version")
-    current_version: Mapped[Optional["WorkflowVersion"]] = relationship(foreign_keys=[current_version_id], back_populates="workflow_as_current_version")
+    latest_version: Mapped[Optional["WorkflowVersion"]] = relationship(foreign_keys="Workflow.latest_version_id", back_populates="workflow_as_latest_version")
+    current_version: Mapped[Optional["WorkflowVersion"]] = relationship(foreign_keys="Workflow.current_version_id", back_populates="workflow_as_current_version")
     published_by: Mapped[Optional["User"]] = relationship(back_populates="workflow")
     copied_from: Mapped[Optional["Workflow"]] = relationship(remote_side=[id], back_populates="copied_workflows")
     versions: Mapped[list["WorkflowVersion"]] = relationship(foreign_keys="WorkflowVersion.workflow_id", passive_deletes="all", back_populates="workflow")
@@ -4263,7 +4263,7 @@ class WorkflowVersion(Base):
 
     author: Mapped["User"] = relationship(back_populates="workflow_version")
     project: Mapped["Project"] = relationship(back_populates="workflow_version")
-    workflow: Mapped["Workflow"] = relationship(foreign_keys=[workflow_id], back_populates="versions")
+    workflow: Mapped["Workflow"] = relationship(foreign_keys="WorkflowVersion.workflow_id", back_populates="versions")
     parent: Mapped[Optional["WorkflowVersion"]] = relationship(remote_side=[id], back_populates="children")
     children: Mapped[list["WorkflowVersion"]] = relationship(passive_deletes="all", back_populates="parent")
     workflow_as_latest_version: Mapped[list["Workflow"]] = relationship(foreign_keys="Workflow.latest_version_id", passive_deletes="all", back_populates="latest_version")
@@ -4390,8 +4390,8 @@ class PromptTagAssignment(Base):
     config: Mapped["LlmPromptConfig"] = relationship(back_populates="version_tags")
     version: Mapped["LlmPromptConfigVersion"] = relationship(back_populates="version_tags")
     prompt_tag: Mapped["PromptTag"] = relationship(back_populates="assignments")
-    created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_id], back_populates="version_tags_created")
-    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by_id], back_populates="version_tags_updated")
+    created_by: Mapped[Optional["User"]] = relationship(foreign_keys="PromptTagAssignment.created_by_id", back_populates="version_tags_created")
+    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys="PromptTagAssignment.updated_by_id", back_populates="version_tags_updated")
 
 class PromptTag(Base):
     __tablename__ = "PromptTag"
@@ -4410,8 +4410,8 @@ class PromptTag(Base):
     )
 
     organization: Mapped["Organization"] = relationship(back_populates="prompt_tags")
-    created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_id], back_populates="prompt_tags_created")
-    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by_id], back_populates="prompt_tags_updated")
+    created_by: Mapped[Optional["User"]] = relationship(foreign_keys="PromptTag.created_by_id", back_populates="prompt_tags_created")
+    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys="PromptTag.updated_by_id", back_populates="prompt_tags_updated")
     assignments: Mapped[list["PromptTagAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="prompt_tag")
 
 class Analytics(Base):
@@ -5522,8 +5522,8 @@ class RoutingPolicy(Base):
     )
 
     organization: Mapped["Organization"] = relationship(back_populates="routing_policies")
-    created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_id], back_populates="routing_policies_created")
-    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by_id], back_populates="routing_policies_updated")
+    created_by: Mapped[Optional["User"]] = relationship(foreign_keys="RoutingPolicy.created_by_id", back_populates="routing_policies_created")
+    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys="RoutingPolicy.updated_by_id", back_populates="routing_policies_updated")
     virtual_keys: Mapped[list["VirtualKey"]] = relationship(back_populates="routing_policy")
     scopes: Mapped[list["RoutingPolicyScope"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="routing_policy")
 
@@ -5568,8 +5568,8 @@ class GatewayGuardrail(Base):
 
     project: Mapped["Project"] = relationship(back_populates="gateway_guardrails")
     evaluator: Mapped["Evaluator"] = relationship(back_populates="gateway_guardrails")
-    created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_id], back_populates="gateway_guardrails_created")
-    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by_id], back_populates="gateway_guardrails_updated")
+    created_by: Mapped[Optional["User"]] = relationship(foreign_keys="GatewayGuardrail.created_by_id", back_populates="gateway_guardrails_created")
+    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys="GatewayGuardrail.updated_by_id", back_populates="gateway_guardrails_updated")
 
 class IngestionSource(Base):
     """Per-platform fleet configuration that connects a closed SaaS

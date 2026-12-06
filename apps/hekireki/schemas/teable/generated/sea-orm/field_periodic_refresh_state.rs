@@ -52,6 +52,7 @@ pub enum Relation {
         belongs_to = "super::field::Entity",
         from = "Column::FieldId",
         to = "super::field::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "field_periodic_refresh_state_field_id_fkey"
     )]

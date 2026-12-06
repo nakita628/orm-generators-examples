@@ -34,6 +34,7 @@ pub enum Relation {
         belongs_to = "super::table_meta::Entity",
         from = "Column::TableId",
         to = "super::table_meta::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "plugin_panel_table_id_fkey"
     )]

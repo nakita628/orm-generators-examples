@@ -40,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::plugin::Entity",
         from = "Column::PluginId",
         to = "super::plugin::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "plugin_install_plugin_id_fkey"
     )]

@@ -38,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::survey::Entity",
         from = "Column::SurveyId",
         to = "super::survey::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SurveyTrigger_surveyId_fkey"
     )]
@@ -46,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::action_class::Entity",
         from = "Column::ActionClassId",
         to = "super::action_class::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SurveyTrigger_actionClassId_fkey"
     )]

@@ -95,6 +95,8 @@ pub enum Relation {
         belongs_to = "super::image::Entity",
         from = "Column::ImageId",
         to = "super::image::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Organization_imageId_fkey"
     )]
     Image,
@@ -102,6 +104,8 @@ pub enum Relation {
         belongs_to = "super::sso_details::Entity",
         from = "Column::SsoDetailsId",
         to = "super::sso_details::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Organization_ssoDetailsId_fkey"
     )]
     SsoDetails,

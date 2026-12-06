@@ -18,6 +18,7 @@ pub enum Relation {
         belongs_to = "super::bulk_inbox_action_job::Entity",
         from = "Column::JobId",
         to = "super::bulk_inbox_action_job::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "BulkInboxActionThread_jobId_fkey"
     )]

@@ -82,6 +82,8 @@ pub enum Relation {
         belongs_to = "super::organisation_email::Entity",
         from = "Column::EmailId",
         to = "super::organisation_email::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "OrganisationGlobalSettings_emailId_fkey"
     )]
     Email,

@@ -71,6 +71,7 @@ pub enum Relation {
         belongs_to = "super::webhook_endpoint::Entity",
         from = "Column::EndpointId",
         to = "super::webhook_endpoint::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "WebhookEndpointDelivery_endpointId_fkey"
     )]
@@ -79,6 +80,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "WebhookEndpointDelivery_projectId_fkey"
     )]
@@ -87,6 +89,7 @@ pub enum Relation {
         belongs_to = "super::trigger::Entity",
         from = "Column::TriggerId",
         to = "super::trigger::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "WebhookEndpointDelivery_triggerId_fkey"
     )]

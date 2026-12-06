@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::model::Entity",
         from = "Column::ModelId",
         to = "super::model::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "prices_model_id_fkey"
     )]
@@ -45,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "prices_project_id_fkey"
     )]
@@ -53,6 +55,7 @@ pub enum Relation {
         belongs_to = "super::pricing_tier::Entity",
         from = "Column::PricingTierId",
         to = "super::pricing_tier::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "prices_pricing_tier_id_fkey"
     )]

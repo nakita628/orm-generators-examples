@@ -7,6 +7,7 @@ from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -178,15 +179,15 @@ class ViewMode(models.TextChoices):
 
 class Access(models.Model):
     alias = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
     grantee_user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="accesses_get", db_column="granteeUserId", null=True, db_index=False)
     id = models.TextField(primary_key=True, default=uuid4_str)
     last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
     oauth_refresh_token_hash = models.TextField(null=True, unique=True, db_column="oauthRefreshTokenHash")
-    scopes = ArrayField(models.TextField(), default=list)
+    scopes = ArrayField(models.TextField(), default=list, db_default=[])
     settings = models.JSONField(default=dict)
-    type = models.TextField(choices=AccessType.choices, default=AccessType.PRIVATE)
+    type = models.TextField(choices=AccessType.choices, default=AccessType.PRIVATE, db_default=AccessType.PRIVATE)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="accesses_give", db_column="userId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -203,7 +204,7 @@ class Access(models.Model):
 class Account(models.Model):
     pk = models.CompositePrimaryKey("id", "user_id")
     comment = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     currency = models.TextField(null=True)
     id = models.TextField(default=uuid4_str)
     name = models.TextField(null=True)
@@ -225,8 +226,8 @@ class Account(models.Model):
 class AccountBalance(models.Model):
     account_id = models.TextField(db_column="accountId")
     comment = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
-    date = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    date = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     id = models.TextField(primary_key=True, default=uuid4_str)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user_id = models.TextField(db_column="userId")
@@ -245,10 +246,10 @@ class AccountBalance(models.Model):
 
 
 class Analytics(models.Model):
-    activity_count = models.IntegerField(db_column="activityCount", default=0)
+    activity_count = models.IntegerField(db_column="activityCount", default=0, db_default=0)
     country = models.TextField(null=True)
-    data_provider_ghostfolio_daily_requests = models.IntegerField(db_column="dataProviderGhostfolioDailyRequests", default=0)
-    last_request_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="lastRequestAt", default=now_milliseconds)
+    data_provider_ghostfolio_daily_requests = models.IntegerField(db_column="dataProviderGhostfolioDailyRequests", default=0, db_default=0)
+    last_request_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="lastRequestAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     last_request_client = models.TextField(choices=RequestClient.choices, null=True, db_column="lastRequestClient")
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="analytics", primary_key=True, db_column="userId")
@@ -263,7 +264,7 @@ class Analytics(models.Model):
 
 
 class ApiKey(models.Model):
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     hashed_key = models.TextField(unique=True, db_column="hashedKey")
     id = models.TextField(primary_key=True, default=uuid4_str)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
@@ -294,12 +295,12 @@ class AssetProfileOverrides(models.Model):
 
 
 class AssetProfileResolution(models.Model):
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     currency = models.TextField()
     data_source_origin = models.TextField(choices=DataSource.choices, db_column="dataSourceOrigin")
     data_source_target = models.TextField(choices=DataSource.choices, db_column="dataSourceTarget")
     id = models.TextField(primary_key=True, default=uuid4_str)
-    request_count = models.IntegerField(db_column="requestCount", default=1)
+    request_count = models.IntegerField(db_column="requestCount", default=1, db_default=1)
     symbol_origin = models.TextField(db_column="symbolOrigin")
     symbol_target = models.TextField(db_column="symbolTarget")
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
@@ -328,7 +329,7 @@ class AssetProfileSplit(models.Model):
     adjusted again.
     """
 
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     date = UtcDateTimeField(db_column_type="timestamp(3)")
     denominator = models.IntegerField()
     id = models.TextField(primary_key=True, default=uuid4_str)
@@ -348,7 +349,7 @@ class AssetProfileSplit(models.Model):
 
 
 class AuthDevice(models.Model):
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     credential_id = models.BinaryField(db_column="credentialId")
     credential_public_key = models.BinaryField(db_column="credentialPublicKey")
     counter = models.IntegerField()
@@ -365,13 +366,13 @@ class AuthDevice(models.Model):
 
 
 class MarketData(models.Model):
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     data_source = models.TextField(choices=DataSource.choices, db_column="dataSource")
     date = UtcDateTimeField(db_column_type="timestamp(3)")
     id = models.TextField(primary_key=True, default=uuid4_str)
-    is_carried_forward = models.BooleanField(db_column="isCarriedForward", default=False)
+    is_carried_forward = models.BooleanField(db_column="isCarriedForward", default=False, db_default=False)
     market_price = models.FloatField(db_column="marketPrice")
-    state = models.TextField(choices=MarketDataState.choices, default=MarketDataState.CLOSE)
+    state = models.TextField(choices=MarketDataState.choices, default=MarketDataState.CLOSE, db_default=MarketDataState.CLOSE)
     symbol = models.TextField()
 
     class Meta:
@@ -390,7 +391,7 @@ class Order(models.Model):
     account_id = models.TextField(null=True, db_column="accountId")
     account_user_id = models.TextField(null=True, db_column="accountUserId")
     comment = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     currency = models.TextField(null=True)
     date = UtcDateTimeField(db_column_type="timestamp(3)")
     fee = models.FloatField()
@@ -450,17 +451,17 @@ class SymbolProfile(models.Model):
     asset_sub_class = models.TextField(choices=AssetSubClass.choices, null=True, db_column="assetSubClass")
     comment = models.TextField(null=True)
     countries = models.JSONField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     currency = models.TextField()
     cusip = models.TextField(null=True)
-    data_gathering_frequency = models.TextField(choices=DataGatheringFrequency.choices, db_column="dataGatheringFrequency", default=DataGatheringFrequency.DAILY)
+    data_gathering_frequency = models.TextField(choices=DataGatheringFrequency.choices, db_column="dataGatheringFrequency", default=DataGatheringFrequency.DAILY, db_default=DataGatheringFrequency.DAILY)
     data_source = models.TextField(choices=DataSource.choices, db_column="dataSource")
     figi = models.TextField(null=True)
     figi_composite = models.TextField(null=True, db_column="figiComposite")
     figi_share_class = models.TextField(null=True, db_column="figiShareClass")
     holdings = models.JSONField(null=True, default=list)
     id = models.TextField(primary_key=True, default=uuid4_str)
-    is_active = models.BooleanField(db_column="isActive", default=True)
+    is_active = models.BooleanField(db_column="isActive", default=True, db_default=True)
     isin = models.TextField(null=True)
     name = models.TextField(null=True)
     scraper_configuration = models.JSONField(null=True, db_column="scraperConfiguration")
@@ -492,7 +493,7 @@ class SymbolProfile(models.Model):
 
 
 class Subscription(models.Model):
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
     id = models.TextField(primary_key=True, default=uuid4_str)
     price = models.FloatField(null=True)
@@ -526,7 +527,7 @@ class Tag(models.Model):
 class TagsOnAccounts(models.Model):
     pk = models.CompositePrimaryKey("account_id", "tag_id", "user_id")
     account_id = models.TextField(db_column="accountId")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     tag = models.ForeignKey("Tag", on_delete=models.CASCADE, related_name="accounts", db_column="tagId", db_index=False)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user_id = models.TextField(db_column="userId")
@@ -542,10 +543,10 @@ class TagsOnAccounts(models.Model):
 class User(models.Model):
     access_token = models.TextField(null=True, db_column="accessToken")
     auth_challenge = models.TextField(null=True, db_column="authChallenge")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     id = models.TextField(primary_key=True, default=uuid4_str)
-    provider = models.TextField(choices=Provider.choices, default=Provider.ANONYMOUS)
-    role = models.TextField(choices=Role.choices, default=Role.USER)
+    provider = models.TextField(choices=Provider.choices, default=Provider.ANONYMOUS, db_default=Provider.ANONYMOUS)
+    role = models.TextField(choices=Role.choices, default=Role.USER, db_default=Role.USER)
     third_party_id = models.TextField(null=True, db_column="thirdPartyId")
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()

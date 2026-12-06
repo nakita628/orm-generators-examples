@@ -41,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::link::Entity",
         from = "Column::LinkId",
         to = "super::link::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CustomField_linkId_fkey"
     )]

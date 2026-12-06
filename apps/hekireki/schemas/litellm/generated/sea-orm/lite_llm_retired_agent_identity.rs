@@ -26,6 +26,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_agents_table::Entity",
         from = "Column::AgentId",
         to = "super::lite_llm_agents_table::Column::AgentId",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "LiteLLM_RetiredAgentIdentity_agent_id_fkey"
     )]

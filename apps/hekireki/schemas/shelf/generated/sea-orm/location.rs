@@ -46,6 +46,8 @@ pub enum Relation {
         belongs_to = "super::image::Entity",
         from = "Column::ImageId",
         to = "super::image::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Location_imageId_fkey"
     )]
     Image,
@@ -71,6 +73,7 @@ pub enum Relation {
         belongs_to = "super::location::Entity",
         from = "Column::ParentId",
         to = "super::location::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Location_parentId_fkey"
     )]

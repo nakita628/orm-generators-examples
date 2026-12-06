@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::license::Entity",
         from = "Column::LicenseId",
         to = "super::license::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "license_validations_license_id_fkey"
     )]

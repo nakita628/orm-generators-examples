@@ -56,6 +56,7 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Invite_organizationId_fkey"
     )]
@@ -64,6 +65,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatorId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Invite_creatorId_fkey"
     )]
     Creator,
@@ -71,6 +74,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::AcceptorId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Invite_acceptorId_fkey"
     )]

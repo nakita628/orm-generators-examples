@@ -42,6 +42,7 @@ pub enum Relation {
         belongs_to = "super::audit_actor::Entity",
         from = "Column::ActorId",
         to = "super::audit_actor::Column::Id",
+        on_update = "Cascade",
         on_delete = "Restrict",
         fk_name = "BookingAudit_actorId_fkey"
     )]

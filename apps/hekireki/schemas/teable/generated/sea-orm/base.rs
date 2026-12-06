@@ -47,6 +47,8 @@ pub enum Relation {
         belongs_to = "super::space::Entity",
         from = "Column::SpaceId",
         to = "super::space::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "base_space_id_fkey"
     )]
     Space,

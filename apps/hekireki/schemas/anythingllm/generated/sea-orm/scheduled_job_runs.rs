@@ -31,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::scheduled_jobs::Entity",
         from = "Column::JobId",
         to = "super::scheduled_jobs::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "scheduled_job_runs_jobId_fkey"
     )]

@@ -53,6 +53,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Webhook_userId_fkey"
     )]
@@ -61,6 +62,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Webhook_teamId_fkey"
     )]
@@ -69,6 +71,7 @@ pub enum Relation {
         belongs_to = "super::event_type::Entity",
         from = "Column::EventTypeId",
         to = "super::event_type::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Webhook_eventTypeId_fkey"
     )]
@@ -77,6 +80,7 @@ pub enum Relation {
         belongs_to = "super::platform_oauth_client::Entity",
         from = "Column::PlatformOauthClientId",
         to = "super::platform_oauth_client::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Webhook_platformOAuthClientId_fkey"
     )]
@@ -85,6 +89,7 @@ pub enum Relation {
         belongs_to = "super::app::Entity",
         from = "Column::AppId",
         to = "super::app::Column::Slug",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Webhook_appId_fkey"
     )]

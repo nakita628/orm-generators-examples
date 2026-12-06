@@ -34,6 +34,7 @@ pub enum Relation {
         belongs_to = "super::conversation::Entity",
         from = "Column::ConversationId",
         to = "super::conversation::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ConversationParticipant_conversationId_fkey"
     )]
@@ -42,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::member::Entity",
         from = "Column::MemberId",
         to = "super::member::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ConversationParticipant_memberId_fkey"
     )]

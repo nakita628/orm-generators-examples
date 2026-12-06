@@ -33,6 +33,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "events_projectId_fkey"
     )]
@@ -41,6 +42,7 @@ pub enum Relation {
         belongs_to = "super::contact::Entity",
         from = "Column::ContactId",
         to = "super::contact::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "events_contactId_fkey"
     )]
@@ -49,6 +51,7 @@ pub enum Relation {
         belongs_to = "super::email::Entity",
         from = "Column::EmailId",
         to = "super::email::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "events_emailId_fkey"
     )]

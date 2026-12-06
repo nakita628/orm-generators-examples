@@ -36,6 +36,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_user_table::Entity",
         from = "Column::UserId",
         to = "super::lite_llm_user_table::Column::UserId",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "LiteLLM_OrganizationMembership_user_id_fkey"
     )]
     User,
@@ -43,6 +45,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_organization_table::Entity",
         from = "Column::OrganizationId",
         to = "super::lite_llm_organization_table::Column::OrganizationId",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "LiteLLM_OrganizationMembership_organization_id_fkey"
     )]
     Organization,
@@ -50,6 +54,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_budget_table::Entity",
         from = "Column::BudgetId",
         to = "super::lite_llm_budget_table::Column::BudgetId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_OrganizationMembership_budget_id_fkey"
     )]
     LitellmBudgetTable,

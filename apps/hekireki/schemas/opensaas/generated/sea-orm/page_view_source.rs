@@ -26,6 +26,8 @@ pub enum Relation {
         belongs_to = "super::daily_stats::Entity",
         from = "Column::DailyStatsId",
         to = "super::daily_stats::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "PageViewSource_dailyStatsId_fkey"
     )]
     DailyStats,

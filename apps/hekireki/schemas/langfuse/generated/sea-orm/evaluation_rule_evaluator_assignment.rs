@@ -35,6 +35,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "evaluation_rule_evaluator_assignments_project_id_fkey"
     )]
@@ -43,6 +44,7 @@ pub enum Relation {
         belongs_to = "super::evaluation_rule::Entity",
         from = "Column::EvaluationRuleId",
         to = "super::evaluation_rule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "evaluation_rule_evaluator_assignments_evaluation_rule_id_fkey"
     )]
@@ -51,6 +53,7 @@ pub enum Relation {
         belongs_to = "super::evaluator::Entity",
         from = "Column::EvaluatorId",
         to = "super::evaluator::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "evaluation_rule_evaluator_assignments_evaluator_id_fkey"
     )]

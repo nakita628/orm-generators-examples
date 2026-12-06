@@ -31,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::exercise::Entity",
         from = "Column::ExerciseId",
         to = "super::exercise::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "exercise_attributes_exerciseId_fkey"
     )]
@@ -39,6 +40,8 @@ pub enum Relation {
         belongs_to = "super::exercise_attribute_name::Entity",
         from = "Column::AttributeNameId",
         to = "super::exercise_attribute_name::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "exercise_attributes_attributeNameId_fkey"
     )]
     AttributeName,
@@ -46,6 +49,8 @@ pub enum Relation {
         belongs_to = "super::exercise_attribute_value::Entity",
         from = "Column::AttributeValueId",
         to = "super::exercise_attribute_value::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "exercise_attributes_attributeValueId_fkey"
     )]
     AttributeValue,

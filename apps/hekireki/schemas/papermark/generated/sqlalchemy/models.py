@@ -107,7 +107,7 @@ class Brand(Base):
         Index("Brand_teamId_name_key", "teamId", "name", unique=True),
     )
 
-    team: Mapped["Team"] = relationship(foreign_keys=[team_id], back_populates="brands")
+    team: Mapped["Team"] = relationship(foreign_keys="Brand.team_id", back_populates="brands")
     default_for_team: Mapped[list["Team"]] = relationship(foreign_keys="Team.default_brand_id", back_populates="default_brand")
     links: Mapped[list["Link"]] = relationship(back_populates="brand")
     datarooms: Mapped[list["Dataroom"]] = relationship(back_populates="base_brand")
@@ -333,8 +333,8 @@ class DataroomFaqItem(Base):
     link: Mapped[Optional["Link"]] = relationship(back_populates="dataroom_faq_items")
     dataroom_document: Mapped[Optional["DataroomDocument"]] = relationship(back_populates="dataroom_faqs")
     source_conversation: Mapped[Optional["Conversation"]] = relationship(back_populates="faq_items")
-    question_message: Mapped[Optional["Message"]] = relationship(foreign_keys=[question_message_id], back_populates="faq_as_question")
-    answer_message: Mapped[Optional["Message"]] = relationship(foreign_keys=[answer_message_id], back_populates="faq_as_answer")
+    question_message: Mapped[Optional["Message"]] = relationship(foreign_keys="DataroomFaqItem.question_message_id", back_populates="faq_as_question")
+    answer_message: Mapped[Optional["Message"]] = relationship(foreign_keys="DataroomFaqItem.answer_message_id", back_populates="faq_as_answer")
     team: Mapped["Team"] = relationship(back_populates="dataroom_faq_items")
     published_by_user: Mapped["User"] = relationship(back_populates="published_faq_items")
 
@@ -1985,7 +1985,7 @@ class Team(Base):
         Index("Team_defaultBrandId_idx", "defaultBrandId"),
     )
 
-    default_brand: Mapped[Optional["Brand"]] = relationship(foreign_keys=[default_brand_id], back_populates="default_for_team")
+    default_brand: Mapped[Optional["Brand"]] = relationship(foreign_keys="Team.default_brand_id", back_populates="default_for_team")
     users: Mapped[list["UserTeam"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="team")
     user_datarooms: Mapped[list["UserDataroom"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="team")
     documents: Mapped[list["Document"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="team")

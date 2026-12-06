@@ -32,6 +32,7 @@ pub enum Relation {
         belongs_to = "super::embed_configs::Entity",
         from = "Column::EmbedId",
         to = "super::embed_configs::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "embed_chats_embed_id_fkey"
     )]
@@ -40,6 +41,8 @@ pub enum Relation {
         belongs_to = "super::users::Entity",
         from = "Column::UsersId",
         to = "super::users::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "embed_chats_usersId_fkey"
     )]
     Users,

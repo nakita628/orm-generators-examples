@@ -46,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::workspace_platform::Entity",
         from = "Column::WorkspacePlatformId",
         to = "super::workspace_platform::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DelegationCredential_workspacePlatformId_fkey"
     )]
@@ -54,6 +55,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::OrganizationId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DelegationCredential_organizationId_fkey"
     )]

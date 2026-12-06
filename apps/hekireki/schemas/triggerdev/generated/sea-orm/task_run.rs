@@ -289,6 +289,8 @@ pub enum Relation {
         belongs_to = "super::background_worker_task::Entity",
         from = "Column::LockedById",
         to = "super::background_worker_task::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "TaskRun_lockedById_fkey"
     )]
     LockedBy,
@@ -296,6 +298,8 @@ pub enum Relation {
         belongs_to = "super::background_worker::Entity",
         from = "Column::LockedToVersionId",
         to = "super::background_worker::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "TaskRun_lockedToVersionId_fkey"
     )]
     LockedToVersion,

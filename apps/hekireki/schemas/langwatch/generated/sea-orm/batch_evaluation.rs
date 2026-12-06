@@ -50,6 +50,8 @@ pub enum Relation {
         belongs_to = "super::experiment::Entity",
         from = "Column::ExperimentId",
         to = "super::experiment::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "BatchEvaluation_experimentId_fkey"
     )]
     Experiment,
@@ -57,6 +59,8 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "BatchEvaluation_projectId_fkey"
     )]
     Project,
@@ -64,6 +68,8 @@ pub enum Relation {
         belongs_to = "super::dataset::Entity",
         from = "Column::DatasetId",
         to = "super::dataset::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "BatchEvaluation_datasetId_fkey"
     )]
     Dataset,

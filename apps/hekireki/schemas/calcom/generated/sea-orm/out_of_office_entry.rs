@@ -41,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "OutOfOfficeEntry_userId_fkey"
     )]
@@ -49,6 +50,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::ToUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "OutOfOfficeEntry_toUserId_fkey"
     )]
@@ -57,6 +59,7 @@ pub enum Relation {
         belongs_to = "super::out_of_office_reason::Entity",
         from = "Column::ReasonId",
         to = "super::out_of_office_reason::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "OutOfOfficeEntry_reasonId_fkey"
     )]

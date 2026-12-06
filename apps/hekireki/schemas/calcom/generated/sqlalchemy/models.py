@@ -276,10 +276,10 @@ class EventType(Base):
     profile: Mapped[Optional["Profile"]] = relationship(back_populates="event_types")
     team: Mapped[Optional["Team"]] = relationship(back_populates="event_types")
     parent: Mapped[Optional["EventType"]] = relationship(remote_side=[id], back_populates="children")
-    schedule: Mapped[Optional["Schedule"]] = relationship(foreign_keys=[schedule_id], back_populates="event_type")
-    instant_meeting_schedule: Mapped[Optional["Schedule"]] = relationship(foreign_keys=[instant_meeting_schedule_id], back_populates="instant_meeting_events")
+    schedule: Mapped[Optional["Schedule"]] = relationship(foreign_keys="EventType.schedule_id", back_populates="event_type")
+    instant_meeting_schedule: Mapped[Optional["Schedule"]] = relationship(foreign_keys="EventType.instant_meeting_schedule_id", back_populates="instant_meeting_events")
     secondary_email: Mapped[Optional["SecondaryEmail"]] = relationship(back_populates="event_types")
-    restriction_schedule: Mapped[Optional["Schedule"]] = relationship(foreign_keys=[restriction_schedule_id], back_populates="restriction_schedule")
+    restriction_schedule: Mapped[Optional["Schedule"]] = relationship(foreign_keys="EventType.restriction_schedule_id", back_populates="restriction_schedule")
     hosts: Mapped[list["Host"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="event_type")
     hashed_link: Mapped[list["HashedLink"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="event_type")
     bookings: Mapped[list["Booking"]] = relationship(back_populates="event_type")
@@ -454,7 +454,7 @@ class User(Base):
     )
 
     organization: Mapped[Optional["Team"]] = relationship(back_populates="org_users")
-    moved_to_profile: Mapped[Optional["Profile"]] = relationship(foreign_keys=[moved_to_profile_id], back_populates="moved_from_user")
+    moved_to_profile: Mapped[Optional["Profile"]] = relationship(foreign_keys="User.moved_to_profile_id", back_populates="moved_from_user")
     travel_schedules: Mapped[list["TravelSchedule"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     credentials: Mapped[list["Credential"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     teams: Mapped[list["Membership"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
@@ -536,7 +536,7 @@ class Profile(Base):
         Index("Profile_username_organizationId_key", "username", "organizationId", unique=True),
     )
 
-    user: Mapped["User"] = relationship(foreign_keys=[user_id], back_populates="profiles")
+    user: Mapped["User"] = relationship(foreign_keys="Profile.user_id", back_populates="profiles")
     organization: Mapped["Team"] = relationship(back_populates="org_profiles")
     event_types: Mapped[list["EventType"]] = relationship(back_populates="profile")
     moved_from_user: Mapped[Optional["User"]] = relationship(foreign_keys="User.moved_to_profile_id", back_populates="moved_to_profile")
@@ -588,7 +588,7 @@ class Team(Base):
     )
 
     parent: Mapped[Optional["Team"]] = relationship(remote_side=[id], back_populates="children")
-    created_by_oauth_client: Mapped[Optional["PlatformOAuthClient"]] = relationship(foreign_keys=[created_by_oauth_client_id], back_populates="teams")
+    created_by_oauth_client: Mapped[Optional["PlatformOAuthClient"]] = relationship(foreign_keys="Team.created_by_oauth_client_id", back_populates="teams")
     members: Mapped[list["Membership"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="team")
     event_types: Mapped[list["EventType"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="team")
     verified_numbers: Mapped[list["VerifiedNumber"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="team")
@@ -901,10 +901,10 @@ class Booking(Base):
         Index("Booking_userId_createdAt_idx", "userId", "createdAt"),
     )
 
-    user: Mapped[Optional["User"]] = relationship(foreign_keys=[user_id], back_populates="bookings")
+    user: Mapped[Optional["User"]] = relationship(foreign_keys="Booking.user_id", back_populates="bookings")
     event_type: Mapped[Optional["EventType"]] = relationship(back_populates="bookings")
     destination_calendar: Mapped[Optional["DestinationCalendar"]] = relationship(back_populates="booking")
-    reassign_by: Mapped[Optional["User"]] = relationship(foreign_keys=[reassign_by_id], back_populates="reassigned_bookings")
+    reassign_by: Mapped[Optional["User"]] = relationship(foreign_keys="Booking.reassign_by_id", back_populates="reassigned_bookings")
     references: Mapped[list["BookingReference"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="booking")
     attendees: Mapped[list["Attendee"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="booking")
     payment: Mapped[list["Payment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="booking")
@@ -1581,8 +1581,8 @@ class OutOfOfficeEntry(Base):
         Index("OutOfOfficeEntry_start_end_idx", "start", "end"),
     )
 
-    user: Mapped["User"] = relationship(foreign_keys=[user_id], back_populates="booking_redirects")
-    to_user: Mapped[Optional["User"]] = relationship(foreign_keys=[to_user_id], back_populates="booking_redirects_to")
+    user: Mapped["User"] = relationship(foreign_keys="OutOfOfficeEntry.user_id", back_populates="booking_redirects")
+    to_user: Mapped[Optional["User"]] = relationship(foreign_keys="OutOfOfficeEntry.to_user_id", back_populates="booking_redirects_to")
     reason: Mapped[Optional["OutOfOfficeReason"]] = relationship(back_populates="entries")
 
 class OutOfOfficeReason(Base):
@@ -1654,7 +1654,7 @@ class PlatformOAuthClient(Base):
     are_calendar_events_enabled: Mapped[bool] = mapped_column("areCalendarEventsEnabled", default=True, server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
-    organization: Mapped["Team"] = relationship(foreign_keys=[organization_id], back_populates="platform_oauth_client")
+    organization: Mapped["Team"] = relationship(foreign_keys="PlatformOAuthClient.organization_id", back_populates="platform_oauth_client")
     teams: Mapped[list["Team"]] = relationship(foreign_keys="Team.created_by_oauth_client_id", cascade="all, delete", passive_deletes=True, back_populates="created_by_oauth_client")
     access_tokens: Mapped[list["AccessToken"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="client")
     refresh_token: Mapped[list["RefreshToken"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="client")
@@ -1802,8 +1802,8 @@ class ManagedOrganization(Base):
 
     __mapper_args__ = {"primary_key": [managed_organization_id]}
 
-    managed_organization: Mapped["Team"] = relationship(foreign_keys=[managed_organization_id], back_populates="managed_organization")
-    manager_organization: Mapped["Team"] = relationship(foreign_keys=[manager_organization_id], back_populates="managed_organizations")
+    managed_organization: Mapped["Team"] = relationship(foreign_keys="ManagedOrganization.managed_organization_id", back_populates="managed_organization")
+    manager_organization: Mapped["Team"] = relationship(foreign_keys="ManagedOrganization.manager_organization_id", back_populates="managed_organizations")
 
 class PlatformBilling(Base):
     __tablename__ = "PlatformBilling"
@@ -1883,10 +1883,10 @@ class AttributeToUser(Base):
 
     member: Mapped["Membership"] = relationship(back_populates="attribute_to_user")
     attribute_option: Mapped["AttributeOption"] = relationship(back_populates="assigned_users")
-    created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_id], back_populates="created_attribute_to_users")
-    created_by_dsync: Mapped[Optional["DSyncData"]] = relationship(foreign_keys=[created_by_dsync_id], back_populates="created_attribute_to_users")
-    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by_id], back_populates="updated_attribute_to_users")
-    updated_by_dsync: Mapped[Optional["DSyncData"]] = relationship(foreign_keys=[updated_by_dsync_id], back_populates="updated_attribute_to_users")
+    created_by: Mapped[Optional["User"]] = relationship(foreign_keys="AttributeToUser.created_by_id", back_populates="created_attribute_to_users")
+    created_by_dsync: Mapped[Optional["DSyncData"]] = relationship(foreign_keys="AttributeToUser.created_by_dsync_id", back_populates="created_attribute_to_users")
+    updated_by: Mapped[Optional["User"]] = relationship(foreign_keys="AttributeToUser.updated_by_id", back_populates="updated_attribute_to_users")
+    updated_by_dsync: Mapped[Optional["DSyncData"]] = relationship(foreign_keys="AttributeToUser.updated_by_dsync_id", back_populates="updated_attribute_to_users")
 
 class AssignmentReason(Base):
     __tablename__ = "AssignmentReason"
@@ -1972,8 +1972,8 @@ class EventTypeTranslation(Base):
     )
 
     event_type: Mapped["EventType"] = relationship(back_populates="field_translations")
-    creator: Mapped["User"] = relationship(foreign_keys=[created_by], back_populates="created_translations")
-    updater: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by], back_populates="updated_translations")
+    creator: Mapped["User"] = relationship(foreign_keys="EventTypeTranslation.created_by", back_populates="created_translations")
+    updater: Mapped[Optional["User"]] = relationship(foreign_keys="EventTypeTranslation.updated_by", back_populates="updated_translations")
 
 class Watchlist(Base):
     __tablename__ = "Watchlist"
@@ -2056,8 +2056,8 @@ class BookingReport(Base):
     booking: Mapped["Booking"] = relationship(back_populates="report")
     reported_by: Mapped[Optional["User"]] = relationship(back_populates="reported_bookings")
     organization: Mapped[Optional["Team"]] = relationship(back_populates="booking_reports")
-    watchlist: Mapped[Optional["Watchlist"]] = relationship(foreign_keys=[watchlist_id], back_populates="booking_reports")
-    global_watchlist: Mapped[Optional["Watchlist"]] = relationship(foreign_keys=[global_watchlist_id], back_populates="global_booking_reports")
+    watchlist: Mapped[Optional["Watchlist"]] = relationship(foreign_keys="BookingReport.watchlist_id", back_populates="booking_reports")
+    global_watchlist: Mapped[Optional["Watchlist"]] = relationship(foreign_keys="BookingReport.global_watchlist_id", back_populates="global_booking_reports")
 
 class WrongAssignmentReport(Base):
     __tablename__ = "WrongAssignmentReport"
@@ -2085,9 +2085,9 @@ class WrongAssignmentReport(Base):
     )
 
     booking: Mapped["Booking"] = relationship(back_populates="wrong_assignment_reports")
-    reported_by: Mapped[Optional["User"]] = relationship(foreign_keys=[reported_by_id], back_populates="wrong_assignment_reports")
+    reported_by: Mapped[Optional["User"]] = relationship(foreign_keys="WrongAssignmentReport.reported_by_id", back_populates="wrong_assignment_reports")
     team: Mapped[Optional["Team"]] = relationship(back_populates="wrong_assignment_reports")
-    reviewed_by: Mapped[Optional["User"]] = relationship(foreign_keys=[reviewed_by_id], back_populates="reviewed_wrong_assignment_reports")
+    reviewed_by: Mapped[Optional["User"]] = relationship(foreign_keys="WrongAssignmentReport.reviewed_by_id", back_populates="reviewed_wrong_assignment_reports")
 
 class OrganizationOnboarding(Base):
     __tablename__ = "OrganizationOnboarding"
@@ -2359,8 +2359,8 @@ class CalAiPhoneNumber(Base):
 
     user: Mapped[Optional["User"]] = relationship(back_populates="cal_ai_phone_numbers")
     team: Mapped[Optional["Team"]] = relationship(back_populates="cal_ai_phone_numbers")
-    inbound_agent: Mapped[Optional["Agent"]] = relationship(foreign_keys=[inbound_agent_id], back_populates="inbound_phone_numbers")
-    outbound_agent: Mapped[Optional["Agent"]] = relationship(foreign_keys=[outbound_agent_id], back_populates="outbound_phone_numbers")
+    inbound_agent: Mapped[Optional["Agent"]] = relationship(foreign_keys="CalAiPhoneNumber.inbound_agent_id", back_populates="inbound_phone_numbers")
+    outbound_agent: Mapped[Optional["Agent"]] = relationship(foreign_keys="CalAiPhoneNumber.outbound_agent_id", back_populates="outbound_phone_numbers")
 
 class TeamBilling(Base):
     __tablename__ = "TeamBilling"

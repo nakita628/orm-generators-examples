@@ -45,6 +45,8 @@ pub enum Relation {
         belongs_to = "super::account::Entity",
         from = "(Column::AccountId, Column::AccountUserId)",
         to = "(super::account::Column::Id, super::account::Column::UserId)",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Order_accountId_accountUserId_fkey"
     )]
     Account,
@@ -52,6 +54,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Order_userId_fkey"
     )]
@@ -60,6 +63,8 @@ pub enum Relation {
         belongs_to = "super::symbol_profile::Entity",
         from = "Column::SymbolProfileId",
         to = "super::symbol_profile::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Order_symbolProfileId_fkey"
     )]
     SymbolProfile,

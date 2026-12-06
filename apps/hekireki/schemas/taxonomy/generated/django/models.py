@@ -6,6 +6,7 @@ import cuid  # type: ignore[import-untyped, unused-ignore]
 from django.conf import settings
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -52,8 +53,8 @@ class Account(models.Model):
     scope = models.CharField(max_length=191, null=True)
     id_token = models.TextField(null=True)
     session_state = models.CharField(max_length=191, null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
+    updated_at = UtcDateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
 
     class Meta:
         db_table = "accounts"
@@ -78,8 +79,8 @@ class User(models.Model):
     email = models.CharField(max_length=191, null=True, unique=True)
     email_verified = UtcDateTimeField(null=True, db_column="emailVerified")
     image = models.CharField(max_length=191, null=True)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcDateTimeField(default=now_milliseconds)
+    created_at = UtcDateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
+    updated_at = UtcDateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     stripe_customer_id = models.CharField(max_length=191, null=True, unique=True)
     stripe_subscription_id = models.CharField(max_length=191, null=True, unique=True)
     stripe_price_id = models.CharField(max_length=191, null=True)
@@ -105,9 +106,9 @@ class Post(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=cuid_str)
     title = models.CharField(max_length=191)
     content = models.JSONField(null=True)
-    published = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(default=now_milliseconds)
-    updated_at = UtcDateTimeField(default=now_milliseconds)
+    published = models.BooleanField(default=False, db_default=False)
+    created_at = UtcDateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
+    updated_at = UtcDateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     author = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="post", db_column="authorId", db_index=False)
 
     class Meta:

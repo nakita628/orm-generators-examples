@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::workflow::Entity",
         from = "Column::WorkflowId",
         to = "super::workflow::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "WorkflowExecution_workflowId_fkey"
     )]

@@ -38,6 +38,8 @@ pub enum Relation {
         belongs_to = "super::notes::Entity",
         from = "Column::NoteId",
         to = "super::notes::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "comments_noteId_fkey"
     )]
     Note,
@@ -45,6 +47,8 @@ pub enum Relation {
         belongs_to = "super::accounts::Entity",
         from = "Column::AccountId",
         to = "super::accounts::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "comments_accountId_fkey"
     )]
     Account,
@@ -52,6 +56,8 @@ pub enum Relation {
         belongs_to = "super::comments::Entity",
         from = "Column::ParentId",
         to = "super::comments::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "comments_parentId_fkey"
     )]
     Parent,

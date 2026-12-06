@@ -55,6 +55,7 @@ pub enum Relation {
         belongs_to = "super::dataset::Entity",
         from = "(Column::DatasetId, Column::ProjectId)",
         to = "(super::dataset::Column::Id, super::dataset::Column::ProjectId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "dataset_items_dataset_id_project_id_fkey"
     )]

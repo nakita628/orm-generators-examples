@@ -38,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::permission_group::Entity",
         from = "Column::GroupId",
         to = "super::permission_group::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "PermissionGroupAccessControls_groupId_fkey"
     )]

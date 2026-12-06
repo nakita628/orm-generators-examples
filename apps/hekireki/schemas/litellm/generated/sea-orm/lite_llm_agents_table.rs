@@ -62,6 +62,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_object_permission_table::Entity",
         from = "Column::ObjectPermissionId",
         to = "super::lite_llm_object_permission_table::Column::ObjectPermissionId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_AgentsTable_object_permission_id_fkey"
     )]
     ObjectPermission,

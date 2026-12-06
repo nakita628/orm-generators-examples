@@ -56,6 +56,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "ConsumptionLog_userId_fkey"
     )]
     PerformedBy,
@@ -63,6 +65,8 @@ pub enum Relation {
         belongs_to = "super::booking::Entity",
         from = "Column::BookingId",
         to = "super::booking::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "ConsumptionLog_bookingId_fkey"
     )]
     Booking,
@@ -70,6 +74,8 @@ pub enum Relation {
         belongs_to = "super::team_member::Entity",
         from = "Column::CustodianId",
         to = "super::team_member::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "ConsumptionLog_custodianId_fkey"
     )]
     Custodian,

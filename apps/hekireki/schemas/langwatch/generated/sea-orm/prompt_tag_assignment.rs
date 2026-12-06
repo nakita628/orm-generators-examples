@@ -41,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::llm_prompt_config::Entity",
         from = "Column::ConfigId",
         to = "super::llm_prompt_config::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "PromptTagAssignment_configId_fkey"
     )]
@@ -49,6 +50,7 @@ pub enum Relation {
         belongs_to = "super::llm_prompt_config_version::Entity",
         from = "Column::VersionId",
         to = "super::llm_prompt_config_version::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "PromptTagAssignment_versionId_fkey"
     )]
@@ -57,6 +59,7 @@ pub enum Relation {
         belongs_to = "super::prompt_tag::Entity",
         from = "Column::TagId",
         to = "super::prompt_tag::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "PromptTagAssignment_tagId_fkey"
     )]
@@ -65,6 +68,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "PromptTagAssignment_createdById_fkey"
     )]
     CreatedBy,
@@ -72,6 +77,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UpdatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "PromptTagAssignment_updatedById_fkey"
     )]
     UpdatedBy,

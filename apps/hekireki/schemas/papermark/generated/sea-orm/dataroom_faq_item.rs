@@ -67,6 +67,7 @@ pub enum Relation {
         belongs_to = "super::dataroom::Entity",
         from = "Column::DataroomId",
         to = "super::dataroom::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DataroomFaqItem_dataroomId_fkey"
     )]
@@ -75,6 +76,7 @@ pub enum Relation {
         belongs_to = "super::link::Entity",
         from = "Column::LinkId",
         to = "super::link::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "DataroomFaqItem_linkId_fkey"
     )]
@@ -83,6 +85,7 @@ pub enum Relation {
         belongs_to = "super::dataroom_document::Entity",
         from = "Column::DataroomDocumentId",
         to = "super::dataroom_document::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "DataroomFaqItem_dataroomDocumentId_fkey"
     )]
@@ -91,6 +94,7 @@ pub enum Relation {
         belongs_to = "super::conversation::Entity",
         from = "Column::SourceConversationId",
         to = "super::conversation::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "DataroomFaqItem_sourceConversationId_fkey"
     )]
@@ -99,6 +103,7 @@ pub enum Relation {
         belongs_to = "super::message::Entity",
         from = "Column::QuestionMessageId",
         to = "super::message::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "DataroomFaqItem_questionMessageId_fkey"
     )]
@@ -107,6 +112,7 @@ pub enum Relation {
         belongs_to = "super::message::Entity",
         from = "Column::AnswerMessageId",
         to = "super::message::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "DataroomFaqItem_answerMessageId_fkey"
     )]
@@ -115,6 +121,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DataroomFaqItem_teamId_fkey"
     )]
@@ -123,6 +130,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::PublishedByUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DataroomFaqItem_publishedByUserId_fkey"
     )]

@@ -201,6 +201,7 @@ pub enum Relation {
         belongs_to = "super::workspace::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspace::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Survey_workspaceId_fkey"
     )]
@@ -209,6 +210,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedBy",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Survey_createdBy_fkey"
     )]
     Creator,
@@ -216,6 +219,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::OwnerId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Survey_ownerId_fkey"
     )]
@@ -224,6 +228,8 @@ pub enum Relation {
         belongs_to = "super::segment::Entity",
         from = "Column::SegmentId",
         to = "super::segment::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Survey_segmentId_fkey"
     )]
     Segment,

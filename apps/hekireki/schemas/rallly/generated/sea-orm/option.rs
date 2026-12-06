@@ -28,6 +28,7 @@ pub enum Relation {
         belongs_to = "super::poll::Entity",
         from = "Column::PollId",
         to = "super::poll::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "options_poll_id_fkey"
     )]

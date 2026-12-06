@@ -105,6 +105,8 @@ pub enum Relation {
         belongs_to = "super::secret_reference::Entity",
         from = "Column::MfaSecretReferenceId",
         to = "super::secret_reference::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "User_mfaSecretReferenceId_fkey"
     )]
     MfaSecretReference,
@@ -112,6 +114,8 @@ pub enum Relation {
         belongs_to = "super::invitation_code::Entity",
         from = "Column::InvitationCodeId",
         to = "super::invitation_code::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "User_invitationCodeId_fkey"
     )]
     InvitationCode,

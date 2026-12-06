@@ -65,6 +65,7 @@ pub enum Relation {
         belongs_to = "super::rule::Entity",
         from = "(Column::RuleId, Column::EmailAccountId)",
         to = "(super::rule::Column::Id, super::rule::Column::EmailAccountId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Action_ruleId_emailAccountId_fkey"
     )]
@@ -73,6 +74,7 @@ pub enum Relation {
         belongs_to = "super::email_account::Entity",
         from = "Column::EmailAccountId",
         to = "super::email_account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Action_emailAccountId_fkey"
     )]
@@ -81,6 +83,7 @@ pub enum Relation {
         belongs_to = "super::messaging_channel::Entity",
         from = "(Column::MessagingChannelId, Column::MessagingChannelEmailAccountId)",
         to = "(super::messaging_channel::Column::Id, super::messaging_channel::Column::EmailAccountId)",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Action_messagingChannelId_messagingChannelEmailAccountId_fkey"
     )]

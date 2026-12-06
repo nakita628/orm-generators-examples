@@ -45,6 +45,7 @@ pub enum Relation {
         belongs_to = "super::scenario::Entity",
         from = "Column::ScenarioId",
         to = "super::scenario::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ScenarioVersion_scenarioId_fkey"
     )]

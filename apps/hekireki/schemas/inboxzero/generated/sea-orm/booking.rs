@@ -63,6 +63,7 @@ pub enum Relation {
         belongs_to = "super::booking_link::Entity",
         from = "Column::BookingLinkId",
         to = "super::booking_link::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Booking_bookingLinkId_fkey"
     )]
@@ -71,6 +72,7 @@ pub enum Relation {
         belongs_to = "super::email_account::Entity",
         from = "Column::EmailAccountId",
         to = "super::email_account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Booking_emailAccountId_fkey"
     )]

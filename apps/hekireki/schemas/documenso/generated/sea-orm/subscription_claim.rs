@@ -62,6 +62,7 @@ pub enum Relation {
         belongs_to = "super::email_transport::Entity",
         from = "Column::EmailTransportId",
         to = "super::email_transport::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "SubscriptionClaim_emailTransportId_fkey"
     )]

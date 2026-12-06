@@ -46,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RoleBinding_organizationId_fkey"
     )]
@@ -54,6 +55,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RoleBinding_userId_fkey"
     )]
@@ -62,6 +64,7 @@ pub enum Relation {
         belongs_to = "super::group::Entity",
         from = "Column::GroupId",
         to = "super::group::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RoleBinding_groupId_fkey"
     )]
@@ -70,6 +73,7 @@ pub enum Relation {
         belongs_to = "super::api_key::Entity",
         from = "Column::ApiKeyId",
         to = "super::api_key::Column::Id",
+        on_update = "Cascade",
         on_delete = "Restrict",
         fk_name = "RoleBinding_apiKeyId_fkey"
     )]
@@ -78,6 +82,8 @@ pub enum Relation {
         belongs_to = "super::custom_role::Entity",
         from = "Column::CustomRoleId",
         to = "super::custom_role::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "RoleBinding_customRoleId_fkey"
     )]
     CustomRole,

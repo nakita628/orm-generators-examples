@@ -49,6 +49,7 @@ pub enum Relation {
         belongs_to = "super::booking::Entity",
         from = "Column::BookingUid",
         to = "super::booking::Column::Uid",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "BookingReport_bookingUid_fkey"
     )]
@@ -57,6 +58,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::ReportedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "BookingReport_reportedById_fkey"
     )]
@@ -65,6 +67,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::OrganizationId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "BookingReport_organizationId_fkey"
     )]
@@ -73,6 +76,7 @@ pub enum Relation {
         belongs_to = "super::watchlist::Entity",
         from = "Column::WatchlistId",
         to = "super::watchlist::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "BookingReport_watchlistId_fkey"
     )]
@@ -81,6 +85,7 @@ pub enum Relation {
         belongs_to = "super::watchlist::Entity",
         from = "Column::GlobalWatchlistId",
         to = "super::watchlist::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "BookingReport_globalWatchlistId_fkey"
     )]

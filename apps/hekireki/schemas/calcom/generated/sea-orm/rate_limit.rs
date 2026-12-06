@@ -33,6 +33,7 @@ pub enum Relation {
         belongs_to = "super::api_key::Entity",
         from = "Column::ApiKeyId",
         to = "super::api_key::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RateLimit_apiKeyId_fkey"
     )]

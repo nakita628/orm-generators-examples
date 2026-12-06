@@ -56,6 +56,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RestrictedToken_userId_fkey"
     )]
@@ -64,6 +65,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RestrictedToken_teamId_fkey"
     )]
@@ -72,6 +74,7 @@ pub enum Relation {
         belongs_to = "super::oauth_client::Entity",
         from = "Column::ClientId",
         to = "super::oauth_client::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "RestrictedToken_clientId_fkey"
     )]

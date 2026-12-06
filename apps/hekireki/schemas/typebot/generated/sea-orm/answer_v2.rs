@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::result::Entity",
         from = "Column::ResultId",
         to = "super::result::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AnswerV2_resultId_fkey"
     )]

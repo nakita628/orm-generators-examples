@@ -20,6 +20,8 @@ pub enum Relation {
         belongs_to = "super::files::Entity",
         from = "Column::FileId",
         to = "super::files::Column::Uuid",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "quarantineFiles_fileId_fkey"
     )]
     File,

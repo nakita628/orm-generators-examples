@@ -81,6 +81,8 @@ pub enum Relation {
         belongs_to = "super::media::Entity",
         from = "Column::PictureId",
         to = "super::media::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "User_pictureId_fkey"
     )]
     Picture,

@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::routing_policy::Entity",
         from = "Column::RoutingPolicyId",
         to = "super::routing_policy::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RoutingPolicyScope_routingPolicyId_fkey"
     )]

@@ -40,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::feedback_source::Entity",
         from = "(Column::FeedbackSourceId, Column::WorkspaceId)",
         to = "(super::feedback_source::Column::Id, super::feedback_source::Column::WorkspaceId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "FeedbackSourceFieldMapping_feedbackSourceId_workspaceId_fkey"
     )]

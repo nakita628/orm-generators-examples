@@ -32,6 +32,7 @@ pub enum Relation {
         belongs_to = "super::availability_schedule::Entity",
         from = "Column::AvailabilityScheduleId",
         to = "super::availability_schedule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AvailabilityWindow_availabilityScheduleId_fkey"
     )]

@@ -38,6 +38,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "RoleChangeLog_userId_fkey"
     )]
     User,
@@ -45,6 +47,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::ChangedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "RoleChangeLog_changedById_fkey"
     )]
     ChangedBy,
@@ -52,6 +56,8 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "RoleChangeLog_organizationId_fkey"
     )]
     Organization,

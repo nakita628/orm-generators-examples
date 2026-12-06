@@ -76,6 +76,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedBy",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "monitors_created_by_fkey"
     )]
@@ -84,6 +85,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UpdatedBy",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "monitors_updated_by_fkey"
     )]
@@ -92,6 +94,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "monitors_project_id_fkey"
     )]

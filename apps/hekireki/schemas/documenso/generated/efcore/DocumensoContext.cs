@@ -2066,9 +2066,7 @@ public partial class DocumensoContext : DbContext
 
             entity.HasIndex(e => e.Email, "TeamEmail_email_key").IsUnique();
 
-            entity.Property(e => e.TeamId)
-                .ValueGeneratedNever()
-                .HasColumnName("teamId");
+            entity.Property(e => e.TeamId).HasColumnName("teamId");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -2094,9 +2092,7 @@ public partial class DocumensoContext : DbContext
 
             entity.HasIndex(e => e.Token, "TeamEmailVerification_token_key").IsUnique();
 
-            entity.Property(e => e.TeamId)
-                .ValueGeneratedNever()
-                .HasColumnName("teamId");
+            entity.Property(e => e.TeamId).HasColumnName("teamId");
             entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.Email).HasColumnName("email");
             entity.Property(e => e.Token).HasColumnName("token");

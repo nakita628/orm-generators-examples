@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "comment_reactions_project_id_fkey"
     )]
@@ -38,6 +39,7 @@ pub enum Relation {
         belongs_to = "super::comment::Entity",
         from = "Column::CommentId",
         to = "super::comment::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "comment_reactions_comment_id_fkey"
     )]
@@ -46,6 +48,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "comment_reactions_user_id_fkey"
     )]

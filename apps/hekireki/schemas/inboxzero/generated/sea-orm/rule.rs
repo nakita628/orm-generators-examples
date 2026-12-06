@@ -63,6 +63,7 @@ pub enum Relation {
         belongs_to = "super::email_account::Entity",
         from = "Column::EmailAccountId",
         to = "super::email_account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Rule_emailAccountId_fkey"
     )]
@@ -71,6 +72,7 @@ pub enum Relation {
         belongs_to = "super::organization_rule::Entity",
         from = "Column::OrganizationRuleId",
         to = "super::organization_rule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Rule_organizationRuleId_fkey"
     )]
@@ -79,6 +81,7 @@ pub enum Relation {
         belongs_to = "super::group::Entity",
         from = "Column::GroupId",
         to = "super::group::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Rule_groupId_fkey"
     )]

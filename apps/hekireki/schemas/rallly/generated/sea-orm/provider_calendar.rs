@@ -47,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::calendar_connection::Entity",
         from = "Column::CalendarConnectionId",
         to = "super::calendar_connection::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "provider_calendars_calendar_connection_id_fkey"
     )]

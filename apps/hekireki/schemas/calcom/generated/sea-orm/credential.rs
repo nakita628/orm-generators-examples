@@ -36,6 +36,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Credential_userId_fkey"
     )]
@@ -44,6 +45,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Credential_teamId_fkey"
     )]
@@ -52,6 +54,7 @@ pub enum Relation {
         belongs_to = "super::app::Entity",
         from = "Column::AppId",
         to = "super::app::Column::Slug",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Credential_appId_fkey"
     )]
@@ -60,6 +63,7 @@ pub enum Relation {
         belongs_to = "super::delegation_credential::Entity",
         from = "Column::DelegationCredentialId",
         to = "super::delegation_credential::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Credential_delegationCredentialId_fkey"
     )]

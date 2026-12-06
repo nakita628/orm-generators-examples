@@ -78,6 +78,8 @@ pub enum Relation {
         belongs_to = "super::worker_instance_group::Entity",
         from = "Column::DefaultWorkerGroupId",
         to = "super::worker_instance_group::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Project_defaultWorkerGroupId_fkey"
     )]
     DefaultWorkerGroup,

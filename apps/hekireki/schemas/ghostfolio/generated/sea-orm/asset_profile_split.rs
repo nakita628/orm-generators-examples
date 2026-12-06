@@ -44,6 +44,7 @@ pub enum Relation {
         belongs_to = "super::symbol_profile::Entity",
         from = "Column::SymbolProfileId",
         to = "super::symbol_profile::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AssetProfileSplit_symbolProfileId_fkey"
     )]

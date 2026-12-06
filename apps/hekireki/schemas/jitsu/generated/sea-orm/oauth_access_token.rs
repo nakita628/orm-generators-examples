@@ -34,6 +34,8 @@ pub enum Relation {
         belongs_to = "super::user_api_token::Entity",
         from = "Column::RefreshTokenId",
         to = "super::user_api_token::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "OAuthAccessToken_refreshTokenId_fkey"
     )]
     RefreshToken,

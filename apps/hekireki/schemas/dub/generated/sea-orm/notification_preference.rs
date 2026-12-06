@@ -25,6 +25,7 @@ pub enum Relation {
         belongs_to = "super::project_users::Entity",
         from = "Column::ProjectUserId",
         to = "super::project_users::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "NotificationPreference_projectUserId_fkey"
     )]

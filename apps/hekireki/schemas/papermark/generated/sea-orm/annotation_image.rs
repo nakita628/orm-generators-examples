@@ -32,6 +32,7 @@ pub enum Relation {
         belongs_to = "super::document_annotation::Entity",
         from = "Column::AnnotationId",
         to = "super::document_annotation::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AnnotationImage_annotationId_fkey"
     )]

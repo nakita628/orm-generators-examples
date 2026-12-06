@@ -32,6 +32,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_budget_table::Entity",
         from = "Column::BudgetId",
         to = "super::lite_llm_budget_table::Column::BudgetId",
+        on_update = "Cascade",
         on_delete = "Restrict",
         fk_name = "LiteLLM_AppCustomerOrgTable_budget_id_fkey"
     )]
@@ -40,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_app_table::Entity",
         from = "Column::AppId",
         to = "super::lite_llm_app_table::Column::AppId",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "LiteLLM_AppCustomerOrgTable_app_id_fkey"
     )]
@@ -48,6 +50,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_customer_organization_table::Entity",
         from = "Column::CustomerOrgId",
         to = "super::lite_llm_customer_organization_table::Column::CustomerOrgId",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "LiteLLM_AppCustomerOrgTable_customer_org_id_fkey"
     )]
@@ -56,6 +59,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_budget_table::Entity",
         from = "Column::TierBudgetId",
         to = "super::lite_llm_budget_table::Column::BudgetId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_AppCustomerOrgTable_tier_budget_id_fkey"
     )]
     TierBudget,
@@ -63,6 +68,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_budget_table::Entity",
         from = "Column::BudgetOverrideId",
         to = "super::lite_llm_budget_table::Column::BudgetId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_AppCustomerOrgTable_budget_override_id_fkey"
     )]
     BudgetOverride,
@@ -70,6 +77,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_budget_table::Entity",
         from = "Column::CustomerMemberBudgetId",
         to = "super::lite_llm_budget_table::Column::BudgetId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_AppCustomerOrgTable_customer_member_budget_id_fkey"
     )]
     CustomerMemberBudget,

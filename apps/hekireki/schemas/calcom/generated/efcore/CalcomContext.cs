@@ -523,9 +523,7 @@ public partial class CalcomContext : DbContext
 
             entity.ToTable("CalVideoSettings");
 
-            entity.Property(e => e.EventTypeId)
-                .ValueGeneratedNever()
-                .HasColumnName("eventTypeId");
+            entity.Property(e => e.EventTypeId).HasColumnName("eventTypeId");
             entity.Property(e => e.DisableRecordingForOrganizer)
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
@@ -1069,9 +1067,7 @@ public partial class CalcomContext : DbContext
             entity.ToTable("UserPassword");
 
             entity.Property(e => e.Hash).HasColumnName("hash");
-            entity.Property(e => e.UserId)
-                .ValueGeneratedNever()
-                .HasColumnName("userId");
+            entity.Property(e => e.UserId).HasColumnName("userId");
 
             entity.HasOne(d => d.User).WithOne(p => p.Password)
                 .HasForeignKey<UserPassword>(d => d.UserId)
@@ -3663,9 +3659,7 @@ public partial class CalcomContext : DbContext
 
             entity.HasIndex(e => new { e.ManagerOrganizationId, e.ManagedOrganizationId }, "ManagedOrganization_managerOrganizationId_managedOrganizati_key").IsUnique();
 
-            entity.Property(e => e.ManagedOrganizationId)
-                .ValueGeneratedNever()
-                .HasColumnName("managedOrganizationId");
+            entity.Property(e => e.ManagedOrganizationId).HasColumnName("managedOrganizationId");
             entity.Property(e => e.ManagerOrganizationId).HasColumnName("managerOrganizationId");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
@@ -3693,9 +3687,7 @@ public partial class CalcomContext : DbContext
 
             entity.HasIndex(e => e.Id, "PlatformBilling_id_key").IsUnique();
 
-            entity.Property(e => e.Id)
-                .ValueGeneratedNever()
-                .HasColumnName("id");
+            entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.CustomerId).HasColumnName("customerId");
             entity.Property(e => e.SubscriptionId).HasColumnName("subscriptionId");
             entity.Property(e => e.PriceId).HasColumnName("priceId");

@@ -35,6 +35,7 @@ pub enum Relation {
         belongs_to = "super::gateway_spend_limit::Entity",
         from = "Column::SpendLimitId",
         to = "super::gateway_spend_limit::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "gateway_spend_limit_alerts_spend_limit_id_fkey"
     )]

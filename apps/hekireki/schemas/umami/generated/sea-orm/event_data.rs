@@ -33,6 +33,8 @@ pub enum Relation {
         belongs_to = "super::website::Entity",
         from = "Column::WebsiteId",
         to = "super::website::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "event_data_website_id_fkey"
     )]
     Website,
@@ -40,6 +42,8 @@ pub enum Relation {
         belongs_to = "super::website_event::Entity",
         from = "Column::WebsiteEventId",
         to = "super::website_event::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "event_data_website_event_id_fkey"
     )]
     WebsiteEvent,

@@ -39,6 +39,7 @@ pub enum Relation {
         belongs_to = "super::host::Entity",
         from = "(Column::UserId, Column::EventTypeId)",
         to = "(super::host::Column::UserId, super::host::Column::EventTypeId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "HostLocation_userId_eventTypeId_fkey"
     )]
@@ -47,6 +48,7 @@ pub enum Relation {
         belongs_to = "super::credential::Entity",
         from = "Column::CredentialId",
         to = "super::credential::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "HostLocation_credentialId_fkey"
     )]

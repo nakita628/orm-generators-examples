@@ -39,6 +39,7 @@ pub enum Relation {
         belongs_to = "super::task::Entity",
         from = "Column::TaskId",
         to = "super::task::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "TaskActivity_taskId_fkey"
     )]
@@ -47,6 +48,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "TaskActivity_userId_fkey"
     )]
@@ -55,6 +57,7 @@ pub enum Relation {
         belongs_to = "super::viewer::Entity",
         from = "Column::ViewerId",
         to = "super::viewer::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "TaskActivity_viewerId_fkey"
     )]
@@ -63,6 +66,7 @@ pub enum Relation {
         belongs_to = "super::view::Entity",
         from = "Column::ViewId",
         to = "super::view::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "TaskActivity_viewId_fkey"
     )]

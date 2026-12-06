@@ -26,6 +26,7 @@ pub enum Relation {
         belongs_to = "super::attribute::Entity",
         from = "Column::AttributeId",
         to = "super::attribute::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AttributeOption_attributeId_fkey"
     )]

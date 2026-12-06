@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::user_collection::Entity",
         from = "Column::ParentId",
         to = "super::user_collection::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "UserCollection_parentID_fkey"
     )]
@@ -45,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserUid",
         to = "super::user::Column::Uid",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "UserCollection_userUid_fkey"
     )]

@@ -51,6 +51,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatorUid",
         to = "super::user::Column::Uid",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "MockServer_creatorUid_fkey"
     )]

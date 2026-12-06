@@ -48,6 +48,8 @@ pub enum Relation {
         belongs_to = "super::workspace::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspace::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "ProfileBuilder_workspaceId_fkey"
     )]
     Workspace,
@@ -55,6 +57,8 @@ pub enum Relation {
         belongs_to = "super::configuration_object::Entity",
         from = "Column::DestinationId",
         to = "super::configuration_object::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "ProfileBuilder_destinationId_fkey"
     )]
     Destination,

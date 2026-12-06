@@ -40,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::gateway_budget::Entity",
         from = "Column::BudgetId",
         to = "super::gateway_budget::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "GatewayBudgetBucketBoundary_budgetId_fkey"
     )]

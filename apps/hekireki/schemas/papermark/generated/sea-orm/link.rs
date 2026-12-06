@@ -131,6 +131,7 @@ pub enum Relation {
         belongs_to = "super::document::Entity",
         from = "Column::DocumentId",
         to = "super::document::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Link_documentId_fkey"
     )]
@@ -139,6 +140,7 @@ pub enum Relation {
         belongs_to = "super::dataroom::Entity",
         from = "Column::DataroomId",
         to = "super::dataroom::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Link_dataroomId_fkey"
     )]
@@ -147,6 +149,7 @@ pub enum Relation {
         belongs_to = "super::domain::Entity",
         from = "Column::DomainId",
         to = "super::domain::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Link_domainId_fkey"
     )]
@@ -155,6 +158,7 @@ pub enum Relation {
         belongs_to = "super::agreement::Entity",
         from = "Column::AgreementId",
         to = "super::agreement::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Link_agreementId_fkey"
     )]
@@ -163,6 +167,7 @@ pub enum Relation {
         belongs_to = "super::viewer_group::Entity",
         from = "Column::GroupId",
         to = "super::viewer_group::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Link_groupId_fkey"
     )]
@@ -171,6 +176,7 @@ pub enum Relation {
         belongs_to = "super::permission_group::Entity",
         from = "Column::PermissionGroupId",
         to = "super::permission_group::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Link_permissionGroupId_fkey"
     )]
@@ -179,6 +185,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Link_teamId_fkey"
     )]
@@ -187,6 +194,7 @@ pub enum Relation {
         belongs_to = "super::brand::Entity",
         from = "Column::BrandId",
         to = "super::brand::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Link_brandId_fkey"
     )]
@@ -195,6 +203,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::OwnerId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Link_ownerId_fkey"
     )]

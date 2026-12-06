@@ -22,6 +22,8 @@ pub enum Relation {
         belongs_to = "super::integration::Entity",
         from = "Column::IntegrationId",
         to = "super::integration::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "ExisingPlugData_integrationId_fkey"
     )]
     Integration,

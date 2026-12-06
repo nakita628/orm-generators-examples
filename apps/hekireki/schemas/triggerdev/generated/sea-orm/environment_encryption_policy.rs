@@ -24,6 +24,7 @@ pub enum Relation {
         belongs_to = "super::runtime_environment::Entity",
         from = "Column::EnvironmentId",
         to = "super::runtime_environment::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "EnvironmentEncryptionPolicy_environmentId_fkey"
     )]

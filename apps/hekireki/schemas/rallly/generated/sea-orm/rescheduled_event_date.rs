@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::scheduled_event::Entity",
         from = "Column::ScheduledEventId",
         to = "super::scheduled_event::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "rescheduled_event_dates_scheduled_event_id_fkey"
     )]

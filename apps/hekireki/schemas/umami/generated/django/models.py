@@ -4,6 +4,7 @@ from typing import Any, TypeVar
 import cuid  # type: ignore[import-untyped, unused-ignore]
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -80,8 +81,8 @@ class User(models.Model):
     role = models.CharField(max_length=50)
     logo_url = models.CharField(max_length=2183, null=True)
     display_name = models.CharField(max_length=255, null=True)
-    two_factor_required = models.BooleanField(default=False)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    two_factor_required = models.BooleanField(default=False, db_default=False)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     deleted_at = models.DateTimeField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -97,7 +98,7 @@ class ApiKey(models.Model):
     key_hash = models.CharField(max_length=128, unique=True)
     key_prefix = models.CharField(max_length=20)
     last_used_at = models.DateTimeField(null=True)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "api_key"
@@ -118,7 +119,7 @@ class Session(models.Model):
     region = models.CharField(max_length=20, null=True)
     city = models.CharField(max_length=50, null=True)
     distinct_id = models.CharField(max_length=50, null=True)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "session"
@@ -142,7 +143,7 @@ class SessionLink(models.Model):
     website_id = models.UUIDField()
     session_id = models.UUIDField()
     distinct_id = models.CharField(max_length=50)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "session_link"
@@ -159,10 +160,10 @@ class Website(models.Model):
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="websites", null=True, db_index=False)
     team = models.ForeignKey("Team", on_delete=models.SET_NULL, related_name="websites", null=True, db_index=False)
     create_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="created_by", db_column="created_by", null=True, db_index=False)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     deleted_at = models.DateTimeField(null=True)
-    recorder_enabled = models.BooleanField(default=False)
+    recorder_enabled = models.BooleanField(default=False, db_default=False)
     replay_config = models.JSONField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -181,7 +182,7 @@ class WebsiteEvent(models.Model):
     website_id = models.UUIDField()
     session = models.ForeignKey("Session", on_delete=models.RESTRICT, related_name="website_events", db_index=False)
     visit_id = models.UUIDField()
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     url_path = models.CharField(max_length=500)
     url_query = models.CharField(max_length=500, null=True)
     utm_source = models.CharField(max_length=255, null=True)
@@ -199,7 +200,7 @@ class WebsiteEvent(models.Model):
     ttclid = models.CharField(max_length=255, null=True)
     lifatid = models.CharField(max_length=255, null=True, db_column="li_fat_id")
     twclid = models.CharField(max_length=255, null=True)
-    event_type = models.IntegerField(default=1)
+    event_type = models.IntegerField(default=1, db_default=1)
     event_name = models.CharField(max_length=50, null=True)
     tag = models.CharField(max_length=50, null=True)
     hostname = models.CharField(max_length=100, null=True)
@@ -238,7 +239,7 @@ class EventData(models.Model):
     number_value = models.DecimalField(max_digits=19, decimal_places=4, null=True)
     date_value = models.DateTimeField(null=True)
     data_type = models.IntegerField()
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "event_data"
@@ -261,7 +262,7 @@ class SessionData(models.Model):
     date_value = models.DateTimeField(null=True)
     data_type = models.IntegerField()
     distinct_id = models.CharField(max_length=50, null=True)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "session_data"
@@ -282,8 +283,8 @@ class Team(models.Model):
     name = models.CharField(max_length=50)
     access_code = models.CharField(max_length=50, null=True, unique=True)
     logo_url = models.CharField(max_length=2183, null=True)
-    two_factor_required = models.BooleanField(default=False)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    two_factor_required = models.BooleanField(default=False, db_default=False)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     deleted_at = models.DateTimeField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -300,7 +301,7 @@ class TeamUser(models.Model):
     team = models.ForeignKey("Team", on_delete=models.RESTRICT, related_name="members", db_index=False)
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="teams", db_index=False)
     role = models.CharField(max_length=50)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -320,7 +321,7 @@ class Report(models.Model):
     name = models.CharField(max_length=200)
     description = models.CharField(max_length=500)
     parameters = models.JSONField()
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -339,9 +340,9 @@ class Annotation(models.Model):
     website = models.ForeignKey("Website", on_delete=models.RESTRICT, related_name="annotations", db_index=False)
     user_id = models.UUIDField(null=True)
     date = models.DateTimeField()
-    all_day = models.BooleanField(default=True)
+    all_day = models.BooleanField(default=True, db_default=True)
     note = models.CharField(max_length=500)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -358,7 +359,7 @@ class Segment(models.Model):
     type = models.CharField(max_length=50)
     name = models.CharField(max_length=200)
     parameters = models.JSONField()
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -377,7 +378,7 @@ class Revenue(models.Model):
     event_name = models.CharField(max_length=50)
     currency = models.CharField(max_length=10)
     revenue = models.DecimalField(max_digits=19, decimal_places=4, null=True)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "revenue"
@@ -396,7 +397,7 @@ class Link(models.Model):
     slug = models.CharField(max_length=100, unique=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="links", null=True, db_index=False)
     team = models.ForeignKey("Team", on_delete=models.SET_NULL, related_name="links", null=True, db_index=False)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     deleted_at = models.DateTimeField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -417,7 +418,7 @@ class Pixel(models.Model):
     slug = models.CharField(max_length=100, unique=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="pixels", null=True, db_index=False)
     team = models.ForeignKey("Team", on_delete=models.SET_NULL, related_name="pixels", null=True, db_index=False)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     deleted_at = models.DateTimeField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -440,7 +441,7 @@ class Board(models.Model):
     parameters = models.JSONField()
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="boards", null=True, db_index=False)
     team = models.ForeignKey("Team", on_delete=models.SET_NULL, related_name="boards", null=True, db_index=False)
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -460,7 +461,7 @@ class Share(models.Model):
     share_type = models.IntegerField()
     slug = models.CharField(max_length=100, unique=True)
     parameters = models.JSONField()
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -481,7 +482,7 @@ class SessionReplay(models.Model):
     event_count = models.IntegerField()
     started_at = models.DateTimeField()
     ended_at = models.DateTimeField()
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "session_replay"
@@ -501,7 +502,7 @@ class SessionReplaySaved(models.Model):
     name = models.CharField(max_length=100)
     website = models.ForeignKey("Website", on_delete=models.RESTRICT, related_name="session_replays_saved", db_index=False)
     visit_id = models.UUIDField()
-    created_at = models.DateTimeField(null=True, default=now_milliseconds)
+    created_at = models.DateTimeField(null=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -533,7 +534,7 @@ class HeatmapEvent(models.Model):
     viewport_h = models.IntegerField(null=True)
     page_h = models.IntegerField(null=True)
     scroll_pct = models.IntegerField(null=True)
-    created_at = models.DateTimeField(default=now_milliseconds)
+    created_at = models.DateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "heatmap_event"
@@ -549,8 +550,8 @@ class TwoFactorAuth(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="two_factor_auth")
     secret = models.TextField()
-    is_enabled = models.BooleanField(default=False)
-    created_at = models.DateTimeField(default=now_milliseconds)
+    is_enabled = models.BooleanField(default=False, db_default=False)
+    created_at = models.DateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = AutoNowDateTimeField(auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -562,8 +563,8 @@ class TwoFactorBackupCode(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="two_factor_backup_codes", db_index=False)
     code_hash = models.TextField()
-    used = models.BooleanField(default=False)
-    created_at = models.DateTimeField(default=now_milliseconds)
+    used = models.BooleanField(default=False, db_default=False)
+    created_at = models.DateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "two_factor_backup_code"
@@ -588,7 +589,7 @@ class TwoFactorOtpUsed(models.Model):
 class TwoFactorRateLimit(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="two_factor_rate_limit")
-    attempts = models.IntegerField(default=0)
+    attempts = models.IntegerField(default=0, db_default=0)
     locked_until = models.DateTimeField(null=True)
     updated_at = AutoNowDateTimeField(auto_now=True)
     objects = AutoNowQuerySet.as_manager()
@@ -609,11 +610,11 @@ class ErrorIssue(models.Model):
     id = models.UUIDField(primary_key=True, db_column="issue_id")
     website_id = models.UUIDField()
     fingerprint = models.CharField(max_length=64)
-    grouping_version = models.IntegerField(default=1)
+    grouping_version = models.IntegerField(default=1, db_default=1)
     title = models.CharField(max_length=2200)
-    status = models.CharField(max_length=20, default="unresolved")
+    status = models.CharField(max_length=20, default="unresolved", db_default="unresolved")
     resolved_at = models.DateTimeField(null=True)
-    created_at = models.DateTimeField(default=now_milliseconds)
+    created_at = models.DateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "error_issue"
@@ -633,7 +634,7 @@ class ErrorEvent(models.Model):
     session_id = models.UUIDField()
     visit_id = models.UUIDField()
     created_at = models.DateTimeField()
-    received_at = models.DateTimeField(default=now_milliseconds)
+    received_at = models.DateTimeField(default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     name = models.CharField(max_length=200)
     message = models.CharField(max_length=2000)
     stack = models.TextField()

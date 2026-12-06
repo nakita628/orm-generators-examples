@@ -100,6 +100,7 @@ pub enum Relation {
         belongs_to = "super::survey::Entity",
         from = "Column::SurveyId",
         to = "super::survey::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Response_surveyId_fkey"
     )]
@@ -108,6 +109,7 @@ pub enum Relation {
         belongs_to = "super::contact::Entity",
         from = "Column::ContactId",
         to = "super::contact::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Response_contactId_fkey"
     )]
@@ -116,6 +118,8 @@ pub enum Relation {
         belongs_to = "super::display::Entity",
         from = "Column::DisplayId",
         to = "super::display::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Response_displayId_fkey"
     )]
     Display,

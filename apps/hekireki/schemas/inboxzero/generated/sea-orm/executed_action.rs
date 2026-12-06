@@ -103,6 +103,7 @@ pub enum Relation {
         belongs_to = "super::executed_rule::Entity",
         from = "Column::ExecutedRuleId",
         to = "super::executed_rule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ExecutedAction_executedRuleId_fkey"
     )]
@@ -111,6 +112,7 @@ pub enum Relation {
         belongs_to = "super::messaging_channel::Entity",
         from = "Column::MessagingChannelId",
         to = "super::messaging_channel::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "ExecutedAction_messagingChannelId_fkey"
     )]

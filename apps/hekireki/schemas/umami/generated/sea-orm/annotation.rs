@@ -32,6 +32,8 @@ pub enum Relation {
         belongs_to = "super::website::Entity",
         from = "Column::WebsiteId",
         to = "super::website::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "annotation_website_id_fkey"
     )]
     Website,

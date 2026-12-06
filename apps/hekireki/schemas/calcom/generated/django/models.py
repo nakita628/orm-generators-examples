@@ -9,6 +9,7 @@ from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -441,12 +442,12 @@ class Host(models.Model):
     pk = models.CompositePrimaryKey("user_id", "event_type_id")
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="hosts", db_column="userId", db_index=False)
     event_type = models.ForeignKey("EventType", on_delete=models.CASCADE, related_name="hosts", db_column="eventTypeId", db_index=False)
-    is_fixed = models.BooleanField(db_column="isFixed", default=False)
+    is_fixed = models.BooleanField(db_column="isFixed", default=False, db_default=False)
     priority = models.IntegerField(null=True)
     weight = models.IntegerField(null=True)
     weight_adjustment = models.IntegerField(null=True, db_column="weightAdjustment")
     schedule = models.ForeignKey("Schedule", on_delete=models.SET_NULL, related_name="host", db_column="scheduleId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     group = models.ForeignKey("HostGroup", on_delete=models.SET_NULL, related_name="hosts", db_column="groupId", null=True, db_index=False)
     member = models.ForeignKey("Membership", on_delete=models.CASCADE, related_name="host", db_column="memberId", null=True, db_index=False)
 
@@ -464,7 +465,7 @@ class HostGroup(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     name = models.TextField()
     event_type = models.ForeignKey("EventType", on_delete=models.CASCADE, related_name="host_groups", db_column="eventTypeId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -485,7 +486,7 @@ class HostLocation(models.Model):
     link = models.TextField(null=True)
     address = models.TextField(null=True)
     phone_number = models.TextField(null=True, db_column="phoneNumber")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -502,15 +503,15 @@ class HostLocation(models.Model):
 
 class CalVideoSettings(models.Model):
     event_type = models.OneToOneField("EventType", on_delete=models.CASCADE, related_name="cal_video_settings", primary_key=True, db_column="eventTypeId")
-    disable_recording_for_organizer = models.BooleanField(db_column="disableRecordingForOrganizer", default=False)
-    disable_recording_for_guests = models.BooleanField(db_column="disableRecordingForGuests", default=False)
-    enable_automatic_transcription = models.BooleanField(db_column="enableAutomaticTranscription", default=False)
-    enable_automatic_recording_for_organizer = models.BooleanField(db_column="enableAutomaticRecordingForOrganizer", default=False)
+    disable_recording_for_organizer = models.BooleanField(db_column="disableRecordingForOrganizer", default=False, db_default=False)
+    disable_recording_for_guests = models.BooleanField(db_column="disableRecordingForGuests", default=False, db_default=False)
+    enable_automatic_transcription = models.BooleanField(db_column="enableAutomaticTranscription", default=False, db_default=False)
+    enable_automatic_recording_for_organizer = models.BooleanField(db_column="enableAutomaticRecordingForOrganizer", default=False, db_default=False)
     redirect_url_on_exit = models.TextField(null=True, db_column="redirectUrlOnExit")
-    disable_transcription_for_guests = models.BooleanField(db_column="disableTranscriptionForGuests", default=False)
-    disable_transcription_for_organizer = models.BooleanField(db_column="disableTranscriptionForOrganizer", default=False)
-    require_email_for_guests = models.BooleanField(db_column="requireEmailForGuests", default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    disable_transcription_for_guests = models.BooleanField(db_column="disableTranscriptionForGuests", default=False, db_default=False)
+    disable_transcription_for_organizer = models.BooleanField(db_column="disableTranscriptionForOrganizer", default=False, db_default=False)
+    require_email_for_guests = models.BooleanField(db_column="requireEmailForGuests", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -524,7 +525,7 @@ class VideoCallGuest(models.Model):
     email = models.TextField()
     name = models.TextField()
     joined_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="joinedAt")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -547,101 +548,101 @@ class EventType(models.Model):
     """@zod.import(["import { eventTypeSlug } from '../../zod-utils'"]).custom.use(eventTypeSlug)"""
     description = models.TextField(null=True)
     interface_language = models.TextField(null=True, db_column="interfaceLanguage")
-    position = models.IntegerField(default=0)
+    position = models.IntegerField(default=0, db_default=0)
     locations = models.JSONField(null=True)
     """@zod.import(["import { eventTypeLocations } from '../../zod-utils'"]).custom.use(eventTypeLocations)"""
     length = models.IntegerField()
     """@zod.number.min(1)"""
-    offset_start = models.IntegerField(db_column="offsetStart", default=0)
-    hidden = models.BooleanField(default=False)
+    offset_start = models.IntegerField(db_column="offsetStart", default=0, db_default=0)
+    hidden = models.BooleanField(default=False, db_default=False)
     users: "models.ManyToManyField[User, UserEventtype]" = models.ManyToManyField("User", through="UserEventtype", related_name="event_types")
     owner = models.ForeignKey("User", on_delete=models.CASCADE, related_name="owned_event_types", db_column="userId", null=True, db_index=False)
     profile = models.ForeignKey("Profile", on_delete=models.SET_NULL, related_name="event_types", db_column="profileId", null=True, db_index=False)
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="event_types", db_column="teamId", null=True, db_index=False)
-    use_event_level_selected_calendars = models.BooleanField(db_column="useEventLevelSelectedCalendars", default=False)
+    use_event_level_selected_calendars = models.BooleanField(db_column="useEventLevelSelectedCalendars", default=False, db_default=False)
     event_name = models.TextField(null=True, db_column="eventName")
     parent = models.ForeignKey("self", on_delete=models.CASCADE, related_name="children", db_column="parentId", null=True, db_index=False)
     booking_fields = models.JSONField(null=True, db_column="bookingFields")
     """@zod.import(["import { eventTypeBookingFields } from '../../zod-utils'"]).custom.use(eventTypeBookingFields)"""
     time_zone = models.TextField(null=True, db_column="timeZone")
-    period_type = models.TextField(choices=PeriodType.choices, db_column="periodType", default=PeriodType.UNLIMITED)
+    period_type = models.TextField(choices=PeriodType.choices, db_column="periodType", default=PeriodType.UNLIMITED, db_default=PeriodType.UNLIMITED)
     period_start_date = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="periodStartDate")
     """@zod.import(["import { coerceToDate } from '../../zod-utils'"]).custom.use(coerceToDate)"""
     period_end_date = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="periodEndDate")
     """@zod.import(["import { coerceToDate } from '../../zod-utils'"]).custom.use(coerceToDate)"""
     period_days = models.IntegerField(null=True, db_column="periodDays")
     period_count_calendar_days = models.BooleanField(null=True, db_column="periodCountCalendarDays")
-    lock_time_zone_toggle_on_booking_page = models.BooleanField(db_column="lockTimeZoneToggleOnBookingPage", default=False)
+    lock_time_zone_toggle_on_booking_page = models.BooleanField(db_column="lockTimeZoneToggleOnBookingPage", default=False, db_default=False)
     locked_time_zone = models.TextField(null=True, db_column="lockedTimeZone")
-    requires_confirmation = models.BooleanField(db_column="requiresConfirmation", default=False)
-    requires_confirmation_will_block_slot = models.BooleanField(db_column="requiresConfirmationWillBlockSlot", default=False)
-    requires_confirmation_for_free_email = models.BooleanField(db_column="requiresConfirmationForFreeEmail", default=False)
-    requires_booker_email_verification = models.BooleanField(db_column="requiresBookerEmailVerification", default=False)
-    can_send_cal_video_transcription_emails = models.BooleanField(db_column="canSendCalVideoTranscriptionEmails", default=True)
-    auto_translate_description_enabled = models.BooleanField(db_column="autoTranslateDescriptionEnabled", default=False)
-    auto_translate_instant_meeting_title_enabled = models.BooleanField(db_column="autoTranslateInstantMeetingTitleEnabled", default=True)
+    requires_confirmation = models.BooleanField(db_column="requiresConfirmation", default=False, db_default=False)
+    requires_confirmation_will_block_slot = models.BooleanField(db_column="requiresConfirmationWillBlockSlot", default=False, db_default=False)
+    requires_confirmation_for_free_email = models.BooleanField(db_column="requiresConfirmationForFreeEmail", default=False, db_default=False)
+    requires_booker_email_verification = models.BooleanField(db_column="requiresBookerEmailVerification", default=False, db_default=False)
+    can_send_cal_video_transcription_emails = models.BooleanField(db_column="canSendCalVideoTranscriptionEmails", default=True, db_default=True)
+    auto_translate_description_enabled = models.BooleanField(db_column="autoTranslateDescriptionEnabled", default=False, db_default=False)
+    auto_translate_instant_meeting_title_enabled = models.BooleanField(db_column="autoTranslateInstantMeetingTitleEnabled", default=True, db_default=True)
     recurring_event = models.JSONField(null=True, db_column="recurringEvent")
     """@zod.import(["import { recurringEventType } from '../../zod-utils'"]).custom.use(recurringEventType)"""
-    disable_guests = models.BooleanField(db_column="disableGuests", default=False)
-    hide_calendar_notes = models.BooleanField(db_column="hideCalendarNotes", default=False)
-    hide_calendar_event_details = models.BooleanField(db_column="hideCalendarEventDetails", default=False)
-    minimum_booking_notice = models.IntegerField(db_column="minimumBookingNotice", default=120)
+    disable_guests = models.BooleanField(db_column="disableGuests", default=False, db_default=False)
+    hide_calendar_notes = models.BooleanField(db_column="hideCalendarNotes", default=False, db_default=False)
+    hide_calendar_event_details = models.BooleanField(db_column="hideCalendarEventDetails", default=False, db_default=False)
+    minimum_booking_notice = models.IntegerField(db_column="minimumBookingNotice", default=120, db_default=120)
     """@zod.number.min(0)"""
-    before_event_buffer = models.IntegerField(db_column="beforeEventBuffer", default=0)
-    after_event_buffer = models.IntegerField(db_column="afterEventBuffer", default=0)
+    before_event_buffer = models.IntegerField(db_column="beforeEventBuffer", default=0, db_default=0)
+    after_event_buffer = models.IntegerField(db_column="afterEventBuffer", default=0, db_default=0)
     seats_per_time_slot = models.IntegerField(null=True, db_column="seatsPerTimeSlot")
-    only_show_first_available_slot = models.BooleanField(db_column="onlyShowFirstAvailableSlot", default=False)
-    show_optimized_slots = models.BooleanField(null=True, db_column="showOptimizedSlots", default=False)
-    disable_cancelling = models.BooleanField(null=True, db_column="disableCancelling", default=False)
-    disable_rescheduling = models.BooleanField(null=True, db_column="disableRescheduling", default=False)
+    only_show_first_available_slot = models.BooleanField(db_column="onlyShowFirstAvailableSlot", default=False, db_default=False)
+    show_optimized_slots = models.BooleanField(null=True, db_column="showOptimizedSlots", default=False, db_default=False)
+    disable_cancelling = models.BooleanField(null=True, db_column="disableCancelling", default=False, db_default=False)
+    disable_rescheduling = models.BooleanField(null=True, db_column="disableRescheduling", default=False, db_default=False)
     minimum_reschedule_notice = models.IntegerField(null=True, db_column="minimumRescheduleNotice")
     """@zod.number.min(0)"""
-    seats_show_attendees = models.BooleanField(null=True, db_column="seatsShowAttendees", default=False)
-    seats_show_availability_count = models.BooleanField(null=True, db_column="seatsShowAvailabilityCount", default=True)
+    seats_show_attendees = models.BooleanField(null=True, db_column="seatsShowAttendees", default=False, db_default=False)
+    seats_show_availability_count = models.BooleanField(null=True, db_column="seatsShowAvailabilityCount", default=True, db_default=True)
     scheduling_type = models.TextField(choices=SchedulingType.choices, null=True, db_column="schedulingType")
     schedule = models.ForeignKey("Schedule", on_delete=models.SET_NULL, related_name="event_type", db_column="scheduleId", null=True, db_index=False)
-    allow_rescheduling_cancelled_bookings = models.BooleanField(null=True, db_column="allowReschedulingCancelledBookings", default=False)
-    price = models.IntegerField(default=0)
-    currency = models.TextField(default="usd")
+    allow_rescheduling_cancelled_bookings = models.BooleanField(null=True, db_column="allowReschedulingCancelledBookings", default=False, db_default=False)
+    price = models.IntegerField(default=0, db_default=0)
+    currency = models.TextField(default="usd", db_default="usd")
     slot_interval = models.IntegerField(null=True, db_column="slotInterval")
     metadata = models.JSONField(null=True)
     """@zod.import(["import { EventTypeMetaDataSchema } from '../../zod-utils'"]).custom.use(EventTypeMetaDataSchema)"""
     success_redirect_url = models.TextField(null=True, db_column="successRedirectUrl")
     """@zod.import(["import { successRedirectUrl } from '../../zod-utils'"]).custom.use(successRedirectUrl)"""
-    forward_params_success_redirect = models.BooleanField(null=True, db_column="forwardParamsSuccessRedirect", default=True)
+    forward_params_success_redirect = models.BooleanField(null=True, db_column="forwardParamsSuccessRedirect", default=True, db_default=True)
     booking_limits = models.JSONField(null=True, db_column="bookingLimits")
     """@zod.import(["import { intervalLimitsType } from '../../zod-utils'"]).custom.use(intervalLimitsType)"""
     duration_limits = models.JSONField(null=True, db_column="durationLimits")
     """@zod.import(["import { intervalLimitsType } from '../../zod-utils'"]).custom.use(intervalLimitsType)"""
-    is_instant_event = models.BooleanField(db_column="isInstantEvent", default=False)
-    instant_meeting_expiry_time_offset_in_seconds = models.IntegerField(db_column="instantMeetingExpiryTimeOffsetInSeconds", default=90)
+    is_instant_event = models.BooleanField(db_column="isInstantEvent", default=False, db_default=False)
+    instant_meeting_expiry_time_offset_in_seconds = models.IntegerField(db_column="instantMeetingExpiryTimeOffsetInSeconds", default=90, db_default=90)
     instant_meeting_schedule = models.ForeignKey("Schedule", on_delete=models.SET_NULL, related_name="instant_meeting_events", db_column="instantMeetingScheduleId", null=True, db_index=False)
     instant_meeting_parameters = ArrayField(models.TextField(), db_column="instantMeetingParameters")
-    assign_all_team_members = models.BooleanField(db_column="assignAllTeamMembers", default=False)
-    assign_rrmembers_using_segment = models.BooleanField(db_column="assignRRMembersUsingSegment", default=False)
+    assign_all_team_members = models.BooleanField(db_column="assignAllTeamMembers", default=False, db_default=False)
+    assign_rrmembers_using_segment = models.BooleanField(db_column="assignRRMembersUsingSegment", default=False, db_default=False)
     rr_segment_query_value = models.JSONField(null=True, db_column="rrSegmentQueryValue")
     """@zod.import(["import { rrSegmentQueryValueSchema } from '../../zod-utils'"]).custom.use(rrSegmentQueryValueSchema)"""
-    use_event_type_destination_calendar_email = models.BooleanField(db_column="useEventTypeDestinationCalendarEmail", default=False)
-    is_rrweights_enabled = models.BooleanField(db_column="isRRWeightsEnabled", default=False)
+    use_event_type_destination_calendar_email = models.BooleanField(db_column="useEventTypeDestinationCalendarEmail", default=False, db_default=False)
+    is_rrweights_enabled = models.BooleanField(db_column="isRRWeightsEnabled", default=False, db_default=False)
     max_lead_threshold = models.IntegerField(null=True, db_column="maxLeadThreshold")
-    include_no_show_in_rrcalculation = models.BooleanField(db_column="includeNoShowInRRCalculation", default=False)
-    allow_rescheduling_past_bookings = models.BooleanField(db_column="allowReschedulingPastBookings", default=False)
-    hide_organizer_email = models.BooleanField(db_column="hideOrganizerEmail", default=False)
+    include_no_show_in_rrcalculation = models.BooleanField(db_column="includeNoShowInRRCalculation", default=False, db_default=False)
+    allow_rescheduling_past_bookings = models.BooleanField(db_column="allowReschedulingPastBookings", default=False, db_default=False)
+    hide_organizer_email = models.BooleanField(db_column="hideOrganizerEmail", default=False, db_default=False)
     max_active_bookings_per_booker = models.IntegerField(null=True, db_column="maxActiveBookingsPerBooker")
-    max_active_booking_per_booker_offer_reschedule = models.BooleanField(db_column="maxActiveBookingPerBookerOfferReschedule", default=False)
+    max_active_booking_per_booker_offer_reschedule = models.BooleanField(db_column="maxActiveBookingPerBookerOfferReschedule", default=False, db_default=False)
     custom_reply_to_email = models.TextField(null=True, db_column="customReplyToEmail")
     """@zod.import(["import { emailSchema } from '../../zod-utils'"]).custom.use(emailSchema)"""
     event_type_color = models.JSONField(null=True, db_column="eventTypeColor")
     """@zod.import(["import { eventTypeColor } from '../../zod-utils'"]).custom.use(eventTypeColor)"""
-    reschedule_with_same_round_robin_host = models.BooleanField(db_column="rescheduleWithSameRoundRobinHost", default=False)
+    reschedule_with_same_round_robin_host = models.BooleanField(db_column="rescheduleWithSameRoundRobinHost", default=False, db_default=False)
     secondary_email = models.ForeignKey("SecondaryEmail", on_delete=models.CASCADE, related_name="event_types", db_column="secondaryEmailId", null=True, db_index=False)
-    use_booker_timezone = models.BooleanField(db_column="useBookerTimezone", default=False)
+    use_booker_timezone = models.BooleanField(db_column="useBookerTimezone", default=False, db_default=False)
     restriction_schedule = models.ForeignKey("Schedule", on_delete=models.SET_NULL, related_name="restriction_schedule", db_column="restrictionScheduleId", null=True, db_index=False)
-    booking_requires_authentication = models.BooleanField(db_column="bookingRequiresAuthentication", default=False)
-    rr_host_subset_enabled = models.BooleanField(db_column="rrHostSubsetEnabled", default=False)
-    requires_cancellation_reason = models.TextField(choices=CancellationReasonRequirement.choices, null=True, db_column="requiresCancellationReason", default=CancellationReasonRequirement.MANDATORY_HOST_ONLY)
-    enable_per_host_locations = models.BooleanField(db_column="enablePerHostLocations", default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds)
+    booking_requires_authentication = models.BooleanField(db_column="bookingRequiresAuthentication", default=False, db_default=False)
+    rr_host_subset_enabled = models.BooleanField(db_column="rrHostSubsetEnabled", default=False, db_default=False)
+    requires_cancellation_reason = models.TextField(choices=CancellationReasonRequirement.choices, null=True, db_column="requiresCancellationReason", default=CancellationReasonRequirement.MANDATORY_HOST_ONLY, db_default=CancellationReasonRequirement.MANDATORY_HOST_ONLY)
+    enable_per_host_locations = models.BooleanField(db_column="enablePerHostLocations", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -675,7 +676,7 @@ class Credential(models.Model):
     subscription_id = models.TextField(null=True, db_column="subscriptionId")
     payment_status = models.TextField(null=True, db_column="paymentStatus")
     billing_cycle_start = models.IntegerField(null=True, db_column="billingCycleStart")
-    invalid = models.BooleanField(null=True, default=False)
+    invalid = models.BooleanField(null=True, default=False, db_default=False)
     delegation_credential = models.ForeignKey("DelegationCredential", on_delete=models.CASCADE, related_name="credentials", db_column="delegationCredentialId", null=True, db_index=False)
 
     class Meta:
@@ -698,7 +699,7 @@ class DestinationCalendar(models.Model):
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="destination_calendar", db_column="userId", null=True)
     event_type = models.OneToOneField("EventType", on_delete=models.CASCADE, related_name="destination_calendar", db_column="eventTypeId", null=True)
     credential = models.ForeignKey("Credential", on_delete=models.CASCADE, related_name="destination_calendars", db_column="credentialId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt", auto_now=True)
     delegation_credential = models.ForeignKey("DelegationCredential", on_delete=models.CASCADE, related_name="destination_calendar", db_column="delegationCredentialId", null=True, db_index=False)
     custom_calendar_reminder = models.IntegerField(null=True, db_column="customCalendarReminder")
@@ -747,44 +748,44 @@ class User(models.Model):
     email_verified = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="emailVerified")
     bio = models.TextField(null=True)
     avatar_url = models.TextField(null=True, db_column="avatarUrl")
-    time_zone = models.TextField(db_column="timeZone", default="Europe/London")
-    week_start = models.TextField(db_column="weekStart", default="Sunday")
-    buffer_time = models.IntegerField(db_column="bufferTime", default=0)
-    hide_branding = models.BooleanField(db_column="hideBranding", default=False)
+    time_zone = models.TextField(db_column="timeZone", default="Europe/London", db_default="Europe/London")
+    week_start = models.TextField(db_column="weekStart", default="Sunday", db_default="Sunday")
+    buffer_time = models.IntegerField(db_column="bufferTime", default=0, db_default=0)
+    hide_branding = models.BooleanField(db_column="hideBranding", default=False, db_default=False)
     theme = models.TextField(null=True)
     app_theme = models.TextField(null=True, db_column="appTheme")
-    created_date = UtcDateTimeField(db_column_type="timestamp(3)", db_column="created", default=now_milliseconds)
+    created_date = UtcDateTimeField(db_column_type="timestamp(3)", db_column="created", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     trial_ends_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="trialEndsAt")
     last_active_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastActiveAt")
     default_schedule_id = models.IntegerField(null=True, db_column="defaultScheduleId")
-    completed_onboarding = models.BooleanField(db_column="completedOnboarding", default=False)
+    completed_onboarding = models.BooleanField(db_column="completedOnboarding", default=False, db_default=False)
     locale = models.TextField(null=True)
-    time_format = models.IntegerField(null=True, db_column="timeFormat", default=12)
+    time_format = models.IntegerField(null=True, db_column="timeFormat", default=12, db_default=12)
     two_factor_secret = models.TextField(null=True, db_column="twoFactorSecret")
-    two_factor_enabled = models.BooleanField(db_column="twoFactorEnabled", default=False)
+    two_factor_enabled = models.BooleanField(db_column="twoFactorEnabled", default=False, db_default=False)
     backup_codes = models.TextField(null=True, db_column="backupCodes")
-    identity_provider = models.TextField(choices=IdentityProvider.choices, db_column="identityProvider", default=IdentityProvider.CAL)
+    identity_provider = models.TextField(choices=IdentityProvider.choices, db_column="identityProvider", default=IdentityProvider.CAL, db_default=IdentityProvider.CAL)
     identity_provider_id = models.TextField(null=True, db_column="identityProviderId")
     invited_to = models.IntegerField(null=True, db_column="invitedTo")
     brand_color = models.TextField(null=True, db_column="brandColor")
     dark_brand_color = models.TextField(null=True, db_column="darkBrandColor")
-    allow_dynamic_booking = models.BooleanField(null=True, db_column="allowDynamicBooking", default=True)
-    allow_seoindexing = models.BooleanField(null=True, db_column="allowSEOIndexing", default=True)
-    receive_monthly_digest_email = models.BooleanField(null=True, db_column="receiveMonthlyDigestEmail", default=True)
-    requires_booker_email_verification = models.BooleanField(null=True, db_column="requiresBookerEmailVerification", default=False)
+    allow_dynamic_booking = models.BooleanField(null=True, db_column="allowDynamicBooking", default=True, db_default=True)
+    allow_seoindexing = models.BooleanField(null=True, db_column="allowSEOIndexing", default=True, db_default=True)
+    receive_monthly_digest_email = models.BooleanField(null=True, db_column="receiveMonthlyDigestEmail", default=True, db_default=True)
+    requires_booker_email_verification = models.BooleanField(null=True, db_column="requiresBookerEmailVerification", default=False, db_default=False)
     metadata = models.JSONField(null=True)
     """@zod.import(["import { userMetadata } from '../../zod-utils'"]).custom.use(userMetadata)"""
-    verified = models.BooleanField(null=True, default=False)
-    role = models.TextField(choices=UserPermissionRole.choices, default=UserPermissionRole.USER)
+    verified = models.BooleanField(null=True, default=False, db_default=False)
+    role = models.TextField(choices=UserPermissionRole.choices, default=UserPermissionRole.USER, db_default=UserPermissionRole.USER)
     organization = models.ForeignKey("Team", on_delete=models.SET_NULL, related_name="org_users", db_column="organizationId", null=True, db_index=False)
-    locked = models.BooleanField(default=False)
+    locked = models.BooleanField(default=False, db_default=False)
     moved_to_profile = models.OneToOneField("Profile", on_delete=models.SET_NULL, related_name="moved_from_user", db_column="movedToProfileId", null=True)
-    is_platform_managed = models.BooleanField(db_column="isPlatformManaged", default=False)
-    sms_lock_state = models.TextField(choices=SMSLockState.choices, db_column="smsLockState", default=SMSLockState.UNLOCKED)
-    sms_lock_reviewed_by_admin = models.BooleanField(db_column="smsLockReviewedByAdmin", default=False)
+    is_platform_managed = models.BooleanField(db_column="isPlatformManaged", default=False, db_default=False)
+    sms_lock_state = models.TextField(choices=SMSLockState.choices, db_column="smsLockState", default=SMSLockState.UNLOCKED, db_default=SMSLockState.UNLOCKED)
+    sms_lock_reviewed_by_admin = models.BooleanField(db_column="smsLockReviewedByAdmin", default=False, db_default=False)
     referral_link_id = models.TextField(null=True, db_column="referralLinkId")
     creation_source = models.TextField(choices=CreationSource.choices, null=True, db_column="creationSource")
-    auto_opt_in_features = models.BooleanField(db_column="autoOptInFeatures", default=False)
+    auto_opt_in_features = models.BooleanField(db_column="autoOptInFeatures", default=False, db_default=False)
 
     class Meta:
         db_table = "users"
@@ -820,7 +821,7 @@ class Profile(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="profiles", db_column="userId", db_index=False)
     organization = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="org_profiles", db_column="organizationId", db_index=False)
     username = models.TextField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -848,33 +849,33 @@ class Team(models.Model):
     app_logo = models.TextField(null=True, db_column="appLogo")
     app_icon_logo = models.TextField(null=True, db_column="appIconLogo")
     bio = models.TextField(null=True)
-    hide_branding = models.BooleanField(db_column="hideBranding", default=False)
-    hide_team_profile_link = models.BooleanField(db_column="hideTeamProfileLink", default=False)
-    is_private = models.BooleanField(db_column="isPrivate", default=False)
-    hide_book_ateam_member = models.BooleanField(db_column="hideBookATeamMember", default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    hide_branding = models.BooleanField(db_column="hideBranding", default=False, db_default=False)
+    hide_team_profile_link = models.BooleanField(db_column="hideTeamProfileLink", default=False, db_default=False)
+    is_private = models.BooleanField(db_column="isPrivate", default=False, db_default=False)
+    hide_book_ateam_member = models.BooleanField(db_column="hideBookATeamMember", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     metadata = models.JSONField(null=True)
     """@zod.import(["import { teamMetadataSchema } from '../../zod-utils'"]).custom.use(teamMetadataSchema)"""
     theme = models.TextField(null=True)
-    rr_reset_interval = models.TextField(choices=RRResetInterval.choices, null=True, db_column="rrResetInterval", default=RRResetInterval.MONTH)
-    rr_timestamp_basis = models.TextField(choices=RRTimestampBasis.choices, db_column="rrTimestampBasis", default=RRTimestampBasis.CREATED_AT)
+    rr_reset_interval = models.TextField(choices=RRResetInterval.choices, null=True, db_column="rrResetInterval", default=RRResetInterval.MONTH, db_default=RRResetInterval.MONTH)
+    rr_timestamp_basis = models.TextField(choices=RRTimestampBasis.choices, db_column="rrTimestampBasis", default=RRTimestampBasis.CREATED_AT, db_default=RRTimestampBasis.CREATED_AT)
     brand_color = models.TextField(null=True, db_column="brandColor")
     dark_brand_color = models.TextField(null=True, db_column="darkBrandColor")
     banner_url = models.TextField(null=True, db_column="bannerUrl")
     parent = models.ForeignKey("self", on_delete=models.CASCADE, related_name="children", db_column="parentId", null=True, db_index=False)
     time_format = models.IntegerField(null=True, db_column="timeFormat")
-    time_zone = models.TextField(db_column="timeZone", default="Europe/London")
-    week_start = models.TextField(db_column="weekStart", default="Sunday")
-    is_organization = models.BooleanField(db_column="isOrganization", default=False)
-    pending_payment = models.BooleanField(db_column="pendingPayment", default=False)
-    is_platform = models.BooleanField(db_column="isPlatform", default=False)
+    time_zone = models.TextField(db_column="timeZone", default="Europe/London", db_default="Europe/London")
+    week_start = models.TextField(db_column="weekStart", default="Sunday", db_default="Sunday")
+    is_organization = models.BooleanField(db_column="isOrganization", default=False, db_default=False)
+    pending_payment = models.BooleanField(db_column="pendingPayment", default=False, db_default=False)
+    is_platform = models.BooleanField(db_column="isPlatform", default=False, db_default=False)
     created_by_oauth_client = models.ForeignKey("PlatformOAuthClient", on_delete=models.CASCADE, related_name="teams", db_column="createdByOAuthClientId", null=True, db_index=False)
-    sms_lock_state = models.TextField(choices=SMSLockState.choices, db_column="smsLockState", default=SMSLockState.UNLOCKED)
-    sms_lock_reviewed_by_admin = models.BooleanField(db_column="smsLockReviewedByAdmin", default=False)
+    sms_lock_state = models.TextField(choices=SMSLockState.choices, db_column="smsLockState", default=SMSLockState.UNLOCKED, db_default=SMSLockState.UNLOCKED)
+    sms_lock_reviewed_by_admin = models.BooleanField(db_column="smsLockReviewedByAdmin", default=False, db_default=False)
     booking_limits = models.JSONField(null=True, db_column="bookingLimits")
     """@zod.import(["import { intervalLimitsType } from '../../zod-utils'"]).custom.use(intervalLimitsType)"""
-    include_managed_events_in_limits = models.BooleanField(db_column="includeManagedEventsInLimits", default=False)
-    auto_opt_in_features = models.BooleanField(db_column="autoOptInFeatures", default=False)
+    include_managed_events_in_limits = models.BooleanField(db_column="includeManagedEventsInLimits", default=False, db_default=False)
+    auto_opt_in_features = models.BooleanField(db_column="autoOptInFeatures", default=False, db_default=False)
 
     class Meta:
         db_table = "Team"
@@ -890,7 +891,7 @@ class CreditBalance(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     team = models.OneToOneField("Team", on_delete=models.CASCADE, related_name="credit_balance", db_column="teamId", null=True)
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="credit_balance", db_column="userId", null=True)
-    additional_credits = models.IntegerField(db_column="additionalCredits", default=0)
+    additional_credits = models.IntegerField(db_column="additionalCredits", default=0, db_default=0)
     limit_reached_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="limitReachedAt")
     warning_sent_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="warningSentAt")
 
@@ -902,7 +903,7 @@ class CreditPurchaseLog(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     credit_balance = models.ForeignKey("CreditBalance", on_delete=models.CASCADE, related_name="purchase_logs", db_column="creditBalanceId", db_index=False)
     credits = models.IntegerField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "CreditPurchaseLog"
@@ -930,27 +931,27 @@ class CreditExpenseLog(models.Model):
 class OrganizationSettings(models.Model):
     id = models.AutoField(primary_key=True)
     organization = models.OneToOneField("Team", on_delete=models.CASCADE, related_name="organization_settings", db_column="organizationId")
-    is_organization_configured = models.BooleanField(db_column="isOrganizationConfigured", default=False)
-    is_organization_verified = models.BooleanField(db_column="isOrganizationVerified", default=False)
+    is_organization_configured = models.BooleanField(db_column="isOrganizationConfigured", default=False, db_default=False)
+    is_organization_verified = models.BooleanField(db_column="isOrganizationVerified", default=False, db_default=False)
     org_auto_accept_email = models.TextField(db_column="orgAutoAcceptEmail")
-    lock_event_type_creation_for_users = models.BooleanField(db_column="lockEventTypeCreationForUsers", default=False)
-    admin_gets_no_slots_notification = models.BooleanField(db_column="adminGetsNoSlotsNotification", default=False)
-    is_admin_reviewed = models.BooleanField(db_column="isAdminReviewed", default=False)
-    is_admin_apienabled = models.BooleanField(db_column="isAdminAPIEnabled", default=False)
-    allow_seoindexing = models.BooleanField(db_column="allowSEOIndexing", default=False)
-    org_profile_redirects_to_verified_domain = models.BooleanField(db_column="orgProfileRedirectsToVerifiedDomain", default=False)
-    disable_phone_only_smsnotifications = models.BooleanField(db_column="disablePhoneOnlySMSNotifications", default=False)
-    disable_autofill_on_booking_page = models.BooleanField(db_column="disableAutofillOnBookingPage", default=False)
-    org_auto_join_on_signup = models.BooleanField(db_column="orgAutoJoinOnSignup", default=True)
-    disable_attendee_confirmation_email = models.BooleanField(db_column="disableAttendeeConfirmationEmail", default=False)
-    disable_attendee_cancellation_email = models.BooleanField(db_column="disableAttendeeCancellationEmail", default=False)
-    disable_attendee_rescheduled_email = models.BooleanField(db_column="disableAttendeeRescheduledEmail", default=False)
-    disable_attendee_request_email = models.BooleanField(db_column="disableAttendeeRequestEmail", default=False)
-    disable_attendee_reassigned_email = models.BooleanField(db_column="disableAttendeeReassignedEmail", default=False)
-    disable_attendee_awaiting_payment_email = models.BooleanField(db_column="disableAttendeeAwaitingPaymentEmail", default=False)
-    disable_attendee_reschedule_request_email = models.BooleanField(db_column="disableAttendeeRescheduleRequestEmail", default=False)
-    disable_attendee_location_change_email = models.BooleanField(db_column="disableAttendeeLocationChangeEmail", default=False)
-    disable_attendee_new_event_email = models.BooleanField(db_column="disableAttendeeNewEventEmail", default=False)
+    lock_event_type_creation_for_users = models.BooleanField(db_column="lockEventTypeCreationForUsers", default=False, db_default=False)
+    admin_gets_no_slots_notification = models.BooleanField(db_column="adminGetsNoSlotsNotification", default=False, db_default=False)
+    is_admin_reviewed = models.BooleanField(db_column="isAdminReviewed", default=False, db_default=False)
+    is_admin_apienabled = models.BooleanField(db_column="isAdminAPIEnabled", default=False, db_default=False)
+    allow_seoindexing = models.BooleanField(db_column="allowSEOIndexing", default=False, db_default=False)
+    org_profile_redirects_to_verified_domain = models.BooleanField(db_column="orgProfileRedirectsToVerifiedDomain", default=False, db_default=False)
+    disable_phone_only_smsnotifications = models.BooleanField(db_column="disablePhoneOnlySMSNotifications", default=False, db_default=False)
+    disable_autofill_on_booking_page = models.BooleanField(db_column="disableAutofillOnBookingPage", default=False, db_default=False)
+    org_auto_join_on_signup = models.BooleanField(db_column="orgAutoJoinOnSignup", default=True, db_default=True)
+    disable_attendee_confirmation_email = models.BooleanField(db_column="disableAttendeeConfirmationEmail", default=False, db_default=False)
+    disable_attendee_cancellation_email = models.BooleanField(db_column="disableAttendeeCancellationEmail", default=False, db_default=False)
+    disable_attendee_rescheduled_email = models.BooleanField(db_column="disableAttendeeRescheduledEmail", default=False, db_default=False)
+    disable_attendee_request_email = models.BooleanField(db_column="disableAttendeeRequestEmail", default=False, db_default=False)
+    disable_attendee_reassigned_email = models.BooleanField(db_column="disableAttendeeReassignedEmail", default=False, db_default=False)
+    disable_attendee_awaiting_payment_email = models.BooleanField(db_column="disableAttendeeAwaitingPaymentEmail", default=False, db_default=False)
+    disable_attendee_reschedule_request_email = models.BooleanField(db_column="disableAttendeeRescheduleRequestEmail", default=False, db_default=False)
+    disable_attendee_location_change_email = models.BooleanField(db_column="disableAttendeeLocationChangeEmail", default=False, db_default=False)
+    disable_attendee_new_event_email = models.BooleanField(db_column="disableAttendeeNewEventEmail", default=False, db_default=False)
 
     class Meta:
         db_table = "OrganizationSettings"
@@ -960,10 +961,10 @@ class Membership(models.Model):
     id = models.AutoField(primary_key=True)
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="members", db_column="teamId", db_index=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="teams", db_column="userId", db_index=False)
-    accepted = models.BooleanField(default=False)
+    accepted = models.BooleanField(default=False, db_default=False)
     role = models.TextField(choices=MembershipRole.choices)
     custom_role = models.ForeignKey("Role", on_delete=models.SET_NULL, related_name="memberships", db_column="customRoleId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -987,7 +988,7 @@ class VerificationToken(models.Model):
     token = models.TextField(unique=True)
     expires = UtcDateTimeField(db_column_type="timestamp(3)")
     expires_in_days = models.IntegerField(null=True, db_column="expiresInDays")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     team = models.ForeignKey("Team", on_delete=models.SET_NULL, related_name="invite_tokens", db_column="teamId", null=True, db_index=False)
     secondary_email = models.ForeignKey("SecondaryEmail", on_delete=models.SET_NULL, related_name="verification_tokens", db_column="secondaryEmailId", null=True, db_index=False)
@@ -1011,7 +1012,7 @@ class InstantMeetingToken(models.Model):
     expires = UtcDateTimeField(db_column_type="timestamp(3)")
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="instant_meeting_tokens", db_column="teamId", db_index=False)
     booking = models.OneToOneField("Booking", on_delete=models.CASCADE, related_name="instant_meeting_token", db_column="bookingId", null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1053,9 +1054,9 @@ class Attendee(models.Model):
     name = models.TextField()
     time_zone = models.TextField(db_column="timeZone")
     phone_number = models.TextField(null=True, db_column="phoneNumber")
-    locale = models.TextField(null=True, default="en")
+    locale = models.TextField(null=True, default="en", db_default="en")
     booking = models.ForeignKey("Booking", on_delete=models.CASCADE, related_name="attendees", db_column="bookingId", null=True, db_index=False)
-    no_show = models.BooleanField(null=True, db_column="noShow", default=False)
+    no_show = models.BooleanField(null=True, db_column="noShow", default=False, db_default=False)
 
     class Meta:
         db_table = "Attendee"
@@ -1082,10 +1083,10 @@ class Booking(models.Model):
     start_time = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startTime")
     end_time = UtcDateTimeField(db_column_type="timestamp(3)", db_column="endTime")
     location = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt", auto_now=True)
-    status = models.TextField(choices=BookingStatus.choices, default=BookingStatus.ACCEPTED)
-    paid = models.BooleanField(default=False)
+    status = models.TextField(choices=BookingStatus.choices, default=BookingStatus.ACCEPTED, db_default=BookingStatus.ACCEPTED)
+    paid = models.BooleanField(default=False, db_default=False)
     destination_calendar = models.ForeignKey("DestinationCalendar", on_delete=models.SET_NULL, related_name="booking", db_column="destinationCalendarId", null=True, db_index=False)
     cancellation_reason = models.TextField(null=True, db_column="cancellationReason")
     rejection_reason = models.TextField(null=True, db_column="rejectionReason")
@@ -1100,12 +1101,12 @@ class Booking(models.Model):
     scheduled_jobs = ArrayField(models.TextField(), db_column="scheduledJobs")
     metadata = models.JSONField(null=True)
     """@zod.import(["import { bookingMetadataSchema } from '../../zod-utils'"]).custom.use(bookingMetadataSchema)"""
-    is_recorded = models.BooleanField(db_column="isRecorded", default=False)
-    i_cal_uid = models.TextField(null=True, db_column="iCalUID", default="")
-    i_cal_sequence = models.IntegerField(db_column="iCalSequence", default=0)
+    is_recorded = models.BooleanField(db_column="isRecorded", default=False, db_default=False)
+    i_cal_uid = models.TextField(null=True, db_column="iCalUID", default="", db_default="")
+    i_cal_sequence = models.IntegerField(db_column="iCalSequence", default=0, db_default=0)
     rating = models.IntegerField(null=True)
     rating_feedback = models.TextField(null=True, db_column="ratingFeedback")
-    no_show_host = models.BooleanField(null=True, db_column="noShowHost", default=False)
+    no_show_host = models.BooleanField(null=True, db_column="noShowHost", default=False, db_default=False)
     one_time_password = models.TextField(null=True, unique=True, db_column="oneTimePassword", default=uuid4_str)
     cancelled_by = models.TextField(null=True, db_column="cancelledBy")
     """@zod.import(["import { emailSchema } from '../../zod-utils'"]).custom.use(emailSchema)"""
@@ -1186,7 +1187,7 @@ class SelectedCalendar(models.Model):
     integration = models.TextField()
     external_id = models.TextField(db_column="externalId")
     credential = models.ForeignKey("Credential", on_delete=models.CASCADE, related_name="selected_calendars", db_column="credentialId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt", auto_now=True)
     google_channel_id = models.TextField(null=True, db_column="googleChannelId")
     google_channel_kind = models.TextField(null=True, db_column="googleChannelKind")
@@ -1200,17 +1201,17 @@ class SelectedCalendar(models.Model):
     channel_expiration = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="channelExpiration")
     sync_subscribed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="syncSubscribedAt")
     sync_subscribed_error_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="syncSubscribedErrorAt")
-    sync_subscribed_error_count = models.IntegerField(db_column="syncSubscribedErrorCount", default=0)
+    sync_subscribed_error_count = models.IntegerField(db_column="syncSubscribedErrorCount", default=0, db_default=0)
     sync_token = models.TextField(null=True, db_column="syncToken")
     synced_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="syncedAt")
     sync_error_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="syncErrorAt")
-    sync_error_count = models.IntegerField(null=True, db_column="syncErrorCount", default=0)
+    sync_error_count = models.IntegerField(null=True, db_column="syncErrorCount", default=0, db_default=0)
     delegation_credential = models.ForeignKey("DelegationCredential", on_delete=models.CASCADE, related_name="selected_calendars", db_column="delegationCredentialId", null=True, db_index=False)
     error = models.TextField(null=True)
     last_error_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastErrorAt")
-    watch_attempts = models.IntegerField(db_column="watchAttempts", default=0)
-    unwatch_attempts = models.IntegerField(db_column="unwatchAttempts", default=0)
-    max_attempts = models.IntegerField(db_column="maxAttempts", default=3)
+    watch_attempts = models.IntegerField(db_column="watchAttempts", default=0, db_default=0)
+    unwatch_attempts = models.IntegerField(db_column="unwatchAttempts", default=0, db_default=0)
+    max_attempts = models.IntegerField(db_column="maxAttempts", default=3, db_default=3)
     event_type = models.ForeignKey("EventType", on_delete=models.SET_NULL, related_name="selected_calendars", db_column="eventTypeId", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1239,7 +1240,7 @@ class EventTypeCustomInput(models.Model):
     options = models.JSONField(null=True)
     """@zod.import(["import { customInputOptionSchema } from '../../zod-utils'"]).custom.use(customInputOptionSchema)"""
     required = models.BooleanField()
-    placeholder = models.TextField(default="")
+    placeholder = models.TextField(default="", db_default="")
 
     class Meta:
         db_table = "EventTypeCustomInput"
@@ -1250,7 +1251,7 @@ class EventTypeCustomInput(models.Model):
 
 class ResetPasswordRequest(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     email = models.TextField()
     expires = UtcDateTimeField(db_column_type="timestamp(3)")
@@ -1265,7 +1266,7 @@ class ReminderMail(models.Model):
     reference_id = models.IntegerField(db_column="referenceId")
     reminder_type = models.TextField(choices=ReminderType.choices, db_column="reminderType")
     elapsed_minutes = models.IntegerField(db_column="elapsedMinutes")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "ReminderMail"
@@ -1287,7 +1288,7 @@ class Payment(models.Model):
     refunded = models.BooleanField()
     data = models.JSONField()
     external_id = models.TextField(unique=True, db_column="externalId")
-    payment_option = models.TextField(choices=PaymentOption.choices, null=True, db_column="paymentOption", default=PaymentOption.ON_BOOKING)
+    payment_option = models.TextField(choices=PaymentOption.choices, null=True, db_column="paymentOption", default=PaymentOption.ON_BOOKING, db_default=PaymentOption.ON_BOOKING)
 
     class Meta:
         db_table = "Payment"
@@ -1306,15 +1307,15 @@ class Webhook(models.Model):
     subscriber_url = models.TextField(db_column="subscriberUrl")
     """@zod.string.url()"""
     payload_template = models.TextField(null=True, db_column="payloadTemplate")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
-    active = models.BooleanField(default=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    active = models.BooleanField(default=True, db_default=True)
     event_triggers = EnumArrayField(models.TextField(choices=WebhookTriggerEvents.choices), db_enum="\"WebhookTriggerEvents\"", db_column="eventTriggers")
     app = models.ForeignKey("App", on_delete=models.CASCADE, related_name="webhook", db_column="appId", null=True, db_index=False)
     secret = models.TextField(null=True)
-    platform = models.BooleanField(default=False)
+    platform = models.BooleanField(default=False, db_default=False)
     time = models.IntegerField(null=True)
     time_unit = models.TextField(choices=TimeUnit.choices, null=True, db_column="timeUnit")
-    version = models.TextField(default="2021-10-20")
+    version = models.TextField(default="2021-10-20", db_default="2021-10-20")
 
     class Meta:
         db_table = "Webhook"
@@ -1332,7 +1333,7 @@ class ApiKey(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="api_keys", db_column="userId", db_index=False)
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="api_keys", db_column="teamId", null=True, db_index=False)
     note = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiresAt")
     last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
     hashed_key = models.TextField(unique=True, db_column="hashedKey")
@@ -1352,7 +1353,7 @@ class RateLimit(models.Model):
     ttl = models.IntegerField()
     limit = models.IntegerField()
     block_duration = models.IntegerField(db_column="blockDuration")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1368,8 +1369,8 @@ class HashedLink(models.Model):
     link = models.TextField(unique=True)
     event_type = models.ForeignKey("EventType", on_delete=models.CASCADE, related_name="hashed_link", db_column="eventTypeId", db_index=False)
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="expiresAt")
-    max_usage_count = models.IntegerField(db_column="maxUsageCount", default=1)
-    usage_count = models.IntegerField(db_column="usageCount", default=0)
+    max_usage_count = models.IntegerField(db_column="maxUsageCount", default=1, db_default=1)
+    usage_count = models.IntegerField(db_column="usageCount", default=0, db_default=0)
 
     class Meta:
         db_table = "HashedLink"
@@ -1422,9 +1423,9 @@ class App(models.Model):
     dir_name = models.TextField(unique=True, db_column="dirName")
     keys = models.JSONField(null=True)
     categories = EnumArrayField(models.TextField(choices=AppCategories.choices), db_enum="\"AppCategories\"")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    enabled = models.BooleanField(default=False)
+    enabled = models.BooleanField(default=False, db_default=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1436,7 +1437,7 @@ class App(models.Model):
 
 class Feedback(models.Model):
     id = models.AutoField(primary_key=True)
-    date = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    date = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="feedback", db_column="userId", db_index=False)
     rating = models.TextField()
     comment = models.TextField(null=True)
@@ -1450,7 +1451,7 @@ class Feedback(models.Model):
 
 
 class Deployment(models.Model):
-    id = models.IntegerField(primary_key=True, default=1)
+    id = models.IntegerField(primary_key=True, default=1, db_default=1)
     """This is a single row table, so we use a fixed id"""
     logo = models.TextField(null=True)
     theme = models.JSONField(null=True)
@@ -1469,8 +1470,8 @@ class WebhookScheduledTriggers(models.Model):
     subscriber_url = models.TextField(db_column="subscriberUrl")
     payload = models.TextField()
     start_after = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startAfter")
-    retry_count = models.IntegerField(db_column="retryCount", default=0)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds)
+    retry_count = models.IntegerField(db_column="retryCount", default=0, db_default=0)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     app_id = models.TextField(null=True, db_column="appId")
     webhook = models.ForeignKey("Webhook", on_delete=models.CASCADE, related_name="scheduled_triggers", db_column="webhookId", null=True, db_index=False)
     booking = models.ForeignKey("Booking", on_delete=models.CASCADE, related_name="scheduled_triggers", db_column="bookingId", null=True, db_index=False)
@@ -1526,12 +1527,12 @@ class VerifiedEmail(models.Model):
 
 class Feature(models.Model):
     slug = models.TextField(primary_key=True, default=None)
-    enabled = models.BooleanField(default=False)
+    enabled = models.BooleanField(default=False, db_default=False)
     description = models.TextField(null=True)
-    type = models.TextField(choices=FeatureType.choices, null=True, default=FeatureType.RELEASE)
-    stale = models.BooleanField(null=True, default=False)
+    type = models.TextField(choices=FeatureType.choices, null=True, default=FeatureType.RELEASE, db_default=FeatureType.RELEASE)
+    stale = models.BooleanField(null=True, default=False, db_default=False)
     last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt", auto_now=True)
     updated_by = models.IntegerField(null=True, db_column="updatedBy")
     objects = AutoNowQuerySet.as_manager()
@@ -1549,7 +1550,7 @@ class UserFeatures(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="features", db_column="userId", db_index=False)
     feature = models.ForeignKey("Feature", on_delete=models.CASCADE, related_name="users", db_column="featureId", db_index=False)
     enabled = models.BooleanField()
-    assigned_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="assignedAt", default=now_milliseconds)
+    assigned_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="assignedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     assigned_by = models.TextField(db_column="assignedBy")
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
@@ -1566,7 +1567,7 @@ class TeamFeatures(models.Model):
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="features", db_column="teamId", db_index=False)
     feature = models.ForeignKey("Feature", on_delete=models.CASCADE, related_name="teams", db_column="featureId", db_index=False)
     enabled = models.BooleanField()
-    assigned_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="assignedAt", default=now_milliseconds)
+    assigned_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="assignedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     assigned_by = models.TextField(db_column="assignedBy")
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
@@ -1586,7 +1587,7 @@ class SelectedSlots(models.Model):
     slot_utc_end_date = UtcDateTimeField(db_column_type="timestamp(3)", db_column="slotUtcEndDate")
     uid = models.TextField()
     release_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="releaseAt")
-    is_seat = models.BooleanField(db_column="isSeat", default=False)
+    is_seat = models.BooleanField(db_column="isSeat", default=False, db_default=False)
 
     class Meta:
         db_table = "SelectedSlots"
@@ -1599,16 +1600,16 @@ class OAuthClient(models.Model):
     client_id = models.TextField(primary_key=True, db_column="clientId", default=None)
     redirect_uri = models.TextField(db_column="redirectUri")
     client_secret = models.TextField(null=True, db_column="clientSecret")
-    client_type = models.TextField(choices=OAuthClientType.choices, db_column="clientType", default=OAuthClientType.CONFIDENTIAL)
+    client_type = models.TextField(choices=OAuthClientType.choices, db_column="clientType", default=OAuthClientType.CONFIDENTIAL, db_default=OAuthClientType.CONFIDENTIAL)
     name = models.TextField()
     purpose = models.TextField(null=True)
     logo = models.TextField(null=True)
     website_url = models.TextField(null=True, db_column="websiteUrl")
     rejection_reason = models.TextField(null=True, db_column="rejectionReason")
-    is_trusted = models.BooleanField(db_column="isTrusted", default=False)
-    status = models.TextField(choices=OAuthClientStatus.choices, default=OAuthClientStatus.APPROVED)
+    is_trusted = models.BooleanField(db_column="isTrusted", default=False, db_default=False)
+    status = models.TextField(choices=OAuthClientStatus.choices, default=OAuthClientStatus.APPROVED, db_default=OAuthClientStatus.APPROVED)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="o_auth_clients", db_column="userId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "OAuthClient"
@@ -1626,7 +1627,7 @@ class AccessCode(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="access_codes", db_column="userId", null=True, db_index=False)
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="access_codes", db_column="teamId", null=True, db_index=False)
     code_challenge = models.TextField(null=True, db_column="codeChallenge")
-    code_challenge_method = models.TextField(null=True, db_column="codeChallengeMethod", default="S256")
+    code_challenge_method = models.TextField(null=True, db_column="codeChallengeMethod", default="S256", db_default="S256")
 
     class Meta:
         db_table = "AccessCode"
@@ -1702,8 +1703,8 @@ class TempOrgRedirect(models.Model):
     from_org_id = models.IntegerField(db_column="fromOrgId")
     type = models.TextField(choices=RedirectType.choices)
     to_url = models.TextField(db_column="toUrl")
-    enabled = models.BooleanField(default=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    enabled = models.BooleanField(default=True, db_default=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1715,11 +1716,11 @@ class TempOrgRedirect(models.Model):
 
 
 class Avatar(models.Model):
-    team_id = models.IntegerField(db_column="teamId", default=0)
-    user_id = models.IntegerField(db_column="userId", default=0)
+    team_id = models.IntegerField(db_column="teamId", default=0, db_default=0)
+    user_id = models.IntegerField(db_column="userId", default=0, db_default=0)
     data = models.TextField()
     object_key = models.TextField(primary_key=True, db_column="objectKey", default=None)
-    is_banner = models.BooleanField(db_column="isBanner", default=False)
+    is_banner = models.BooleanField(db_column="isBanner", default=False, db_default=False)
 
     class Meta:
         db_table = "avatars"
@@ -1734,11 +1735,11 @@ class OutOfOfficeEntry(models.Model):
     start = UtcDateTimeField(db_column_type="timestamp(3)")
     end = UtcDateTimeField(db_column_type="timestamp(3)")
     notes = models.TextField(null=True)
-    show_note_publicly = models.BooleanField(db_column="showNotePublicly", default=False)
+    show_note_publicly = models.BooleanField(db_column="showNotePublicly", default=False, db_default=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="booking_redirects", db_column="userId", db_index=False)
     to_user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="booking_redirects_to", db_column="toUserId", null=True, db_index=False)
     reason = models.ForeignKey("OutOfOfficeReason", on_delete=models.SET_NULL, related_name="entries", db_column="reasonId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1756,7 +1757,7 @@ class OutOfOfficeReason(models.Model):
     id = models.AutoField(primary_key=True)
     emoji = models.TextField()
     reason = models.TextField(unique=True)
-    enabled = models.BooleanField(default=True)
+    enabled = models.BooleanField(default=True, db_default=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="out_of_office_reasons", db_column="userId", null=True, db_index=False)
 
     class Meta:
@@ -1768,7 +1769,7 @@ class UserHolidaySettings(models.Model):
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="holiday_settings", db_column="userId")
     country_code = models.TextField(null=True, db_column="countryCode")
     disabled_ids = ArrayField(models.TextField(), db_column="disabledIds")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1784,7 +1785,7 @@ class HolidayCache(models.Model):
     name = models.TextField()
     date = UtcDateTimeField(db_column_type="timestamp(3)")
     year = models.IntegerField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1811,10 +1812,10 @@ class PlatformOAuthClient(models.Model):
     booking_redirect_uri = models.TextField(null=True, db_column="bookingRedirectUri")
     booking_cancel_redirect_uri = models.TextField(null=True, db_column="bookingCancelRedirectUri")
     booking_reschedule_redirect_uri = models.TextField(null=True, db_column="bookingRescheduleRedirectUri")
-    are_emails_enabled = models.BooleanField(db_column="areEmailsEnabled", default=False)
-    are_default_event_types_enabled = models.BooleanField(db_column="areDefaultEventTypesEnabled", default=True)
-    are_calendar_events_enabled = models.BooleanField(db_column="areCalendarEventsEnabled", default=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    are_emails_enabled = models.BooleanField(db_column="areEmailsEnabled", default=False, db_default=False)
+    are_default_event_types_enabled = models.BooleanField(db_column="areDefaultEventTypesEnabled", default=True, db_default=True)
+    are_calendar_events_enabled = models.BooleanField(db_column="areCalendarEventsEnabled", default=True, db_default=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "PlatformOAuthClient"
@@ -1824,7 +1825,7 @@ class PlatformAuthorizationToken(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     client = models.ForeignKey("PlatformOAuthClient", on_delete=models.CASCADE, related_name="authorization_tokens", db_column="platformOAuthClientId", db_index=False)
     owner = models.ForeignKey("User", on_delete=models.CASCADE, related_name="platform_authorization_token", db_column="userId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "PlatformAuthorizationToken"
@@ -1836,7 +1837,7 @@ class PlatformAuthorizationToken(models.Model):
 class AccessToken(models.Model):
     id = models.AutoField(primary_key=True)
     secret = models.TextField(unique=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
     client = models.ForeignKey("PlatformOAuthClient", on_delete=models.CASCADE, related_name="access_tokens", db_column="platformOAuthClientId", db_index=False)
     owner = models.ForeignKey("User", on_delete=models.CASCADE, related_name="access_token", db_column="userId", db_index=False)
@@ -1848,7 +1849,7 @@ class AccessToken(models.Model):
 class RefreshToken(models.Model):
     id = models.AutoField(primary_key=True)
     secret = models.TextField(unique=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
     client = models.ForeignKey("PlatformOAuthClient", on_delete=models.CASCADE, related_name="refresh_token", db_column="platformOAuthClientId", db_index=False)
     owner = models.ForeignKey("User", on_delete=models.CASCADE, related_name="refresh_token", db_column="userId", db_index=False)
@@ -1901,14 +1902,14 @@ class SecondaryEmail(models.Model):
 
 class Task(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    scheduled_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="scheduledAt", default=now_milliseconds)
+    scheduled_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="scheduledAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     succeeded_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="succeededAt")
     type = models.TextField()
     payload = models.TextField()
-    attempts = models.IntegerField(default=0)
-    max_attempts = models.IntegerField(db_column="maxAttempts", default=3)
+    attempts = models.IntegerField(default=0, db_default=0)
+    max_attempts = models.IntegerField(db_column="maxAttempts", default=3, db_default=3)
     last_error = models.TextField(null=True, db_column="lastError")
     last_failed_attempt_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastFailedAttemptAt")
     reference_uid = models.TextField(null=True, db_column="referenceUid")
@@ -1928,7 +1929,7 @@ class Task(models.Model):
 class ManagedOrganization(models.Model):
     managed_organization = models.OneToOneField("Team", on_delete=models.CASCADE, related_name="managed_organization", primary_key=True, db_column="managedOrganizationId")
     manager_organization = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="managed_organizations", db_column="managerOrganizationId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "ManagedOrganization"
@@ -1945,10 +1946,10 @@ class PlatformBilling(models.Model):
     customer_id = models.TextField(db_column="customerId")
     subscription_id = models.TextField(null=True, db_column="subscriptionId")
     price_id = models.TextField(null=True, db_column="priceId")
-    plan = models.TextField(default="none")
+    plan = models.TextField(default="none", db_default="none")
     billing_cycle_start = models.IntegerField(null=True, db_column="billingCycleStart")
     billing_cycle_end = models.IntegerField(null=True, db_column="billingCycleEnd")
-    overdue = models.BooleanField(null=True, default=False)
+    overdue = models.BooleanField(null=True, default=False, db_default=False)
     manager_billing = models.ForeignKey("self", on_delete=models.SET_NULL, related_name="managed_billings", db_column="managerBillingId", null=True, db_index=False)
 
     class Meta:
@@ -1960,7 +1961,7 @@ class AttributeOption(models.Model):
     attribute = models.ForeignKey("Attribute", on_delete=models.CASCADE, related_name="options", db_column="attributeId", db_index=False)
     value = models.TextField()
     slug = models.TextField()
-    is_group = models.BooleanField(db_column="isGroup", default=False)
+    is_group = models.BooleanField(db_column="isGroup", default=False, db_default=False)
     contains = ArrayField(models.TextField())
 
     class Meta:
@@ -1973,12 +1974,12 @@ class Attribute(models.Model):
     type = models.TextField(choices=AttributeType.choices)
     name = models.TextField()
     slug = models.TextField()
-    enabled = models.BooleanField(default=True)
-    users_can_edit_relation = models.BooleanField(db_column="usersCanEditRelation", default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    enabled = models.BooleanField(default=True, db_default=True)
+    users_can_edit_relation = models.BooleanField(db_column="usersCanEditRelation", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    is_weights_enabled = models.BooleanField(db_column="isWeightsEnabled", default=False)
-    is_locked = models.BooleanField(db_column="isLocked", default=False)
+    is_weights_enabled = models.BooleanField(db_column="isWeightsEnabled", default=False, db_default=False)
+    is_locked = models.BooleanField(db_column="isLocked", default=False, db_default=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1996,7 +1997,7 @@ class AttributeToUser(models.Model):
     member = models.ForeignKey("Membership", on_delete=models.CASCADE, related_name="attribute_to_user", db_column="memberId", db_index=False)
     attribute_option = models.ForeignKey("AttributeOption", on_delete=models.CASCADE, related_name="assigned_users", db_column="attributeOptionId", db_index=False)
     weight = models.IntegerField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     created_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="created_attribute_to_users", db_column="createdById", null=True, db_index=False)
     created_by_dsync = models.ForeignKey("DSyncData", on_delete=models.SET_NULL, related_name="created_attribute_to_users", to_field="directory_id", db_column="createdByDSyncId", null=True, db_index=False)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, db_column="updatedAt", auto_now=True)
@@ -2013,7 +2014,7 @@ class AttributeToUser(models.Model):
 
 class AssignmentReason(models.Model):
     id = models.AutoField(primary_key=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     booking = models.ForeignKey("Booking", on_delete=models.CASCADE, related_name="assignment_reason", db_column="bookingId", db_index=False)
     reason_enum = models.TextField(choices=AssignmentReasonEnum.choices, db_column="reasonEnum")
     reason_string = models.TextField(db_column="reasonString")
@@ -2030,12 +2031,12 @@ class DelegationCredential(models.Model):
     workspace_platform = models.ForeignKey("WorkspacePlatform", on_delete=models.CASCADE, related_name="delegation_credentials", db_column="workspacePlatformId", db_index=False)
     service_account_key = models.JSONField(db_column="serviceAccountKey")
     """@zod.import(["import { serviceAccountKeySchema } from '../../zod-utils'"]).custom.use(serviceAccountKeySchema)"""
-    enabled = models.BooleanField(default=False)
+    enabled = models.BooleanField(default=False, db_default=False)
     last_enabled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastEnabledAt")
     last_disabled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastDisabledAt")
     organization = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="delegation_credentials", db_column="organizationId", db_index=False)
     domain = models.TextField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2058,9 +2059,9 @@ class WorkspacePlatform(models.Model):
     description = models.TextField()
     default_service_account_key = models.JSONField(db_column="defaultServiceAccountKey")
     """@zod.import(["import { serviceAccountKeySchema } from '../../zod-utils'"]).custom.use(serviceAccountKeySchema)"""
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    enabled = models.BooleanField(default=False)
+    enabled = models.BooleanField(default=False, db_default=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2077,7 +2078,7 @@ class EventTypeTranslation(models.Model):
     source_locale = models.TextField(db_column="sourceLocale")
     target_locale = models.TextField(db_column="targetLocale")
     translated_text = models.TextField(db_column="translatedText")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     creator = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="created_translations", db_column="createdBy", db_index=False)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     updater = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="updated_translations", db_column="updatedBy", null=True, db_index=False)
@@ -2098,11 +2099,11 @@ class Watchlist(models.Model):
     type = models.TextField(choices=WatchlistType.choices)
     value = models.TextField()
     description = models.TextField(null=True)
-    is_global = models.BooleanField(db_column="isGlobal", default=False)
+    is_global = models.BooleanField(db_column="isGlobal", default=False, db_default=False)
     organization_id = models.IntegerField(null=True, db_column="organizationId")
-    action = models.TextField(choices=WatchlistAction.choices, default=WatchlistAction.REPORT)
-    source = models.TextField(choices=WatchlistSource.choices, default=WatchlistSource.MANUAL)
-    last_updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="lastUpdatedAt", default=now_milliseconds)
+    action = models.TextField(choices=WatchlistAction.choices, default=WatchlistAction.REPORT, db_default=WatchlistAction.REPORT)
+    source = models.TextField(choices=WatchlistSource.choices, default=WatchlistSource.MANUAL, db_default=WatchlistSource.MANUAL)
+    last_updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="lastUpdatedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "Watchlist"
@@ -2119,8 +2120,8 @@ class WatchlistAudit(models.Model):
     type = models.TextField(choices=WatchlistType.choices)
     value = models.TextField()
     description = models.TextField(null=True)
-    action = models.TextField(choices=WatchlistAction.choices, default=WatchlistAction.REPORT)
-    changed_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="changedAt", default=now_milliseconds)
+    action = models.TextField(choices=WatchlistAction.choices, default=WatchlistAction.REPORT, db_default=WatchlistAction.REPORT)
+    changed_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="changedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     changed_by_user_id = models.IntegerField(null=True, db_column="changedByUserId")
     watchlist = models.ForeignKey("Watchlist", on_delete=models.SET_NULL, related_name="audits", db_column="watchlistId", null=True, db_index=False)
 
@@ -2136,7 +2137,7 @@ class WatchlistEventAudit(models.Model):
     watchlist_id = models.UUIDField(db_column="watchlistId")
     event_type_id = models.IntegerField(db_column="eventTypeId")
     action_taken = models.TextField(choices=WatchlistAction.choices, db_column="actionTaken")
-    timestamp = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    timestamp = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "WatchlistEventAudit"
@@ -2150,11 +2151,11 @@ class BookingReport(models.Model):
     organization = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="booking_reports", db_column="organizationId", null=True, db_index=False)
     reason = models.TextField(choices=BookingReportReason.choices)
     description = models.TextField(null=True)
-    cancelled = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    cancelled = models.BooleanField(default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    status = models.TextField(choices=BookingReportStatus.choices, default=BookingReportStatus.PENDING)
-    system_status = models.TextField(choices=SystemReportStatus.choices, db_column="systemStatus", default=SystemReportStatus.PENDING)
+    status = models.TextField(choices=BookingReportStatus.choices, default=BookingReportStatus.PENDING, db_default=BookingReportStatus.PENDING)
+    system_status = models.TextField(choices=SystemReportStatus.choices, db_column="systemStatus", default=SystemReportStatus.PENDING, db_default=SystemReportStatus.PENDING)
     watchlist = models.ForeignKey("Watchlist", on_delete=models.SET_NULL, related_name="booking_reports", db_column="watchlistId", null=True, db_index=False)
     global_watchlist = models.ForeignKey("Watchlist", on_delete=models.SET_NULL, related_name="global_booking_reports", db_column="globalWatchlistId", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -2179,10 +2180,10 @@ class WrongAssignmentReport(models.Model):
     correct_assignee = models.TextField(null=True, db_column="correctAssignee")
     additional_notes = models.TextField(db_column="additionalNotes")
     team = models.ForeignKey("Team", on_delete=models.SET_NULL, related_name="wrong_assignment_reports", db_column="teamId", null=True, db_index=False)
-    status = models.TextField(choices=WrongAssignmentReportStatus.choices, default=WrongAssignmentReportStatus.PENDING)
+    status = models.TextField(choices=WrongAssignmentReportStatus.choices, default=WrongAssignmentReportStatus.PENDING, db_default=WrongAssignmentReportStatus.PENDING)
     reviewed_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="reviewed_wrong_assignment_reports", db_column="reviewedById", null=True, db_index=False)
     reviewed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reviewedAt")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2201,7 +2202,7 @@ class WrongAssignmentReport(models.Model):
 class OrganizationOnboarding(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     created_by = models.ForeignKey("User", on_delete=models.CASCADE, related_name="created_organization_onboardings", db_column="createdById", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     org_owner_email = models.TextField(unique=True, db_column="orgOwnerEmail")
     error = models.TextField(null=True)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
@@ -2209,14 +2210,14 @@ class OrganizationOnboarding(models.Model):
     billing_period = models.TextField(choices=BillingPeriod.choices, db_column="billingPeriod")
     price_per_seat = models.FloatField(db_column="pricePerSeat")
     seats = models.IntegerField()
-    is_platform = models.BooleanField(db_column="isPlatform", default=False)
+    is_platform = models.BooleanField(db_column="isPlatform", default=False, db_default=False)
     name = models.TextField()
     slug = models.TextField()
     logo = models.TextField(null=True)
     bio = models.TextField(null=True)
     brand_color = models.TextField(null=True, db_column="brandColor")
     banner_url = models.TextField(null=True, db_column="bannerUrl")
-    is_domain_configured = models.BooleanField(db_column="isDomainConfigured", default=False)
+    is_domain_configured = models.BooleanField(db_column="isDomainConfigured", default=False, db_default=False)
     stripe_customer_id = models.TextField(null=True, unique=True, db_column="stripeCustomerId")
     stripe_subscription_id = models.TextField(null=True, db_column="stripeSubscriptionId")
     stripe_subscription_item_id = models.TextField(null=True, db_column="stripeSubscriptionItemId")
@@ -2224,7 +2225,7 @@ class OrganizationOnboarding(models.Model):
     """@zod.import(["import { orgOnboardingInvitedMembersSchema } from '../../zod-utils'"]).custom.use(orgOnboardingInvitedMembersSchema)"""
     teams = models.JSONField(default=list)
     """@zod.import(["import { orgOnboardingTeamsSchema } from '../../zod-utils'"]).custom.use(orgOnboardingTeamsSchema)"""
-    is_complete = models.BooleanField(db_column="isComplete", default=False)
+    is_complete = models.BooleanField(db_column="isComplete", default=False, db_default=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2240,7 +2241,7 @@ class InternalNotePreset(models.Model):
     name = models.TextField()
     cancellation_reason = models.TextField(null=True, db_column="cancellationReason")
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="internal_note_presets", db_column="teamId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "InternalNotePreset"
@@ -2263,7 +2264,7 @@ class FilterSegment(models.Model):
     column_sizing = models.JSONField(null=True, db_column="columnSizing")
     per_page = models.IntegerField(db_column="perPage")
     search_term = models.TextField(null=True, db_column="searchTerm")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="filter_segments", db_column="userId", db_index=False)
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="filter_segments", db_column="teamId", null=True, db_index=False)
@@ -2283,7 +2284,7 @@ class UserFilterSegmentPreference(models.Model):
     table_identifier = models.TextField(db_column="tableIdentifier")
     segment = models.ForeignKey("FilterSegment", on_delete=models.CASCADE, related_name="user_preferences", db_column="segmentId", null=True, db_index=False)
     system_segment_id = models.TextField(null=True, db_column="systemSegmentId")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2304,7 +2305,7 @@ class BookingInternalNote(models.Model):
     text = models.TextField(null=True)
     booking = models.ForeignKey("Booking", on_delete=models.CASCADE, related_name="internal_note", db_column="bookingId", db_index=False)
     created_by = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="booking_internal_note", db_column="createdById", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "BookingInternalNote"
@@ -2322,9 +2323,9 @@ class Role(models.Model):
     color = models.TextField(null=True)
     description = models.TextField(null=True)
     team = models.ForeignKey("Team", on_delete=models.CASCADE, related_name="roles", db_column="teamId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
-    type = models.TextField(choices=RoleType.choices, default=RoleType.CUSTOM)
+    type = models.TextField(choices=RoleType.choices, default=RoleType.CUSTOM, db_default=RoleType.CUSTOM)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2342,7 +2343,7 @@ class RolePermission(models.Model):
     role = models.ForeignKey("Role", on_delete=models.CASCADE, related_name="permissions", db_column="roleId", db_index=False)
     resource = models.TextField()
     action = models.TextField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "RolePermission"
@@ -2364,7 +2365,7 @@ class AuditActor(models.Model):
     email = models.TextField(null=True, unique=True)
     phone = models.TextField(null=True, unique=True)
     name = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "AuditActor"
@@ -2390,7 +2391,7 @@ class BookingAudit(models.Model):
     type = models.TextField(choices=BookingAuditType.choices)
     action = models.TextField(choices=BookingAuditAction.choices)
     timestamp = UtcDateTimeField(db_column_type="timestamp(3)")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     source = models.TextField(choices=BookingAuditSource.choices)
     operation_id = models.TextField(db_column="operationId")
@@ -2416,8 +2417,8 @@ class Agent(models.Model):
     provider_agent_id = models.TextField(unique=True, db_column="providerAgentId")
     inbound_event_type_id = models.IntegerField(null=True, db_column="inboundEventTypeId")
     outbound_event_type_id = models.IntegerField(null=True, db_column="outboundEventTypeId")
-    enabled = models.BooleanField(default=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    enabled = models.BooleanField(default=True, db_default=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2438,7 +2439,7 @@ class CalAiPhoneNumber(models.Model):
     phone_number = models.TextField(unique=True, db_column="phoneNumber")
     provider = models.TextField()
     provider_phone_number_id = models.TextField(null=True, unique=True, db_column="providerPhoneNumberId")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     stripe_customer_id = models.TextField(null=True, db_column="stripeCustomerId")
     stripe_subscription_id = models.TextField(null=True, unique=True, db_column="stripeSubscriptionId")
@@ -2469,12 +2470,12 @@ class TeamBilling(models.Model):
     subscription_trial_end = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="subscriptionTrialEnd")
     subscription_end = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="subscriptionEnd")
     billing_period = models.TextField(choices=BillingPeriod.choices, null=True, db_column="billingPeriod")
-    billing_mode = models.TextField(choices=BillingMode.choices, db_column="billingMode", default=BillingMode.SEATS)
+    billing_mode = models.TextField(choices=BillingMode.choices, db_column="billingMode", default=BillingMode.SEATS, db_default=BillingMode.SEATS)
     price_per_seat = models.IntegerField(null=True, db_column="pricePerSeat")
     paid_seats = models.IntegerField(null=True, db_column="paidSeats")
     high_water_mark = models.IntegerField(null=True, db_column="highWaterMark")
     high_water_mark_period_start = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="highWaterMarkPeriodStart")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2494,12 +2495,12 @@ class OrganizationBilling(models.Model):
     subscription_trial_end = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="subscriptionTrialEnd")
     subscription_end = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="subscriptionEnd")
     billing_period = models.TextField(choices=BillingPeriod.choices, null=True, db_column="billingPeriod")
-    billing_mode = models.TextField(choices=BillingMode.choices, db_column="billingMode", default=BillingMode.SEATS)
+    billing_mode = models.TextField(choices=BillingMode.choices, db_column="billingMode", default=BillingMode.SEATS, db_default=BillingMode.SEATS)
     price_per_seat = models.IntegerField(null=True, db_column="pricePerSeat")
     paid_seats = models.IntegerField(null=True, db_column="paidSeats")
     high_water_mark = models.IntegerField(null=True, db_column="highWaterMark")
     high_water_mark_period_start = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="highWaterMarkPeriodStart")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2514,12 +2515,12 @@ class SeatChangeLog(models.Model):
     seat_count = models.IntegerField(db_column="seatCount")
     user_id = models.IntegerField(null=True, db_column="userId")
     triggered_by = models.IntegerField(null=True, db_column="triggeredBy")
-    change_date = UtcDateTimeField(db_column_type="timestamp(3)", db_column="changeDate", default=now_milliseconds)
+    change_date = UtcDateTimeField(db_column_type="timestamp(3)", db_column="changeDate", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     month_key = models.TextField(db_column="monthKey")
     operation_id = models.TextField(null=True, db_column="operationId")
     proration = models.ForeignKey("MonthlyProration", on_delete=models.SET_NULL, related_name="seat_changes", db_column="processedInProrationId", null=True, db_index=False)
     metadata = models.JSONField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     team_billing = models.ForeignKey("TeamBilling", on_delete=models.SET_NULL, related_name="seat_change_logs", db_column="teamBillingId", null=True, db_index=False)
     organization_billing = models.ForeignKey("OrganizationBilling", on_delete=models.SET_NULL, related_name="seat_change_logs", db_column="organizationBillingId", null=True, db_index=False)
 
@@ -2557,13 +2558,13 @@ class MonthlyProration(models.Model):
     invoice_item_id = models.TextField(null=True, db_column="invoiceItemId")
     invoice_id = models.TextField(null=True, db_column="invoiceId")
     invoice_url = models.TextField(null=True, db_column="invoiceUrl")
-    status = models.TextField(choices=ProrationStatus.choices, default=ProrationStatus.PENDING)
+    status = models.TextField(choices=ProrationStatus.choices, default=ProrationStatus.PENDING, db_default=ProrationStatus.PENDING)
     charged_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="chargedAt")
     failed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="failedAt")
     failure_reason = models.TextField(null=True, db_column="failureReason")
-    retry_count = models.IntegerField(db_column="retryCount", default=0)
+    retry_count = models.IntegerField(db_column="retryCount", default=0, db_default=0)
     metadata = models.JSONField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     team_billing = models.ForeignKey("TeamBilling", on_delete=models.SET_NULL, related_name="monthly_prorations", db_column="teamBillingId", null=True, db_index=False)
     organization_billing = models.ForeignKey("OrganizationBilling", on_delete=models.SET_NULL, related_name="monthly_prorations", db_column="organizationBillingId", null=True, db_index=False)
@@ -2587,18 +2588,18 @@ class CalendarCacheEvent(models.Model):
     external_id = models.TextField(db_column="externalId")
     external_etag = models.TextField(db_column="externalEtag")
     i_cal_uid = models.TextField(null=True, db_column="iCalUID")
-    i_cal_sequence = models.IntegerField(db_column="iCalSequence", default=0)
+    i_cal_sequence = models.IntegerField(db_column="iCalSequence", default=0, db_default=0)
     summary = models.TextField(null=True)
     description = models.TextField(null=True)
     location = models.TextField(null=True)
     start = UtcDateTimeField(db_column_type="timestamp(3)")
     end = UtcDateTimeField(db_column_type="timestamp(3)")
-    is_all_day = models.BooleanField(db_column="isAllDay", default=False)
+    is_all_day = models.BooleanField(db_column="isAllDay", default=False, db_default=False)
     time_zone = models.TextField(null=True, db_column="timeZone")
-    status = models.TextField(choices=CalendarCacheEventStatus.choices, default=CalendarCacheEventStatus.confirmed)
+    status = models.TextField(choices=CalendarCacheEventStatus.choices, default=CalendarCacheEventStatus.confirmed, db_default=CalendarCacheEventStatus.confirmed)
     recurring_event_id = models.TextField(null=True, db_column="recurringEventId")
     original_start_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="originalStartTime")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     external_created_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="externalCreatedAt")
     external_updated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="externalUpdatedAt")
@@ -2622,7 +2623,7 @@ class IntegrationAttributeSync(models.Model):
     integration = models.TextField()
     credential = models.ForeignKey("Credential", on_delete=models.CASCADE, related_name="integration_attribute_syncs", db_column="credentialId", null=True, db_index=False)
     enabled = models.BooleanField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2638,7 +2639,7 @@ class AttributeSyncRule(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     integration_attribute_sync = models.OneToOneField("IntegrationAttributeSync", on_delete=models.CASCADE, related_name="attribute_sync_rule", db_column="integrationAttributeSyncId")
     rule = models.JSONField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -2652,7 +2653,7 @@ class AttributeSyncFieldMapping(models.Model):
     attribute = models.ForeignKey("Attribute", on_delete=models.CASCADE, related_name="attribute_sync_field_mappings", db_column="attributeId", db_index=False)
     enabled = models.BooleanField()
     integration_attribute_sync = models.ForeignKey("IntegrationAttributeSync", on_delete=models.CASCADE, related_name="sync_field_mappings", db_column="integrationAttributeSyncId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 

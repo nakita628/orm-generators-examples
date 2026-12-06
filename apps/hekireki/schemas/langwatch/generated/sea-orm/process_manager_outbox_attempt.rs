@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::process_manager_outbox::Entity",
         from = "Column::OutboxId",
         to = "super::process_manager_outbox::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ProcessManagerOutboxAttempt_outboxId_fkey"
     )]

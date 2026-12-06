@@ -55,6 +55,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "job_configurations_project_id_fkey"
     )]
@@ -63,6 +64,7 @@ pub enum Relation {
         belongs_to = "super::eval_template::Entity",
         from = "Column::EvalTemplateId",
         to = "super::eval_template::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "job_configurations_eval_template_id_fkey"
     )]

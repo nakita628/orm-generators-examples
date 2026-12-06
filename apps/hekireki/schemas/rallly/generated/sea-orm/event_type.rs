@@ -41,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::space::Entity",
         from = "Column::SpaceId",
         to = "super::space::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "event_types_space_id_fkey"
     )]
@@ -49,6 +50,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::HostId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "event_types_host_id_fkey"
     )]

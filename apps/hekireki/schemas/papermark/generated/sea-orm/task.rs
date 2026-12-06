@@ -54,6 +54,7 @@ pub enum Relation {
         belongs_to = "super::task_list::Entity",
         from = "Column::TaskListId",
         to = "super::task_list::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Task_taskListId_fkey"
     )]
@@ -62,6 +63,7 @@ pub enum Relation {
         belongs_to = "super::dataroom::Entity",
         from = "Column::DataroomId",
         to = "super::dataroom::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Task_dataroomId_fkey"
     )]
@@ -70,6 +72,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Task_teamId_fkey"
     )]
@@ -78,6 +81,7 @@ pub enum Relation {
         belongs_to = "super::dataroom_folder::Entity",
         from = "Column::UploadFolderId",
         to = "super::dataroom_folder::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Task_uploadFolderId_fkey"
     )]
@@ -86,6 +90,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedByUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Task_createdByUserId_fkey"
     )]

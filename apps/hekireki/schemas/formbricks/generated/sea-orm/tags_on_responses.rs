@@ -23,6 +23,7 @@ pub enum Relation {
         belongs_to = "super::response::Entity",
         from = "Column::ResponseId",
         to = "super::response::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "TagsOnResponses_responseId_fkey"
     )]
@@ -31,6 +32,7 @@ pub enum Relation {
         belongs_to = "super::tag::Entity",
         from = "Column::TagId",
         to = "super::tag::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "TagsOnResponses_tagId_fkey"
     )]

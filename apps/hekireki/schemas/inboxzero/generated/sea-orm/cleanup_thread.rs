@@ -32,6 +32,7 @@ pub enum Relation {
         belongs_to = "super::cleanup_job::Entity",
         from = "Column::JobId",
         to = "super::cleanup_job::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CleanupThread_jobId_fkey"
     )]
@@ -40,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::email_account::Entity",
         from = "Column::EmailAccountId",
         to = "super::email_account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CleanupThread_emailAccountId_fkey"
     )]

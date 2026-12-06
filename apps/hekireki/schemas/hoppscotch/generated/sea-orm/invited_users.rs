@@ -28,6 +28,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::AdminUid",
         to = "super::user::Column::Uid",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "InvitedUsers_adminUid_fkey"
     )]

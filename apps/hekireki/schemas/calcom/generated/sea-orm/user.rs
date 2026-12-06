@@ -127,6 +127,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::OrganizationId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "users_organizationId_fkey"
     )]
@@ -135,6 +136,7 @@ pub enum Relation {
         belongs_to = "super::profile::Entity",
         from = "Column::MovedToProfileId",
         to = "super::profile::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "users_movedToProfileId_fkey"
     )]

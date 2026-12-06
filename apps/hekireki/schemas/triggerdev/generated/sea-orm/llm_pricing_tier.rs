@@ -26,6 +26,7 @@ pub enum Relation {
         belongs_to = "super::llm_model::Entity",
         from = "Column::ModelId",
         to = "super::llm_model::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "llm_pricing_tiers_model_id_fkey"
     )]

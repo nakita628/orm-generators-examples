@@ -81,6 +81,7 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::LastSelectedOrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "User_lastSelectedOrganizationId_fkey"
     )]
@@ -89,6 +90,8 @@ pub enum Relation {
         belongs_to = "super::tier::Entity",
         from = "Column::TierId",
         to = "super::tier::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "User_tierId_fkey"
     )]
     Tier,

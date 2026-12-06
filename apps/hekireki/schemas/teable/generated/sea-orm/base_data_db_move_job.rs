@@ -51,6 +51,7 @@ pub enum Relation {
         belongs_to = "super::base::Entity",
         from = "Column::BaseId",
         to = "super::base::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "base_data_db_move_job_base_id_fkey"
     )]
@@ -59,6 +60,7 @@ pub enum Relation {
         belongs_to = "super::space::Entity",
         from = "Column::SourceSpaceId",
         to = "super::space::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "base_data_db_move_job_source_space_id_fkey"
     )]
@@ -67,6 +69,7 @@ pub enum Relation {
         belongs_to = "super::space::Entity",
         from = "Column::TargetSpaceId",
         to = "super::space::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "base_data_db_move_job_target_space_id_fkey"
     )]

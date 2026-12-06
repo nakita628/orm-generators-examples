@@ -36,6 +36,8 @@ pub enum Relation {
         belongs_to = "super::accounts::Entity",
         from = "Column::AccountId",
         to = "super::accounts::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "follows_accountId_fkey"
     )]
     Account,

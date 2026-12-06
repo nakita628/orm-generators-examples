@@ -60,6 +60,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::OwnerId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Document_ownerId_fkey"
     )]
@@ -68,6 +69,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Document_teamId_fkey"
     )]
@@ -76,6 +78,7 @@ pub enum Relation {
         belongs_to = "super::folder::Entity",
         from = "Column::FolderId",
         to = "super::folder::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Document_folderId_fkey"
     )]

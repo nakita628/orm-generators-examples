@@ -26,6 +26,7 @@ pub enum Relation {
         belongs_to = "super::response::Entity",
         from = "Column::ResponseId",
         to = "super::response::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ResponseQuotaLink_responseId_fkey"
     )]
@@ -34,6 +35,7 @@ pub enum Relation {
         belongs_to = "super::survey_quota::Entity",
         from = "Column::QuotaId",
         to = "super::survey_quota::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ResponseQuotaLink_quotaId_fkey"
     )]

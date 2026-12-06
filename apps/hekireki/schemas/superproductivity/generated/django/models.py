@@ -8,6 +8,7 @@ from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -72,23 +73,23 @@ class User(models.Model):
     id = models.AutoField(primary_key=True)
     email = models.TextField(unique=True)
     password_hash = models.TextField(null=True)
-    is_verified = models.IntegerField(default=0)
+    is_verified = models.IntegerField(default=0, db_default=0)
     verification_token = models.TextField(null=True)
     verification_token_expires_at = models.BigIntegerField(null=True)
-    verification_resend_count = models.IntegerField(default=0)
+    verification_resend_count = models.IntegerField(default=0, db_default=0)
     reset_password_token = models.TextField(null=True)
     reset_password_token_expires_at = models.BigIntegerField(null=True)
     passkey_recovery_token = models.TextField(null=True)
     passkey_recovery_token_expires_at = models.BigIntegerField(null=True)
     login_token = models.TextField(null=True)
     login_token_expires_at = models.BigIntegerField(null=True)
-    failed_login_attempts = models.IntegerField(default=0)
+    failed_login_attempts = models.IntegerField(default=0, db_default=0)
     locked_until = models.BigIntegerField(null=True)
-    token_version = models.IntegerField(default=0)
+    token_version = models.IntegerField(default=0, db_default=0)
     terms_accepted_at = models.BigIntegerField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
-    storage_quota_bytes = models.BigIntegerField(default=104857600)
-    storage_used_bytes = models.BigIntegerField(default=0)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    storage_quota_bytes = models.BigIntegerField(default=104857600, db_default=104857600)
+    storage_used_bytes = models.BigIntegerField(default=0, db_default=0)
 
     class Meta:
         db_table = "users"
@@ -104,9 +105,9 @@ class Passkey(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     credential_id = models.BinaryField(unique=True)
     public_key = models.BinaryField()
-    counter = models.BigIntegerField(default=0)
+    counter = models.BigIntegerField(default=0, db_default=0)
     transports = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="passkeys", db_index=False)
 
@@ -123,9 +124,9 @@ class PendingPasskeyRegistration(models.Model):
     verification_token_expires_at = models.BigIntegerField()
     credential_id = models.BinaryField()
     public_key = models.BinaryField()
-    counter = models.BigIntegerField(default=0)
+    counter = models.BigIntegerField(default=0, db_default=0)
     transports = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="pending_passkey_registrations", db_index=False)
 
     class Meta:
@@ -144,14 +145,14 @@ class Operation(models.Model):
     op_type = models.TextField()
     entity_type = models.TextField()
     entity_id = models.TextField(null=True)
-    entity_ids = ArrayField(models.TextField(), default=list)
+    entity_ids = ArrayField(models.TextField(), default=list, db_default=[])
     payload = models.JSONField()
-    payload_bytes = models.BigIntegerField(default=0)
+    payload_bytes = models.BigIntegerField(default=0, db_default=0)
     vector_clock = models.JSONField()
     schema_version = models.IntegerField()
     client_timestamp = models.BigIntegerField()
     received_at = models.BigIntegerField()
-    is_payload_encrypted = models.BooleanField(default=False)
+    is_payload_encrypted = models.BooleanField(default=False, db_default=False)
     sync_import_reason = models.TextField(null=True)
     repair_base_server_seq = models.IntegerField(null=True)
 
@@ -169,11 +170,11 @@ class Operation(models.Model):
 
 class UserSyncState(models.Model):
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="sync_state", primary_key=True)
-    last_seq = models.IntegerField(default=0)
+    last_seq = models.IntegerField(default=0, db_default=0)
     last_snapshot_seq = models.IntegerField(null=True)
     snapshot_data = models.BinaryField(null=True)
     snapshot_at = models.BigIntegerField(null=True)
-    snapshot_schema_version = models.IntegerField(null=True, default=1)
+    snapshot_schema_version = models.IntegerField(null=True, default=1, db_default=1)
     latest_full_state_seq = models.IntegerField(null=True)
     latest_full_state_vector_clock = models.JSONField(null=True)
     latest_state_replacement_seq = models.IntegerField(null=True)
@@ -193,7 +194,7 @@ class SyncDevice(models.Model):
     it does. Read by the checkpoint gate (#9962); never shown to users.
     """
     last_seen_at = models.BigIntegerField()
-    last_acked_seq = models.IntegerField(default=0)
+    last_acked_seq = models.IntegerField(default=0, db_default=0)
     """Reserved: written once at device registration, never read or updated."""
     created_at = models.BigIntegerField()
 
@@ -304,7 +305,7 @@ class ConnectRequest(models.Model):
     match_code = models.TextField()
     device_name = models.TextField()
     platform = models.TextField()
-    status = models.TextField(default="pending")
+    status = models.TextField(default="pending", db_default="pending")
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="connect_requests", null=True, db_index=False)
     token_version = models.IntegerField(null=True)
     expires_at = models.BigIntegerField()

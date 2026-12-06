@@ -78,6 +78,8 @@ pub enum Relation {
         belongs_to = "super::customer::Entity",
         from = "Column::CustomerId",
         to = "super::customer::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Integration_customerId_fkey"
     )]
     Customer,
@@ -85,6 +87,8 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Integration_organizationId_fkey"
     )]
     Organization,

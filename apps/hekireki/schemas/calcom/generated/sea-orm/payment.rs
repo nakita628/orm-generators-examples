@@ -35,6 +35,7 @@ pub enum Relation {
         belongs_to = "super::app::Entity",
         from = "Column::AppId",
         to = "super::app::Column::Slug",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Payment_appId_fkey"
     )]
@@ -43,6 +44,7 @@ pub enum Relation {
         belongs_to = "super::booking::Entity",
         from = "Column::BookingId",
         to = "super::booking::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Payment_bookingId_fkey"
     )]

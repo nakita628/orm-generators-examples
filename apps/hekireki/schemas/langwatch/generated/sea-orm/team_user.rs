@@ -36,6 +36,8 @@ pub enum Relation {
         belongs_to = "super::custom_role::Entity",
         from = "Column::AssignedRoleId",
         to = "super::custom_role::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "TeamUser_assignedRoleId_fkey"
     )]
     AssignedRole,
@@ -43,6 +45,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "TeamUser_userId_fkey"
     )]
     User,
@@ -50,6 +54,8 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "TeamUser_teamId_fkey"
     )]
     Team,

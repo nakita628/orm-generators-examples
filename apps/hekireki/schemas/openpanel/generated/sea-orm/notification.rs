@@ -48,6 +48,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "notifications_projectId_fkey"
     )]
@@ -56,6 +57,7 @@ pub enum Relation {
         belongs_to = "super::integration::Entity",
         from = "Column::IntegrationId",
         to = "super::integration::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "notifications_integrationId_fkey"
     )]
@@ -64,6 +66,7 @@ pub enum Relation {
         belongs_to = "super::notification_rule::Entity",
         from = "Column::NotificationRuleId",
         to = "super::notification_rule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "notifications_notificationRuleId_fkey"
     )]

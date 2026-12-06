@@ -74,7 +74,7 @@ class Customer(Base):
         Index("Customer_country_idx", "country"),
         Index("Customer_projectId_externalId_key", "projectId", "externalId", unique=True),
         Index("Customer_email_name_idx", "email", "name"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     project: Mapped["Project"] = relationship(back_populates="customers")
@@ -99,7 +99,7 @@ class Dashboard(Base):
         Index("Dashboard_folderId_key", "folderId", unique=True),
         Index("Dashboard_projectId_idx", "projectId"),
         Index("Dashboard_userId_idx", "userId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     link: Mapped[Optional["Link"]] = relationship(back_populates="dashboard")
@@ -132,7 +132,7 @@ class Domain(Base):
         Index("Domain_slug_key", "slug", unique=True),
         Index("Domain_projectId_idx", "projectId"),
         Index("Domain_lastChecked_idx", "lastChecked"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     project: Mapped[Optional["Project"]] = relationship(back_populates="domains")
@@ -156,7 +156,7 @@ class RegisteredDomain(Base):
         Index("RegisteredDomain_domainId_key", "domainId", unique=True),
         Index("RegisteredDomain_projectId_idx", "projectId"),
         Index("RegisteredDomain_expiresAt_idx", "expiresAt"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     project: Mapped["Project"] = relationship(back_populates="registered_domains")
@@ -179,7 +179,7 @@ class DefaultDomains(Base):
 
     __table_args__ = (
         Index("DefaultDomains_projectId_key", "projectId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     project: Mapped["Project"] = relationship(back_populates="default_domains")
@@ -199,7 +199,7 @@ class Folder(Base):
     __table_args__ = (
         Index("Folder_projectId_idx", "projectId"),
         Index("Folder_name_projectId_key", "name", "projectId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     project: Mapped["Project"] = relationship(back_populates="folders")
@@ -222,7 +222,7 @@ class FolderUser(Base):
     __table_args__ = (
         Index("FolderUser_userId_idx", "userId"),
         Index("FolderUser_folderId_userId_key", "folderId", "userId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     folder: Mapped["Folder"] = relationship(back_populates="users")
@@ -239,7 +239,7 @@ class FolderAccessRequest(Base):
     __table_args__ = (
         Index("FolderAccessRequest_userId_idx", "userId"),
         Index("FolderAccessRequest_folderId_userId_key", "folderId", "userId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     folder: Mapped["Folder"] = relationship(back_populates="access_requests")
@@ -271,7 +271,7 @@ class Integration(Base):
         Index("Integration_slug_key", "slug", unique=True),
         Index("Integration_projectId_idx", "projectId"),
         Index("Integration_userId_idx", "userId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped[Optional["User"]] = relationship(back_populates="integrations")
@@ -295,7 +295,7 @@ class InstalledIntegration(Base):
         Index("InstalledIntegration_projectId_idx", "projectId"),
         Index("InstalledIntegration_integrationId_idx", "integrationId"),
         Index("InstalledIntegration_userId_integrationId_projectId_key", "userId", "integrationId", "projectId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="installed_integrations")
@@ -330,7 +330,7 @@ class Invoice(Base):
     __table_args__ = (
         Index("Invoice_number_key", "number", unique=True),
         Index("Invoice_workspaceId_idx", "workspaceId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     workspace: Mapped["Project"] = relationship(back_populates="invoices")
@@ -344,7 +344,7 @@ class JacksonIndex(Base):
 
     __table_args__ = (
         Index("_jackson_index_key_store", "key", "storeKey"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
 class JacksonStore(Base):
@@ -360,7 +360,7 @@ class JacksonStore(Base):
 
     __table_args__ = (
         Index("_jackson_store_namespace", "namespace"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
 class JacksonTtl(Base):
@@ -371,7 +371,7 @@ class JacksonTtl(Base):
 
     __table_args__ = (
         Index("_jackson_ttl_expires_at", "expiresAt"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
 class Job(Base):
@@ -389,7 +389,7 @@ class Job(Base):
 
     __table_args__ = (
         Index("Job_scheduledAt_attempts_idx", "scheduledAt", "attempts"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
 class Link(Base):
@@ -453,7 +453,7 @@ class Link(Base):
         Index("Link_userId_idx", "userId"),
         Index("Link_domain_key_key", "domain", "key", unique=True),
         Index("Link_projectId_externalId_key", "projectId", "externalId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped[Optional["User"]] = relationship(back_populates="links")
@@ -480,7 +480,7 @@ class YearInReview(Base):
 
     __table_args__ = (
         Index("YearInReview_workspaceId_idx", "workspaceId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     workspace: Mapped["Project"] = relationship(back_populates="year_in_reviews")
@@ -494,7 +494,7 @@ class UserNotificationPreferences(Base):
 
     __table_args__ = (
         Index("UserNotificationPreferences_userId_key", "userId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="notification_preferences")
@@ -509,7 +509,7 @@ class NotificationPreference(Base):
 
     __table_args__ = (
         Index("NotificationPreference_projectUserId_key", "projectUserId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     project_user: Mapped["ProjectUsers"] = relationship(back_populates="notification_preference")
@@ -528,7 +528,7 @@ class OAuthApp(Base):
     __table_args__ = (
         Index("OAuthApp_integrationId_key", "integrationId", unique=True),
         Index("OAuthApp_clientId_key", "clientId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     integration: Mapped[Optional["Integration"]] = relationship(back_populates="o_auth_app")
@@ -554,7 +554,7 @@ class OAuthCode(Base):
         Index("OAuthCode_clientId_idx", "clientId"),
         Index("OAuthCode_userId_idx", "userId"),
         Index("OAuthCode_projectId_idx", "projectId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     o_auth_app: Mapped["OAuthApp"] = relationship(back_populates="o_auth_codes")
@@ -575,7 +575,7 @@ class OAuthRefreshToken(Base):
         Index("OAuthRefreshToken_hashedRefreshToken_key", "hashedRefreshToken", unique=True),
         Index("OAuthRefreshToken_installationId_idx", "installationId"),
         Index("OAuthRefreshToken_accessTokenId_idx", "accessTokenId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     access_token: Mapped["RestrictedToken"] = relationship(back_populates="refresh_tokens")
@@ -604,7 +604,7 @@ class User(Base):
         Index("User_defaultWorkspace_idx", "defaultWorkspace"),
         Index("User_source_idx", "source"),
         Index("User_sentMail_idx", "sentMail"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     accounts: Mapped[list["Account"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
@@ -642,7 +642,7 @@ class Account(Base):
     __table_args__ = (
         Index("Account_userId_idx", "userId"),
         Index("Account_provider_providerAccountId_key", "provider", "providerAccountId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="accounts")
@@ -658,7 +658,7 @@ class Session(Base):
     __table_args__ = (
         Index("Session_sessionToken_key", "sessionToken", unique=True),
         Index("Session_userId_idx", "userId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="sessions")
@@ -676,7 +676,7 @@ class Tag(Base):
     __table_args__ = (
         Index("Tag_projectId_idx", "projectId"),
         Index("Tag_name_projectId_key", "name", "projectId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     project: Mapped[Optional["Project"]] = relationship(back_populates="tags")
@@ -694,7 +694,7 @@ class LinkTag(Base):
     __table_args__ = (
         Index("LinkTag_tagId_idx", "tagId"),
         Index("LinkTag_linkId_tagId_key", "linkId", "tagId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     link: Mapped["Link"] = relationship(back_populates="tags")
@@ -716,7 +716,7 @@ class Token(Base):
     __table_args__ = (
         Index("Token_hashedKey_key", "hashedKey", unique=True),
         Index("Token_userId_idx", "userId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="tokens")
@@ -742,7 +742,7 @@ class RestrictedToken(Base):
         Index("RestrictedToken_userId_idx", "userId"),
         Index("RestrictedToken_projectId_idx", "projectId"),
         Index("RestrictedToken_installationId_idx", "installationId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="restricted_tokens")
@@ -760,7 +760,7 @@ class VerificationToken(Base):
     __table_args__ = (
         Index("VerificationToken_token_key", "token", unique=True),
         Index("VerificationToken_identifier_token_key", "identifier", "token", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     __mapper_args__ = {"primary_key": [token]}
@@ -775,7 +775,7 @@ class EmailVerificationToken(Base):
     __table_args__ = (
         Index("EmailVerificationToken_token_key", "token", unique=True),
         Index("EmailVerificationToken_identifier_token_key", "identifier", "token", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     __mapper_args__ = {"primary_key": [token]}
@@ -790,7 +790,7 @@ class PasswordResetToken(Base):
     __table_args__ = (
         Index("PasswordResetToken_token_key", "token", unique=True),
         Index("PasswordResetToken_identifier_token_key", "identifier", "token", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     __mapper_args__ = {"primary_key": [token]}
@@ -814,7 +814,7 @@ class UtmTemplate(Base):
     __table_args__ = (
         Index("UtmTemplate_userId_idx", "userId"),
         Index("UtmTemplate_projectId_name_key", "projectId", "name", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped[Optional["User"]] = relationship(back_populates="utm_templates")
@@ -841,7 +841,7 @@ class Webhook(Base):
     __table_args__ = (
         Index("Webhook_projectId_idx", "projectId"),
         Index("Webhook_installationId_idx", "installationId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     project: Mapped["Project"] = relationship(back_populates="webhooks")
@@ -860,7 +860,7 @@ class LinkWebhook(Base):
     __table_args__ = (
         Index("LinkWebhook_webhookId_idx", "webhookId"),
         Index("LinkWebhook_linkId_webhookId_key", "linkId", "webhookId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     link: Mapped["Link"] = relationship(back_populates="webhooks")
@@ -877,7 +877,7 @@ class FolderWebhook(Base):
     __table_args__ = (
         Index("FolderWebhook_webhookId_idx", "webhookId"),
         Index("FolderWebhook_folderId_webhookId_key", "folderId", "webhookId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     folder: Mapped["Folder"] = relationship(back_populates="webhooks")
@@ -942,7 +942,7 @@ class Project(Base):
         Index("Project_usageLastChecked_idx", "usageLastChecked"),
         Index("Project_trialEndsAt_idx", "trialEndsAt"),
         Index("Project_stripeConnectId_stripeConnectMode_key", "stripeConnectId", "stripeConnectMode", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     users: Mapped[list["ProjectUsers"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
@@ -977,7 +977,7 @@ class ProjectInvite(Base):
     __table_args__ = (
         Index("ProjectInvite_projectId_idx", "projectId"),
         Index("ProjectInvite_email_projectId_key", "email", "projectId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     __mapper_args__ = {"primary_key": [email, project_id]}
@@ -999,7 +999,7 @@ class ProjectUsers(Base):
     __table_args__ = (
         Index("ProjectUsers_projectId_idx", "projectId"),
         Index("ProjectUsers_userId_projectId_key", "userId", "projectId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="projects")
@@ -1016,7 +1016,7 @@ class SentEmail(Base):
 
     __table_args__ = (
         Index("SentEmail_projectId_idx", "projectId"),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     project: Mapped[Optional["Project"]] = relationship(back_populates="sent_emails")

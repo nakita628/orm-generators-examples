@@ -385,8 +385,8 @@ class WorkflowTransition(Base):
         Index("workflow_transitions_toStepId_idx", "toStepId"),
     )
 
-    from_step: Mapped["WorkflowStep"] = relationship(foreign_keys=[from_step_id], back_populates="outgoing_transitions")
-    to_step: Mapped["WorkflowStep"] = relationship(foreign_keys=[to_step_id], back_populates="incoming_transitions")
+    from_step: Mapped["WorkflowStep"] = relationship(foreign_keys="WorkflowTransition.from_step_id", back_populates="outgoing_transitions")
+    to_step: Mapped["WorkflowStep"] = relationship(foreign_keys="WorkflowTransition.to_step_id", back_populates="incoming_transitions")
 
 class WorkflowExecution(Base):
     __tablename__ = "workflow_executions"

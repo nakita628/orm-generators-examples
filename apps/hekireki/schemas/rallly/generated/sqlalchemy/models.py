@@ -1010,8 +1010,8 @@ class Session(Base):
         Index("sessions_token_key", "token", unique=True),
     )
 
-    user: Mapped["User"] = relationship(foreign_keys=[user_id], back_populates="sessions")
-    impersonated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[impersonated_by], back_populates="impersonated_sessions")
+    user: Mapped["User"] = relationship(foreign_keys="Session.user_id", back_populates="sessions")
+    impersonated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="Session.impersonated_by", back_populates="impersonated_sessions")
 
 class Verification(Base):
     __tablename__ = "verifications"

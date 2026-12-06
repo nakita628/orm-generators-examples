@@ -146,8 +146,8 @@ class SpaceDataDbMigrationJob(Base):
     )
 
     space: Mapped["Space"] = relationship(back_populates="data_db_migration_jobs")
-    source_connection: Mapped[Optional["DataDbConnection"]] = relationship(foreign_keys=[source_connection_id], back_populates="source_migration_jobs")
-    target_connection: Mapped[Optional["DataDbConnection"]] = relationship(foreign_keys=[target_connection_id], back_populates="target_migration_jobs")
+    source_connection: Mapped[Optional["DataDbConnection"]] = relationship(foreign_keys="SpaceDataDbMigrationJob.source_connection_id", back_populates="source_migration_jobs")
+    target_connection: Mapped[Optional["DataDbConnection"]] = relationship(foreign_keys="SpaceDataDbMigrationJob.target_connection_id", back_populates="target_migration_jobs")
 
 class BaseDataDbMoveJob(Base):
     __tablename__ = "base_data_db_move_job"
@@ -177,8 +177,8 @@ class BaseDataDbMoveJob(Base):
     )
 
     base: Mapped["Base_"] = relationship(back_populates="data_db_move_jobs")
-    source_space: Mapped["Space"] = relationship(foreign_keys=[source_space_id], back_populates="base_data_db_move_jobs_as_source")
-    target_space: Mapped["Space"] = relationship(foreign_keys=[target_space_id], back_populates="base_data_db_move_jobs_as_target")
+    source_space: Mapped["Space"] = relationship(foreign_keys="BaseDataDbMoveJob.source_space_id", back_populates="base_data_db_move_jobs_as_source")
+    target_space: Mapped["Space"] = relationship(foreign_keys="BaseDataDbMoveJob.target_space_id", back_populates="base_data_db_move_jobs_as_target")
 
 class PinResource(Base):
     __tablename__ = "pin_resource"

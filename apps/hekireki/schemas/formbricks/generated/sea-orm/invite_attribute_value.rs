@@ -31,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::invite::Entity",
         from = "Column::InviteId",
         to = "super::invite::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "InviteAttributeValue_inviteId_fkey"
     )]
@@ -39,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::member_attribute_key::Entity",
         from = "Column::AttributeKeyId",
         to = "super::member_attribute_key::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "InviteAttributeValue_attributeKeyId_fkey"
     )]

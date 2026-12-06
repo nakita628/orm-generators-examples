@@ -122,6 +122,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Link_userId_fkey"
     )]
     User,
@@ -147,6 +149,8 @@ pub enum Relation {
         belongs_to = "super::domain::Entity",
         from = "Column::Domain",
         to = "super::domain::Column::Slug",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Link_domain_fkey"
     )]
     ShortDomain,

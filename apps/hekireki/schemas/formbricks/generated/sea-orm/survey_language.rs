@@ -29,6 +29,7 @@ pub enum Relation {
         belongs_to = "super::language::Entity",
         from = "Column::LanguageId",
         to = "super::language::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SurveyLanguage_languageId_fkey"
     )]
@@ -37,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::survey::Entity",
         from = "Column::SurveyId",
         to = "super::survey::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SurveyLanguage_surveyId_fkey"
     )]

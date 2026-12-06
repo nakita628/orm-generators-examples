@@ -55,6 +55,8 @@ pub enum Relation {
         belongs_to = "super::background_worker::Entity",
         from = "Column::WorkerId",
         to = "super::background_worker::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "prompt_versions_workerId_fkey"
     )]
     Worker,

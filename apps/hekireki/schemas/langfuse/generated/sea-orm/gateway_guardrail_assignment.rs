@@ -34,6 +34,7 @@ pub enum Relation {
         belongs_to = "super::gateway_guardrail::Entity",
         from = "Column::GuardrailId",
         to = "super::gateway_guardrail::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "gateway_guardrail_assignments_guardrail_id_fkey"
     )]
@@ -42,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "gateway_guardrail_assignments_organization_id_fkey"
     )]
@@ -50,6 +52,7 @@ pub enum Relation {
         belongs_to = "super::api_key::Entity",
         from = "Column::ApiKeyId",
         to = "super::api_key::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "gateway_guardrail_assignments_api_key_id_fkey"
     )]
@@ -58,6 +61,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "gateway_guardrail_assignments_user_id_fkey"
     )]
@@ -66,6 +70,7 @@ pub enum Relation {
         belongs_to = "super::group::Entity",
         from = "Column::GroupId",
         to = "super::group::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "gateway_guardrail_assignments_group_id_fkey"
     )]

@@ -51,6 +51,7 @@ pub enum Relation {
         belongs_to = "super::typebot::Entity",
         from = "Column::TypebotId",
         to = "super::typebot::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "PublicTypebot_typebotId_fkey"
     )]

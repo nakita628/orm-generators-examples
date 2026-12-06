@@ -33,6 +33,7 @@ pub enum Relation {
         belongs_to = "super::dataroom_question::Entity",
         from = "Column::QuestionId",
         to = "super::dataroom_question::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DataroomQuestionAssignment_questionId_fkey"
     )]
@@ -41,6 +42,7 @@ pub enum Relation {
         belongs_to = "super::link::Entity",
         from = "Column::LinkId",
         to = "super::link::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DataroomQuestionAssignment_linkId_fkey"
     )]
@@ -49,6 +51,7 @@ pub enum Relation {
         belongs_to = "super::viewer_group::Entity",
         from = "Column::GroupId",
         to = "super::viewer_group::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DataroomQuestionAssignment_groupId_fkey"
     )]
@@ -57,6 +60,7 @@ pub enum Relation {
         belongs_to = "super::viewer::Entity",
         from = "Column::ViewerId",
         to = "super::viewer::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DataroomQuestionAssignment_viewerId_fkey"
     )]

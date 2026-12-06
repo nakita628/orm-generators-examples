@@ -27,6 +27,7 @@ pub enum Relation {
         belongs_to = "super::sso_connection::Entity",
         from = "Column::ConnectionId",
         to = "super::sso_connection::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SsoConnectionReproofCursor_connectionId_fkey"
     )]

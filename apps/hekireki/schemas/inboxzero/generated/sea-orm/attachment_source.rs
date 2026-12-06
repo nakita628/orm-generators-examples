@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::rule::Entity",
         from = "Column::RuleId",
         to = "super::rule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AttachmentSource_ruleId_fkey"
     )]
@@ -45,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::drive_connection::Entity",
         from = "Column::DriveConnectionId",
         to = "super::drive_connection::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AttachmentSource_driveConnectionId_fkey"
     )]

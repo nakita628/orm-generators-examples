@@ -7,6 +7,7 @@ import cuid  # type: ignore[import-untyped, unused-ignore]
 from django.conf import settings
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -196,7 +197,7 @@ class UserLink(models.Model):
 
     id = models.CharField(max_length=191, primary_key=True, default=uuid4_str)
     url = models.CharField(max_length=256)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -210,13 +211,13 @@ class User(models.Model):
     email = models.CharField(max_length=191, unique=True)
     email_verified = UtcDateTimeField(null=True, db_column="emailVerified")
     image = models.CharField(max_length=191, null=True)
-    bio = models.CharField(max_length=1000, default="")
+    bio = models.CharField(max_length=1000, default="", db_default="")
     """this is the bio that shows up on the profile page"""
     user_links: "models.ManyToManyField[UserLink, UserToUserLink]" = models.ManyToManyField("UserLink", through="UserToUserLink", related_name="user")
     """this is the twitter URL that shows up on the profile page"""
-    status = models.TextField(choices=UserStatus.choices, default=UserStatus.ACTIVE)
+    status = models.TextField(choices=UserStatus.choices, default=UserStatus.ACTIVE, db_default=UserStatus.ACTIVE)
     ban_reason = models.TextField(null=True, db_column="banReason")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -246,7 +247,7 @@ class Tag(models.Model):
 
 class Challenge(models.Model):
     id = models.AutoField(primary_key=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     difficulty = models.TextField(choices=Difficulty.choices)
     name = models.CharField(max_length=191, unique=True)
@@ -259,7 +260,7 @@ class Challenge(models.Model):
     """Starter code for the challenge"""
     tests = models.TextField()
     """Test cases that need to be passed in order have the submission be accepted."""
-    status = models.TextField(choices=ChallengeStatus.choices, default=ChallengeStatus.PENDING)
+    status = models.TextField(choices=ChallengeStatus.choices, default=ChallengeStatus.PENDING, db_default=ChallengeStatus.PENDING)
     tsconfig = models.JSONField(null=True)
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="challenge", db_column="userId", db_index=False)
     tags: "models.ManyToManyField[Tag, ChallengeToTag]" = models.ManyToManyField("Tag", through="ChallengeToTag", related_name="challenges")
@@ -296,8 +297,8 @@ class SharedSolution(models.Model):
     """This is a public solution created by a user for a challenge"""
 
     id = models.AutoField(primary_key=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
-    is_pinned = models.BooleanField(db_column="isPinned", default=False)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
+    is_pinned = models.BooleanField(db_column="isPinned", default=False, db_default=False)
     title = models.CharField(max_length=191)
     description = models.TextField()
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="shared_solution", db_column="userId", null=True, db_index=False)
@@ -316,7 +317,7 @@ class Submission(models.Model):
 
     id = models.AutoField(primary_key=True)
     code = models.TextField()
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     is_successful = models.BooleanField(db_column="isSuccessful")
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="submission", db_column="userId", db_index=False)
     challenge = models.ForeignKey("Challenge", on_delete=models.RESTRICT, related_name="submission", db_column="challengeId", db_index=False)
@@ -333,7 +334,7 @@ class Bookmark(models.Model):
     id = models.AutoField(primary_key=True)
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="bookmark", db_column="userId", db_index=False)
     challenge = models.ForeignKey("Challenge", on_delete=models.SET_NULL, related_name="bookmark", db_column="challengeId", null=True, db_index=False)
-    created_at = UtcDateTimeField(null=True, db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(null=True, db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
 
     class Meta:
         db_table = "Bookmark"
@@ -372,7 +373,7 @@ class Report(models.Model):
     comment = models.ForeignKey("Comment", on_delete=models.SET_NULL, related_name="report", db_column="commentId", null=True, db_index=False)
     solution = models.ForeignKey("SharedSolution", on_delete=models.SET_NULL, related_name="report", db_column="solutionId", null=True, db_index=False)
     moderator = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="moderated", db_column="moderatorId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -394,13 +395,13 @@ class Report(models.Model):
 class Comment(models.Model):
     id = models.AutoField(primary_key=True)
     text = models.TextField()
-    visible = models.BooleanField(default=True)
+    visible = models.BooleanField(default=True, db_default=True)
     parent_comment = models.ForeignKey("self", on_delete=models.DO_NOTHING, related_name="replies", db_column="parentId", null=True, db_index=False)
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="comment", db_column="userId", db_index=False)
-    root_type = models.TextField(choices=CommentRoot.choices, db_column="rootType", default=CommentRoot.CHALLENGE)
+    root_type = models.TextField(choices=CommentRoot.choices, db_column="rootType", default=CommentRoot.CHALLENGE, db_default=CommentRoot.CHALLENGE)
     root_challenge = models.ForeignKey("Challenge", on_delete=models.SET_NULL, related_name="comment", db_column="rootChallengeId", null=True, db_index=False)
     root_solution = models.ForeignKey("SharedSolution", on_delete=models.SET_NULL, related_name="solution_comment", db_column="rootSolutionId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -421,7 +422,7 @@ class ImageUpload(models.Model):
     """the user id fk"""
     url = models.CharField(max_length=256)
     """the url to the s3 uploaded assets"""
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -451,9 +452,9 @@ class Track(models.Model):
     name = models.CharField(max_length=191, unique=True)
     slug = models.CharField(max_length=191, unique=True)
     description = models.TextField()
-    visible = models.BooleanField(default=True)
+    visible = models.BooleanField(default=True, db_default=True)
     """determines if a track can be seen on tracks page"""
-    is_coming_soon = models.BooleanField(db_column="isComingSoon", default=False)
+    is_coming_soon = models.BooleanField(db_column="isComingSoon", default=False, db_default=False)
     """use this to display coming soon UI"""
     enrolled_users: "models.ManyToManyField[User, TrackToUser]" = models.ManyToManyField("User", through="TrackToUser", related_name="tracks")
 
@@ -478,7 +479,7 @@ class Donation(models.Model):
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="donations", db_column="userId", db_index=False)
     amount = models.IntegerField()
     stripe_checkout_session_id = models.CharField(max_length=191, unique=True, db_column="stripeCheckoutSessionId")
-    created_at = UtcDateTimeField(null=True, db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(null=True, db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
 
     class Meta:
         db_table = "Donation"
@@ -489,9 +490,9 @@ class Donation(models.Model):
 
 class Notification(models.Model):
     id = models.AutoField(primary_key=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
-    is_read = models.BooleanField(db_column="isRead", default=False)
+    is_read = models.BooleanField(db_column="isRead", default=False, db_default=False)
     type = models.TextField(choices=NotificationType.choices)
     to_user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="to_user_notification", db_column="toUserId", db_index=False)
     from_user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="from_user_notification", db_column="fromUserId", db_index=False)
@@ -523,10 +524,10 @@ class ShortURL(models.Model):
     """the original full url that we want to shorten e.g. https://www.url.com"""
     short_url_slug = models.CharField(max_length=191, unique=True, db_column="shortUrlSlug")
     """slug for the short url e.g. url.com/[shortUrlSlug]"""
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     expires_at = UtcDateTimeField(null=True, db_column="expiresAt")
     """the time the short url will expire"""
-    clicks = models.IntegerField(default=0)
+    clicks = models.IntegerField(default=0, db_default=0)
     """the number of times the short url has redirected to the original url"""
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="short_urls", db_column="userId", null=True, db_index=False)
 

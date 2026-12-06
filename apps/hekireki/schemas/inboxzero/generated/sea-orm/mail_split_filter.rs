@@ -24,6 +24,7 @@ pub enum Relation {
         belongs_to = "super::mail_split::Entity",
         from = "Column::MailSplitId",
         to = "super::mail_split::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "MailSplitFilter_mailSplitId_fkey"
     )]

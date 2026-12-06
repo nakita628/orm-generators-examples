@@ -42,6 +42,7 @@ pub enum Relation {
         belongs_to = "super::credit_balance::Entity",
         from = "Column::CreditBalanceId",
         to = "super::credit_balance::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CreditExpenseLog_creditBalanceId_fkey"
     )]
@@ -50,6 +51,7 @@ pub enum Relation {
         belongs_to = "super::booking::Entity",
         from = "Column::BookingUid",
         to = "super::booking::Column::Uid",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CreditExpenseLog_bookingUid_fkey"
     )]

@@ -102,6 +102,8 @@ pub enum Relation {
         belongs_to = "super::premium::Entity",
         from = "Column::PremiumId",
         to = "super::premium::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "User_premiumId_fkey"
     )]
     Premium,
@@ -109,6 +111,8 @@ pub enum Relation {
         belongs_to = "super::premium::Entity",
         from = "Column::PremiumAdminId",
         to = "super::premium::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "User_premiumAdminId_fkey"
     )]
     PremiumAdmin,

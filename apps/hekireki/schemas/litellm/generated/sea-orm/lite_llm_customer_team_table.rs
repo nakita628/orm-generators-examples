@@ -45,6 +45,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_customer_organization_table::Entity",
         from = "Column::ParentOrgId",
         to = "super::lite_llm_customer_organization_table::Column::CustomerOrgId",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "LiteLLM_CustomerTeamTable_parent_org_id_fkey"
     )]
     ParentOrg,
@@ -52,6 +54,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_budget_table::Entity",
         from = "Column::BudgetId",
         to = "super::lite_llm_budget_table::Column::BudgetId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_CustomerTeamTable_budget_id_fkey"
     )]
     Budget,
@@ -59,6 +63,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_budget_table::Entity",
         from = "Column::BudgetOverrideId",
         to = "super::lite_llm_budget_table::Column::BudgetId",
+        on_update = "Cascade",
         on_delete = "Restrict",
         fk_name = "LiteLLM_CustomerTeamTable_budget_override_id_fkey"
     )]

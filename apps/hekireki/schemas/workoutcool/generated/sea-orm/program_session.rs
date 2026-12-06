@@ -61,6 +61,7 @@ pub enum Relation {
         belongs_to = "super::program_week::Entity",
         from = "Column::WeekId",
         to = "super::program_week::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "program_sessions_weekId_fkey"
     )]

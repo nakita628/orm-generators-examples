@@ -31,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::project_insight::Entity",
         from = "Column::InsightId",
         to = "super::project_insight::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "insight_events_insightId_fkey"
     )]

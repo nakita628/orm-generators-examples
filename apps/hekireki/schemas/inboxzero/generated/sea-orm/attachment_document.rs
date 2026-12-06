@@ -45,6 +45,7 @@ pub enum Relation {
         belongs_to = "super::attachment_source::Entity",
         from = "Column::AttachmentSourceId",
         to = "super::attachment_source::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AttachmentDocument_attachmentSourceId_fkey"
     )]

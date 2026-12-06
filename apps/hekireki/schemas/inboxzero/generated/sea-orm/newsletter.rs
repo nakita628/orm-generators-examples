@@ -42,6 +42,7 @@ pub enum Relation {
         belongs_to = "super::email_account::Entity",
         from = "Column::EmailAccountId",
         to = "super::email_account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Newsletter_emailAccountId_fkey"
     )]
@@ -50,6 +51,8 @@ pub enum Relation {
         belongs_to = "super::category::Entity",
         from = "Column::CategoryId",
         to = "super::category::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Newsletter_categoryId_fkey"
     )]
     Category,

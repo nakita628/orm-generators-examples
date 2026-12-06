@@ -25,6 +25,7 @@ pub enum Relation {
         belongs_to = "super::document_sync_queues::Entity",
         from = "Column::QueueId",
         to = "super::document_sync_queues::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "document_sync_executions_queueId_fkey"
     )]

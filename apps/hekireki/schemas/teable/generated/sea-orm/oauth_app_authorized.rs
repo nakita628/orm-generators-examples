@@ -21,6 +21,7 @@ pub enum Relation {
         belongs_to = "super::oauth_app::Entity",
         from = "Column::ClientId",
         to = "super::oauth_app::Column::ClientId",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "oauth_app_authorized_client_id_fkey"
     )]

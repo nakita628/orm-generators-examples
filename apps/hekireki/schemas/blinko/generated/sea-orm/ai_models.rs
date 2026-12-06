@@ -34,6 +34,7 @@ pub enum Relation {
         belongs_to = "super::ai_providers::Entity",
         from = "Column::ProviderId",
         to = "super::ai_providers::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "aiModels_providerId_fkey"
     )]

@@ -43,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_verification_token::Entity",
         from = "Column::Token",
         to = "super::lite_llm_verification_token::Column::Token",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "LiteLLM_JWTKeyMapping_token_fkey"
     )]

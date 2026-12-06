@@ -39,6 +39,8 @@ pub enum Relation {
         belongs_to = "super::workspace::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspace::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "OidcLoginGroup_workspaceId_fkey"
     )]
     Workspace,
@@ -46,6 +48,8 @@ pub enum Relation {
         belongs_to = "super::oidc_provider::Entity",
         from = "Column::OidcProviderId",
         to = "super::oidc_provider::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "OidcLoginGroup_oidcProviderId_fkey"
     )]
     OidcProvider,

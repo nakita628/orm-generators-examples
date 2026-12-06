@@ -35,6 +35,7 @@ pub enum Relation {
         belongs_to = "super::organisation::Entity",
         from = "Column::OrganisationId",
         to = "super::organisation::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "EmbedSignature_organisationId_fkey"
     )]

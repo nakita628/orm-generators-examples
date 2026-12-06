@@ -19,6 +19,7 @@ pub enum Relation {
         belongs_to = "super::mcp_grant::Entity",
         from = "Column::GrantId",
         to = "super::mcp_grant::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "McpGrantWorkspace_grantId_fkey"
     )]
@@ -27,6 +28,7 @@ pub enum Relation {
         belongs_to = "super::workspace::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspace::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "McpGrantWorkspace_workspaceId_fkey"
     )]

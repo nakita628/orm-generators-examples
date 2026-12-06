@@ -29,6 +29,8 @@ pub enum Relation {
         belongs_to = "super::exercise_attribute_name::Entity",
         from = "Column::AttributeNameId",
         to = "super::exercise_attribute_name::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "exercise_attribute_values_attributeNameId_fkey"
     )]
     AttributeName,

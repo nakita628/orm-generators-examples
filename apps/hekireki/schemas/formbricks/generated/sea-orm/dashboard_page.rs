@@ -40,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::dashboard::Entity",
         from = "Column::DashboardId",
         to = "super::dashboard::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DashboardPage_dashboardId_fkey"
     )]

@@ -34,6 +34,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::OrganizationId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "IntegrationAttributeSync_organizationId_fkey"
     )]
@@ -42,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::credential::Entity",
         from = "Column::CredentialId",
         to = "super::credential::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "IntegrationAttributeSync_credentialId_fkey"
     )]

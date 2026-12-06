@@ -50,6 +50,7 @@ pub enum Relation {
         belongs_to = "super::document::Entity",
         from = "Column::DocumentId",
         to = "super::document::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DocumentRedactionJob_documentId_fkey"
     )]
@@ -58,6 +59,7 @@ pub enum Relation {
         belongs_to = "super::document_version::Entity",
         from = "Column::DocumentVersionId",
         to = "super::document_version::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DocumentRedactionJob_documentVersionId_fkey"
     )]
@@ -66,6 +68,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DocumentRedactionJob_teamId_fkey"
     )]
@@ -74,6 +77,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "DocumentRedactionJob_createdById_fkey"
     )]
     CreatedBy,

@@ -56,6 +56,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Kit_createdById_fkey"
     )]
     CreatedBy,
@@ -63,6 +65,8 @@ pub enum Relation {
         belongs_to = "super::category::Entity",
         from = "Column::CategoryId",
         to = "super::category::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Kit_categoryId_fkey"
     )]
     Category,
@@ -70,6 +74,8 @@ pub enum Relation {
         belongs_to = "super::location::Entity",
         from = "Column::LocationId",
         to = "super::location::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Kit_locationId_fkey"
     )]
     Location,

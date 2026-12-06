@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::trigger::Entity",
         from = "Column::TriggerId",
         to = "super::trigger::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "automations_trigger_id_fkey"
     )]
@@ -38,6 +39,7 @@ pub enum Relation {
         belongs_to = "super::action::Entity",
         from = "Column::ActionId",
         to = "super::action::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "automations_action_id_fkey"
     )]
@@ -46,6 +48,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "automations_project_id_fkey"
     )]

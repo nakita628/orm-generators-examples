@@ -57,6 +57,7 @@ pub enum Relation {
         belongs_to = "super::booking::Entity",
         from = "Column::BookingId",
         to = "super::booking::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "PartialBookingCheckout_bookingId_fkey"
     )]
@@ -65,6 +66,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CheckedOutById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "PartialBookingCheckout_checkedOutById_fkey"
     )]
     CheckedOutBy,

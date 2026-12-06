@@ -43,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::document_version::Entity",
         from = "Column::VersionId",
         to = "super::document_version::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DocumentPage_versionId_fkey"
     )]

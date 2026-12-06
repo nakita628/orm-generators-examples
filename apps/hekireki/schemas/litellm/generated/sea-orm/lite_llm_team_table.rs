@@ -77,6 +77,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_organization_table::Entity",
         from = "Column::OrganizationId",
         to = "super::lite_llm_organization_table::Column::OrganizationId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_TeamTable_organization_id_fkey"
     )]
     LitellmOrganizationTable,
@@ -84,6 +86,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_model_table::Entity",
         from = "Column::ModelId",
         to = "super::lite_llm_model_table::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_TeamTable_model_id_fkey"
     )]
     LitellmModelTable,
@@ -91,6 +95,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_object_permission_table::Entity",
         from = "Column::ObjectPermissionId",
         to = "super::lite_llm_object_permission_table::Column::ObjectPermissionId",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LiteLLM_TeamTable_object_permission_id_fkey"
     )]
     ObjectPermission,

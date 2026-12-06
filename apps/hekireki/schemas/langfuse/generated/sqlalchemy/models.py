@@ -219,7 +219,7 @@ class Project(Base):
         Index("projects_org_id_idx", "org_id"),
     )
 
-    home_dashboard: Mapped[Optional["Dashboard"]] = relationship(foreign_keys=[home_dashboard_id], back_populates="home_dashboard_projects")
+    home_dashboard: Mapped[Optional["Dashboard"]] = relationship(foreign_keys="Project.home_dashboard_id", back_populates="home_dashboard_projects")
     organization: Mapped["Organization"] = relationship(back_populates="projects")
     project_members: Mapped[list["ProjectMembership"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
     api_keys: Mapped[list["ApiKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="project")
@@ -318,8 +318,8 @@ class ApiKey(Base):
 
     project: Mapped[Optional["Project"]] = relationship(back_populates="api_keys")
     organization: Mapped[Optional["Organization"]] = relationship(back_populates="api_key")
-    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_user_id], back_populates="api_keys_created")
-    user: Mapped[Optional["User"]] = relationship(foreign_keys=[user_id], back_populates="api_keys")
+    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="ApiKey.created_by_user_id", back_populates="api_keys_created")
+    user: Mapped[Optional["User"]] = relationship(foreign_keys="ApiKey.user_id", back_populates="api_keys")
     created_by_api_key: Mapped[Optional["ApiKey"]] = relationship(remote_side=[id], back_populates="api_keys_created")
     api_keys_created: Mapped[list["ApiKey"]] = relationship(back_populates="created_by_api_key")
     gateway_spend_limits: Mapped[list["GatewaySpendLimit"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="api_key")
@@ -441,9 +441,9 @@ class GatewaySpendLimit(Base):
 
     organization: Mapped["Organization"] = relationship(back_populates="gateway_spend_limits")
     api_key: Mapped[Optional["ApiKey"]] = relationship(back_populates="gateway_spend_limits")
-    user: Mapped[Optional["User"]] = relationship(foreign_keys=[user_id], back_populates="gateway_spend_limits")
+    user: Mapped[Optional["User"]] = relationship(foreign_keys="GatewaySpendLimit.user_id", back_populates="gateway_spend_limits")
     group: Mapped[Optional["Group"]] = relationship(back_populates="gateway_spend_limits")
-    owner_user: Mapped[Optional["User"]] = relationship(foreign_keys=[owner_user_id], back_populates="gateway_spend_limits_owned")
+    owner_user: Mapped[Optional["User"]] = relationship(foreign_keys="GatewaySpendLimit.owner_user_id", back_populates="gateway_spend_limits_owned")
     alerts: Mapped[list["GatewaySpendLimitAlert"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="spend_limit")
 
 class GatewaySpendLimitAlert(Base):
@@ -904,8 +904,8 @@ class AnnotationQueueItem(Base):
     )
 
     queue: Mapped["AnnotationQueue"] = relationship(back_populates="annotation_queue_item")
-    locked_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[locked_by_user_id], back_populates="annotated_locked_item")
-    annotator_user: Mapped[Optional["User"]] = relationship(foreign_keys=[annotator_user_id], back_populates="annotated_completed_item")
+    locked_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="AnnotationQueueItem.locked_by_user_id", back_populates="annotated_locked_item")
+    annotator_user: Mapped[Optional["User"]] = relationship(foreign_keys="AnnotationQueueItem.annotator_user_id", back_populates="annotated_completed_item")
     project: Mapped["Project"] = relationship(back_populates="annotation_queue_item")
 
 class AnnotationQueueAssignment(Base):
@@ -1459,8 +1459,8 @@ class TracingReadinessSettings(Base):
     trace_idle_ms: Mapped[Optional[int]]
 
     project: Mapped["Project"] = relationship(back_populates="tracing_readiness_settings")
-    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by], back_populates="tracing_readiness_created")
-    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by], back_populates="tracing_readiness_updated")
+    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="TracingReadinessSettings.created_by", back_populates="tracing_readiness_created")
+    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="TracingReadinessSettings.updated_by", back_populates="tracing_readiness_updated")
 
 class EvaluationRuleEvaluatorAssignment(Base):
     __tablename__ = "evaluation_rule_evaluator_assignments"
@@ -1560,12 +1560,12 @@ class TopicConfig(Base):
         Index("topic_configs_clustering_llm_api_key_id_idx", "clustering_llm_api_key_id"),
     )
 
-    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by], back_populates="topic_configs_created")
-    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by], back_populates="topic_configs_updated")
+    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="TopicConfig.created_by", back_populates="topic_configs_created")
+    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="TopicConfig.updated_by", back_populates="topic_configs_updated")
     project: Mapped["Project"] = relationship(back_populates="topic_config")
-    summary_llm_api_key: Mapped[Optional["LlmApiKeys"]] = relationship(foreign_keys=[summary_llm_api_key_id], back_populates="topic_summary_configs")
-    embedding_llm_api_key: Mapped[Optional["LlmApiKeys"]] = relationship(foreign_keys=[embedding_llm_api_key_id], back_populates="topic_embedding_configs")
-    clustering_llm_api_key: Mapped[Optional["LlmApiKeys"]] = relationship(foreign_keys=[clustering_llm_api_key_id], back_populates="topic_clustering_configs")
+    summary_llm_api_key: Mapped[Optional["LlmApiKeys"]] = relationship(foreign_keys="TopicConfig.summary_llm_api_key_id", back_populates="topic_summary_configs")
+    embedding_llm_api_key: Mapped[Optional["LlmApiKeys"]] = relationship(foreign_keys="TopicConfig.embedding_llm_api_key_id", back_populates="topic_embedding_configs")
+    clustering_llm_api_key: Mapped[Optional["LlmApiKeys"]] = relationship(foreign_keys="TopicConfig.clustering_llm_api_key_id", back_populates="topic_clustering_configs")
 
 class SsoConfig(Base):
     __tablename__ = "sso_configs"
@@ -1905,9 +1905,9 @@ class Dashboard(Base):
     definition: Mapped[dict[str, Any]] = mapped_column(JSONB)
     filters: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: [], server_default=text("'[]'"))
 
-    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by], back_populates="dashboard_created")
-    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by], back_populates="dashboard_updated")
-    project: Mapped[Optional["Project"]] = relationship(foreign_keys=[project_id], back_populates="dashboard")
+    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="Dashboard.created_by", back_populates="dashboard_created")
+    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="Dashboard.updated_by", back_populates="dashboard_updated")
+    project: Mapped[Optional["Project"]] = relationship(foreign_keys="Dashboard.project_id", back_populates="dashboard")
     home_dashboard_projects: Mapped[list["Project"]] = relationship(foreign_keys="Project.home_dashboard_id", back_populates="home_dashboard")
 
 class DashboardWidget(Base):
@@ -1931,8 +1931,8 @@ class DashboardWidget(Base):
     definition: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
     revision: Mapped[int] = mapped_column(default=0, server_default=text("0"))
 
-    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by], back_populates="dashboard_widgets_created")
-    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by], back_populates="dashboard_widgets_updated")
+    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="DashboardWidget.created_by", back_populates="dashboard_widgets_created")
+    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="DashboardWidget.updated_by", back_populates="dashboard_widgets_updated")
     project: Mapped[Optional["Project"]] = relationship(back_populates="dashboard_widget")
 
 class TableViewPreset(Base):
@@ -1957,8 +1957,8 @@ class TableViewPreset(Base):
     )
 
     project: Mapped["Project"] = relationship(back_populates="table_view_preset")
-    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by], back_populates="table_view_preset_created")
-    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by], back_populates="table_view_preset_updated")
+    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="TableViewPreset.created_by", back_populates="table_view_preset_created")
+    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="TableViewPreset.updated_by", back_populates="table_view_preset_updated")
 
 class SessionView(Base):
     __tablename__ = "session_views"
@@ -2149,8 +2149,8 @@ class Monitor(Base):
         Index("monitors_scheduler_tick_idx", "next_run_at", "scheduler_batch_id"),
     )
 
-    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by], back_populates="monitors_created")
-    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by], back_populates="monitors_updated")
+    created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="Monitor.created_by", back_populates="monitors_created")
+    updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys="Monitor.updated_by", back_populates="monitors_updated")
     project: Mapped["Project"] = relationship(back_populates="monitors")
 
 class SlackIntegration(Base):

@@ -41,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::restricted_token::Entity",
         from = "Column::AccessTokenId",
         to = "super::restricted_token::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "OAuthRefreshToken_accessTokenId_fkey"
     )]
@@ -49,6 +50,7 @@ pub enum Relation {
         belongs_to = "super::installed_integration::Entity",
         from = "Column::InstallationId",
         to = "super::installed_integration::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "OAuthRefreshToken_installationId_fkey"
     )]

@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::trigger::Entity",
         from = "Column::TriggerId",
         to = "super::trigger::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "TriggerLatestEvaluation_triggerId_fkey"
     )]

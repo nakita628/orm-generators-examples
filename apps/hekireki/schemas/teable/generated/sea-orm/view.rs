@@ -57,6 +57,8 @@ pub enum Relation {
         belongs_to = "super::table_meta::Entity",
         from = "Column::TableId",
         to = "super::table_meta::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "view_table_id_fkey"
     )]
     Table,

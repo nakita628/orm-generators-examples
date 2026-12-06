@@ -38,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::retention_run::Entity",
         from = "Column::RunId",
         to = "super::retention_run::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RetentionRunItem_runId_fkey"
     )]

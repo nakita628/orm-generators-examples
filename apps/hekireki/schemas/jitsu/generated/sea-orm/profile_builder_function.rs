@@ -35,6 +35,8 @@ pub enum Relation {
         belongs_to = "super::profile_builder::Entity",
         from = "Column::ProfileBuilderId",
         to = "super::profile_builder::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "ProfileBuilderFunction_profileBuilderId_fkey"
     )]
     ProfileBuilder,
@@ -42,6 +44,8 @@ pub enum Relation {
         belongs_to = "super::configuration_object::Entity",
         from = "Column::FunctionId",
         to = "super::configuration_object::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "ProfileBuilderFunction_functionId_fkey"
     )]
     Function,

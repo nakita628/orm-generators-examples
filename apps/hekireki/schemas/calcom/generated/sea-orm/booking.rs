@@ -109,6 +109,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Booking_userId_fkey"
     )]
@@ -117,6 +118,8 @@ pub enum Relation {
         belongs_to = "super::event_type::Entity",
         from = "Column::EventTypeId",
         to = "super::event_type::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Booking_eventTypeId_fkey"
     )]
     EventType,
@@ -124,6 +127,8 @@ pub enum Relation {
         belongs_to = "super::destination_calendar::Entity",
         from = "Column::DestinationCalendarId",
         to = "super::destination_calendar::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Booking_destinationCalendarId_fkey"
     )]
     DestinationCalendar,
@@ -131,6 +136,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::ReassignById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Booking_reassignById_fkey"
     )]
     ReassignBy,

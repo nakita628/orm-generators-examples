@@ -320,8 +320,8 @@ class ConfigurationObjectLink(Base):
     )
 
     workspace: Mapped["Workspace"] = relationship(back_populates="configuration_object_link")
-    from_: Mapped["ConfigurationObject"] = relationship(foreign_keys=[from_id], back_populates="to_links")
-    to: Mapped["ConfigurationObject"] = relationship(foreign_keys=[to_id], back_populates="from_links")
+    from_: Mapped["ConfigurationObject"] = relationship(foreign_keys="ConfigurationObjectLink.from_id", back_populates="to_links")
+    to: Mapped["ConfigurationObject"] = relationship(foreign_keys="ConfigurationObjectLink.to_id", back_populates="from_links")
 
 class ConnectorPackage(Base):
     __tablename__ = "ConnectorPackage"

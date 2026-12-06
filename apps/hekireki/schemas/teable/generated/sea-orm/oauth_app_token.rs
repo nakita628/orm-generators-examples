@@ -33,6 +33,7 @@ pub enum Relation {
         belongs_to = "super::oauth_app_secret::Entity",
         from = "Column::AppSecretId",
         to = "super::oauth_app_secret::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "oauth_app_token_app_secret_id_fkey"
     )]
@@ -41,6 +42,7 @@ pub enum Relation {
         belongs_to = "super::oauth_app::Entity",
         from = "Column::ClientId",
         to = "super::oauth_app::Column::ClientId",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "oauth_app_token_client_id_fkey"
     )]

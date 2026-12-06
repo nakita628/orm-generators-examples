@@ -151,8 +151,8 @@ class Website(Base):
         Index("website_created_by_idx", "created_by"),
     )
 
-    user: Mapped[Optional["User"]] = relationship(foreign_keys=[user_id], back_populates="websites")
-    create_user: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by], back_populates="created_by")
+    user: Mapped[Optional["User"]] = relationship(foreign_keys="Website.user_id", back_populates="websites")
+    create_user: Mapped[Optional["User"]] = relationship(foreign_keys="Website.created_by", back_populates="created_by")
     team: Mapped[Optional["Team"]] = relationship(back_populates="websites")
     annotations: Mapped[list["Annotation"]] = relationship(passive_deletes="all", back_populates="website")
     event_data: Mapped[list["EventData"]] = relationship(passive_deletes="all", back_populates="website")

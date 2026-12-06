@@ -31,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::workspaces::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspaces::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "workspace_threads_workspace_id_fkey"
     )]
@@ -39,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::users::Entity",
         from = "Column::UserId",
         to = "super::users::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "workspace_threads_user_id_fkey"
     )]

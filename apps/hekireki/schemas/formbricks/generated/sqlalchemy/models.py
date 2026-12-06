@@ -708,8 +708,8 @@ class Survey(Base):
     )
 
     workspace: Mapped["Workspace"] = relationship(back_populates="surveys")
-    creator: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by], back_populates="surveys")
-    owner: Mapped[Optional["User"]] = relationship(foreign_keys=[owner_id], back_populates="owned_surveys")
+    creator: Mapped[Optional["User"]] = relationship(foreign_keys="Survey.created_by", back_populates="surveys")
+    owner: Mapped[Optional["User"]] = relationship(foreign_keys="Survey.owner_id", back_populates="owned_surveys")
     segment: Mapped[Optional["Segment"]] = relationship(back_populates="surveys")
     responses: Mapped[list["Response"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="survey")
     quotas: Mapped[list["SurveyQuota"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="survey")
@@ -1180,8 +1180,8 @@ class Invite(Base):
     )
 
     organization: Mapped["Organization"] = relationship(back_populates="invites")
-    creator: Mapped["User"] = relationship(foreign_keys=[creator_id], back_populates="invites_created")
-    acceptor: Mapped[Optional["User"]] = relationship(foreign_keys=[acceptor_id], back_populates="invites_accepted")
+    creator: Mapped["User"] = relationship(foreign_keys="Invite.creator_id", back_populates="invites_created")
+    acceptor: Mapped[Optional["User"]] = relationship(foreign_keys="Invite.acceptor_id", back_populates="invites_accepted")
     attribute_values: Mapped[list["InviteAttributeValue"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="invite")
 
 class ApiKey(Base):
@@ -2745,8 +2745,8 @@ class RetentionExemption(Base):
 
     organization: Mapped["Organization"] = relationship(back_populates="retention_exemptions")
     survey: Mapped[Optional["Survey"]] = relationship(back_populates="retention_exemptions")
-    created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_id], back_populates="exemptions_created")
-    revoked_by: Mapped[Optional["User"]] = relationship(foreign_keys=[revoked_by_id], back_populates="exemptions_revoked")
+    created_by: Mapped[Optional["User"]] = relationship(foreign_keys="RetentionExemption.created_by_id", back_populates="exemptions_created")
+    revoked_by: Mapped[Optional["User"]] = relationship(foreign_keys="RetentionExemption.revoked_by_id", back_populates="exemptions_revoked")
 
 class RetentionRun(Base):
     """One sweep of one policy for one organisation: the History tab's rows. `finishedAt` stays null

@@ -52,6 +52,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SeatChangeLog_teamId_fkey"
     )]
@@ -60,6 +61,8 @@ pub enum Relation {
         belongs_to = "super::monthly_proration::Entity",
         from = "Column::ProcessedInProrationId",
         to = "super::monthly_proration::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "SeatChangeLog_processedInProrationId_fkey"
     )]
     Proration,
@@ -67,6 +70,8 @@ pub enum Relation {
         belongs_to = "super::team_billing::Entity",
         from = "Column::TeamBillingId",
         to = "super::team_billing::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "SeatChangeLog_teamBillingId_fkey"
     )]
     TeamBilling,
@@ -74,6 +79,8 @@ pub enum Relation {
         belongs_to = "super::organization_billing::Entity",
         from = "Column::OrganizationBillingId",
         to = "super::organization_billing::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "SeatChangeLog_organizationBillingId_fkey"
     )]
     OrganizationBilling,

@@ -48,6 +48,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "api_requests_projectId_fkey"
     )]

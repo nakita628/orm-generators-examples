@@ -47,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::mock_server::Entity",
         from = "Column::MockServerId",
         to = "super::mock_server::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "MockServerLog_mockServerID_fkey"
     )]

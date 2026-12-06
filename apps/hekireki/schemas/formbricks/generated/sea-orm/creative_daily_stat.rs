@@ -31,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::creative::Entity",
         from = "Column::CreativeId",
         to = "super::creative::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CreativeDailyStat_creativeId_fkey"
     )]

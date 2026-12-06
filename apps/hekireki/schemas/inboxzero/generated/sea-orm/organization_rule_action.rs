@@ -49,6 +49,7 @@ pub enum Relation {
         belongs_to = "super::organization_rule::Entity",
         from = "Column::OrganizationRuleId",
         to = "super::organization_rule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "OrganizationRuleAction_organizationRuleId_fkey"
     )]

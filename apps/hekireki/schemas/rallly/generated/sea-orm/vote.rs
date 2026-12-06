@@ -33,6 +33,7 @@ pub enum Relation {
         belongs_to = "super::participant::Entity",
         from = "Column::ParticipantId",
         to = "super::participant::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "votes_participant_id_fkey"
     )]
@@ -41,6 +42,7 @@ pub enum Relation {
         belongs_to = "super::option::Entity",
         from = "Column::OptionId",
         to = "super::option::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "votes_option_id_fkey"
     )]
@@ -49,6 +51,7 @@ pub enum Relation {
         belongs_to = "super::poll::Entity",
         from = "Column::PollId",
         to = "super::poll::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "votes_poll_id_fkey"
     )]

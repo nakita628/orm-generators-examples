@@ -47,6 +47,8 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Comments_organizationId_fkey"
     )]
     Organization,
@@ -54,6 +56,8 @@ pub enum Relation {
         belongs_to = "super::post::Entity",
         from = "Column::PostId",
         to = "super::post::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Comments_postId_fkey"
     )]
     Post,
@@ -61,6 +65,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Comments_userId_fkey"
     )]
     User,
@@ -68,6 +74,8 @@ pub enum Relation {
         belongs_to = "super::comments::Entity",
         from = "Column::ParentId",
         to = "super::comments::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Comments_parentId_fkey"
     )]
     Parent,

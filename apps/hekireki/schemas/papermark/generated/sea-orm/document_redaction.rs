@@ -45,6 +45,7 @@ pub enum Relation {
         belongs_to = "super::document_redaction_job::Entity",
         from = "Column::JobId",
         to = "super::document_redaction_job::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DocumentRedaction_jobId_fkey"
     )]

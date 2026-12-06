@@ -59,6 +59,8 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "CustomGraph_projectId_fkey"
     )]
     Project,
@@ -66,6 +68,7 @@ pub enum Relation {
         belongs_to = "super::dashboard::Entity",
         from = "Column::DashboardId",
         to = "super::dashboard::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CustomGraph_dashboardId_fkey"
     )]

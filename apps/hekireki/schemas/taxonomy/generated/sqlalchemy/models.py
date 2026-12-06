@@ -48,7 +48,7 @@ class Account(Base):
 
     __table_args__ = (
         Index("accounts_provider_providerAccountId_key", "provider", "providerAccountId", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="accounts")
@@ -63,7 +63,7 @@ class Session(Base):
 
     __table_args__ = (
         Index("sessions_sessionToken_key", "sessionToken", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     user: Mapped["User"] = relationship(back_populates="sessions")
@@ -87,7 +87,7 @@ class User(Base):
         Index("users_email_key", "email", unique=True),
         Index("users_stripe_customer_id_key", "stripe_customer_id", unique=True),
         Index("users_stripe_subscription_id_key", "stripe_subscription_id", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     accounts: Mapped[list["Account"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
@@ -104,7 +104,7 @@ class VerificationToken(Base):
     __table_args__ = (
         Index("verification_tokens_token_key", "token", unique=True),
         Index("verification_tokens_identifier_token_key", "identifier", "token", unique=True),
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     __mapper_args__ = {"primary_key": [token]}
@@ -121,7 +121,7 @@ class Post(Base):
     author_id: Mapped[str] = mapped_column("authorId", ForeignKey("users.id", ondelete="RESTRICT", onupdate="CASCADE", name="posts_authorId_fkey"))
 
     __table_args__ = (
-        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
+        {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci", "mariadb_charset": "utf8mb4", "mariadb_collate": "utf8mb4_unicode_ci"},
     )
 
     author: Mapped["User"] = relationship(back_populates="post")

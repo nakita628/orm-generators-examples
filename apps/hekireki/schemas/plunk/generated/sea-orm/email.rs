@@ -105,6 +105,7 @@ pub enum Relation {
         belongs_to = "super::contact::Entity",
         from = "Column::ContactId",
         to = "super::contact::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "emails_contactId_fkey"
     )]
@@ -113,6 +114,8 @@ pub enum Relation {
         belongs_to = "super::template::Entity",
         from = "Column::TemplateId",
         to = "super::template::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "emails_templateId_fkey"
     )]
     Template,
@@ -120,6 +123,7 @@ pub enum Relation {
         belongs_to = "super::campaign::Entity",
         from = "Column::CampaignId",
         to = "super::campaign::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "emails_campaignId_fkey"
     )]
@@ -128,6 +132,7 @@ pub enum Relation {
         belongs_to = "super::workflow_execution::Entity",
         from = "Column::WorkflowExecutionId",
         to = "super::workflow_execution::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "emails_workflowExecutionId_fkey"
     )]
@@ -136,6 +141,7 @@ pub enum Relation {
         belongs_to = "super::workflow_step_execution::Entity",
         from = "Column::WorkflowStepExecutionId",
         to = "super::workflow_step_execution::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "emails_workflowStepExecutionId_fkey"
     )]
@@ -144,6 +150,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "emails_projectId_fkey"
     )]

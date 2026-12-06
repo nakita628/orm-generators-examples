@@ -18,6 +18,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "AnnotationQueueMembers_userId_fkey"
     )]
     User,
@@ -25,6 +27,8 @@ pub enum Relation {
         belongs_to = "super::annotation_queue::Entity",
         from = "Column::AnnotationQueueId",
         to = "super::annotation_queue::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "AnnotationQueueMembers_annotationQueueId_fkey"
     )]
     AnnotationQueue,

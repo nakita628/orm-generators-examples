@@ -43,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::contact_attribute_key::Entity",
         from = "Column::AttributeKeyId",
         to = "super::contact_attribute_key::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ContactAttribute_attributeKeyId_fkey"
     )]
@@ -51,6 +52,7 @@ pub enum Relation {
         belongs_to = "super::contact::Entity",
         from = "Column::ContactId",
         to = "super::contact::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ContactAttribute_contactId_fkey"
     )]

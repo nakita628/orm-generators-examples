@@ -28,6 +28,7 @@ pub enum Relation {
         belongs_to = "super::space::Entity",
         from = "Column::SpaceId",
         to = "super::space::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "contact_groups_space_id_fkey"
     )]

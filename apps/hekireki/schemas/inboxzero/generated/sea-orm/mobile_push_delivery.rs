@@ -27,6 +27,7 @@ pub enum Relation {
         belongs_to = "super::mobile_push_token::Entity",
         from = "Column::MobilePushTokenId",
         to = "super::mobile_push_token::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "MobilePushDelivery_mobilePushTokenId_fkey"
     )]

@@ -50,6 +50,7 @@ pub enum Relation {
         belongs_to = "super::gateway_budget::Entity",
         from = "Column::BudgetId",
         to = "super::gateway_budget::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "GatewayBudgetLedger_budgetId_fkey"
     )]
@@ -58,6 +59,7 @@ pub enum Relation {
         belongs_to = "super::virtual_key::Entity",
         from = "Column::VirtualKeyId",
         to = "super::virtual_key::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "GatewayBudgetLedger_virtualKeyId_fkey"
     )]

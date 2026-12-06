@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::sheet::Entity",
         from = "Column::SheetId",
         to = "super::sheet::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "sheet_slots_sheet_id_fkey"
     )]
@@ -38,6 +39,7 @@ pub enum Relation {
         belongs_to = "super::event_type::Entity",
         from = "Column::EventTypeId",
         to = "super::event_type::Column::Id",
+        on_update = "Cascade",
         on_delete = "Restrict",
         fk_name = "sheet_slots_event_type_id_fkey"
     )]

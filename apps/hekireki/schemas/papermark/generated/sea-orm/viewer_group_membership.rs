@@ -29,6 +29,7 @@ pub enum Relation {
         belongs_to = "super::viewer::Entity",
         from = "Column::ViewerId",
         to = "super::viewer::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ViewerGroupMembership_viewerId_fkey"
     )]
@@ -37,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::viewer_group::Entity",
         from = "Column::GroupId",
         to = "super::viewer_group::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ViewerGroupMembership_groupId_fkey"
     )]

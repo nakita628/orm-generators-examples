@@ -44,6 +44,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_budget_table::Entity",
         from = "Column::BudgetId",
         to = "super::lite_llm_budget_table::Column::BudgetId",
+        on_update = "Cascade",
         on_delete = "Restrict",
         fk_name = "LiteLLM_AppGroupTable_budget_id_fkey"
     )]

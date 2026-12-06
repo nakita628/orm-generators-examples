@@ -39,6 +39,7 @@ pub enum Relation {
         belongs_to = "super::event_type::Entity",
         from = "Column::EventTypeId",
         to = "super::event_type::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "EventTypeTranslation_eventTypeId_fkey"
     )]
@@ -47,6 +48,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedBy",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "EventTypeTranslation_createdBy_fkey"
     )]
     Creator,
@@ -54,6 +57,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UpdatedBy",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "EventTypeTranslation_updatedBy_fkey"
     )]

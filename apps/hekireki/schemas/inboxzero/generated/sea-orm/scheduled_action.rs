@@ -75,6 +75,7 @@ pub enum Relation {
         belongs_to = "super::executed_rule::Entity",
         from = "Column::ExecutedRuleId",
         to = "super::executed_rule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ScheduledAction_executedRuleId_fkey"
     )]
@@ -83,6 +84,7 @@ pub enum Relation {
         belongs_to = "super::executed_action::Entity",
         from = "Column::ExecutedActionId",
         to = "super::executed_action::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ScheduledAction_executedActionId_fkey"
     )]
@@ -91,6 +93,7 @@ pub enum Relation {
         belongs_to = "super::email_account::Entity",
         from = "Column::EmailAccountId",
         to = "super::email_account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ScheduledAction_emailAccountId_fkey"
     )]

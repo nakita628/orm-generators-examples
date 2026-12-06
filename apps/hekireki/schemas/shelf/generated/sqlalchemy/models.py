@@ -123,7 +123,7 @@ class Image(Base):
         Index("Image_userId_idx", "userId"),
     )
 
-    owner_org: Mapped["Organization"] = relationship(foreign_keys=[owner_org_id], back_populates="images")
+    owner_org: Mapped["Organization"] = relationship(foreign_keys="Image.owner_org_id", back_populates="images")
     user: Mapped["User"] = relationship(back_populates="images")
     location: Mapped[Optional["Location"]] = relationship(back_populates="image")
     organization: Mapped[Optional["Organization"]] = relationship(foreign_keys="Organization.image_id", back_populates="image")
@@ -169,7 +169,7 @@ class User(Base):
         Index("User_email_username_key", "email", "username", unique=True),
     )
 
-    last_selected_organization: Mapped[Optional["Organization"]] = relationship(foreign_keys=[last_selected_organization_id], back_populates="users_with_last_selected")
+    last_selected_organization: Mapped[Optional["Organization"]] = relationship(foreign_keys="User.last_selected_organization_id", back_populates="users_with_last_selected")
     tier: Mapped["Tier"] = relationship(back_populates="subscribers")
     assets: Mapped[list["Asset"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     categories: Mapped[list["Category"]] = relationship(passive_deletes="all", back_populates="user")
@@ -330,7 +330,7 @@ class Asset(Base):
     user: Mapped["User"] = relationship(back_populates="assets")
     organization: Mapped["Organization"] = relationship(back_populates="assets")
     category: Mapped[Optional["Category"]] = relationship(back_populates="assets")
-    preferred_barcode: Mapped[Optional["Barcode"]] = relationship(foreign_keys=[preferred_barcode_id], back_populates="preferred_by_asset")
+    preferred_barcode: Mapped[Optional["Barcode"]] = relationship(foreign_keys="Asset.preferred_barcode_id", back_populates="preferred_by_asset")
     custody: Mapped[list["Custody"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="asset")
     notes: Mapped[list["Note"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="asset")
     qr_codes: Mapped[list["Qr"]] = relationship(back_populates="asset")
@@ -690,7 +690,7 @@ class Barcode(Base):
         Index("Barcode_organizationId_value_key", "organizationId", "value", unique=True),
     )
 
-    asset: Mapped[Optional["Asset"]] = relationship(foreign_keys=[asset_id], back_populates="barcodes")
+    asset: Mapped[Optional["Asset"]] = relationship(foreign_keys="Barcode.asset_id", back_populates="barcodes")
     kit: Mapped[Optional["Kit"]] = relationship(back_populates="barcodes")
     organization: Mapped["Organization"] = relationship(back_populates="barcodes")
     scans: Mapped[list["Scan"]] = relationship(back_populates="barcode")
@@ -755,8 +755,8 @@ class ProblemReport(Base):
 
     asset: Mapped["Asset"] = relationship(back_populates="problem_reports")
     organization: Mapped["Organization"] = relationship(back_populates="problem_reports")
-    reporter: Mapped[Optional["User"]] = relationship(foreign_keys=[reporter_id], back_populates="problem_reports")
-    resolved_by: Mapped[Optional["User"]] = relationship(foreign_keys=[resolved_by_id], back_populates="resolved_problem_reports")
+    reporter: Mapped[Optional["User"]] = relationship(foreign_keys="ProblemReport.reporter_id", back_populates="problem_reports")
+    resolved_by: Mapped[Optional["User"]] = relationship(foreign_keys="ProblemReport.resolved_by_id", back_populates="resolved_problem_reports")
     note: Mapped["Note"] = relationship(back_populates="problem_report")
 
 class Scan(Base):
@@ -941,8 +941,8 @@ class Organization(Base):
         Index("Organization_ssoDetailsId_idx", "ssoDetailsId"),
     )
 
-    owner: Mapped["User"] = relationship(foreign_keys=[user_id], back_populates="organizations")
-    image: Mapped[Optional["Image"]] = relationship(foreign_keys=[image_id], back_populates="organization")
+    owner: Mapped["User"] = relationship(foreign_keys="Organization.user_id", back_populates="organizations")
+    image: Mapped[Optional["Image"]] = relationship(foreign_keys="Organization.image_id", back_populates="organization")
     sso_details: Mapped[Optional["SsoDetails"]] = relationship(back_populates="organizations")
     members: Mapped[list["TeamMember"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     assets: Mapped[list["Asset"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
@@ -1217,9 +1217,9 @@ class Invite(Base):
         Index("Invite_teamMemberId_idx", "teamMemberId"),
     )
 
-    inviter: Mapped["User"] = relationship(foreign_keys=[inviter_id], back_populates="sent_invites")
+    inviter: Mapped["User"] = relationship(foreign_keys="Invite.inviter_id", back_populates="sent_invites")
     organization: Mapped["Organization"] = relationship(back_populates="invites")
-    invitee_user: Mapped[Optional["User"]] = relationship(foreign_keys=[invitee_user_id], back_populates="received_invites")
+    invitee_user: Mapped[Optional["User"]] = relationship(foreign_keys="Invite.invitee_user_id", back_populates="received_invites")
     invitee_team_member: Mapped["TeamMember"] = relationship(back_populates="received_invites")
 
 class Announcement(Base):
@@ -1338,11 +1338,11 @@ class Booking(Base):
         Index("Booking_organizationId_from_id_idx", "organizationId", "from", "id"),
     )
 
-    creator: Mapped["User"] = relationship(foreign_keys=[creator_id], back_populates="bookings")
-    custodian_user: Mapped[Optional["User"]] = relationship(foreign_keys=[custodian_user_id], back_populates="custodies")
+    creator: Mapped["User"] = relationship(foreign_keys="Booking.creator_id", back_populates="bookings")
+    custodian_user: Mapped[Optional["User"]] = relationship(foreign_keys="Booking.custodian_user_id", back_populates="custodies")
     custodian_team_member: Mapped[Optional["TeamMember"]] = relationship(back_populates="bookings")
     organization: Mapped["Organization"] = relationship(back_populates="bookings")
-    approved_by: Mapped[Optional["User"]] = relationship(foreign_keys=[approved_by_id], back_populates="approved_bookings")
+    approved_by: Mapped[Optional["User"]] = relationship(foreign_keys="Booking.approved_by_id", back_populates="approved_bookings")
     booking_assets: Mapped[list["BookingAsset"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="booking")
     consumption_logs: Mapped[list["ConsumptionLog"]] = relationship(back_populates="booking")
     notes: Mapped[list["BookingNote"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="booking")
@@ -2063,8 +2063,8 @@ class RoleChangeLog(Base):
         Index("RoleChangeLog_organizationId_createdAt_idx", "organizationId", "createdAt"),
     )
 
-    user: Mapped["User"] = relationship(foreign_keys=[user_id], back_populates="role_changes_received")
-    changed_by: Mapped["User"] = relationship(foreign_keys=[changed_by_id], back_populates="role_changes_performed")
+    user: Mapped["User"] = relationship(foreign_keys="RoleChangeLog.user_id", back_populates="role_changes_received")
+    changed_by: Mapped["User"] = relationship(foreign_keys="RoleChangeLog.changed_by_id", back_populates="role_changes_performed")
     organization: Mapped["Organization"] = relationship(back_populates="role_change_logs")
 
 class ActivityEvent(Base):

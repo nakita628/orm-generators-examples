@@ -36,6 +36,7 @@ pub enum Relation {
         belongs_to = "super::contact::Entity",
         from = "Column::ContactId",
         to = "super::contact::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "segment_memberships_contactId_fkey"
     )]
@@ -44,6 +45,7 @@ pub enum Relation {
         belongs_to = "super::segment::Entity",
         from = "Column::SegmentId",
         to = "super::segment::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "segment_memberships_segmentId_fkey"
     )]

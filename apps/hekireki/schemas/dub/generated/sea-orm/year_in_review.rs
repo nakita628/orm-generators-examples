@@ -36,6 +36,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::WorkspaceId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "YearInReview_workspaceId_fkey"
     )]

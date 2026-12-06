@@ -54,6 +54,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "api_keys_project_id_fkey"
     )]
@@ -62,6 +63,7 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrgId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "api_keys_organization_id_fkey"
     )]
@@ -70,6 +72,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedByUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "api_keys_created_by_user_id_fkey"
     )]
@@ -78,6 +81,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "api_keys_user_id_fkey"
     )]
@@ -86,6 +90,7 @@ pub enum Relation {
         belongs_to = "super::api_key::Entity",
         from = "Column::CreatedByApiKeyId",
         to = "super::api_key::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "api_keys_created_by_api_key_id_fkey"
     )]

@@ -87,6 +87,7 @@ pub enum Relation {
         belongs_to = "super::task_run::Entity",
         from = "Column::CompletedByTaskRunId",
         to = "super::task_run::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Waitpoint_completedByTaskRunId_fkey"
     )]
@@ -95,6 +96,7 @@ pub enum Relation {
         belongs_to = "super::batch_task_run::Entity",
         from = "Column::CompletedByBatchId",
         to = "super::batch_task_run::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Waitpoint_completedByBatchId_fkey"
     )]

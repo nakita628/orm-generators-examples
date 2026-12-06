@@ -47,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::space_webhook::Entity",
         from = "Column::WebhookId",
         to = "super::space_webhook::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "webhook_deliveries_webhook_id_fkey"
     )]

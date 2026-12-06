@@ -90,6 +90,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SelectedCalendar_userId_fkey"
     )]
@@ -98,6 +99,7 @@ pub enum Relation {
         belongs_to = "super::credential::Entity",
         from = "Column::CredentialId",
         to = "super::credential::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SelectedCalendar_credentialId_fkey"
     )]
@@ -106,6 +108,7 @@ pub enum Relation {
         belongs_to = "super::delegation_credential::Entity",
         from = "Column::DelegationCredentialId",
         to = "super::delegation_credential::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SelectedCalendar_delegationCredentialId_fkey"
     )]
@@ -114,6 +117,8 @@ pub enum Relation {
         belongs_to = "super::event_type::Entity",
         from = "Column::EventTypeId",
         to = "super::event_type::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "SelectedCalendar_eventTypeId_fkey"
     )]
     EventType,

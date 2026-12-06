@@ -6,6 +6,7 @@ import cuid  # type: ignore[import-untyped, unused-ignore]
 from django.conf import settings
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -142,13 +143,13 @@ class Customer(models.Model):
     click_id = models.CharField(max_length=191, null=True, db_column="clickId")
     clicked_at = UtcDateTimeField(null=True, db_column="clickedAt")
     country = models.CharField(max_length=191, null=True)
-    sales = models.IntegerField(default=0)
-    sale_amount = models.BigIntegerField(db_column="saleAmount", default=0)
+    sales = models.IntegerField(default=0, db_default=0)
+    sale_amount = models.BigIntegerField(db_column="saleAmount", default=0, db_default=0)
     first_sale_at = UtcDateTimeField(null=True, db_column="firstSaleAt")
     subscription_canceled_at = UtcDateTimeField(null=True, db_column="subscriptionCanceledAt")
     project = models.ForeignKey("Project", on_delete=models.RESTRICT, related_name="customers", db_column="projectId", db_index=False)
     project_connect_id = models.CharField(max_length=191, null=True, db_column="projectConnectId")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -176,10 +177,10 @@ class Dashboard(models.Model):
     folder = models.OneToOneField("Folder", on_delete=models.CASCADE, related_name="dashboard", db_column="folderId", null=True)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="dashboards", db_column="projectId", null=True, db_index=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="dashboards", db_column="userId", null=True, db_index=False)
-    do_index = models.BooleanField(db_column="doIndex", default=False)
+    do_index = models.BooleanField(db_column="doIndex", default=False, db_default=False)
     password = models.CharField(max_length=191, null=True)
-    show_conversions = models.BooleanField(db_column="showConversions", default=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    show_conversions = models.BooleanField(db_column="showConversions", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -194,19 +195,19 @@ class Dashboard(models.Model):
 class Domain(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=cuid_str)
     slug = models.CharField(max_length=191, unique=True)
-    verified = models.BooleanField(default=False)
+    verified = models.BooleanField(default=False, db_default=False)
     placeholder = models.CharField(max_length=191, null=True)
     expired_url = models.TextField(null=True, db_column="expiredUrl")
     not_found_url = models.TextField(null=True, db_column="notFoundUrl")
-    primary = models.BooleanField(default=False)
-    archived = models.BooleanField(default=False)
-    last_checked = UtcDateTimeField(db_column="lastChecked", default=now_milliseconds)
+    primary = models.BooleanField(default=False, db_default=False)
+    archived = models.BooleanField(default=False, db_default=False)
+    last_checked = UtcDateTimeField(db_column="lastChecked", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     logo = models.CharField(max_length=191, null=True)
     apple_app_site_association = models.JSONField(null=True, db_column="appleAppSiteAssociation")
     asset_links = models.JSONField(null=True, db_column="assetLinks")
     deepview_data = models.JSONField(null=True, db_column="deepviewData", default=dict)
     link_retention_days = models.IntegerField(null=True, db_column="linkRetentionDays")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="domains", db_column="projectId", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -225,9 +226,9 @@ class RegisteredDomain(models.Model):
     project = models.ForeignKey("Project", on_delete=models.RESTRICT, related_name="registered_domains", db_column="projectId", db_index=False)
     domain = models.OneToOneField("Domain", on_delete=models.SET_NULL, related_name="registered_domain", db_column="domainId", null=True)
     auto_renewal_disabled_at = UtcDateTimeField(null=True, db_column="autoRenewalDisabledAt")
-    renewal_fee = models.IntegerField(db_column="renewalFee", default=1200)
+    renewal_fee = models.IntegerField(db_column="renewalFee", default=1200, db_default=1200)
     expires_at = UtcDateTimeField(db_column="expiresAt")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -241,15 +242,15 @@ class RegisteredDomain(models.Model):
 
 class DefaultDomains(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=cuid_str)
-    dubsh = models.BooleanField(default=True)
-    chatgpt = models.BooleanField(default=True)
-    sptifi = models.BooleanField(default=True)
-    gitnew = models.BooleanField(default=True)
-    callink = models.BooleanField(default=True)
-    amznid = models.BooleanField(default=True)
-    ggllink = models.BooleanField(default=True)
-    figpage = models.BooleanField(default=True)
-    loooooooong = models.BooleanField(default=False)
+    dubsh = models.BooleanField(default=True, db_default=True)
+    chatgpt = models.BooleanField(default=True, db_default=True)
+    sptifi = models.BooleanField(default=True, db_default=True)
+    gitnew = models.BooleanField(default=True, db_default=True)
+    callink = models.BooleanField(default=True, db_default=True)
+    amznid = models.BooleanField(default=True, db_default=True)
+    ggllink = models.BooleanField(default=True, db_default=True)
+    figpage = models.BooleanField(default=True, db_default=True)
+    loooooooong = models.BooleanField(default=False, db_default=False)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="default_domains", db_column="projectId", db_index=False)
 
     class Meta:
@@ -261,9 +262,9 @@ class Folder(models.Model):
     name = models.CharField(max_length=191)
     description = models.TextField(null=True)
     project = models.ForeignKey("Project", on_delete=models.RESTRICT, related_name="folders", db_column="projectId", db_index=False)
-    type = models.TextField(choices=FolderType.choices, default=FolderType.default)
+    type = models.TextField(choices=FolderType.choices, default=FolderType.default, db_default=FolderType.default)
     access_level = models.TextField(choices=FolderAccessLevel.choices, null=True, db_column="accessLevel")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -282,7 +283,7 @@ class FolderUser(models.Model):
     folder = models.ForeignKey("Folder", on_delete=models.CASCADE, related_name="users", db_column="folderId", db_index=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="folders", db_column="userId", db_index=False)
     role = models.TextField(choices=FolderUserRole.choices, null=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -300,7 +301,7 @@ class FolderAccessRequest(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=cuid_str)
     folder = models.ForeignKey("Folder", on_delete=models.CASCADE, related_name="access_requests", db_column="folderId", db_index=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="folder_access_requests", db_column="userId", db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
 
     class Meta:
         db_table = "FolderAccessRequest"
@@ -324,12 +325,12 @@ class Integration(models.Model):
     website = models.CharField(max_length=191)
     logo = models.CharField(max_length=191, null=True)
     screenshots = models.JSONField(null=True)
-    verified = models.BooleanField(default=False)
+    verified = models.BooleanField(default=False, db_default=False)
     install_url = models.TextField(null=True, db_column="installUrl")
     guide_url = models.TextField(null=True, db_column="guideUrl")
     category = models.CharField(max_length=191, null=True)
-    coming_soon = models.BooleanField(db_column="comingSoon", default=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    coming_soon = models.BooleanField(db_column="comingSoon", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -346,7 +347,7 @@ class InstalledIntegration(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="installed_integrations", db_column="userId", db_index=False)
     integration = models.ForeignKey("Integration", on_delete=models.CASCADE, related_name="installations", db_column="integrationId", db_index=False)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="installed_integrations", db_column="projectId", db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     credentials = models.JSONField(null=True)
     settings = models.JSONField(null=True)
@@ -367,20 +368,20 @@ class Invoice(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=None)
     workspace = models.ForeignKey("Project", on_delete=models.RESTRICT, related_name="invoices", db_column="workspaceId", db_index=False)
     number = models.CharField(max_length=191, null=True, unique=True)
-    status = models.TextField(choices=InvoiceStatus.choices, default=InvoiceStatus.processing)
-    type = models.TextField(choices=InvoiceType.choices, default=InvoiceType.domainRenewal)
+    status = models.TextField(choices=InvoiceStatus.choices, default=InvoiceStatus.processing, db_default=InvoiceStatus.processing)
+    type = models.TextField(choices=InvoiceType.choices, default=InvoiceType.domainRenewal, db_default=InvoiceType.domainRenewal)
     payment_method = models.TextField(choices=PaymentMethod.choices, null=True, db_column="paymentMethod")
-    amount = models.IntegerField(default=0)
-    fee = models.IntegerField(default=0)
-    refunded_amount = models.IntegerField(db_column="refundedAmount", default=0)
-    total = models.IntegerField(default=0)
+    amount = models.IntegerField(default=0, db_default=0)
+    fee = models.IntegerField(default=0, db_default=0)
+    refunded_amount = models.IntegerField(db_column="refundedAmount", default=0, db_default=0)
+    total = models.IntegerField(default=0, db_default=0)
     receipt_url = models.TextField(null=True, db_column="receiptUrl")
     refund_reason = models.TextField(null=True, db_column="refundReason")
     failed_reason = models.TextField(null=True, db_column="failedReason")
     registered_domains = models.JSONField(null=True, db_column="registeredDomains")
     stripe_charge_metadata = models.JSONField(null=True, db_column="stripeChargeMetadata")
-    failed_attempts = models.IntegerField(db_column="failedAttempts", default=0)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    failed_attempts = models.IntegerField(db_column="failedAttempts", default=0, db_default=0)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     paid_at = UtcDateTimeField(null=True, db_column="paidAt")
 
     class Meta:
@@ -408,7 +409,7 @@ class JacksonStore(models.Model):
     iv = models.CharField(max_length=64, null=True)
     tag = models.CharField(max_length=64, null=True)
     namespace = models.CharField(max_length=64, null=True)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     modified_at = UtcDateTimeField(null=True, db_column="modifiedAt")
 
     class Meta:
@@ -434,10 +435,10 @@ class Job(models.Model):
     name = models.CharField(max_length=191)
     payload = models.JSONField()
     options = models.JSONField(null=True)
-    scheduled_at = UtcDateTimeField(db_column="scheduledAt", default=now_milliseconds)
-    attempts = models.IntegerField(default=0)
+    scheduled_at = UtcDateTimeField(db_column="scheduledAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
+    attempts = models.IntegerField(default=0, db_default=0)
     last_error = models.TextField(null=True, db_column="lastError")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -454,13 +455,13 @@ class Link(models.Model):
     key = models.CharField(max_length=191)
     url = models.TextField()
     short_link = models.CharField(max_length=400, unique=True, db_column="shortLink")
-    archived = models.BooleanField(default=False)
+    archived = models.BooleanField(default=False, db_default=False)
     expires_at = UtcDateTimeField(null=True, db_column="expiresAt")
     expired_url = models.TextField(null=True, db_column="expiredUrl")
     disabled_at = UtcDateTimeField(null=True, db_column="disabledAt")
     password = models.CharField(max_length=191, null=True)
-    track_conversion = models.BooleanField(db_column="trackConversion", default=False)
-    proxy = models.BooleanField(default=False)
+    track_conversion = models.BooleanField(db_column="trackConversion", default=False, db_default=False)
+    proxy = models.BooleanField(default=False, db_default=False)
     title = models.CharField(max_length=191, null=True)
     description = models.CharField(max_length=280, null=True)
     image = models.TextField(null=True)
@@ -470,9 +471,9 @@ class Link(models.Model):
     utm_campaign = models.CharField(max_length=255, null=True)
     utm_term = models.CharField(max_length=255, null=True)
     utm_content = models.CharField(max_length=255, null=True)
-    rewrite = models.BooleanField(default=False)
+    rewrite = models.BooleanField(default=False, db_default=False)
     link_retention_cleanup_disabled_at = UtcDateTimeField(null=True, db_column="linkRetentionCleanupDisabledAt")
-    do_index = models.BooleanField(db_column="doIndex", default=False)
+    do_index = models.BooleanField(db_column="doIndex", default=False, db_default=False)
     ios = models.TextField(null=True)
     android = models.TextField(null=True)
     geo = models.JSONField(null=True)
@@ -484,16 +485,16 @@ class Link(models.Model):
     folder = models.ForeignKey("Folder", on_delete=models.SET_NULL, related_name="links", db_column="folderId", null=True, db_index=False)
     external_id = models.CharField(max_length=191, null=True, db_column="externalId")
     tenant_id = models.CharField(max_length=191, null=True, db_column="tenantId")
-    public_stats = models.BooleanField(db_column="publicStats", default=False)
-    clicks = models.IntegerField(default=0)
-    leads = models.IntegerField(default=0)
-    conversions = models.IntegerField(default=0)
-    sales = models.IntegerField(default=0)
-    sale_amount = models.BigIntegerField(db_column="saleAmount", default=0)
+    public_stats = models.BooleanField(db_column="publicStats", default=False, db_default=False)
+    clicks = models.IntegerField(default=0, db_default=0)
+    leads = models.IntegerField(default=0, db_default=0)
+    conversions = models.IntegerField(default=0, db_default=0)
+    sales = models.IntegerField(default=0, db_default=0)
+    sale_amount = models.BigIntegerField(db_column="saleAmount", default=0, db_default=0)
     last_clicked = UtcDateTimeField(null=True, db_column="lastClicked")
     last_lead_at = UtcDateTimeField(null=True, db_column="lastLeadAt")
     last_conversion_at = UtcDateTimeField(null=True, db_column="lastConversionAt")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     comments = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
@@ -522,7 +523,7 @@ class YearInReview(models.Model):
     top_links = models.JSONField(db_column="topLinks")
     top_countries = models.JSONField(db_column="topCountries")
     workspace = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="year_in_reviews", db_column="workspaceId", db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     sent_at = UtcDateTimeField(null=True, db_column="sentAt")
 
     class Meta:
@@ -535,7 +536,7 @@ class YearInReview(models.Model):
 class UserNotificationPreferences(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=cuid_str)
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="notification_preferences", db_column="userId")
-    dub_links = models.BooleanField(db_column="dubLinks", default=True)
+    dub_links = models.BooleanField(db_column="dubLinks", default=True, db_default=True)
 
     class Meta:
         db_table = "UserNotificationPreferences"
@@ -544,8 +545,8 @@ class UserNotificationPreferences(models.Model):
 class NotificationPreference(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=cuid_str)
     project_user = models.OneToOneField("ProjectUsers", on_delete=models.CASCADE, related_name="notification_preference", db_column="projectUserId")
-    link_usage_summary = models.BooleanField(db_column="linkUsageSummary", default=True)
-    domain_configuration_updates = models.BooleanField(db_column="domainConfigurationUpdates", default=True)
+    link_usage_summary = models.BooleanField(db_column="linkUsageSummary", default=True, db_default=True)
+    domain_configuration_updates = models.BooleanField(db_column="domainConfigurationUpdates", default=True, db_default=True)
 
     class Meta:
         db_table = "NotificationPreference"
@@ -558,7 +559,7 @@ class OAuthApp(models.Model):
     hashed_client_secret = models.CharField(max_length=191, db_column="hashedClientSecret")
     partial_client_secret = models.CharField(max_length=191, db_column="partialClientSecret")
     redirect_uris = models.JSONField(db_column="redirectUris")
-    pkce = models.BooleanField(default=False)
+    pkce = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         db_table = "OAuthApp"
@@ -575,7 +576,7 @@ class OAuthCode(models.Model):
     code_challenge = models.CharField(max_length=191, null=True, db_column="codeChallenge")
     code_challenge_method = models.CharField(max_length=191, null=True, db_column="codeChallengeMethod")
     expires_at = UtcDateTimeField(db_column="expiresAt")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
 
     class Meta:
         db_table = "OAuthCode"
@@ -592,7 +593,7 @@ class OAuthRefreshToken(models.Model):
     access_token = models.ForeignKey("RestrictedToken", on_delete=models.CASCADE, related_name="refresh_tokens", db_column="accessTokenId", db_index=False)
     hashed_refresh_token = models.CharField(max_length=191, unique=True, db_column="hashedRefreshToken")
     expires_at = UtcDateTimeField(db_column="expiresAt")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
 
     class Meta:
         db_table = "OAuthRefreshToken"
@@ -608,14 +609,14 @@ class User(models.Model):
     email = models.CharField(max_length=191, null=True, unique=True)
     email_verified = UtcDateTimeField(null=True, db_column="emailVerified")
     image = models.CharField(max_length=191, null=True)
-    is_machine = models.BooleanField(db_column="isMachine", default=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    is_machine = models.BooleanField(db_column="isMachine", default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     password_hash = models.CharField(max_length=191, null=True, db_column="passwordHash")
-    invalid_login_attempts = models.IntegerField(db_column="invalidLoginAttempts", default=0)
+    invalid_login_attempts = models.IntegerField(db_column="invalidLoginAttempts", default=0, db_default=0)
     locked_at = UtcDateTimeField(null=True, db_column="lockedAt")
     default_workspace = models.CharField(max_length=191, null=True, db_column="defaultWorkspace")
     source = models.CharField(max_length=191, null=True)
-    sent_mail = models.BooleanField(db_column="sentMail", default=False)
+    sent_mail = models.BooleanField(db_column="sentMail", default=False, db_default=False)
 
     class Meta:
         db_table = "User"
@@ -668,8 +669,8 @@ class Session(models.Model):
 class Tag(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=None)
     name = models.CharField(max_length=191)
-    color = models.CharField(max_length=191, default="blue")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    color = models.CharField(max_length=191, default="blue", db_default="blue")
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="tags", db_column="projectId", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -686,7 +687,7 @@ class Tag(models.Model):
 
 class LinkTag(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=cuid_str)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     link = models.ForeignKey("Link", on_delete=models.CASCADE, related_name="tags", db_column="linkId", db_index=False)
     tag = models.ForeignKey("Tag", on_delete=models.CASCADE, related_name="links", db_column="tagId", db_index=False)
@@ -709,7 +710,7 @@ class Token(models.Model):
     partial_key = models.CharField(max_length=191, db_column="partialKey")
     expires = UtcDateTimeField(null=True)
     last_used = UtcDateTimeField(null=True, db_column="lastUsed")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="tokens", db_column="userId", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -729,7 +730,7 @@ class RestrictedToken(models.Model):
     scopes = models.TextField(null=True)
     expires = UtcDateTimeField(null=True)
     last_used = UtcDateTimeField(null=True, db_column="lastUsed")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="restricted_tokens", db_column="userId", db_index=False)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="restricted_tokens", db_column="projectId", db_index=False)
@@ -792,7 +793,7 @@ class UtmTemplate(models.Model):
     ref = models.CharField(max_length=255, null=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="utm_templates", db_column="userId", null=True, db_index=False)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="utm_templates", db_column="projectId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -810,16 +811,16 @@ class Webhook(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=None)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="webhooks", db_column="projectId", db_index=False)
     installed_integration = models.ForeignKey("InstalledIntegration", on_delete=models.CASCADE, related_name="webhooks", db_column="installationId", null=True, db_index=False)
-    receiver = models.TextField(choices=WebhookReceiver.choices, default=WebhookReceiver.user)
+    receiver = models.TextField(choices=WebhookReceiver.choices, default=WebhookReceiver.user, db_default=WebhookReceiver.user)
     name = models.CharField(max_length=191)
     url = models.TextField()
     secret = models.CharField(max_length=191)
     triggers = models.JSONField()
     link_scope = models.TextField(choices=LinkScope.choices, null=True, db_column="linkScope")
-    consecutive_failures = models.IntegerField(db_column="consecutiveFailures", default=0)
+    consecutive_failures = models.IntegerField(db_column="consecutiveFailures", default=0, db_default=0)
     last_failed_at = UtcDateTimeField(null=True, db_column="lastFailedAt")
     disabled_at = UtcDateTimeField(null=True, db_column="disabledAt")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -835,7 +836,7 @@ class LinkWebhook(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=cuid_str)
     link = models.ForeignKey("Link", on_delete=models.CASCADE, related_name="webhooks", db_column="linkId", db_index=False)
     webhook = models.ForeignKey("Webhook", on_delete=models.CASCADE, related_name="links", db_column="webhookId", db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
 
     class Meta:
         db_table = "LinkWebhook"
@@ -851,7 +852,7 @@ class FolderWebhook(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=cuid_str)
     folder = models.ForeignKey("Folder", on_delete=models.CASCADE, related_name="webhooks", db_column="folderId", db_index=False)
     webhook = models.ForeignKey("Webhook", on_delete=models.CASCADE, related_name="folders", db_column="webhookId", db_index=False)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
 
     class Meta:
         db_table = "FolderWebhook"
@@ -869,8 +870,8 @@ class Project(models.Model):
     slug = models.CharField(max_length=191, unique=True)
     logo = models.CharField(max_length=191, null=True)
     invite_code = models.CharField(max_length=191, null=True, unique=True, db_column="inviteCode")
-    plan = models.CharField(max_length=191, default="free")
-    plan_tier = models.IntegerField(db_column="planTier", default=1)
+    plan = models.CharField(max_length=191, default="free", db_default="free")
+    plan_tier = models.IntegerField(db_column="planTier", default=1, db_default=1)
     plan_period = models.TextField(choices=PlanPeriod.choices, null=True, db_column="planPeriod")
     stripe_id = models.CharField(max_length=191, null=True, unique=True, db_column="stripeId")
     billing_cycle_start = models.IntegerField(db_column="billingCycleStart")
@@ -882,31 +883,31 @@ class Project(models.Model):
     stripe_connect_id = models.CharField(max_length=191, null=True, db_column="stripeConnectId")
     stripe_connect_mode = models.TextField(choices=StripeConnectMode.choices, null=True, db_column="stripeConnectMode")
     shopify_store_id = models.CharField(max_length=191, null=True, unique=True, db_column="shopifyStoreId")
-    total_links = models.IntegerField(db_column="totalLinks", default=0)
-    total_clicks = models.IntegerField(db_column="totalClicks", default=0)
-    usage = models.IntegerField(default=0)
-    usage_limit = models.IntegerField(db_column="usageLimit", default=1000)
-    links_usage = models.IntegerField(db_column="linksUsage", default=0)
-    links_limit = models.IntegerField(db_column="linksLimit", default=25)
-    domains_limit = models.IntegerField(db_column="domainsLimit", default=3)
-    tags_limit = models.IntegerField(db_column="tagsLimit", default=5)
-    folders_usage = models.IntegerField(db_column="foldersUsage", default=0)
-    folders_limit = models.IntegerField(db_column="foldersLimit", default=0)
-    users_limit = models.IntegerField(db_column="usersLimit", default=1)
-    ai_usage = models.IntegerField(db_column="aiUsage", default=0)
-    ai_limit = models.IntegerField(db_column="aiLimit", default=10)
+    total_links = models.IntegerField(db_column="totalLinks", default=0, db_default=0)
+    total_clicks = models.IntegerField(db_column="totalClicks", default=0, db_default=0)
+    usage = models.IntegerField(default=0, db_default=0)
+    usage_limit = models.IntegerField(db_column="usageLimit", default=1000, db_default=1000)
+    links_usage = models.IntegerField(db_column="linksUsage", default=0, db_default=0)
+    links_limit = models.IntegerField(db_column="linksLimit", default=25, db_default=25)
+    domains_limit = models.IntegerField(db_column="domainsLimit", default=3, db_default=3)
+    tags_limit = models.IntegerField(db_column="tagsLimit", default=5, db_default=5)
+    folders_usage = models.IntegerField(db_column="foldersUsage", default=0, db_default=0)
+    folders_limit = models.IntegerField(db_column="foldersLimit", default=0, db_default=0)
+    users_limit = models.IntegerField(db_column="usersLimit", default=1, db_default=1)
+    ai_usage = models.IntegerField(db_column="aiUsage", default=0, db_default=0)
+    ai_limit = models.IntegerField(db_column="aiLimit", default=10, db_default=10)
     store = models.JSONField(null=True)
     site_visit_tracking_settings = models.JSONField(null=True, db_column="siteVisitTrackingSettings")
     allowed_hostnames = models.JSONField(null=True, db_column="allowedHostnames")
     publishable_key = models.CharField(max_length=191, null=True, unique=True, db_column="publishableKey")
-    conversion_enabled = models.BooleanField(db_column="conversionEnabled", default=False)
-    webhook_enabled = models.BooleanField(db_column="webhookEnabled", default=False)
-    dot_link_claimed = models.BooleanField(db_column="dotLinkClaimed", default=False)
+    conversion_enabled = models.BooleanField(db_column="conversionEnabled", default=False, db_default=False)
+    webhook_enabled = models.BooleanField(db_column="webhookEnabled", default=False, db_default=False)
+    dot_link_claimed = models.BooleanField(db_column="dotLinkClaimed", default=False, db_default=False)
     sso_email_domain = models.CharField(max_length=191, null=True, unique=True, db_column="ssoEmailDomain")
     sso_enforced_at = UtcDateTimeField(null=True, db_column="ssoEnforcedAt")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
-    usage_last_checked = UtcDateTimeField(db_column="usageLastChecked", default=now_milliseconds)
+    usage_last_checked = UtcDateTimeField(db_column="usageLastChecked", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     disabled_at = UtcDateTimeField(null=True, db_column="disabledAt")
     objects = AutoNowQuerySet.as_manager()
 
@@ -926,8 +927,8 @@ class ProjectInvite(models.Model):
     email = models.CharField(max_length=191)
     expires = UtcDateTimeField()
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="invites", db_column="projectId", db_index=False)
-    role = models.TextField(choices=WorkspaceRole.choices, default=WorkspaceRole.member)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    role = models.TextField(choices=WorkspaceRole.choices, default=WorkspaceRole.member, db_default=WorkspaceRole.member)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
 
     class Meta:
         db_table = "ProjectInvite"
@@ -941,12 +942,12 @@ class ProjectInvite(models.Model):
 
 class ProjectUsers(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=cuid_str)
-    role = models.TextField(choices=WorkspaceRole.choices, default=WorkspaceRole.member)
+    role = models.TextField(choices=WorkspaceRole.choices, default=WorkspaceRole.member, db_default=WorkspaceRole.member)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="projects", db_column="userId", db_index=False)
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="users", db_column="projectId", db_index=False)
     workspace_preferences = models.JSONField(null=True, db_column="workspacePreferences")
     default_folder_id = models.CharField(max_length=191, null=True, db_column="defaultFolderId")
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     updated_at = UtcAutoNowDateTimeField(db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -963,7 +964,7 @@ class ProjectUsers(models.Model):
 class SentEmail(models.Model):
     id = models.CharField(max_length=191, primary_key=True, default=cuid_str)
     type = models.CharField(max_length=191)
-    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP(6)", []))
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="sent_emails", db_column="projectId", null=True, db_index=False)
 
     class Meta:

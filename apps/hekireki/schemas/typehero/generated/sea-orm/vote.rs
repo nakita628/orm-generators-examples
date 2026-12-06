@@ -27,6 +27,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Vote_userId_fkey"
     )]
     User,
@@ -34,6 +36,8 @@ pub enum Relation {
         belongs_to = "super::challenge::Entity",
         from = "Column::ChallengeId",
         to = "super::challenge::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Vote_challengeId_fkey"
     )]
     Challenge,
@@ -41,6 +45,8 @@ pub enum Relation {
         belongs_to = "super::comment::Entity",
         from = "Column::CommentId",
         to = "super::comment::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Vote_commentId_fkey"
     )]
     Comment,
@@ -48,6 +54,8 @@ pub enum Relation {
         belongs_to = "super::submission::Entity",
         from = "Column::SubmissionId",
         to = "super::submission::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Vote_submissionId_fkey"
     )]
     Submission,
@@ -55,6 +63,8 @@ pub enum Relation {
         belongs_to = "super::shared_solution::Entity",
         from = "Column::SharedSolutionId",
         to = "super::shared_solution::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Vote_sharedSolutionId_fkey"
     )]
     SharedSolution,

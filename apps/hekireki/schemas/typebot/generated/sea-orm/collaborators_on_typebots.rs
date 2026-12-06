@@ -34,6 +34,7 @@ pub enum Relation {
         belongs_to = "super::typebot::Entity",
         from = "Column::TypebotId",
         to = "super::typebot::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CollaboratorsOnTypebots_typebotId_fkey"
     )]
@@ -42,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "CollaboratorsOnTypebots_userId_fkey"
     )]

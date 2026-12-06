@@ -23,6 +23,7 @@ pub enum Relation {
         belongs_to = "super::lite_llm_lens::Entity",
         from = "Column::LensId",
         to = "super::lite_llm_lens::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "LiteLLM_LensReview_lens_id_fkey"
     )]

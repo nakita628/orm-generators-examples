@@ -23,6 +23,7 @@ pub enum Relation {
         belongs_to = "super::program::Entity",
         from = "Column::ProgramId",
         to = "super::program::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "program_coaches_programId_fkey"
     )]

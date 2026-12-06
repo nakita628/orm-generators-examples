@@ -85,6 +85,7 @@ pub enum Relation {
         belongs_to = "super::workflow::Entity",
         from = "(Column::WorkflowId, Column::WorkspaceId)",
         to = "(super::workflow::Column::Id, super::workflow::Column::WorkspaceId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "WorkflowRun_workflowId_workspaceId_fkey"
     )]
@@ -93,6 +94,7 @@ pub enum Relation {
         belongs_to = "super::workspace::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspace::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "WorkflowRun_workspaceId_fkey"
     )]
@@ -101,6 +103,7 @@ pub enum Relation {
         belongs_to = "super::workflow_version::Entity",
         from = "Column::WorkflowVersionId",
         to = "super::workflow_version::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "WorkflowRun_workflowVersionId_fkey"
     )]
@@ -109,6 +112,7 @@ pub enum Relation {
         belongs_to = "super::response::Entity",
         from = "Column::ResponseId",
         to = "super::response::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "WorkflowRun_responseId_fkey"
     )]

@@ -30,6 +30,8 @@ pub enum Relation {
         belongs_to = "super::platform_billing::Entity",
         from = "Column::ManagerBillingId",
         to = "super::platform_billing::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "PlatformBilling_managerBillingId_fkey"
     )]
     ManagerBilling,
@@ -37,6 +39,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::Id",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "PlatformBilling_id_fkey"
     )]

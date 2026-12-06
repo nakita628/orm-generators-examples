@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::workspaces::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspaces::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "workspace_suggested_messages_workspaceId_fkey"
     )]

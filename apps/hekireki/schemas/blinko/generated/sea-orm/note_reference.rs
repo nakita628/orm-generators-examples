@@ -26,6 +26,8 @@ pub enum Relation {
         belongs_to = "super::notes::Entity",
         from = "Column::FromNoteId",
         to = "super::notes::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "noteReference_fromNoteId_fkey"
     )]
     FromNote,
@@ -33,6 +35,8 @@ pub enum Relation {
         belongs_to = "super::notes::Entity",
         from = "Column::ToNoteId",
         to = "super::notes::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "noteReference_toNoteId_fkey"
     )]
     ToNote,

@@ -44,6 +44,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "subscriptions_userId_fkey"
     )]
     User,
@@ -51,6 +53,8 @@ pub enum Relation {
         belongs_to = "super::subscription_plan::Entity",
         from = "Column::PlanId",
         to = "super::subscription_plan::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "subscriptions_planId_fkey"
     )]
     Plan,

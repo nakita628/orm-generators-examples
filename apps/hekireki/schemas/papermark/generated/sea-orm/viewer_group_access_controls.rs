@@ -36,6 +36,7 @@ pub enum Relation {
         belongs_to = "super::viewer_group::Entity",
         from = "Column::GroupId",
         to = "super::viewer_group::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ViewerGroupAccessControls_groupId_fkey"
     )]

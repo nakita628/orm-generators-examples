@@ -128,6 +128,8 @@ pub enum Relation {
         belongs_to = "super::subscription::Entity",
         from = "Column::ParentSubscriptionId",
         to = "super::subscription::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "User_parentSubscriptionId_fkey"
     )]
     ParentSubscription,

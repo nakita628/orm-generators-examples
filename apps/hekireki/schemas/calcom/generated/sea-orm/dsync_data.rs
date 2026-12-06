@@ -22,6 +22,7 @@ pub enum Relation {
         belongs_to = "super::organization_settings::Entity",
         from = "Column::OrganizationId",
         to = "super::organization_settings::Column::OrganizationId",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DSyncData_organizationId_fkey"
     )]

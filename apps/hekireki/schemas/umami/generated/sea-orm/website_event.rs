@@ -77,6 +77,8 @@ pub enum Relation {
         belongs_to = "super::session::Entity",
         from = "Column::SessionId",
         to = "super::session::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "website_event_session_id_fkey"
     )]
     Session,

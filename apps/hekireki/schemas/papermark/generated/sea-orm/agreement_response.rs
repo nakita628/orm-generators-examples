@@ -60,6 +60,7 @@ pub enum Relation {
         belongs_to = "super::agreement::Entity",
         from = "Column::AgreementId",
         to = "super::agreement::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AgreementResponse_agreementId_fkey"
     )]
@@ -68,6 +69,7 @@ pub enum Relation {
         belongs_to = "super::view::Entity",
         from = "Column::ViewId",
         to = "super::view::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AgreementResponse_viewId_fkey"
     )]

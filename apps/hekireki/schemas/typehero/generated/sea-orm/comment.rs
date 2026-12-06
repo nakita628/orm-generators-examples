@@ -48,6 +48,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Comment_userId_fkey"
     )]
     User,
@@ -55,6 +57,8 @@ pub enum Relation {
         belongs_to = "super::challenge::Entity",
         from = "Column::RootChallengeId",
         to = "super::challenge::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Comment_rootChallengeId_fkey"
     )]
     RootChallenge,
@@ -62,6 +66,8 @@ pub enum Relation {
         belongs_to = "super::shared_solution::Entity",
         from = "Column::RootSolutionId",
         to = "super::shared_solution::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Comment_rootSolutionId_fkey"
     )]
     RootSolution,

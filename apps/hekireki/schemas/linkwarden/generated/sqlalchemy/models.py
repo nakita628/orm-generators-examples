@@ -118,7 +118,7 @@ class User(Base):
         Index("User_email_key", "email", unique=True),
     )
 
-    parent_subscription: Mapped[Optional["Subscription"]] = relationship(foreign_keys=[parent_subscription_id], back_populates="child_users")
+    parent_subscription: Mapped[Optional["Subscription"]] = relationship(foreign_keys="User.parent_subscription_id", back_populates="child_users")
     accounts: Mapped[list["Account"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     collections: Mapped[list["Collection"]] = relationship(foreign_keys="Collection.owner_id", cascade="all, delete", passive_deletes=True, back_populates="owner")
     tags: Mapped[list["Tag"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="owner")
@@ -199,8 +199,8 @@ class Collection(Base):
     )
 
     parent: Mapped[Optional["Collection"]] = relationship(remote_side=[id], back_populates="sub_collections")
-    owner: Mapped["User"] = relationship(foreign_keys=[owner_id], back_populates="collections")
-    created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_id], back_populates="created_collections")
+    owner: Mapped["User"] = relationship(foreign_keys="Collection.owner_id", back_populates="collections")
+    created_by: Mapped[Optional["User"]] = relationship(foreign_keys="Collection.created_by_id", back_populates="created_collections")
     sub_collections: Mapped[list["Collection"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="parent")
     members: Mapped[list["UsersAndCollections"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="collection")
     links: Mapped[list["Link"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="collection")
@@ -314,7 +314,7 @@ class Subscription(Base):
         Index("Subscription_userId_key", "userId", unique=True),
     )
 
-    user: Mapped["User"] = relationship(foreign_keys=[user_id], back_populates="subscriptions")
+    user: Mapped["User"] = relationship(foreign_keys="Subscription.user_id", back_populates="subscriptions")
     child_users: Mapped[list["User"]] = relationship(foreign_keys="User.parent_subscription_id", back_populates="parent_subscription")
 
 class AccessToken(Base):

@@ -40,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::automation_job::Entity",
         from = "Column::AutomationJobId",
         to = "super::automation_job::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AutomationJobRun_automationJobId_fkey"
     )]

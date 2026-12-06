@@ -35,6 +35,8 @@ pub enum Relation {
         belongs_to = "super::messages_group::Entity",
         from = "Column::GroupId",
         to = "super::messages_group::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Messages_groupId_fkey"
     )]
     Group,

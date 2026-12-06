@@ -76,6 +76,8 @@ pub enum Relation {
         belongs_to = "super::team_member::Entity",
         from = "Column::TeamMemberId",
         to = "super::team_member::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Invite_teamMemberId_fkey"
     )]
     InviteeTeamMember,

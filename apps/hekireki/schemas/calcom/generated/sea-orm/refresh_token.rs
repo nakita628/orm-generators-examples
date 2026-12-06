@@ -31,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RefreshToken_userId_fkey"
     )]
@@ -39,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::platform_oauth_client::Entity",
         from = "Column::PlatformOauthClientId",
         to = "super::platform_oauth_client::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RefreshToken_platformOAuthClientId_fkey"
     )]

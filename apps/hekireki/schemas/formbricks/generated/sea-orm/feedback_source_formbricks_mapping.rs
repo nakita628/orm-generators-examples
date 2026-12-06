@@ -44,6 +44,7 @@ pub enum Relation {
         belongs_to = "super::feedback_source::Entity",
         from = "(Column::FeedbackSourceId, Column::WorkspaceId)",
         to = "(super::feedback_source::Column::Id, super::feedback_source::Column::WorkspaceId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "FeedbackSourceFormbricksMapping_feedbackSourceId_workspaceId_fk"
     )]
@@ -52,6 +53,7 @@ pub enum Relation {
         belongs_to = "super::survey::Entity",
         from = "(Column::SurveyId, Column::WorkspaceId)",
         to = "(super::survey::Column::Id, super::survey::Column::WorkspaceId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "FeedbackSourceFormbricksMapping_surveyId_workspaceId_fkey"
     )]

@@ -46,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::annotation_queue::Entity",
         from = "Column::QueueId",
         to = "super::annotation_queue::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "annotation_queue_items_queue_id_fkey"
     )]
@@ -54,6 +55,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::LockedByUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "annotation_queue_items_locked_by_user_id_fkey"
     )]
@@ -62,6 +64,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::AnnotatorUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "annotation_queue_items_annotator_user_id_fkey"
     )]
@@ -70,6 +73,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "annotation_queue_items_project_id_fkey"
     )]

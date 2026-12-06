@@ -41,6 +41,7 @@ pub enum Relation {
         belongs_to = "super::group::Entity",
         from = "Column::GroupId",
         to = "super::group::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "GroupItem_groupId_fkey"
     )]

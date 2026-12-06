@@ -32,6 +32,7 @@ pub enum Relation {
         belongs_to = "super::program_session::Entity",
         from = "Column::SessionId",
         to = "super::program_session::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "program_session_exercises_sessionId_fkey"
     )]
@@ -40,6 +41,8 @@ pub enum Relation {
         belongs_to = "super::exercise::Entity",
         from = "Column::ExerciseId",
         to = "super::exercise::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "program_session_exercises_exerciseId_fkey"
     )]
     Exercise,

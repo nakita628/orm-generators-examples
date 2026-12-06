@@ -54,6 +54,7 @@ pub enum Relation {
         belongs_to = "super::envelope_item::Entity",
         from = "Column::EnvelopeItemId",
         to = "super::envelope_item::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Field_envelopeItemId_fkey"
     )]
@@ -62,6 +63,7 @@ pub enum Relation {
         belongs_to = "super::envelope::Entity",
         from = "Column::EnvelopeId",
         to = "super::envelope::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Field_envelopeId_fkey"
     )]
@@ -70,6 +72,7 @@ pub enum Relation {
         belongs_to = "super::recipient::Entity",
         from = "Column::RecipientId",
         to = "super::recipient::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Field_recipientId_fkey"
     )]

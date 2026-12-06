@@ -76,6 +76,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "polls_user_id_fkey"
     )]
@@ -84,6 +85,7 @@ pub enum Relation {
         belongs_to = "super::scheduled_event::Entity",
         from = "Column::ScheduledEventId",
         to = "super::scheduled_event::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "polls_scheduled_event_id_fkey"
     )]
@@ -92,6 +94,7 @@ pub enum Relation {
         belongs_to = "super::space::Entity",
         from = "Column::SpaceId",
         to = "super::space::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "polls_space_id_fkey"
     )]

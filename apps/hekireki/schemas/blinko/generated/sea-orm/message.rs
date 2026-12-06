@@ -31,6 +31,8 @@ pub enum Relation {
         belongs_to = "super::conversation::Entity",
         from = "Column::ConversationId",
         to = "super::conversation::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "message_conversationId_fkey"
     )]
     Conversation,

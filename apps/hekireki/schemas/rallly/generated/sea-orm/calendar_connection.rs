@@ -38,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::credential::Entity",
         from = "Column::CredentialId",
         to = "super::credential::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "calendar_connections_credential_id_fkey"
     )]
@@ -46,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "calendar_connections_user_id_fkey"
     )]

@@ -48,6 +48,8 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "OAuthApp_organizationId_fkey"
     )]
     Organization,
@@ -55,6 +57,8 @@ pub enum Relation {
         belongs_to = "super::media::Entity",
         from = "Column::PictureId",
         to = "super::media::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "OAuthApp_pictureId_fkey"
     )]
     Picture,

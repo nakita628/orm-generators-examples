@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::model_default_config::Entity",
         from = "Column::ConfigId",
         to = "super::model_default_config::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ModelDefaultConfigScope_configId_fkey"
     )]

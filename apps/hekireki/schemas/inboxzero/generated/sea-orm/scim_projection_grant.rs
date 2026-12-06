@@ -38,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::scim_user::Entity",
         from = "Column::ScimUserId",
         to = "super::scim_user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "scimProjectionGrant_scimUserId_fkey"
     )]
@@ -46,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "scimProjectionGrant_userId_fkey"
     )]

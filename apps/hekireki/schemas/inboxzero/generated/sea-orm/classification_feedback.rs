@@ -36,6 +36,7 @@ pub enum Relation {
         belongs_to = "super::rule::Entity",
         from = "Column::RuleId",
         to = "super::rule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ClassificationFeedback_ruleId_fkey"
     )]
@@ -44,6 +45,7 @@ pub enum Relation {
         belongs_to = "super::email_account::Entity",
         from = "Column::EmailAccountId",
         to = "super::email_account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ClassificationFeedback_emailAccountId_fkey"
     )]

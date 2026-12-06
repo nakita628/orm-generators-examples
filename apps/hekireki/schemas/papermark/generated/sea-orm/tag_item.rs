@@ -38,6 +38,7 @@ pub enum Relation {
         belongs_to = "super::tag::Entity",
         from = "Column::TagId",
         to = "super::tag::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "TagItem_tagId_fkey"
     )]
@@ -46,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::link::Entity",
         from = "Column::LinkId",
         to = "super::link::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "TagItem_linkId_fkey"
     )]
@@ -54,6 +56,7 @@ pub enum Relation {
         belongs_to = "super::document::Entity",
         from = "Column::DocumentId",
         to = "super::document::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "TagItem_documentId_fkey"
     )]
@@ -62,6 +65,7 @@ pub enum Relation {
         belongs_to = "super::dataroom::Entity",
         from = "Column::DataroomId",
         to = "super::dataroom::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "TagItem_dataroomId_fkey"
     )]

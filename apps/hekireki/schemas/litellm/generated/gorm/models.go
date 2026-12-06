@@ -4080,7 +4080,7 @@ type LiteLLMLens struct {
 	ID      string              `gorm:"column:id;primaryKey" json:"id"`
 	Version int                 `gorm:"column:version;size:32;default:0;not null" json:"version"`
 	Data    datatypes.JSON      `gorm:"column:data;not null" json:"data"`
-	DueAt   *DateTime           `gorm:"column:due_at;index:LiteLLM_Lens_due_at_idx;type:timestamp(3);default:'1970-01-01 00:00:00'::timestamp without time zone" json:"due_at"`
+	DueAt   *DateTime           `gorm:"column:due_at;index:LiteLLM_Lens_due_at_idx;type:timestamp(3);default:('1970-01-01 00:00:00'::timestamp without time zone)" json:"due_at"`
 	Reviews []LiteLLMLensReview `gorm:"foreignKey:LensID;constraint:LiteLLM_LensReview_lens_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 

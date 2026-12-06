@@ -22,6 +22,8 @@ pub enum Relation {
         belongs_to = "super::integration::Entity",
         from = "Column::IntegrationId",
         to = "super::integration::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "OrderItems_integrationId_fkey"
     )]
     Integration,
@@ -29,6 +31,8 @@ pub enum Relation {
         belongs_to = "super::orders::Entity",
         from = "Column::OrderId",
         to = "super::orders::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "OrderItems_orderId_fkey"
     )]
     Order,

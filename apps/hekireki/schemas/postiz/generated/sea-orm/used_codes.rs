@@ -29,6 +29,8 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrgId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "UsedCodes_orgId_fkey"
     )]
     Organization,

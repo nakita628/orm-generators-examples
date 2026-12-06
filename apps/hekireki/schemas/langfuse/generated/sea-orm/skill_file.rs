@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "skill_files_project_id_fkey"
     )]
@@ -38,6 +39,7 @@ pub enum Relation {
         belongs_to = "super::skill::Entity",
         from = "Column::SkillId",
         to = "super::skill::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "skill_files_skill_id_fkey"
     )]
@@ -46,6 +48,7 @@ pub enum Relation {
         belongs_to = "super::skill_blob::Entity",
         from = "Column::BlobId",
         to = "super::skill_blob::Column::Id",
+        on_update = "Cascade",
         on_delete = "Restrict",
         fk_name = "skill_files_blob_id_fkey"
     )]

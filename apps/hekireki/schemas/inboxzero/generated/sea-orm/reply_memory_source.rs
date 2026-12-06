@@ -31,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::reply_memory::Entity",
         from = "Column::ReplyMemoryId",
         to = "super::reply_memory::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ReplyMemorySource_replyMemoryId_fkey"
     )]
@@ -39,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::draft_send_log::Entity",
         from = "Column::DraftSendLogId",
         to = "super::draft_send_log::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ReplyMemorySource_draftSendLogId_fkey"
     )]

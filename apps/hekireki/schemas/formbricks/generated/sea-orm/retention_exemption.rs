@@ -56,6 +56,7 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RetentionExemption_organizationId_fkey"
     )]
@@ -64,6 +65,7 @@ pub enum Relation {
         belongs_to = "super::survey::Entity",
         from = "Column::SurveyId",
         to = "super::survey::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "RetentionExemption_surveyId_fkey"
     )]
@@ -72,6 +74,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "RetentionExemption_createdById_fkey"
     )]
@@ -80,6 +83,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::RevokedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "RetentionExemption_revokedById_fkey"
     )]

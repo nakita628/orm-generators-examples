@@ -30,6 +30,7 @@ pub enum Relation {
         belongs_to = "super::model_provider::Entity",
         from = "Column::ModelProviderId",
         to = "super::model_provider::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ModelProviderScope_modelProviderId_fkey"
     )]

@@ -6,6 +6,7 @@ from typing import Any, TypeVar
 from django.conf import settings
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -91,17 +92,17 @@ def now_milliseconds() -> datetime:
 
 class User(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     email = models.TextField(null=True, unique=True)
     username = models.TextField(null=True, unique=True)
-    is_admin = models.BooleanField(db_column="isAdmin", default=False)
+    is_admin = models.BooleanField(db_column="isAdmin", default=False, db_default=False)
     payment_processor_user_id = models.TextField(null=True, unique=True, db_column="paymentProcessorUserId")
     subscription_status = models.TextField(null=True, db_column="subscriptionStatus")
     subscription_plan = models.TextField(null=True, db_column="subscriptionPlan")
     current_period_end = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="currentPeriodEnd")
-    cancel_at_period_end = models.BooleanField(db_column="cancelAtPeriodEnd", default=False)
+    cancel_at_period_end = models.BooleanField(db_column="cancelAtPeriodEnd", default=False, db_default=False)
     date_paid = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="datePaid")
-    credits = models.IntegerField(default=3)
+    credits = models.IntegerField(default=3, db_default=3)
 
     class Meta:
         db_table = "User"
@@ -109,7 +110,7 @@ class User(models.Model):
 
 class ProcessedWebhookEvent(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     payment_processor_event_id = models.TextField(unique=True, db_column="paymentProcessorEventId")
     event_type = models.TextField(db_column="eventType")
 
@@ -119,7 +120,7 @@ class ProcessedWebhookEvent(models.Model):
 
 class GptResponse(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="gpt_responses", db_column="userId", db_index=False)
     content = models.TextField()
@@ -131,11 +132,11 @@ class GptResponse(models.Model):
 
 class Task(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="tasks", db_column="userId", db_index=False)
     description = models.TextField()
-    time = models.TextField(default="1")
-    is_done = models.BooleanField(db_column="isDone", default=False)
+    time = models.TextField(default="1", db_default="1")
+    is_done = models.BooleanField(db_column="isDone", default=False, db_default=False)
 
     class Meta:
         db_table = "Task"
@@ -143,7 +144,7 @@ class Task(models.Model):
 
 class File(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="files", db_column="userId", db_index=False)
     name = models.TextField()
     type = models.TextField()
@@ -155,15 +156,15 @@ class File(models.Model):
 
 class DailyStats(models.Model):
     id = models.AutoField(primary_key=True)
-    date = UtcDateTimeField(db_column_type="timestamp(3)", unique=True, default=now_milliseconds)
-    total_views = models.IntegerField(db_column="totalViews", default=0)
-    prev_day_views_change_percent = models.TextField(db_column="prevDayViewsChangePercent", default="0")
-    user_count = models.IntegerField(db_column="userCount", default=0)
-    paid_user_count = models.IntegerField(db_column="paidUserCount", default=0)
-    user_delta = models.IntegerField(db_column="userDelta", default=0)
-    paid_user_delta = models.IntegerField(db_column="paidUserDelta", default=0)
-    total_revenue = models.FloatField(db_column="totalRevenue", default=0)
-    total_profit = models.FloatField(db_column="totalProfit", default=0)
+    date = UtcDateTimeField(db_column_type="timestamp(3)", unique=True, default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    total_views = models.IntegerField(db_column="totalViews", default=0, db_default=0)
+    prev_day_views_change_percent = models.TextField(db_column="prevDayViewsChangePercent", default="0", db_default="0")
+    user_count = models.IntegerField(db_column="userCount", default=0, db_default=0)
+    paid_user_count = models.IntegerField(db_column="paidUserCount", default=0, db_default=0)
+    user_delta = models.IntegerField(db_column="userDelta", default=0, db_default=0)
+    paid_user_delta = models.IntegerField(db_column="paidUserDelta", default=0, db_default=0)
+    total_revenue = models.FloatField(db_column="totalRevenue", default=0, db_default=0)
+    total_profit = models.FloatField(db_column="totalProfit", default=0, db_default=0)
 
     class Meta:
         db_table = "DailyStats"
@@ -172,7 +173,7 @@ class DailyStats(models.Model):
 class PageViewSource(models.Model):
     pk = models.CompositePrimaryKey("date", "name")
     name = models.TextField()
-    date = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    date = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     daily_stats = models.ForeignKey("DailyStats", on_delete=models.SET_NULL, related_name="sources", db_column="dailyStatsId", null=True, db_index=False)
     visitors = models.IntegerField()
 
@@ -182,7 +183,7 @@ class PageViewSource(models.Model):
 
 class Logs(models.Model):
     id = models.AutoField(primary_key=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     message = models.TextField()
     level = models.TextField()
 
@@ -192,10 +193,10 @@ class Logs(models.Model):
 
 class ContactFormMessage(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     user = models.ForeignKey("User", on_delete=models.RESTRICT, related_name="contact_form_messages", db_column="userId", db_index=False)
     content = models.TextField()
-    is_read = models.BooleanField(db_column="isRead", default=False)
+    is_read = models.BooleanField(db_column="isRead", default=False, db_default=False)
     replied_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="repliedAt")
 
     class Meta:

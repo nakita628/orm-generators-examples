@@ -25,6 +25,7 @@ pub enum Relation {
         belongs_to = "super::workspaces::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspaces::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "prompt_history_workspaceId_fkey"
     )]
@@ -33,6 +34,8 @@ pub enum Relation {
         belongs_to = "super::users::Entity",
         from = "Column::ModifiedBy",
         to = "super::users::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "prompt_history_modifiedBy_fkey"
     )]
     User,

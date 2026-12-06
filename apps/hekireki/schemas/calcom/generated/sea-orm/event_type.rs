@@ -246,6 +246,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "EventType_userId_fkey"
     )]
@@ -254,6 +255,8 @@ pub enum Relation {
         belongs_to = "super::profile::Entity",
         from = "Column::ProfileId",
         to = "super::profile::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "EventType_profileId_fkey"
     )]
     Profile,
@@ -261,6 +264,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "EventType_teamId_fkey"
     )]
@@ -269,6 +273,7 @@ pub enum Relation {
         belongs_to = "super::event_type::Entity",
         from = "Column::ParentId",
         to = "super::event_type::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "EventType_parentId_fkey"
     )]
@@ -277,6 +282,8 @@ pub enum Relation {
         belongs_to = "super::schedule::Entity",
         from = "Column::ScheduleId",
         to = "super::schedule::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "EventType_scheduleId_fkey"
     )]
     Schedule,
@@ -284,6 +291,8 @@ pub enum Relation {
         belongs_to = "super::schedule::Entity",
         from = "Column::InstantMeetingScheduleId",
         to = "super::schedule::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "EventType_instantMeetingScheduleId_fkey"
     )]
     InstantMeetingSchedule,
@@ -291,6 +300,7 @@ pub enum Relation {
         belongs_to = "super::secondary_email::Entity",
         from = "Column::SecondaryEmailId",
         to = "super::secondary_email::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "EventType_secondaryEmailId_fkey"
     )]
@@ -299,6 +309,8 @@ pub enum Relation {
         belongs_to = "super::schedule::Entity",
         from = "Column::RestrictionScheduleId",
         to = "super::schedule::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "EventType_restrictionScheduleId_fkey"
     )]
     RestrictionSchedule,

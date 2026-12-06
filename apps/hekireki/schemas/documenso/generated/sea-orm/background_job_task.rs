@@ -40,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::background_job::Entity",
         from = "Column::JobId",
         to = "super::background_job::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "BackgroundJobTask_jobId_fkey"
     )]

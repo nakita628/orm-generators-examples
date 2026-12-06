@@ -58,6 +58,8 @@ pub enum Relation {
         belongs_to = "super::media::Entity",
         from = "Column::LogoId",
         to = "super::media::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "SocialMediaAgency_logoId_fkey"
     )]
     Logo,
@@ -65,6 +67,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "SocialMediaAgency_userId_fkey"
     )]
     User,

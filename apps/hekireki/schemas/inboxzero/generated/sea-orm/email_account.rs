@@ -184,6 +184,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "EmailAccount_userId_fkey"
     )]
@@ -192,6 +193,7 @@ pub enum Relation {
         belongs_to = "super::account::Entity",
         from = "Column::AccountId",
         to = "super::account::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "EmailAccount_accountId_fkey"
     )]

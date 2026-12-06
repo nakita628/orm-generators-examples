@@ -73,6 +73,7 @@ pub enum Relation {
         belongs_to = "super::survey::Entity",
         from = "(Column::SurveyId, Column::WorkspaceId)",
         to = "(super::survey::Column::Id, super::survey::Column::WorkspaceId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AttachmentExport_surveyId_workspaceId_fkey"
     )]
@@ -81,6 +82,7 @@ pub enum Relation {
         belongs_to = "super::workspace::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspace::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AttachmentExport_workspaceId_fkey"
     )]
@@ -89,6 +91,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::RequestedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "AttachmentExport_requestedById_fkey"
     )]

@@ -136,8 +136,8 @@ class User(Base):
         Index("User_referralCode_key", "referralCode", unique=True),
     )
 
-    premium: Mapped[Optional["Premium"]] = relationship(foreign_keys=[premium_id], back_populates="users")
-    premium_admin: Mapped[Optional["Premium"]] = relationship(foreign_keys=[premium_admin_id], back_populates="admins")
+    premium: Mapped[Optional["Premium"]] = relationship(foreign_keys="User.premium_id", back_populates="users")
+    premium_admin: Mapped[Optional["Premium"]] = relationship(foreign_keys="User.premium_admin_id", back_populates="admins")
     accounts: Mapped[list["Account"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     sessions: Mapped[list["Session"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     api_keys: Mapped[list["ApiKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
@@ -2152,8 +2152,8 @@ class Referral(Base):
         Index("Referral_status_idx", "status"),
     )
 
-    referrer_user: Mapped["User"] = relationship(foreign_keys=[referrer_user_id], back_populates="referrals_made")
-    referred_user: Mapped["User"] = relationship(foreign_keys=[referred_user_id], back_populates="referral_received")
+    referrer_user: Mapped["User"] = relationship(foreign_keys="Referral.referrer_user_id", back_populates="referrals_made")
+    referred_user: Mapped["User"] = relationship(foreign_keys="Referral.referred_user_id", back_populates="referral_received")
 
 class McpIntegration(Base):
     __tablename__ = "McpIntegration"

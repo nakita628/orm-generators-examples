@@ -34,6 +34,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserUid",
         to = "super::user::Column::Uid",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "PersonalAccessToken_userUid_fkey"
     )]

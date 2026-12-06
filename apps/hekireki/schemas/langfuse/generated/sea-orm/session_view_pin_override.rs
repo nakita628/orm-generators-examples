@@ -25,6 +25,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "session_view_pin_overrides_project_id_fkey"
     )]
@@ -33,6 +34,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "session_view_pin_overrides_user_id_fkey"
     )]
@@ -41,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::session_view::Entity",
         from = "(Column::ProjectId, Column::ViewId)",
         to = "(super::session_view::Column::ProjectId, super::session_view::Column::Id)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "session_view_pin_overrides_project_id_view_id_fkey"
     )]

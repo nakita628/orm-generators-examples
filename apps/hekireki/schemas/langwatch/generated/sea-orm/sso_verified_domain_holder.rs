@@ -28,6 +28,7 @@ pub enum Relation {
         belongs_to = "super::sso_verified_domain::Entity",
         from = "(Column::Domain, Column::OrganizationId)",
         to = "(super::sso_verified_domain::Column::Domain, super::sso_verified_domain::Column::OrganizationId)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "SsoVerifiedDomainHolder_domain_organizationId_fkey"
     )]

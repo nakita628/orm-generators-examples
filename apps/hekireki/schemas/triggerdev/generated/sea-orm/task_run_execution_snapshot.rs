@@ -92,6 +92,8 @@ pub enum Relation {
         belongs_to = "super::task_run::Entity",
         from = "Column::RunId",
         to = "super::task_run::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "TaskRunExecutionSnapshot_runId_fkey"
     )]
     Run,
@@ -99,6 +101,8 @@ pub enum Relation {
         belongs_to = "super::task_run_checkpoint::Entity",
         from = "Column::CheckpointId",
         to = "super::task_run_checkpoint::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "TaskRunExecutionSnapshot_checkpointId_fkey"
     )]
     Checkpoint,

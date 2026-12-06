@@ -27,6 +27,7 @@ pub enum Relation {
         belongs_to = "super::program_session_exercise::Entity",
         from = "Column::ProgramSessionExerciseId",
         to = "super::program_session_exercise::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "program_suggested_sets_programSessionExerciseId_fkey"
     )]

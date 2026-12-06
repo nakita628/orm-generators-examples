@@ -50,6 +50,8 @@ pub enum Relation {
         belongs_to = "super::oauth_app::Entity",
         from = "Column::OauthAppId",
         to = "super::oauth_app::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "OAuthSelfHostedAuthorization_oauthAppId_fkey"
     )]
     OauthApp,

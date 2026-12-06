@@ -20,6 +20,8 @@ pub enum Relation {
         belongs_to = "super::challenge::Entity",
         from = "Column::ChallengeId",
         to = "super::challenge::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "TrackChallenge_challengeId_fkey"
     )]
     Challenge,
@@ -27,6 +29,8 @@ pub enum Relation {
         belongs_to = "super::track::Entity",
         from = "Column::TrackId",
         to = "super::track::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "TrackChallenge_trackId_fkey"
     )]
     Track,

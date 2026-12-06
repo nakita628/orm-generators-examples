@@ -52,6 +52,7 @@ pub enum Relation {
         belongs_to = "super::premium::Entity",
         from = "Column::PremiumId",
         to = "super::premium::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Payment_premiumId_fkey"
     )]

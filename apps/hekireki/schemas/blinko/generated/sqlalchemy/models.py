@@ -190,8 +190,8 @@ class NoteReference(Base):
         Index("noteReference_fromNoteId_toNoteId_key", "fromNoteId", "toNoteId", unique=True),
     )
 
-    from_note: Mapped["Notes"] = relationship(foreign_keys=[from_note_id], back_populates="references")
-    to_note: Mapped["Notes"] = relationship(foreign_keys=[to_note_id], back_populates="referenced_by")
+    from_note: Mapped["Notes"] = relationship(foreign_keys="NoteReference.from_note_id", back_populates="references")
+    to_note: Mapped["Notes"] = relationship(foreign_keys="NoteReference.to_note_id", back_populates="referenced_by")
 
 class Follows(Base):
     __tablename__ = "follows"

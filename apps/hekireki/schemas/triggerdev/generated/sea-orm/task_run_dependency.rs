@@ -56,6 +56,8 @@ pub enum Relation {
         belongs_to = "super::task_run_attempt::Entity",
         from = "Column::DependentAttemptId",
         to = "super::task_run_attempt::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "TaskRunDependency_dependentAttemptId_fkey"
     )]
     DependentAttempt,
@@ -63,6 +65,8 @@ pub enum Relation {
         belongs_to = "super::batch_task_run::Entity",
         from = "Column::DependentBatchRunId",
         to = "super::batch_task_run::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "TaskRunDependency_dependentBatchRunId_fkey"
     )]
     DependentBatchRun,

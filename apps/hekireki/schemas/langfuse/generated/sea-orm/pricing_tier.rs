@@ -36,6 +36,7 @@ pub enum Relation {
         belongs_to = "super::model::Entity",
         from = "Column::ModelId",
         to = "super::model::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "pricing_tiers_model_id_fkey"
     )]

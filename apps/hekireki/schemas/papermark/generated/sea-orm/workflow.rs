@@ -36,6 +36,7 @@ pub enum Relation {
         belongs_to = "super::link::Entity",
         from = "Column::EntryLinkId",
         to = "super::link::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Workflow_entryLinkId_fkey"
     )]
@@ -44,6 +45,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "Workflow_teamId_fkey"
     )]

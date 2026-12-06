@@ -47,6 +47,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::ToUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Notification_toUserId_fkey"
     )]
     ToUser,
@@ -54,6 +56,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::FromUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Notification_fromUserId_fkey"
     )]
     FromUser,
@@ -61,6 +65,8 @@ pub enum Relation {
         belongs_to = "super::comment::Entity",
         from = "Column::CommentId",
         to = "super::comment::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Notification_commentId_fkey"
     )]
     Comment,
@@ -68,6 +74,8 @@ pub enum Relation {
         belongs_to = "super::challenge::Entity",
         from = "Column::ChallengeId",
         to = "super::challenge::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Notification_challengeId_fkey"
     )]
     Challenge,
@@ -75,6 +83,8 @@ pub enum Relation {
         belongs_to = "super::shared_solution::Entity",
         from = "Column::SharedSolutionId",
         to = "super::shared_solution::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Notification_sharedSolutionId_fkey"
     )]
     SharedSolution,

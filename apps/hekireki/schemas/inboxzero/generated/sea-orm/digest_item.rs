@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::digest::Entity",
         from = "Column::DigestId",
         to = "super::digest::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DigestItem_digestId_fkey"
     )]
@@ -45,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::executed_action::Entity",
         from = "Column::ActionId",
         to = "super::executed_action::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DigestItem_actionId_fkey"
     )]
@@ -53,6 +55,8 @@ pub enum Relation {
         belongs_to = "super::cold_email::Entity",
         from = "Column::ColdEmailId",
         to = "super::cold_email::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "DigestItem_coldEmailId_fkey"
     )]
     ColdEmail,

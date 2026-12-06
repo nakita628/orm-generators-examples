@@ -36,6 +36,7 @@ pub enum Relation {
         belongs_to = "super::feedback_directory::Entity",
         from = "Column::FeedbackDirectoryId",
         to = "super::feedback_directory::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "FeedbackDirectoryViewerCondition_feedbackDirectoryId_fkey"
     )]
@@ -44,6 +45,7 @@ pub enum Relation {
         belongs_to = "super::member_attribute_key::Entity",
         from = "Column::AttributeKeyId",
         to = "super::member_attribute_key::Column::Id",
+        on_update = "Cascade",
         on_delete = "Restrict",
         fk_name = "FeedbackDirectoryViewerCondition_attributeKeyId_fkey"
     )]

@@ -105,6 +105,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::PrincipalUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "VirtualKey_principalUserId_fkey"
     )]
@@ -113,6 +114,7 @@ pub enum Relation {
         belongs_to = "super::routing_policy::Entity",
         from = "Column::RoutingPolicyId",
         to = "super::routing_policy::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "VirtualKey_routingPolicyId_fkey"
     )]

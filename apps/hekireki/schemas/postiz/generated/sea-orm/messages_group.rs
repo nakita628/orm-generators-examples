@@ -31,6 +31,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::BuyerId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "MessagesGroup_buyerId_fkey"
     )]
     Buyer,
@@ -38,6 +40,8 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::BuyerOrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "MessagesGroup_buyerOrganizationId_fkey"
     )]
     BuyerOrganization,
@@ -45,6 +49,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::SellerId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "MessagesGroup_sellerId_fkey"
     )]
     Seller,

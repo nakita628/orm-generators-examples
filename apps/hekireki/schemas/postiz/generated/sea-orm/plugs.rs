@@ -26,6 +26,8 @@ pub enum Relation {
         belongs_to = "super::integration::Entity",
         from = "Column::IntegrationId",
         to = "super::integration::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Plugs_integrationId_fkey"
     )]
     Integration,
@@ -33,6 +35,8 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Plugs_organizationId_fkey"
     )]
     Organization,

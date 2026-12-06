@@ -37,6 +37,7 @@ pub enum Relation {
         belongs_to = "super::booking::Entity",
         from = "Column::BookingId",
         to = "super::booking::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "BookingReference_bookingId_fkey"
     )]
@@ -45,6 +46,7 @@ pub enum Relation {
         belongs_to = "super::credential::Entity",
         from = "Column::CredentialId",
         to = "super::credential::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "BookingReference_credentialId_fkey"
     )]
@@ -53,6 +55,7 @@ pub enum Relation {
         belongs_to = "super::delegation_credential::Entity",
         from = "Column::DelegationCredentialId",
         to = "super::delegation_credential::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "BookingReference_delegationCredentialId_fkey"
     )]

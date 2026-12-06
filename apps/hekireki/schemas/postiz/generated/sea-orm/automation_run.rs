@@ -58,6 +58,8 @@ pub enum Relation {
         belongs_to = "super::automation::Entity",
         from = "Column::AutomationId",
         to = "super::automation::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "AutomationRun_automationId_fkey"
     )]
     Automation,
@@ -65,6 +67,8 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "AutomationRun_organizationId_fkey"
     )]
     Organization,

@@ -47,6 +47,7 @@ pub enum Relation {
         belongs_to = "super::executed_action::Entity",
         from = "Column::ExecutedActionId",
         to = "super::executed_action::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DraftSendLog_executedActionId_fkey"
     )]

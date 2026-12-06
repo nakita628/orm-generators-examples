@@ -166,9 +166,9 @@ class LiteLLMAppTable(Base):
     )
 
     app_group: Mapped[Optional["LiteLLMAppGroupTable"]] = relationship(back_populates="apps")
-    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[budget_id], back_populates="apps")
-    default_tier_budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[default_tier_budget_id], back_populates="app_default_tiers")
-    default_customer_member_budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[default_customer_member_budget_id], back_populates="app_default_members")
+    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMAppTable.budget_id", back_populates="apps")
+    default_tier_budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMAppTable.default_tier_budget_id", back_populates="app_default_tiers")
+    default_customer_member_budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMAppTable.default_customer_member_budget_id", back_populates="app_default_members")
     customer_organizations: Mapped[list["LiteLLMAppCustomerOrgTable"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="app")
     customer_members: Mapped[list["LiteLLMAppCustomerMemberTable"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="app")
 
@@ -185,12 +185,12 @@ class LiteLLMAppCustomerOrgTable(Base):
     budget_override_expires_at: Mapped[Optional[datetime]]
     customer_member_budget_id: Mapped[Optional[str]] = mapped_column(ForeignKey("LiteLLM_BudgetTable.budget_id", ondelete="SET NULL", onupdate="CASCADE", name="LiteLLM_AppCustomerOrgTable_customer_member_budget_id_fkey"))
 
-    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[budget_id], back_populates="app_org_budgets")
+    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMAppCustomerOrgTable.budget_id", back_populates="app_org_budgets")
     app: Mapped["LiteLLMAppTable"] = relationship(back_populates="customer_organizations")
     customer_org: Mapped["LiteLLMCustomerOrganizationTable"] = relationship(back_populates="apps")
-    tier_budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[tier_budget_id], back_populates="app_org_tiers")
-    budget_override: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[budget_override_id], back_populates="app_org_overrides")
-    customer_member_budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[customer_member_budget_id], back_populates="app_org_members")
+    tier_budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMAppCustomerOrgTable.tier_budget_id", back_populates="app_org_tiers")
+    budget_override: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMAppCustomerOrgTable.budget_override_id", back_populates="app_org_overrides")
+    customer_member_budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMAppCustomerOrgTable.customer_member_budget_id", back_populates="app_org_members")
 
 class LiteLLMAppCustomerMemberTable(Base):
     __tablename__ = "LiteLLM_AppCustomerMemberTable"
@@ -203,10 +203,10 @@ class LiteLLMAppCustomerMemberTable(Base):
     budget_id: Mapped[Optional[str]] = mapped_column(ForeignKey("LiteLLM_BudgetTable.budget_id", ondelete="RESTRICT", onupdate="CASCADE", name="LiteLLM_AppCustomerMemberTable_budget_id_fkey"))
     budget_override_expires_at: Mapped[Optional[datetime]]
 
-    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[budget_id], back_populates="app_member_budgets")
+    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMAppCustomerMemberTable.budget_id", back_populates="app_member_budgets")
     app: Mapped["LiteLLMAppTable"] = relationship(back_populates="customer_members")
     customer_member: Mapped["LiteLLMCustomerMemberTable"] = relationship(back_populates="apps")
-    budget_override: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[budget_override_id], back_populates="app_member_overrides")
+    budget_override: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMAppCustomerMemberTable.budget_override_id", back_populates="app_member_overrides")
 
 class LiteLLMCustomerOrganizationTable(Base):
     __tablename__ = "LiteLLM_CustomerOrganizationTable"
@@ -226,8 +226,8 @@ class LiteLLMCustomerOrganizationTable(Base):
         Index("LiteLLM_CustomerOrganizationTable_spend_idx", "spend"),
     )
 
-    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[budget_id], back_populates="customer_organizations")
-    default_budget_template: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[default_budget_template_id], back_populates="customer_organization_defaults")
+    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMCustomerOrganizationTable.budget_id", back_populates="customer_organizations")
+    default_budget_template: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMCustomerOrganizationTable.default_budget_template_id", back_populates="customer_organization_defaults")
     app_groups: Mapped[list["LiteLLMAppGroupCustomerOrgTable"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="customer_org")
     apps: Mapped[list["LiteLLMAppCustomerOrgTable"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="customer_org")
     teams: Mapped[list["LiteLLMCustomerTeamTable"]] = relationship(passive_deletes="all", back_populates="parent_org")
@@ -257,8 +257,8 @@ class LiteLLMCustomerTeamTable(Base):
     )
 
     parent_org: Mapped["LiteLLMCustomerOrganizationTable"] = relationship(back_populates="teams")
-    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[budget_id], back_populates="customer_teams")
-    budget_override: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[budget_override_id], back_populates="customer_team_overrides")
+    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMCustomerTeamTable.budget_id", back_populates="customer_teams")
+    budget_override: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMCustomerTeamTable.budget_override_id", back_populates="customer_team_overrides")
 
 class LiteLLMCustomerMemberTable(Base):
     __tablename__ = "LiteLLM_CustomerMemberTable"
@@ -286,8 +286,8 @@ class LiteLLMCustomerMemberTable(Base):
     )
 
     parent_org: Mapped["LiteLLMCustomerOrganizationTable"] = relationship(back_populates="members")
-    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[budget_id], back_populates="customer_members")
-    budget_override: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys=[budget_override_id], back_populates="customer_member_overrides")
+    budget: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMCustomerMemberTable.budget_id", back_populates="customer_members")
+    budget_override: Mapped[Optional["LiteLLMBudgetTable"]] = relationship(foreign_keys="LiteLLMCustomerMemberTable.budget_override_id", back_populates="customer_member_overrides")
     apps: Mapped[list["LiteLLMAppCustomerMemberTable"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="customer_member")
     budget_increase_requests: Mapped[list["LiteLLMCustomerBudgetIncreaseRequest"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="customer_member")
 
@@ -1187,9 +1187,9 @@ class LiteLLMInvitationLink(Base):
     updated_at: Mapped[datetime]
     updated_by: Mapped[str] = mapped_column(ForeignKey("LiteLLM_UserTable.user_id", ondelete="RESTRICT", onupdate="CASCADE", name="LiteLLM_InvitationLink_updated_by_fkey"))
 
-    lite_llm_user_table_user: Mapped["LiteLLMUserTable"] = relationship(foreign_keys=[user_id], back_populates="invitations_user")
-    lite_llm_user_table_created: Mapped["LiteLLMUserTable"] = relationship(foreign_keys=[created_by], back_populates="invitations_created")
-    lite_llm_user_table_updated: Mapped["LiteLLMUserTable"] = relationship(foreign_keys=[updated_by], back_populates="invitations_updated")
+    lite_llm_user_table_user: Mapped["LiteLLMUserTable"] = relationship(foreign_keys="LiteLLMInvitationLink.user_id", back_populates="invitations_user")
+    lite_llm_user_table_created: Mapped["LiteLLMUserTable"] = relationship(foreign_keys="LiteLLMInvitationLink.created_by", back_populates="invitations_created")
+    lite_llm_user_table_updated: Mapped["LiteLLMUserTable"] = relationship(foreign_keys="LiteLLMInvitationLink.updated_by", back_populates="invitations_updated")
 
 class LiteLLMAuditLog(Base):
     __tablename__ = "LiteLLM_AuditLog"

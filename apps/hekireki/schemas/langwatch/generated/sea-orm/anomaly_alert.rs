@@ -88,6 +88,7 @@ pub enum Relation {
         belongs_to = "super::organization::Entity",
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AnomalyAlert_organizationId_fkey"
     )]
@@ -96,6 +97,7 @@ pub enum Relation {
         belongs_to = "super::anomaly_rule::Entity",
         from = "Column::RuleId",
         to = "super::anomaly_rule::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "AnomalyAlert_ruleId_fkey"
     )]

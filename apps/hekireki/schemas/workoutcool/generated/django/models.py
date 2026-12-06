@@ -7,6 +7,7 @@ from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -259,20 +260,20 @@ class ProgramVisibility(models.TextChoices):
 
 class User(models.Model):
     id = models.TextField(primary_key=True, default=None)
-    first_name = models.TextField(db_column="firstName", default="")
-    last_name = models.TextField(db_column="lastName", default="")
+    first_name = models.TextField(db_column="firstName", default="", db_default="")
+    last_name = models.TextField(db_column="lastName", default="", db_default="")
     name = models.TextField()
     email = models.TextField(unique=True)
     email_verified = models.BooleanField(db_column="emailVerified")
     image = models.TextField(null=True)
-    locale = models.TextField(null=True, default="fr")
+    locale = models.TextField(null=True, default="fr", db_default="fr")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt")
     updated_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt")
-    role = models.TextField(choices=UserRole.choices, null=True, default=UserRole.user)
-    banned = models.BooleanField(null=True, default=False)
+    role = models.TextField(choices=UserRole.choices, null=True, default=UserRole.user, db_default=UserRole.user)
+    banned = models.BooleanField(null=True, default=False, db_default=False)
     ban_reason = models.TextField(null=True, db_column="banReason")
     ban_expires = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="banExpires")
-    is_premium = models.BooleanField(null=True, db_column="isPremium", default=False)
+    is_premium = models.BooleanField(null=True, db_column="isPremium", default=False, db_default=False)
     onboarding_preferences = models.JSONField(null=True, db_column="onboardingPreferences")
 
     class Meta:
@@ -345,7 +346,7 @@ class Feedbacks(models.Model):
     message = models.TextField()
     email = models.TextField(null=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="feedbacks", db_column="userId", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -365,7 +366,7 @@ class Exercise(models.Model):
     introduction_en = models.TextField(null=True, db_column="introductionEn")
     slug = models.TextField(null=True, unique=True)
     slug_en = models.TextField(null=True, unique=True, db_column="slugEn")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -376,7 +377,7 @@ class Exercise(models.Model):
 class ExerciseAttributeName(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     name = models.TextField(choices=ExerciseAttributeNameEnum.choices, unique=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -388,7 +389,7 @@ class ExerciseAttributeValue(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     attribute_name = models.ForeignKey("ExerciseAttributeName", on_delete=models.RESTRICT, related_name="values", db_column="attributeNameId", db_index=False)
     value = models.TextField(choices=ExerciseAttributeValueEnum.choices)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -404,7 +405,7 @@ class ExerciseAttribute(models.Model):
     exercise = models.ForeignKey("Exercise", on_delete=models.CASCADE, related_name="attributes", db_column="exerciseId", db_index=False)
     attribute_name = models.ForeignKey("ExerciseAttributeName", on_delete=models.RESTRICT, related_name="attributes", db_column="attributeNameId", db_index=False)
     attribute_value = models.ForeignKey("ExerciseAttributeValue", on_delete=models.RESTRICT, related_name="attributes", db_column="attributeValueId", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -445,10 +446,10 @@ class WorkoutSet(models.Model):
     set_index = models.IntegerField(db_column="setIndex")
     type = models.TextField(choices=WorkoutSetType.choices)
     types = EnumArrayField(models.TextField(choices=WorkoutSetType.choices), db_enum="\"WorkoutSetType\"", default=list)
-    values_int = ArrayField(models.IntegerField(), db_column="valuesInt", default=list)
-    values_sec = ArrayField(models.IntegerField(), db_column="valuesSec", default=list)
+    values_int = ArrayField(models.IntegerField(), db_column="valuesInt", default=list, db_default=[])
+    values_sec = ArrayField(models.IntegerField(), db_column="valuesSec", default=list, db_default=[])
     units = EnumArrayField(models.TextField(choices=WorkoutSetUnit.choices), db_enum="\"WorkoutSetUnit\"", default=list)
-    completed = models.BooleanField(default=False)
+    completed = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         db_table = "workout_sets"
@@ -458,11 +459,11 @@ class SubscriptionPlan(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     price_monthly = models.DecimalField(max_digits=10, decimal_places=2, null=True, db_column="priceMonthly")
     price_yearly = models.DecimalField(max_digits=10, decimal_places=2, null=True, db_column="priceYearly")
-    currency = models.TextField(default="EUR")
-    interval = models.TextField(default="month")
-    is_active = models.BooleanField(db_column="isActive", default=True)
-    available_regions = ArrayField(models.TextField(), db_column="availableRegions", default=list)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    currency = models.TextField(default="EUR", db_default="EUR")
+    interval = models.TextField(default="month", db_default="month")
+    is_active = models.BooleanField(db_column="isActive", default=True, db_default=True)
+    available_regions = ArrayField(models.TextField(), db_column="availableRegions", default=list, db_default=[])
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -477,8 +478,8 @@ class PlanProviderMapping(models.Model):
     external_id = models.TextField(db_column="externalId")
     region = models.TextField(null=True)
     metadata = models.JSONField(null=True)
-    is_active = models.BooleanField(db_column="isActive", default=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    is_active = models.BooleanField(db_column="isActive", default=True, db_default=True)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -502,7 +503,7 @@ class Subscription(models.Model):
     current_period_end = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="currentPeriodEnd")
     cancelled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="cancelledAt")
     platform = models.TextField(choices=Platform.choices, null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -517,13 +518,13 @@ class License(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     key = models.TextField(unique=True)
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="licenses", db_column="userId", null=True, db_index=False)
-    valid_from = UtcDateTimeField(db_column_type="timestamp(3)", db_column="validFrom", default=now_milliseconds)
+    valid_from = UtcDateTimeField(db_column_type="timestamp(3)", db_column="validFrom", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     valid_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="validUntil")
-    max_users = models.IntegerField(null=True, db_column="maxUsers", default=1)
+    max_users = models.IntegerField(null=True, db_column="maxUsers", default=1, db_default=1)
     features = models.JSONField(null=True)
     activated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="activatedAt")
     last_checked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastCheckedAt")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "licenses"
@@ -539,11 +540,11 @@ class RevenueCatWebhookEvent(models.Model):
     transaction_id = models.TextField(null=True, db_column="transactionId")
     original_transaction_id = models.TextField(null=True, db_column="originalTransactionId")
     entitlement_ids = models.TextField(null=True, db_column="entitlementIds")
-    processed = models.BooleanField(default=False)
+    processed = models.BooleanField(default=False, db_default=False)
     processing_error = models.TextField(null=True, db_column="processingError")
-    retry_count = models.IntegerField(db_column="retryCount", default=0)
+    retry_count = models.IntegerField(db_column="retryCount", default=0, db_default=0)
     raw_event_data = models.JSONField(db_column="rawEventData")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -581,15 +582,15 @@ class Program(models.Model):
     image = models.TextField()
     level = models.TextField(choices=ProgramLevel.choices)
     type = models.TextField(choices=ExerciseAttributeValueEnum.choices)
-    duration_weeks = models.IntegerField(db_column="durationWeeks", default=4)
-    sessions_per_week = models.IntegerField(db_column="sessionsPerWeek", default=3)
-    session_duration_min = models.IntegerField(db_column="sessionDurationMin", default=30)
+    duration_weeks = models.IntegerField(db_column="durationWeeks", default=4, db_default=4)
+    sessions_per_week = models.IntegerField(db_column="sessionsPerWeek", default=3, db_default=3)
+    session_duration_min = models.IntegerField(db_column="sessionDurationMin", default=30, db_default=30)
     equipment = EnumArrayField(models.TextField(choices=ExerciseAttributeValueEnum.choices), db_enum="\"ExerciseAttributeValueEnum\"", default=list)
-    is_premium = models.BooleanField(db_column="isPremium", default=True)
-    is_active = models.BooleanField(db_column="isActive", default=True)
-    visibility = models.TextField(choices=ProgramVisibility.choices, default=ProgramVisibility.DRAFT)
-    participant_count = models.IntegerField(db_column="participantCount", default=0)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    is_premium = models.BooleanField(db_column="isPremium", default=True, db_default=True)
+    is_active = models.BooleanField(db_column="isActive", default=True, db_default=True)
+    visibility = models.TextField(choices=ProgramVisibility.choices, default=ProgramVisibility.DRAFT, db_default=ProgramVisibility.DRAFT)
+    participant_count = models.IntegerField(db_column="participantCount", default=0, db_default=0)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -602,7 +603,7 @@ class ProgramCoach(models.Model):
     program = models.ForeignKey("Program", on_delete=models.CASCADE, related_name="coaches", db_column="programId", db_index=False)
     name = models.TextField()
     image = models.TextField()
-    order = models.IntegerField(default=0)
+    order = models.IntegerField(default=0, db_default=0)
 
     class Meta:
         db_table = "program_coaches"
@@ -656,7 +657,7 @@ class ProgramSession(models.Model):
     description_zh_cn = models.TextField(db_column="descriptionZhCn")
     equipment = EnumArrayField(models.TextField(choices=ExerciseAttributeValueEnum.choices), db_enum="\"ExerciseAttributeValueEnum\"", default=list)
     estimated_minutes = models.IntegerField(db_column="estimatedMinutes")
-    is_premium = models.BooleanField(db_column="isPremium", default=True)
+    is_premium = models.BooleanField(db_column="isPremium", default=True, db_default=True)
 
     class Meta:
         db_table = "program_sessions"
@@ -695,8 +696,8 @@ class ProgramSuggestedSet(models.Model):
     program_session_exercise = models.ForeignKey("ProgramSessionExercise", on_delete=models.CASCADE, related_name="suggested_sets", db_column="programSessionExerciseId", db_index=False)
     set_index = models.IntegerField(db_column="setIndex")
     types = EnumArrayField(models.TextField(choices=WorkoutSetType.choices), db_enum="\"WorkoutSetType\"", default=list)
-    values_int = ArrayField(models.IntegerField(), db_column="valuesInt", default=list)
-    values_sec = ArrayField(models.IntegerField(), db_column="valuesSec", default=list)
+    values_int = ArrayField(models.IntegerField(), db_column="valuesInt", default=list, db_default=[])
+    values_sec = ArrayField(models.IntegerField(), db_column="valuesSec", default=list, db_default=[])
     units = EnumArrayField(models.TextField(choices=WorkoutSetUnit.choices), db_enum="\"WorkoutSetUnit\"", default=list)
 
     class Meta:
@@ -710,11 +711,11 @@ class UserProgramEnrollment(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="program_enrollments", db_column="userId", db_index=False)
     program = models.ForeignKey("Program", on_delete=models.RESTRICT, related_name="enrollments", db_column="programId", db_index=False)
-    enrolled_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="enrolledAt", default=now_milliseconds)
-    current_week = models.IntegerField(db_column="currentWeek", default=1)
-    current_session = models.IntegerField(db_column="currentSession", default=1)
-    completed_sessions = models.IntegerField(db_column="completedSessions", default=0)
-    is_active = models.BooleanField(db_column="isActive", default=True)
+    enrolled_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="enrolledAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    current_week = models.IntegerField(db_column="currentWeek", default=1, db_default=1)
+    current_session = models.IntegerField(db_column="currentSession", default=1, db_default=1)
+    completed_sessions = models.IntegerField(db_column="completedSessions", default=0, db_default=0)
+    is_active = models.BooleanField(db_column="isActive", default=True, db_default=True)
     completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
 
     class Meta:
@@ -728,7 +729,7 @@ class UserSessionProgress(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     enrollment = models.ForeignKey("UserProgramEnrollment", on_delete=models.CASCADE, related_name="session_progress", db_column="enrollmentId", db_index=False)
     session = models.ForeignKey("ProgramSession", on_delete=models.RESTRICT, related_name="user_progress", db_column="sessionId", db_index=False)
-    started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startedAt", default=now_milliseconds)
+    started_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="startedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     completed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="completedAt")
     workout_session = models.OneToOneField("WorkoutSession", on_delete=models.SET_NULL, related_name="user_session_progress", db_column="workoutSessionId", null=True)
 

@@ -31,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::workspace_documents::Entity",
         from = "Column::WorkspaceDocId",
         to = "super::workspace_documents::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "document_sync_queues_workspaceDocId_fkey"
     )]

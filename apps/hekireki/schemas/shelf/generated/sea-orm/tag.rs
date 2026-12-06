@@ -39,6 +39,7 @@ pub enum Relation {
         from = "Column::UserId",
         to = "super::user::Column::Id",
         on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "Tag_userId_fkey"
     )]
     User,

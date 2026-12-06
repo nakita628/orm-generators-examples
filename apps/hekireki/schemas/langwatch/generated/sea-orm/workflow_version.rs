@@ -45,6 +45,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::AuthorId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "WorkflowVersion_authorId_fkey"
     )]
     Author,
@@ -52,6 +54,8 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "WorkflowVersion_projectId_fkey"
     )]
     Project,
@@ -59,6 +63,8 @@ pub enum Relation {
         belongs_to = "super::workflow::Entity",
         from = "Column::WorkflowId",
         to = "super::workflow::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "WorkflowVersion_workflowId_fkey"
     )]
     Workflow,

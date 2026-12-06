@@ -130,6 +130,7 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedByUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "organizations_createdByUserId_fkey"
     )]
@@ -138,6 +139,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::SubscriptionCreatedByUserId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "organizations_subscriptionCreatedByUserId_fkey"
     )]
     SubscriptionCreatedBy,

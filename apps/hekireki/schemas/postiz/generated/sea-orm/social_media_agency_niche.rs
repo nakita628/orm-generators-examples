@@ -18,6 +18,8 @@ pub enum Relation {
         belongs_to = "super::social_media_agency::Entity",
         from = "Column::AgencyId",
         to = "super::social_media_agency::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "SocialMediaAgencyNiche_agencyId_fkey"
     )]
     Agency,

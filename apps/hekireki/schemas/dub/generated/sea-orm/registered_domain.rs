@@ -41,6 +41,8 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "RegisteredDomain_projectId_fkey"
     )]
     Project,
@@ -48,6 +50,7 @@ pub enum Relation {
         belongs_to = "super::domain::Entity",
         from = "Column::DomainId",
         to = "super::domain::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "RegisteredDomain_domainId_fkey"
     )]

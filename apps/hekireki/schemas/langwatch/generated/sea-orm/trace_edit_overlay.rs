@@ -39,6 +39,8 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "TraceEditOverlay_projectId_fkey"
     )]
     Project,
@@ -46,6 +48,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::CreatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "TraceEditOverlay_createdById_fkey"
     )]
     CreatedBy,
@@ -53,6 +57,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UpdatedById",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "TraceEditOverlay_updatedById_fkey"
     )]
     UpdatedBy,

@@ -43,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::project::Entity",
         from = "Column::ProjectId",
         to = "super::project::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "topic_clustering_runs_project_id_fkey"
     )]
@@ -51,6 +52,7 @@ pub enum Relation {
         belongs_to = "super::evaluator_version::Entity",
         from = "(Column::FacetId, Column::FacetVersion)",
         to = "(super::evaluator_version::Column::EvaluatorId, super::evaluator_version::Column::Version)",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "topic_clustering_runs_facet_id_facet_version_fkey"
     )]

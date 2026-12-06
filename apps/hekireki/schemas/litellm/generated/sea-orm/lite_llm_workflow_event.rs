@@ -31,6 +31,8 @@ pub enum Relation {
         belongs_to = "super::lite_llm_workflow_run::Entity",
         from = "Column::RunId",
         to = "super::lite_llm_workflow_run::Column::RunId",
+        on_update = "Cascade",
+        on_delete = "Restrict",
         fk_name = "LiteLLM_WorkflowEvent_run_id_fkey"
     )]
     Run,

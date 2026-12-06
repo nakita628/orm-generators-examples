@@ -26,6 +26,7 @@ pub enum Relation {
         belongs_to = "super::event_type::Entity",
         from = "Column::EventTypeId",
         to = "super::event_type::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "EventTypeCustomInput_eventTypeId_fkey"
     )]

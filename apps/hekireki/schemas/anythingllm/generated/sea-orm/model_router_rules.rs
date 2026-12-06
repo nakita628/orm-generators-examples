@@ -43,6 +43,7 @@ pub enum Relation {
         belongs_to = "super::model_routers::Entity",
         from = "Column::RouterId",
         to = "super::model_routers::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "model_router_rules_router_id_fkey"
     )]

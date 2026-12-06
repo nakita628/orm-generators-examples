@@ -31,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::chat::Entity",
         from = "Column::ChatId",
         to = "super::chat::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "ChatActionTotal_chatId_fkey"
     )]

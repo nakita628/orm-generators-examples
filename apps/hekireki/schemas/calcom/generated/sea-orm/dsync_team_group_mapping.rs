@@ -22,6 +22,7 @@ pub enum Relation {
         belongs_to = "super::team::Entity",
         from = "Column::TeamId",
         to = "super::team::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DSyncTeamGroupMapping_teamId_fkey"
     )]
@@ -30,6 +31,7 @@ pub enum Relation {
         belongs_to = "super::dsync_data::Entity",
         from = "Column::DirectoryId",
         to = "super::dsync_data::Column::DirectoryId",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "DSyncTeamGroupMapping_directoryId_fkey"
     )]

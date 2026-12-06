@@ -5,6 +5,7 @@ from typing import Any, TypeVar
 import cuid  # type: ignore[import-untyped, unused-ignore]
 from django.db import models
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.expressions import RawSQL
 from django.utils import timezone
 
 
@@ -129,7 +130,7 @@ class TeamCollection(models.Model):
     title = models.TextField()
     order_index = models.IntegerField(db_column="orderIndex")
     data = models.JSONField(null=True)
-    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds)
+    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_on = AutoNowDateTimeField(db_column_type="timestamptz(3)", db_column="updatedOn", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -148,7 +149,7 @@ class TeamRequest(models.Model):
     request = models.JSONField()
     mock_examples = models.JSONField(null=True, db_column="mockExamples")
     order_index = models.IntegerField(db_column="orderIndex")
-    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds)
+    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_on = AutoNowDateTimeField(db_column_type="timestamptz(3)", db_column="updatedOn", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -174,11 +175,11 @@ class User(models.Model):
     display_name = models.TextField(null=True, db_column="displayName")
     email = models.TextField(null=True, unique=True)
     photo_url = models.TextField(null=True, db_column="photoURL")
-    is_admin = models.BooleanField(db_column="isAdmin", default=False)
+    is_admin = models.BooleanField(db_column="isAdmin", default=False, db_default=False)
     refresh_token = models.TextField(null=True, db_column="refreshToken")
     current_restsession = models.JSONField(null=True, db_column="currentRESTSession")
     current_gqlsession = models.JSONField(null=True, db_column="currentGQLSession")
-    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds)
+    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     last_logged_on = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="lastLoggedOn")
     last_active_on = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="lastActiveOn")
 
@@ -194,7 +195,7 @@ class Account(models.Model):
     provider_refresh_token = models.TextField(null=True, db_column="providerRefreshToken")
     provider_access_token = models.TextField(null=True, db_column="providerAccessToken")
     provider_scope = models.TextField(null=True, db_column="providerScope")
-    logged_in = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="loggedIn", default=now_milliseconds)
+    logged_in = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="loggedIn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "Account"
@@ -234,7 +235,7 @@ class UserHistory(models.Model):
     request = models.JSONField()
     response_metadata = models.JSONField(db_column="responseMetadata")
     is_starred = models.BooleanField(db_column="isStarred")
-    executed_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="executedOn", default=now_milliseconds)
+    executed_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="executedOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "UserHistory"
@@ -255,7 +256,7 @@ class InvitedUsers(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="invited_users", db_column="adminUid", db_index=False)
     admin_email = models.TextField(db_column="adminEmail")
     invitee_email = models.TextField(primary_key=True, db_column="inviteeEmail", default=None)
-    invited_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="invitedOn", default=now_milliseconds)
+    invited_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="invitedOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "InvitedUsers"
@@ -270,7 +271,7 @@ class UserRequest(models.Model):
     type = models.TextField(choices=ReqType.choices)
     mock_examples = models.JSONField(null=True, db_column="mockExamples")
     order_index = models.IntegerField(db_column="orderIndex")
-    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds)
+    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_on = AutoNowDateTimeField(db_column_type="timestamptz(3)", db_column="updatedOn", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -289,7 +290,7 @@ class UserCollection(models.Model):
     type = models.TextField(choices=ReqType.choices)
     order_index = models.IntegerField(db_column="orderIndex")
     data = models.JSONField(null=True)
-    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds)
+    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_on = AutoNowDateTimeField(db_column_type="timestamptz(3)", db_column="updatedOn", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -308,12 +309,12 @@ class MockServer(models.Model):
     collection_id = models.TextField(db_column="collectionID")
     workspace_type = models.TextField(choices=WorkspaceType.choices, db_column="workspaceType")
     workspace_id = models.TextField(db_column="workspaceID")
-    delay_in_ms = models.IntegerField(db_column="delayInMs", default=0)
-    is_public = models.BooleanField(db_column="isPublic", default=True)
-    is_active = models.BooleanField(db_column="isActive", default=True)
-    hit_count = models.IntegerField(db_column="hitCount", default=0)
+    delay_in_ms = models.IntegerField(db_column="delayInMs", default=0, db_default=0)
+    is_public = models.BooleanField(db_column="isPublic", default=True, db_default=True)
+    is_active = models.BooleanField(db_column="isActive", default=True, db_default=True)
+    hit_count = models.IntegerField(db_column="hitCount", default=0, db_default=0)
     last_hit_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="lastHitAt")
-    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds)
+    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_on = AutoNowDateTimeField(db_column_type="timestamptz(3)", db_column="updatedOn", auto_now=True)
     deleted_at = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="deletedAt")
     objects = AutoNowQuerySet.as_manager()
@@ -336,7 +337,7 @@ class MockServerLog(models.Model):
     response_time = models.IntegerField(db_column="responseTime")
     ip_address = models.TextField(null=True, db_column="ipAddress")
     user_agent = models.TextField(null=True, db_column="userAgent")
-    executed_at = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="executedAt", default=now_milliseconds)
+    executed_at = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="executedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "MockServerLog"
@@ -351,7 +352,7 @@ class MockServerActivity(models.Model):
     mock_server = models.ForeignKey("MockServer", on_delete=models.CASCADE, related_name="activity_history", db_column="mockServerID", db_index=False)
     action = models.TextField(choices=MockServerAction.choices)
     performed_by = models.TextField(null=True, db_column="performedBy")
-    performed_at = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="performedAt", default=now_milliseconds)
+    performed_at = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="performedAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "MockServerActivity"
@@ -365,7 +366,7 @@ class Shortcode(models.Model):
     request = models.JSONField()
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="shortcodes", db_column="creatorUid", null=True, db_index=False)
     embed_properties = models.JSONField(null=True, db_column="embedProperties")
-    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds)
+    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_on = AutoNowDateTimeField(db_column_type="timestamptz(3)", db_column="updatedOn", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -380,9 +381,9 @@ class InfraConfig(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     name = models.TextField(unique=True)
     value = models.TextField(null=True)
-    is_encrypted = models.BooleanField(db_column="isEncrypted", default=False)
+    is_encrypted = models.BooleanField(db_column="isEncrypted", default=False, db_default=False)
     last_synced_env_file_value = models.TextField(null=True, db_column="lastSyncedEnvFileValue")
-    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds)
+    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_on = AutoNowDateTimeField(db_column_type="timestamptz(3)", db_column="updatedOn", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -396,7 +397,7 @@ class PersonalAccessToken(models.Model):
     label = models.TextField()
     token = models.TextField(unique=True, default=uuid4_str)
     expires_on = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="expiresOn")
-    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds)
+    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_on = AutoNowDateTimeField(db_column_type="timestamptz(3)", db_column="updatedOn", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -410,8 +411,8 @@ class InfraToken(models.Model):
     label = models.TextField()
     token = models.TextField(unique=True, default=uuid4_str)
     expires_on = NativeDateTimeField(db_column_type="timestamptz(3)", null=True, db_column="expiresOn")
-    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds)
-    updated_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="updatedOn", default=now_milliseconds)
+    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="updatedOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "InfraToken"
@@ -432,7 +433,7 @@ class PublishedDocs(models.Model):
     environment_name = models.TextField(null=True, db_column="environmentName")
     environment_variables = models.JSONField(null=True, db_column="environmentVariables")
     metadata = models.JSONField(null=True)
-    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds)
+    created_on = NativeDateTimeField(db_column_type="timestamptz(3)", db_column="createdOn", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_on = AutoNowDateTimeField(db_column_type="timestamptz(3)", db_column="updatedOn", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 

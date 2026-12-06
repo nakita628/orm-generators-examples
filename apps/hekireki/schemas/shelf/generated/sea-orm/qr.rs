@@ -40,6 +40,7 @@ pub enum Relation {
         belongs_to = "super::asset::Entity",
         from = "Column::AssetId",
         to = "super::asset::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Qr_assetId_fkey"
     )]
@@ -48,6 +49,7 @@ pub enum Relation {
         belongs_to = "super::kit::Entity",
         from = "Column::KitId",
         to = "super::kit::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Qr_kitId_fkey"
     )]
@@ -66,6 +68,7 @@ pub enum Relation {
         from = "Column::OrganizationId",
         to = "super::organization::Column::Id",
         on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Qr_organizationId_fkey"
     )]
     Organization,
@@ -73,6 +76,7 @@ pub enum Relation {
         belongs_to = "super::print_batch::Entity",
         from = "Column::BatchId",
         to = "super::print_batch::Column::Id",
+        on_update = "Cascade",
         on_delete = "SetNull",
         fk_name = "Qr_batchId_fkey"
     )]

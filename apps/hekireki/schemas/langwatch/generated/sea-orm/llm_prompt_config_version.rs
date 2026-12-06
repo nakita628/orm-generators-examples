@@ -42,6 +42,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::AuthorId",
         to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
         fk_name = "LlmPromptConfigVersion_authorId_fkey"
     )]
     Author,
@@ -49,6 +51,7 @@ pub enum Relation {
         belongs_to = "super::llm_prompt_config::Entity",
         from = "Column::ConfigId",
         to = "super::llm_prompt_config::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "LlmPromptConfigVersion_configId_fkey"
     )]

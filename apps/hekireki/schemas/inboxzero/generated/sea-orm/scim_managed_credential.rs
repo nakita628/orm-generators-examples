@@ -48,6 +48,7 @@ pub enum Relation {
         belongs_to = "super::scim_managed_connection::Entity",
         from = "Column::ConnectionRecordId",
         to = "super::scim_managed_connection::Column::Id",
+        on_update = "Cascade",
         on_delete = "Cascade",
         fk_name = "scimManagedCredential_connectionRecordId_fkey"
     )]

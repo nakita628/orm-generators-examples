@@ -241,7 +241,7 @@ class UserRole(models.TextChoices):
 class Subscription(models.Model):
     id = models.TextField(primary_key=True, default=None)
     price_id = models.TextField()
-    quantity = models.IntegerField(default=1)
+    quantity = models.IntegerField(default=1, db_default=1)
     subscription_item_id = models.TextField()
     amount = models.IntegerField()
     discount_percent_off = models.FloatField(null=True)
@@ -250,10 +250,10 @@ class Subscription(models.Model):
     active = models.BooleanField()
     currency = models.TextField()
     interval = models.TextField(choices=SubscriptionInterval.choices)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     period_start = UtcDateTimeField(db_column_type="timestamp(3)")
     period_end = UtcDateTimeField(db_column_type="timestamp(3)")
-    cancel_at_period_end = models.BooleanField(default=False)
+    cancel_at_period_end = models.BooleanField(default=False, db_default=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="subscriptions", db_index=False)
     space = models.ForeignKey("Space", on_delete=models.CASCADE, related_name="subscriptions", db_index=False)
     api_addon_item_id = models.TextField(null=True)
@@ -276,7 +276,7 @@ class PaymentMethod(models.Model):
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="payment_methods", db_index=False)
     type = models.TextField()
     data = models.JSONField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -294,7 +294,7 @@ class NonprofitApplication(models.Model):
     status = models.TextField(choices=NonprofitApplicationStatus.choices)
     reason = models.TextField(null=True)
     model = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "nonprofit_applications"
@@ -317,7 +317,7 @@ class Contact(models.Model):
     """How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations"""
     created_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="created_contacts", null=True, db_index=False)
     """The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them"""
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -335,7 +335,7 @@ class ContactGroup(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     space = models.ForeignKey("Space", on_delete=models.CASCADE, related_name="contact_groups", db_index=False)
     name = NativeTextField(db_column_type="citext")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -350,7 +350,7 @@ class ContactGroupMember(models.Model):
     pk = models.CompositePrimaryKey("group_id", "contact_id")
     group = models.ForeignKey("ContactGroup", on_delete=models.CASCADE, related_name="members", db_index=False)
     contact = models.ForeignKey("Contact", on_delete=models.CASCADE, related_name="groups", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "contact_group_members"
@@ -382,14 +382,14 @@ class QueuedEmail(models.Model):
     """The account whose action queued the email. Banning it skips whatever
     is still pending.
     """
-    status = models.TextField(choices=QueuedEmailStatus.choices, default=QueuedEmailStatus.pending)
+    status = models.TextField(choices=QueuedEmailStatus.choices, default=QueuedEmailStatus.pending, db_default=QueuedEmailStatus.pending)
     send_after = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     """Not claimed before this time. Unset sends at the next run."""
-    attempts = models.IntegerField(default=0)
+    attempts = models.IntegerField(default=0, db_default=0)
     claimed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     sent_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     last_error = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -412,9 +412,9 @@ class EventType(models.Model):
     capacity = models.IntegerField(null=True)
     description = models.TextField(null=True)
     location = models.JSONField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
-    deleted = models.BooleanField(default=False)
+    deleted = models.BooleanField(default=False, db_default=False)
     deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -437,18 +437,18 @@ class ScheduledEvent(models.Model):
     location = models.JSONField(null=True)
     conferencing = models.JSONField(null=True)
     capacity = models.IntegerField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
-    status = models.TextField(choices=ScheduledEventStatus.choices, default=ScheduledEventStatus.confirmed)
+    status = models.TextField(choices=ScheduledEventStatus.choices, default=ScheduledEventStatus.confirmed, db_default=ScheduledEventStatus.confirmed)
     time_zone = models.TextField(null=True)
     """Venue / anchor timezone for in-person or hybrid events. Null means no fixed venue (e.g. remote-only)."""
     start = UtcDateTimeField(db_column_type="timestamp(3)")
     end = UtcDateTimeField(db_column_type="timestamp(3)")
-    all_day = models.BooleanField(default=False)
+    all_day = models.BooleanField(default=False, db_default=False)
     deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
-    sequence = models.IntegerField(default=0)
+    sequence = models.IntegerField(default=0, db_default=0)
     uid = models.TextField(unique=True)
-    hide_attendees = models.BooleanField(default=False)
+    hide_attendees = models.BooleanField(default=False, db_default=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -466,8 +466,8 @@ class RescheduledEventDate(models.Model):
     scheduled_event = models.ForeignKey("ScheduledEvent", on_delete=models.CASCADE, related_name="rescheduled_dates", db_index=False)
     start = UtcDateTimeField(db_column_type="timestamp(3)")
     end = UtcDateTimeField(db_column_type="timestamp(3)")
-    all_day = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    all_day = models.BooleanField(default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "rescheduled_event_dates"
@@ -485,8 +485,8 @@ class ScheduledEventInvite(models.Model):
     user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="scheduled_event_invites", db_column="invitee_id", null=True, db_index=False)
     invitee_time_zone = models.TextField(null=True)
     invitee_locale = models.TextField(null=True)
-    status = models.TextField(choices=ScheduledEventInviteStatus.choices, default=ScheduledEventInviteStatus.pending)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    status = models.TextField(choices=ScheduledEventInviteStatus.choices, default=ScheduledEventInviteStatus.pending, db_default=ScheduledEventInviteStatus.pending)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -502,8 +502,8 @@ class ScheduledEventInvite(models.Model):
 
 
 class InstanceSettings(models.Model):
-    id = models.IntegerField(primary_key=True, default=1)
-    disable_user_registration = models.BooleanField(default=False)
+    id = models.IntegerField(primary_key=True, default=1, db_default=1)
+    disable_user_registration = models.BooleanField(default=False, db_default=False)
     instance_id = models.UUIDField(unique=True, db_default=RawSQL("gen_random_uuid()", []))
     app_name = models.TextField(null=True)
     primary_color = models.TextField(null=True)
@@ -513,7 +513,7 @@ class InstanceSettings(models.Model):
     logo_icon = models.TextField(null=True)
     hide_attribution = models.BooleanField(null=True)
     footer_links = models.JSONField(default=list)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -530,7 +530,7 @@ class Credential(models.Model):
     secret = models.TextField()
     scopes = ArrayField(models.TextField())
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -552,7 +552,7 @@ class CalendarConnection(models.Model):
     provider_account_id = models.TextField()
     email = models.TextField()
     display_name = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     credential = models.ForeignKey("Credential", on_delete=models.CASCADE, related_name="calendar_connections", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -569,14 +569,14 @@ class ProviderCalendar(models.Model):
     calendar_connection = models.ForeignKey("CalendarConnection", on_delete=models.CASCADE, related_name="provider_calendars", db_index=False)
     provider_calendar_id = models.TextField()
     name = models.TextField()
-    is_primary = models.BooleanField(db_column="primary", default=False)
+    is_primary = models.BooleanField(db_column="primary", default=False, db_default=False)
     time_zone = models.TextField(null=True)
-    is_selected = models.BooleanField(db_column="selected", default=False)
-    is_deleted = models.BooleanField(db_column="deleted", default=False)
-    is_writable = models.BooleanField(db_column="writable", default=False)
+    is_selected = models.BooleanField(db_column="selected", default=False, db_default=False)
+    is_deleted = models.BooleanField(db_column="deleted", default=False, db_default=False)
+    is_writable = models.BooleanField(db_column="writable", default=False, db_default=False)
     provider_data = models.JSONField(null=True)
-    last_synced_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    last_synced_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -600,7 +600,7 @@ class ConferencingConnection(models.Model):
     provider_account_id = models.TextField()
     email = models.TextField()
     display_name = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     credential = models.ForeignKey("Credential", on_delete=models.CASCADE, related_name="conferencing_connections", db_index=False)
     objects = AutoNowQuerySet.as_manager()
@@ -619,12 +619,12 @@ class License(models.Model):
     version = models.IntegerField(null=True)
     type = models.TextField(choices=LicenseType.choices)
     seats = models.IntegerField(null=True)
-    issued_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    issued_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     licensee_email = models.TextField(null=True)
     licensee_name = models.TextField(null=True)
-    white_label_addon = models.BooleanField(default=False)
-    status = models.TextField(choices=LicenseStatus.choices, default=LicenseStatus.ACTIVE)
+    white_label_addon = models.BooleanField(default=False, db_default=False)
+    status = models.TextField(choices=LicenseStatus.choices, default=LicenseStatus.ACTIVE, db_default=LicenseStatus.ACTIVE)
 
     class Meta:
         db_table = "licenses"
@@ -635,7 +635,7 @@ class LicenseValidation(models.Model):
     license = models.ForeignKey("License", on_delete=models.CASCADE, related_name="validations", db_index=False)
     ip_address = models.TextField(null=True)
     fingerprint = models.TextField(null=True)
-    validated_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    validated_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     user_agent = models.TextField(null=True)
 
     class Meta:
@@ -648,12 +648,12 @@ class InstanceLicense(models.Model):
     version = models.IntegerField(null=True)
     type = models.TextField(choices=LicenseType.choices)
     seats = models.IntegerField(null=True)
-    issued_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    issued_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     licensee_email = models.TextField(null=True)
     licensee_name = models.TextField(null=True)
-    white_label_addon = models.BooleanField(default=False)
-    status = models.TextField(choices=LicenseStatus.choices, default=LicenseStatus.ACTIVE)
+    white_label_addon = models.BooleanField(default=False, db_default=False)
+    status = models.TextField(choices=LicenseStatus.choices, default=LicenseStatus.ACTIVE, db_default=LicenseStatus.ACTIVE)
 
     class Meta:
         db_table = "instance_licenses"
@@ -663,7 +663,7 @@ class UserNotificationPreferences(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     user = models.OneToOneField("User", on_delete=models.CASCADE, related_name="notification_preferences")
     prefs = models.JSONField(default=dict)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -673,7 +673,7 @@ class UserNotificationPreferences(models.Model):
 
 class Poll(models.Model):
     id = models.TextField(primary_key=True, default=None)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     deadline = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     title = models.TextField()
@@ -686,24 +686,24 @@ class Poll(models.Model):
     """
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="polls", null=True, db_index=False)
     time_zone = models.TextField(null=True)
-    status = models.TextField(choices=PollStatus.choices, default=PollStatus.open)
+    status = models.TextField(choices=PollStatus.choices, default=PollStatus.open, db_default=PollStatus.open)
     closed_reason = models.TextField(choices=PollClosedReason.choices, null=True)
-    kind = models.TextField(choices=PollKind.choices, default=PollKind.date)
-    deleted = models.BooleanField(default=False)
+    kind = models.TextField(choices=PollKind.choices, default=PollKind.date, db_default=PollKind.date)
+    deleted = models.BooleanField(default=False, db_default=False)
     deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     event_id = models.TextField(null=True, unique=True)
     scheduled_event = models.ForeignKey("ScheduledEvent", on_delete=models.SET_NULL, related_name="polls", null=True, db_index=False)
-    hide_participants = models.BooleanField(default=False)
-    hide_scores = models.BooleanField(default=False)
-    disable_comments = models.BooleanField(default=True)
-    require_participant_email = models.BooleanField(default=False)
-    allow_tentative_votes = models.BooleanField(default=True)
+    hide_participants = models.BooleanField(default=False, db_default=False)
+    hide_scores = models.BooleanField(default=False, db_default=False)
+    disable_comments = models.BooleanField(default=True, db_default=True)
+    require_participant_email = models.BooleanField(default=False, db_default=False)
+    allow_tentative_votes = models.BooleanField(default=True, db_default=True)
     """Whether participants may cast the tentative "if need be" vote. Positive
     flag so a future vote-type expansion adds columns rather than inverting a
     negative. Turning it off only blocks new tentative votes; existing ones
     are kept and stay visible.
     """
-    muted = models.BooleanField(default=False)
+    muted = models.BooleanField(default=False, db_default=False)
     space = models.ForeignKey("Space", on_delete=models.SET_NULL, related_name="polls", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -726,7 +726,7 @@ class Participant(models.Model):
     poll = models.ForeignKey("Poll", on_delete=models.CASCADE, related_name="participants", db_index=False)
     locale = models.TextField(null=True)
     time_zone = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -752,7 +752,7 @@ class PollInvite(models.Model):
     """Revocation is always explicit: set when the host removes a pending invite, never as a side effect of close, schedule or reopen. Deleting a response instead hard deletes the participant, so the SetNull FK clears participantId and reverts the invite to pending with its token intact — the token the deleted response held is freed with it, so the next response through the same link can take it again. Cleared only by re-inviting (reactivation), which also rotates the token"""
     participant = models.OneToOneField("Participant", on_delete=models.SET_NULL, related_name="invite", null=True)
     """Conversion join, merges invite history into the response timeline. Set only when the invitee responds via their token: a typed email is unverified, so a generic link response never claims an invite"""
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -774,7 +774,7 @@ class PollActivity(models.Model):
     invite_id = models.TextField(null=True)
     option_id = models.TextField(null=True)
     payload = models.JSONField(default=dict)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "poll_activities"
@@ -790,9 +790,9 @@ class PollActivity(models.Model):
 class Option(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     start_time = UtcDateTimeField(db_column_type="timestamp(0)")
-    duration = models.IntegerField(db_column="duration_minutes", default=0)
+    duration = models.IntegerField(db_column="duration_minutes", default=0, db_default=0)
     poll = models.ForeignKey("Poll", on_delete=models.CASCADE, related_name="options", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
 
     class Meta:
         db_table = "options"
@@ -806,8 +806,8 @@ class Vote(models.Model):
     participant = models.ForeignKey("Participant", on_delete=models.CASCADE, related_name="votes", db_index=False)
     option = models.ForeignKey("Option", on_delete=models.CASCADE, related_name="votes", db_index=False)
     poll = models.ForeignKey("Poll", on_delete=models.CASCADE, related_name="votes", db_index=False)
-    type = models.TextField(choices=VoteType.choices, default=VoteType.yes)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    type = models.TextField(choices=VoteType.choices, default=VoteType.yes, db_default=VoteType.yes)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -826,7 +826,7 @@ class Comment(models.Model):
     poll = models.ForeignKey("Poll", on_delete=models.CASCADE, related_name="comments", db_index=False)
     author_name = models.TextField()
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="comments", null=True, db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -842,7 +842,7 @@ class RegisteredInstance(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     instance_id = models.TextField(unique=True)
     version = models.TextField()
-    first_seen_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    first_seen_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     last_seen_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -857,9 +857,9 @@ class Sheet(models.Model):
     title = models.TextField()
     description = models.TextField(null=True)
     url_id = models.TextField(unique=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
-    deleted = models.BooleanField(default=False)
+    deleted = models.BooleanField(default=False, db_default=False)
     deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -876,7 +876,7 @@ class SheetSlot(models.Model):
     sheet = models.ForeignKey("Sheet", on_delete=models.CASCADE, related_name="slots", db_index=False)
     event_type = models.ForeignKey("EventType", on_delete=models.RESTRICT, related_name="slots", db_index=False)
     start_time = UtcDateTimeField(db_column_type="timestamp(3)")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -898,7 +898,7 @@ class SpaceUsage(models.Model):
     space = models.ForeignKey("Space", on_delete=models.CASCADE, related_name="usage", db_index=False)
     resource = models.TextField(choices=SpaceUsageResource.choices)
     period = models.DateField()
-    count = models.IntegerField(default=0)
+    count = models.IntegerField(default=0, db_default=0)
     near_limit_warned_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     at_limit_warned_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
@@ -913,17 +913,17 @@ class Space(models.Model):
     name = models.TextField()
     image = models.TextField(null=True)
     owner = models.ForeignKey("User", on_delete=models.CASCADE, related_name="spaces", db_index=False)
-    tier = models.TextField(choices=SpaceTier.choices, default=SpaceTier.hobby)
+    tier = models.TextField(choices=SpaceTier.choices, default=SpaceTier.hobby, db_default=SpaceTier.hobby)
     space_type = models.TextField(choices=SpaceType.choices, null=True)
     industry = models.TextField(null=True)
     primary_color = models.TextField(null=True)
-    show_branding = models.BooleanField(default=False)
-    hide_attribution = models.BooleanField(default=False)
-    shared = models.BooleanField(default=False)
+    show_branding = models.BooleanField(default=False, db_default=False)
+    hide_attribution = models.BooleanField(default=False, db_default=False)
+    shared = models.BooleanField(default=False, db_default=False)
     nonprofit_discount_granted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     api_poll_quota_override = models.IntegerField(null=True)
-    self_managed_participant_emails = models.BooleanField(default=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    self_managed_participant_emails = models.BooleanField(default=False, db_default=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -938,10 +938,10 @@ class SpaceMember(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     space = models.ForeignKey("Space", on_delete=models.CASCADE, related_name="members", db_index=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="member_of", db_index=False)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
-    role = models.TextField(choices=SpaceMemberRole.choices, default=SpaceMemberRole.MEMBER)
-    last_selected_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    role = models.TextField(choices=SpaceMemberRole.choices, default=SpaceMemberRole.MEMBER, db_default=SpaceMemberRole.MEMBER)
+    last_selected_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -958,9 +958,9 @@ class SpaceMemberInvite(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     space = models.ForeignKey("Space", on_delete=models.CASCADE, related_name="member_invites", db_index=False)
     email = models.TextField()
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
-    role = models.TextField(choices=SpaceMemberRole.choices, default=SpaceMemberRole.MEMBER)
+    role = models.TextField(choices=SpaceMemberRole.choices, default=SpaceMemberRole.MEMBER, db_default=SpaceMemberRole.MEMBER)
     invited_by = models.ForeignKey("User", on_delete=models.CASCADE, related_name="space_member_invites", db_column="inviter_id", db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
@@ -980,7 +980,7 @@ class SpaceApiKey(models.Model):
     last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     revoked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1001,16 +1001,16 @@ class SpaceWebhook(models.Model):
     """AES-256-GCM under SECRET_PASSWORD (see @rallly/utils/encryption); the plaintext is shown once at creation"""
     events = ArrayField(models.TextField())
     """Subscribed event names (`poll.closed`, ...); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations"""
-    enabled = models.BooleanField(default=True)
+    enabled = models.BooleanField(default=True, db_default=True)
     version = models.TextField()
     """The payload contract this endpoint was built against (WEBHOOK_VERSION at creation). No default: a writer that forgets it fails instead of recording a stale contract. A breaking payload change branches on this so existing endpoints keep their shape"""
-    cursor = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    cursor = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     """Fan-out position in the poll activity log: activities created after this instant are still to be delivered. Starts at creation so a new endpoint never replays history"""
     last_delivered_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     last_failed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
-    consecutive_failures = models.IntegerField(default=0)
+    consecutive_failures = models.IntegerField(default=0, db_default=0)
     """Exhausted deliveries in a row; reset by any success. The dispatcher disables the endpoint once it reaches its cap"""
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1029,12 +1029,12 @@ class WebhookDelivery(models.Model):
     event_type = models.TextField()
     payload = models.JSONField()
     """Frozen at fan-out: retries resend exactly what the first attempt sent"""
-    status = models.TextField(choices=WebhookDeliveryStatus.choices, default=WebhookDeliveryStatus.pending)
-    attempts = models.IntegerField(default=0)
-    next_attempt_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    status = models.TextField(choices=WebhookDeliveryStatus.choices, default=WebhookDeliveryStatus.pending, db_default=WebhookDeliveryStatus.pending)
+    attempts = models.IntegerField(default=0, db_default=0)
+    next_attempt_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     last_response_status = models.IntegerField(null=True)
     last_error = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1061,7 +1061,7 @@ class Account(models.Model):
     access_token_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     refresh_token_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     password = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
@@ -1085,17 +1085,17 @@ class User(models.Model):
     week_start = models.IntegerField(null=True)
     time_format = models.TextField(choices=TimeFormat.choices, null=True)
     locale = models.TextField(null=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", null=True, auto_now=True)
     customer_id = models.TextField(null=True)
-    banned = models.BooleanField(default=False)
+    banned = models.BooleanField(default=False, db_default=False)
     banned_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     ban_reason = models.TextField(null=True)
     ban_expires = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
-    role = models.TextField(choices=UserRole.choices, default=UserRole.user)
+    role = models.TextField(choices=UserRole.choices, default=UserRole.user, db_default=UserRole.user)
     last_login_method = models.TextField(null=True)
-    is_anonymous = models.BooleanField(db_column="anonymous", default=False)
-    last_seen_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    is_anonymous = models.BooleanField(db_column="anonymous", default=False, db_default=False)
+    last_seen_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     deleted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     job_title = models.TextField(null=True)
     review_requested_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
@@ -1114,7 +1114,7 @@ class Session(models.Model):
     id = models.TextField(primary_key=True, default=None)
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)")
     token = models.TextField(unique=True)
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     ip_address = models.TextField(null=True)
     user_agent = models.TextField(null=True)
@@ -1134,7 +1134,7 @@ class Verification(models.Model):
     identifier = models.TextField(unique=True)
     value = models.TextField()
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)")
-    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
 
