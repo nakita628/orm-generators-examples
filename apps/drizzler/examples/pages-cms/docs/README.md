@@ -119,18 +119,6 @@ CREATE TABLE `cache_file` (
 	CONSTRAINT `fk_cache_file_repository_id_repository_id_fk` FOREIGN KEY (`repository_id`) REFERENCES `repository`(`id`) ON DELETE CASCADE
 );
 
-CREATE TABLE `collaborator_invite` (
-	`id` integer PRIMARY KEY AUTOINCREMENT,
-	`repo_id` integer NOT NULL,
-	`token` text NOT NULL,
-	`email` text NOT NULL,
-	`owner` text NOT NULL,
-	`repo` text NOT NULL,
-	`expires_at` integer NOT NULL,
-	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
-	`updated_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL
-);
-
 CREATE TABLE `collaborator` (
 	`id` integer PRIMARY KEY AUTOINCREMENT,
 	`type` text NOT NULL,
@@ -161,11 +149,6 @@ CREATE TABLE `config` (
 	`object` text NOT NULL,
 	`last_checked_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
 	CONSTRAINT `fk_config_repository_id_repository_id_fk` FOREIGN KEY (`repository_id`) REFERENCES `repository`(`id`) ON DELETE CASCADE
-);
-
-CREATE TABLE `deployment_settings` (
-	`id` integer PRIMARY KEY,
-	`default_language` text NOT NULL
 );
 
 CREATE TABLE `github_installation_token` (
@@ -270,12 +253,6 @@ CREATE INDEX `idx_cache_file_source_owner_repo_branch_parentPath` ON `cache_file
 
 CREATE UNIQUE INDEX `idx_cache_file_source_owner_repo_branch_path_context` ON `cache_file` (`repository_id`,`branch`,`path`,`context`);
 
-CREATE UNIQUE INDEX `uq_collaborator_invite_token` ON `collaborator_invite` (`token`);
-
-CREATE INDEX `idx_collaborator_invite_owner_repo_email` ON `collaborator_invite` (`owner`,`repo`,`email`);
-
-CREATE UNIQUE INDEX `uq_collaborator_invite_owner_repo_email_ci` ON `collaborator_invite` (`repo_id`,lower("email"));
-
 CREATE INDEX `idx_collaborator_owner_repo_email` ON `collaborator` (`owner`,`repo`,`email`);
 
 CREATE INDEX `idx_collaborator_userId` ON `collaborator` (`user_id`);
@@ -313,7 +290,6 @@ CREATE INDEX `idx_verification_identifier` ON `verification` (`identifier`);
 | [verificationTable](#table-verificationTable)                       | `verification`              |             |
 | [githubInstallationTokenTable](#table-githubInstallationTokenTable) | `github_installation_token` |             |
 | [collaboratorTable](#table-collaboratorTable)                       | `collaborator`              |             |
-| [collaboratorInviteTable](#table-collaboratorInviteTable)           | `collaborator_invite`       |             |
 | [configTable](#table-configTable)                                   | `config`                    |             |
 | [repositoryTable](#table-repositoryTable)                           | `repository`                |             |
 | [repositoryAddressTable](#table-repositoryAddressTable)             | `repository_address`        |             |
@@ -322,7 +298,6 @@ CREATE INDEX `idx_verification_identifier` ON `verification` (`identifier`);
 | [activityTable](#table-activityTable)                               | `activity`                  |             |
 | [actionRunTable](#table-actionRunTable)                             | `action_run`                |             |
 | [rateLimitTable](#table-rateLimitTable)                             | `rate_limit`                |             |
-| [deploymentSettingsTable](#table-deploymentSettingsTable)           | `deployment_settings`       |             |
 | [signInAllowlistTable](#table-signInAllowlistTable)                 | `sign_in_allowlist`         |             |
 | [authEmailRateTable](#table-authEmailRateTable)                     | `auth_email_rate`           |             |
 
@@ -1170,151 +1145,6 @@ db.delete(collaboratorTable).where(eq(collaboratorTable.id, 1));
 ```sql
 delete from "collaborator"
 where "collaborator"."id" = ?
--- params: [1]
-```
-
-</details>
-
-<a id="table-collaboratorInviteTable"></a>
-
-### collaboratorInviteTable
-
-Table `collaborator_invite`.
-
-![collaboratorInviteTable](tables/collaboratorInviteTable.svg)
-
-| Column                     | Type      | Constraints | Default         | Description |
-| -------------------------- | --------- | ----------- | --------------- | ----------- |
-| `id`                       | `integer` | PK NOT NULL |                 |             |
-| `repoId` (`repo_id`)       | `integer` | NOT NULL    |                 |             |
-| `token`                    | `text`    | NOT NULL    |                 |             |
-| `email`                    | `text`    | NOT NULL    |                 |             |
-| `owner`                    | `text`    | NOT NULL    |                 |             |
-| `repo`                     | `text`    | NOT NULL    |                 |             |
-| `expiresAt` (`expires_at`) | `integer` | NOT NULL    |                 |             |
-| `createdAt` (`created_at`) | `integer` | NOT NULL    | `.defaultNow()` |             |
-| `updatedAt` (`updated_at`) | `integer` | NOT NULL    | `.defaultNow()` |             |
-
-#### Definition
-
-```sql
-CREATE TABLE `collaborator_invite` (
-	`id` integer PRIMARY KEY AUTOINCREMENT,
-	`repo_id` integer NOT NULL,
-	`token` text NOT NULL,
-	`email` text NOT NULL,
-	`owner` text NOT NULL,
-	`repo` text NOT NULL,
-	`expires_at` integer NOT NULL,
-	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
-	`updated_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL
-);
-
-CREATE UNIQUE INDEX `uq_collaborator_invite_token` ON `collaborator_invite` (`token`);
-
-CREATE INDEX `idx_collaborator_invite_owner_repo_email` ON `collaborator_invite` (`owner`,`repo`,`email`);
-
-CREATE UNIQUE INDEX `uq_collaborator_invite_owner_repo_email_ci` ON `collaborator_invite` (`repo_id`,lower("email"));
-```
-
-#### Indexes
-
-- UNIQUE `token`
-- INDEX `owner`, `repo`, `email`
-- UNIQUE `repoId`, `email`
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of collaboratorInviteTable.
-
-```ts
-db.select().from(collaboratorInviteTable);
-```
-
-```sql
-select "id", "repo_id", "token", "email", "owner", "repo", "expires_at", "created_at", "updated_at"
-from "collaborator_invite"
-```
-
-**Count**: How many rows collaboratorInviteTable has.
-
-```ts
-db.select({ count: count() }).from(collaboratorInviteTable);
-```
-
-```sql
-select count(*)
-from "collaborator_invite"
-```
-
-**Find many**: The rows of collaboratorInviteTable, through the relational query API.
-
-```ts
-db.query.collaboratorInviteTable.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."repo_id" as "repoId", "d0"."token" as "token", "d0"."email" as "email", "d0"."owner" as "owner", "d0"."repo" as "repo", "d0"."expires_at" as "expiresAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "collaborator_invite" as "d0"
-```
-
-**Find by primary key**: One row of collaboratorInviteTable, through the relational query API.
-
-```ts
-db.query.collaboratorInviteTable.findFirst({ where: { id: 1 } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."repo_id" as "repoId", "d0"."token" as "token", "d0"."email" as "email", "d0"."owner" as "owner", "d0"."repo" as "repo", "d0"."expires_at" as "expiresAt", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
-from "collaborator_invite" as "d0"
-where "d0"."id" = ?
-limit ?
--- params: [1,1]
-```
-
-**Insert**: Adds a row to collaboratorInviteTable, giving the columns that have no default.
-
-```ts
-db.insert(collaboratorInviteTable).values({
-  id: 1,
-  repoId: 1,
-  token: "token",
-  email: "email",
-  owner: "owner",
-  repo: "repo",
-  expiresAt: 1,
-});
-```
-
-```sql
-insert into "collaborator_invite" ("id", "repo_id", "token", "email", "owner", "repo", "expires_at", "created_at", "updated_at")
-values (?, ?, ?, ?, ?, ?, ?, (cast((julianday('now') - 2440587.5)*86400000 as integer)), (cast((julianday('now') - 2440587.5)*86400000 as integer)))
--- params: [1,1,"token","email","owner","repo",1]
-```
-
-**Update**: Changes a row of collaboratorInviteTable, found by its primary key.
-
-```ts
-db.update(collaboratorInviteTable).set({ repoId: 1 }).where(eq(collaboratorInviteTable.id, 1));
-```
-
-```sql
-update "collaborator_invite"
-set "repo_id" = ?
-where "collaborator_invite"."id" = ?
--- params: [1,1]
-```
-
-**Delete**: Deletes a row of collaboratorInviteTable, found by its primary key.
-
-```ts
-db.delete(collaboratorInviteTable).where(eq(collaboratorInviteTable.id, 1));
-```
-
-```sql
-delete from "collaborator_invite"
-where "collaborator_invite"."id" = ?
 -- params: [1]
 ```
 
@@ -2498,119 +2328,6 @@ db.delete(rateLimitTable).where(eq(rateLimitTable.id, "id"));
 delete from "rate_limit"
 where "rate_limit"."id" = ?
 -- params: ["id"]
-```
-
-</details>
-
-<a id="table-deploymentSettingsTable"></a>
-
-### deploymentSettingsTable
-
-Table `deployment_settings`.
-
-![deploymentSettingsTable](tables/deploymentSettingsTable.svg)
-
-| Column                                 | Type      | Constraints | Default | Description |
-| -------------------------------------- | --------- | ----------- | ------- | ----------- |
-| `id`                                   | `integer` | PK NOT NULL |         |             |
-| `defaultLanguage` (`default_language`) | `text`    | NOT NULL    |         |             |
-
-#### Definition
-
-```sql
-CREATE TABLE `deployment_settings` (
-	`id` integer PRIMARY KEY,
-	`default_language` text NOT NULL
-);
-```
-
-<details>
-<summary>Queries and their SQL</summary>
-
-**Select**: Every row of deploymentSettingsTable.
-
-```ts
-db.select().from(deploymentSettingsTable);
-```
-
-```sql
-select "id", "default_language"
-from "deployment_settings"
-```
-
-**Count**: How many rows deploymentSettingsTable has.
-
-```ts
-db.select({ count: count() }).from(deploymentSettingsTable);
-```
-
-```sql
-select count(*)
-from "deployment_settings"
-```
-
-**Find many**: The rows of deploymentSettingsTable, through the relational query API.
-
-```ts
-db.query.deploymentSettingsTable.findMany();
-```
-
-```sql
-select "d0"."id" as "id", "d0"."default_language" as "defaultLanguage"
-from "deployment_settings" as "d0"
-```
-
-**Find by primary key**: One row of deploymentSettingsTable, through the relational query API.
-
-```ts
-db.query.deploymentSettingsTable.findFirst({ where: { id: 1 } });
-```
-
-```sql
-select "d0"."id" as "id", "d0"."default_language" as "defaultLanguage"
-from "deployment_settings" as "d0"
-where "d0"."id" = ?
-limit ?
--- params: [1,1]
-```
-
-**Insert**: Adds a row to deploymentSettingsTable, giving the columns that have no default.
-
-```ts
-db.insert(deploymentSettingsTable).values({ id: 1, defaultLanguage: "defaultLanguage" });
-```
-
-```sql
-insert into "deployment_settings" ("id", "default_language")
-values (?, ?)
--- params: [1,"defaultLanguage"]
-```
-
-**Update**: Changes a row of deploymentSettingsTable, found by its primary key.
-
-```ts
-db.update(deploymentSettingsTable)
-  .set({ defaultLanguage: "defaultLanguage" })
-  .where(eq(deploymentSettingsTable.id, 1));
-```
-
-```sql
-update "deployment_settings"
-set "default_language" = ?
-where "deployment_settings"."id" = ?
--- params: ["defaultLanguage",1]
-```
-
-**Delete**: Deletes a row of deploymentSettingsTable, found by its primary key.
-
-```ts
-db.delete(deploymentSettingsTable).where(eq(deploymentSettingsTable.id, 1));
-```
-
-```sql
-delete from "deployment_settings"
-where "deployment_settings"."id" = ?
--- params: [1]
 ```
 
 </details>

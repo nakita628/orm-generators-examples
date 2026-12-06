@@ -57,7 +57,7 @@ export const productTranslations = skateshop.table(
     unique().on(table.storeId, table.locale, table.slug),
     check(
       "product_translations_slug_format",
-      sql`${table.slug} ~ '^[^/?#%[:space:]]+$' and ${table.slug} not in ('.', '..', 'checkout')`,
+      sql`${table.slug} ~ '^[^/?#%[:space:]]+$' and ${table.slug} not in ('.', '..', 'checkout', 'cart')`,
     ),
   ],
 );
@@ -92,6 +92,35 @@ export const variants = skateshop.table(
   ],
 );
 
+export const productImages = skateshop.table(
+  "product_images",
+  {
+    id: id(),
+    productId: uuid().notNull(),
+    storeId: uuid().notNull(),
+    key: text().notNull().unique(),
+    url: text().notNull(),
+    alt: text(),
+    position: integer().notNull().default(0),
+    width: integer(),
+    height: integer(),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.productId, table.position),
+    foreignKey({
+      name: "product_images_product_fk",
+      columns: [table.productId, table.storeId],
+      foreignColumns: [products.id, products.storeId],
+    }).onDelete("cascade"),
+    check(
+      "product_images_size_positive",
+      sql`${table.width} > 0 and ${table.height} > 0`,
+    ),
+  ],
+);
+
 export type Product = typeof products.$inferSelect;
 export type ProductTranslation = typeof productTranslations.$inferSelect;
 export type Variant = typeof variants.$inferSelect;
+export type ProductImage = typeof productImages.$inferSelect;

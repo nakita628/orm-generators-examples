@@ -2,7 +2,7 @@
 
 The schema of Cap, an open-source alternative to Loom: users and auth, organizations and spaces, videos and their uploads, comments, folders, shared and public collections, storage integrations, S3 buckets, notifications, developer API videos and more.
 
-- Source: [CapSoftware/Cap `packages/database/schema.ts`](https://github.com/CapSoftware/Cap/blob/9b1830d6ec8ff9eba073d5996d2f1e7c2d3d8eed/packages/database/schema.ts), [`helpers.ts`](https://github.com/CapSoftware/Cap/blob/9b1830d6ec8ff9eba073d5996d2f1e7c2d3d8eed/packages/database/helpers.ts) and [`types/`](https://github.com/CapSoftware/Cap/tree/9b1830d6ec8ff9eba073d5996d2f1e7c2d3d8eed/packages/database/types) (AGPL-3.0)
+- Source: [CapSoftware/Cap `packages/database/schema.ts`](https://github.com/CapSoftware/Cap/blob/5c6db557052713ef625db7cbed880d266441dae7/packages/database/schema.ts), [`helpers.ts`](https://github.com/CapSoftware/Cap/blob/5c6db557052713ef625db7cbed880d266441dae7/packages/database/helpers.ts) and [`types/`](https://github.com/CapSoftware/Cap/tree/5c6db557052713ef625db7cbed880d266441dae7/packages/database/types) (AGPL-3.0)
 - Dialect: MySQL
 - Covers: 68 MySQL tables in one file, `customType` columns sized from an imported constant (`varchar(${nanoIdLength})`), `int`, `bigint`, `float`, `datetime`, `longtext` and `mediumtext`, `json().$type<...>()` with branded types, `varchar({ enum })` from imported constant lists, composite and `uniqueIndex` keys, `tablesFilter` in `drizzle.config.ts`, and v1 `relations`
 

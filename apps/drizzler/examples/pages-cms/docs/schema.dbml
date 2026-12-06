@@ -90,23 +90,6 @@ Table collaborator {
   }
 }
 
-Table collaborator_invite {
-  id integer [pk, increment, not null]
-  repo_id integer [not null]
-  token text [not null]
-  email text [not null]
-  owner text [not null]
-  repo text [not null]
-  expires_at integer [not null]
-  created_at integer [not null]
-  updated_at integer [not null]
-  indexes {
-    (token) [unique, name: 'uq_collaborator_invite_token']
-    (owner, repo, email) [name: 'idx_collaborator_invite_owner_repo_email']
-    `repo_id, lower(email)` [unique, name: 'uq_collaborator_invite_owner_repo_email_ci']
-  }
-}
-
 Table config {
   id integer [pk, increment, not null]
   repository_id integer [not null]
@@ -257,11 +240,6 @@ Table rate_limit {
   key text [not null, unique]
   count integer [not null]
   last_request integer [not null]
-}
-
-Table deployment_settings {
-  id integer [pk, not null]
-  default_language text [not null]
 }
 
 Table sign_in_allowlist {

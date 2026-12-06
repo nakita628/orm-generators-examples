@@ -77,17 +77,6 @@ erDiagram
         integer pending
         integer created_at
     }
-    collaborator_invite {
-        integer id PK
-        integer repo_id
-        text token
-        text email
-        text owner
-        text repo
-        integer expires_at
-        integer created_at
-        integer updated_at
-    }
     config {
         integer id PK
         integer repository_id FK
@@ -202,10 +191,6 @@ erDiagram
         text key
         integer count
         integer last_request
-    }
-    deployment_settings {
-        integer id PK
-        text default_language
     }
     sign_in_allowlist {
         text id PK

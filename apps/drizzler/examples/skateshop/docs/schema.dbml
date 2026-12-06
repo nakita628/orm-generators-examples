@@ -12,7 +12,13 @@ Table skateshop.orders {
   stripeCheckoutSessionId text [not null, unique]
   stripePaymentIntentId text [unique]
   shippingAddress jsonb
+  shippingTotal integer [not null]
+  shippingRateName text
+  trackingNumber text
+  refundedAmount integer [not null]
   paidAt timestamptz
+  shippedAt timestamptz
+  refundedAt timestamptz
   createdAt timestamptz [not null]
   updatedAt timestamptz [not null]
   indexes {
@@ -83,6 +89,36 @@ Table skateshop.variants {
   }
 }
 
+Table skateshop.product_images {
+  id uuid [pk, not null]
+  productId uuid [not null]
+  storeId uuid [not null]
+  key text [not null, unique]
+  url text [not null]
+  alt text
+  position integer [not null]
+  width integer
+  height integer
+  createdAt timestamptz [not null]
+  updatedAt timestamptz [not null]
+  indexes {
+    (productId, position)
+  }
+}
+
+Table skateshop.shipping_rates {
+  id uuid [pk, not null]
+  storeId uuid [not null]
+  name text [not null]
+  amount integer [not null]
+  createdAt timestamptz [not null]
+  updatedAt timestamptz [not null]
+  indexes {
+    (storeId)
+    (id, storeId) [unique]
+  }
+}
+
 Table skateshop.stores {
   id uuid [pk, not null]
   slug text [not null, unique]
@@ -95,6 +131,14 @@ Table skateshop.stores {
   currency text [not null]
   stripeAccountId text [unique]
   canAcceptPayments boolean [not null]
+  logo text
+  logoKey text
+  accentColor text
+  coverImage text
+  coverImageKey text
+  coverHeadline jsonb
+  coverTagline jsonb
+  archivedAt timestamptz
   createdAt timestamptz [not null]
   updatedAt timestamptz [not null]
   indexes {
@@ -125,11 +169,17 @@ Ref product_translations_product_fk: skateshop.product_translations.(productId, 
 
 Ref variants_product_fk: skateshop.variants.(productId, storeId) > skateshop.products.(id, storeId) [delete: cascade]
 
+Ref product_images_product_fk: skateshop.product_images.(productId, storeId) > skateshop.products.(id, storeId) [delete: cascade]
+
+Ref shipping_rates_storeId_stores_id_fk: skateshop.shipping_rates.storeId > skateshop.stores.id [delete: cascade]
+
 Ref stores_ownerId_users_id_fk: skateshop.stores.ownerId > skateshop.users.id
 
 Ref product_translations_productId_products_id: skateshop.product_translations.productId > skateshop.products.id
 
 Ref variants_productId_products_id: skateshop.variants.productId > skateshop.products.id
+
+Ref product_images_productId_products_id: skateshop.product_images.productId > skateshop.products.id
 
 Ref order_items_orderId_orders_id: skateshop.order_items.orderId > skateshop.orders.id
 

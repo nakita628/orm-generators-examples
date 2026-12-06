@@ -1,10 +1,10 @@
 # pages-cms
 
-The schema of Pages CMS, an open-source CMS for static sites on GitHub: Better Auth users, sessions, accounts and verifications, GitHub installation tokens, collaborators and invites, repository configs, the file and permission caches, and action runs.
+The schema of Pages CMS, an open-source CMS for static sites on GitHub: Better Auth users, sessions, accounts and verifications, GitHub installation tokens, collaborators, repository configs, the file and permission caches, and action runs.
 
-- Source: [pages-cms/pages-cms `src/server/db/schema.ts`](https://github.com/pages-cms/pages-cms/blob/e23a34b0c0cde801a1b36b0dbca1c9f530943420/src/server/db/schema.ts) (MIT)
+- Source: [pages-cms/pages-cms `src/server/db/schema.ts`](https://github.com/pages-cms/pages-cms/blob/01025b7397bc35c478f9149168cd26dbccf87530/src/server/db/schema.ts) (MIT)
 - Dialect: SQLite
-- Covers: 18 tables declared as unexported `const`s and exported together at the end (`export { userTable, ... }`), integer keys with `autoIncrement`, `timestamp_ms` and `json` columns, composite indexes and `uniqueIndex`, and both the legacy object-style extra config and the array form
+- Covers: 16 tables declared as unexported `const`s and exported together at the end (`export { userTable, ... }`), integer keys with `autoIncrement`, `timestamp_ms` and `json` columns, composite indexes and `uniqueIndex`, and both the legacy object-style extra config and the array form
 
 ## Changes from upstream
 

@@ -39,11 +39,33 @@ CREATE TABLE "skateshop"."orders" (
 	"stripeCheckoutSessionId" text NOT NULL UNIQUE,
 	"stripePaymentIntentId" text UNIQUE,
 	"shippingAddress" jsonb,
+	"shippingTotal" integer DEFAULT 0 NOT NULL,
+	"shippingRateName" text,
+	"trackingNumber" text,
+	"refundedAmount" integer DEFAULT 0 NOT NULL,
 	"paidAt" timestamp with time zone,
+	"shippedAt" timestamp with time zone,
+	"refundedAt" timestamp with time zone,
 	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
 	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "orders_id_storeId_unique" UNIQUE("id","storeId"),
-	CONSTRAINT "orders_amounts_non_negative" CHECK ("subtotal" >= 0 and "applicationFee" >= 0 and "total" >= 0)
+	CONSTRAINT "orders_amounts_non_negative" CHECK ("subtotal" >= 0 and "applicationFee" >= 0 and "total" >= 0),
+	CONSTRAINT "orders_shipping_refund_non_negative" CHECK ("shippingTotal" >= 0 and "refundedAmount" >= 0)
+);
+
+CREATE TABLE "skateshop"."product_images" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"productId" uuid NOT NULL,
+	"storeId" uuid NOT NULL,
+	"key" text NOT NULL UNIQUE,
+	"url" text NOT NULL,
+	"alt" text,
+	"position" integer DEFAULT 0 NOT NULL,
+	"width" integer,
+	"height" integer,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "product_images_size_positive" CHECK ("width" > 0 and "height" > 0)
 );
 
 CREATE TABLE "skateshop"."product_translations" (
@@ -57,7 +79,7 @@ CREATE TABLE "skateshop"."product_translations" (
 	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "product_translations_pkey" PRIMARY KEY("productId","locale"),
 	CONSTRAINT "product_translations_storeId_locale_slug_unique" UNIQUE("storeId","locale","slug"),
-	CONSTRAINT "product_translations_slug_format" CHECK ("slug" ~ '^[^/?#%[:space:]]+$' and "slug" not in ('.', '..', 'checkout'))
+	CONSTRAINT "product_translations_slug_format" CHECK ("slug" ~ '^[^/?#%[:space:]]+$' and "slug" not in ('.', '..', 'checkout', 'cart'))
 );
 
 CREATE TABLE "skateshop"."products" (
@@ -67,6 +89,17 @@ CREATE TABLE "skateshop"."products" (
 	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
 	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "products_id_storeId_unique" UNIQUE("id","storeId")
+);
+
+CREATE TABLE "skateshop"."shipping_rates" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"storeId" uuid NOT NULL,
+	"name" text NOT NULL,
+	"amount" integer NOT NULL,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "shipping_rates_id_storeId_unique" UNIQUE("id","storeId"),
+	CONSTRAINT "shipping_rates_amount_non_negative" CHECK ("amount" >= 0)
 );
 
 CREATE TABLE "skateshop"."stores" (
@@ -81,12 +114,21 @@ CREATE TABLE "skateshop"."stores" (
 	"currency" text DEFAULT 'usd' NOT NULL,
 	"stripeAccountId" text UNIQUE,
 	"canAcceptPayments" boolean DEFAULT false NOT NULL,
+	"logo" text,
+	"logoKey" text,
+	"accentColor" text,
+	"coverImage" text,
+	"coverImageKey" text,
+	"coverHeadline" jsonb,
+	"coverTagline" jsonb,
+	"archivedAt" timestamp with time zone,
 	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
 	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "stores_slug_format" CHECK ("slug" ~ '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$' and "slug" !~ '--' and "slug" not in ('accounts', 'admin', 'api', 'app', 'assets', 'auth', 'blog', 'cdn', 'clerk', 'clkmail', 'dashboard', 'docs', 'help', 'mail', 'new', 'preview', 'shop', 'static', 'status', 'store', 'support', 'www')),
 	CONSTRAINT "stores_default_locale_enabled" CHECK ("defaultLocale" = any("locales")),
 	CONSTRAINT "stores_country_format" CHECK ("country" ~ '^[a-z]{2}$'),
-	CONSTRAINT "stores_currency_format" CHECK ("currency" ~ '^[a-z]{3}$')
+	CONSTRAINT "stores_currency_format" CHECK ("currency" ~ '^[a-z]{3}$'),
+	CONSTRAINT "stores_accent_color_format" CHECK ("accentColor" ~ '^#[0-9A-F]{6}$')
 );
 
 CREATE TABLE "skateshop"."users" (
@@ -125,7 +167,11 @@ CREATE INDEX "orders_storeId_index" ON "skateshop"."orders" ("storeId");
 
 CREATE INDEX "orders_email_index" ON "skateshop"."orders" ("email");
 
+CREATE INDEX "product_images_productId_position_index" ON "skateshop"."product_images" ("productId","position");
+
 CREATE INDEX "products_storeId_index" ON "skateshop"."products" ("storeId");
+
+CREATE INDEX "shipping_rates_storeId_index" ON "skateshop"."shipping_rates" ("storeId");
 
 CREATE INDEX "stores_ownerId_index" ON "skateshop"."stores" ("ownerId");
 
@@ -139,9 +185,13 @@ ALTER TABLE "skateshop"."order_items" ADD CONSTRAINT "order_items_variant_fk" FO
 
 ALTER TABLE "skateshop"."orders" ADD CONSTRAINT "orders_storeId_stores_id_fkey" FOREIGN KEY ("storeId") REFERENCES "skateshop"."stores"("id") ON DELETE RESTRICT;
 
+ALTER TABLE "skateshop"."product_images" ADD CONSTRAINT "product_images_product_fk" FOREIGN KEY ("productId","storeId") REFERENCES "skateshop"."products"("id","storeId") ON DELETE CASCADE;
+
 ALTER TABLE "skateshop"."product_translations" ADD CONSTRAINT "product_translations_product_fk" FOREIGN KEY ("productId","storeId") REFERENCES "skateshop"."products"("id","storeId") ON DELETE CASCADE;
 
 ALTER TABLE "skateshop"."products" ADD CONSTRAINT "products_storeId_stores_id_fkey" FOREIGN KEY ("storeId") REFERENCES "skateshop"."stores"("id") ON DELETE CASCADE;
+
+ALTER TABLE "skateshop"."shipping_rates" ADD CONSTRAINT "shipping_rates_storeId_stores_id_fkey" FOREIGN KEY ("storeId") REFERENCES "skateshop"."stores"("id") ON DELETE CASCADE;
 
 ALTER TABLE "skateshop"."stores" ADD CONSTRAINT "stores_ownerId_users_id_fkey" FOREIGN KEY ("ownerId") REFERENCES "skateshop"."users"("id");
 
@@ -159,6 +209,8 @@ ALTER TABLE "skateshop"."variants" ADD CONSTRAINT "variants_product_fk" FOREIGN 
 | [products](#table-products)                       | `skateshop.products`             |             |
 | [productTranslations](#table-productTranslations) | `skateshop.product_translations` |             |
 | [variants](#table-variants)                       | `skateshop.variants`             |             |
+| [productImages](#table-productImages)             | `skateshop.product_images`       |             |
+| [shippingRates](#table-shippingRates)             | `skateshop.shipping_rates`       |             |
 | [stores](#table-stores)                           | `skateshop.stores`               |             |
 | [users](#table-users)                             | `skateshop.users`                |             |
 
@@ -192,7 +244,13 @@ Table `skateshop.orders`.
 | `stripeCheckoutSessionId` | `text`                             | UNIQUE NOT NULL                       |                                |             |
 | `stripePaymentIntentId`   | `text`                             | UNIQUE NULL                           |                                |             |
 | `shippingAddress`         | `jsonb`                            | NULL                                  |                                |             |
+| `shippingTotal`           | `integer`                          | NOT NULL                              | `.default(0)`                  |             |
+| `shippingRateName`        | `text`                             | NULL                                  |                                |             |
+| `trackingNumber`          | `text`                             | NULL                                  |                                |             |
+| `refundedAmount`          | `integer`                          | NOT NULL                              | `.default(0)`                  |             |
 | `paidAt`                  | `timestamp`                        | NULL                                  |                                |             |
+| `shippedAt`               | `timestamp`                        | NULL                                  |                                |             |
+| `refundedAt`              | `timestamp`                        | NULL                                  |                                |             |
 | `createdAt`               | `timestamp`                        | NOT NULL                              | `.defaultNow()`                |             |
 | `updatedAt`               | `timestamp`                        | NOT NULL                              | `.defaultNow()` `.$onUpdate()` |             |
 
@@ -213,11 +271,18 @@ CREATE TABLE "skateshop"."orders" (
 	"stripeCheckoutSessionId" text NOT NULL UNIQUE,
 	"stripePaymentIntentId" text UNIQUE,
 	"shippingAddress" jsonb,
+	"shippingTotal" integer DEFAULT 0 NOT NULL,
+	"shippingRateName" text,
+	"trackingNumber" text,
+	"refundedAmount" integer DEFAULT 0 NOT NULL,
 	"paidAt" timestamp with time zone,
+	"shippedAt" timestamp with time zone,
+	"refundedAt" timestamp with time zone,
 	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
 	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "orders_id_storeId_unique" UNIQUE("id","storeId"),
-	CONSTRAINT "orders_amounts_non_negative" CHECK ("subtotal" >= 0 and "applicationFee" >= 0 and "total" >= 0)
+	CONSTRAINT "orders_amounts_non_negative" CHECK ("subtotal" >= 0 and "applicationFee" >= 0 and "total" >= 0),
+	CONSTRAINT "orders_shipping_refund_non_negative" CHECK ("shippingTotal" >= 0 and "refundedAmount" >= 0)
 );
 
 CREATE INDEX "orders_storeId_index" ON "skateshop"."orders" ("storeId");
@@ -252,7 +317,7 @@ db.select().from(orders);
 ```
 
 ```sql
-select "id", "storeId", "status", "email", "locale", "currency", "subtotal", "applicationFee", "total", "stripeAccountId", "stripeCheckoutSessionId", "stripePaymentIntentId", "shippingAddress", "paidAt", "createdAt", "updatedAt"
+select "id", "storeId", "status", "email", "locale", "currency", "subtotal", "applicationFee", "total", "stripeAccountId", "stripeCheckoutSessionId", "stripePaymentIntentId", "shippingAddress", "shippingTotal", "shippingRateName", "trackingNumber", "refundedAmount", "paidAt", "shippedAt", "refundedAt", "createdAt", "updatedAt"
 from "skateshop"."orders"
 ```
 
@@ -274,7 +339,7 @@ db.query.orders.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."storeId" as "storeId", "d0"."status" as "status", "d0"."email" as "email", "d0"."locale" as "locale", "d0"."currency" as "currency", "d0"."subtotal" as "subtotal", "d0"."applicationFee" as "applicationFee", "d0"."total" as "total", "d0"."stripeAccountId" as "stripeAccountId", "d0"."stripeCheckoutSessionId" as "stripeCheckoutSessionId", "d0"."stripePaymentIntentId" as "stripePaymentIntentId", "d0"."shippingAddress" as "shippingAddress", "d0"."paidAt" as "paidAt", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+select "d0"."id" as "id", "d0"."storeId" as "storeId", "d0"."status" as "status", "d0"."email" as "email", "d0"."locale" as "locale", "d0"."currency" as "currency", "d0"."subtotal" as "subtotal", "d0"."applicationFee" as "applicationFee", "d0"."total" as "total", "d0"."stripeAccountId" as "stripeAccountId", "d0"."stripeCheckoutSessionId" as "stripeCheckoutSessionId", "d0"."stripePaymentIntentId" as "stripePaymentIntentId", "d0"."shippingAddress" as "shippingAddress", "d0"."shippingTotal" as "shippingTotal", "d0"."shippingRateName" as "shippingRateName", "d0"."trackingNumber" as "trackingNumber", "d0"."refundedAmount" as "refundedAmount", "d0"."paidAt" as "paidAt", "d0"."shippedAt" as "shippedAt", "d0"."refundedAt" as "refundedAt", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
 from "skateshop"."orders" as "d0"
 ```
 
@@ -285,7 +350,7 @@ db.query.orders.findFirst({ where: { id: "00000000-0000-0000-0000-000000000000" 
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."storeId" as "storeId", "d0"."status" as "status", "d0"."email" as "email", "d0"."locale" as "locale", "d0"."currency" as "currency", "d0"."subtotal" as "subtotal", "d0"."applicationFee" as "applicationFee", "d0"."total" as "total", "d0"."stripeAccountId" as "stripeAccountId", "d0"."stripeCheckoutSessionId" as "stripeCheckoutSessionId", "d0"."stripePaymentIntentId" as "stripePaymentIntentId", "d0"."shippingAddress" as "shippingAddress", "d0"."paidAt" as "paidAt", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+select "d0"."id" as "id", "d0"."storeId" as "storeId", "d0"."status" as "status", "d0"."email" as "email", "d0"."locale" as "locale", "d0"."currency" as "currency", "d0"."subtotal" as "subtotal", "d0"."applicationFee" as "applicationFee", "d0"."total" as "total", "d0"."stripeAccountId" as "stripeAccountId", "d0"."stripeCheckoutSessionId" as "stripeCheckoutSessionId", "d0"."stripePaymentIntentId" as "stripePaymentIntentId", "d0"."shippingAddress" as "shippingAddress", "d0"."shippingTotal" as "shippingTotal", "d0"."shippingRateName" as "shippingRateName", "d0"."trackingNumber" as "trackingNumber", "d0"."refundedAmount" as "refundedAmount", "d0"."paidAt" as "paidAt", "d0"."shippedAt" as "shippedAt", "d0"."refundedAt" as "refundedAt", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
 from "skateshop"."orders" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -307,8 +372,8 @@ db.insert(orders).values({
 ```
 
 ```sql
-insert into "skateshop"."orders" ("id", "storeId", "status", "email", "locale", "currency", "subtotal", "applicationFee", "total", "stripeAccountId", "stripeCheckoutSessionId", "stripePaymentIntentId", "shippingAddress", "paidAt", "createdAt", "updatedAt")
-values (default, $1, default, default, $2, $3, $4, default, $5, $6, $7, default, default, default, default, default)
+insert into "skateshop"."orders" ("id", "storeId", "status", "email", "locale", "currency", "subtotal", "applicationFee", "total", "stripeAccountId", "stripeCheckoutSessionId", "stripePaymentIntentId", "shippingAddress", "shippingTotal", "shippingRateName", "trackingNumber", "refundedAmount", "paidAt", "shippedAt", "refundedAt", "createdAt", "updatedAt")
+values (default, $1, default, default, $2, $3, $4, default, $5, $6, $7, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["00000000-0000-0000-0000-000000000000","locale","currency",1,1,"stripeAccountId","stripeCheckoutSessionId"]
 ```
 
@@ -541,8 +606,10 @@ ALTER TABLE "skateshop"."products" ADD CONSTRAINT "products_storeId_stores_id_fk
 
 - `id` → [productTranslations.productId](#table-productTranslations) (one to many, on delete cascade)
 - `id` → [variants.productId](#table-variants) (one to many, on delete cascade)
+- `id` → [productImages.productId](#table-productImages) (one to many, on delete cascade)
 - `id` → [productTranslations.productId](#table-productTranslations) (one to many, defineRelations)
 - `id` → [variants.productId](#table-variants) (one to many, defineRelations)
+- `id` → [productImages.productId](#table-productImages) (one to many, defineRelations)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -668,7 +735,7 @@ CREATE TABLE "skateshop"."product_translations" (
 	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "product_translations_pkey" PRIMARY KEY("productId","locale"),
 	CONSTRAINT "product_translations_storeId_locale_slug_unique" UNIQUE("storeId","locale","slug"),
-	CONSTRAINT "product_translations_slug_format" CHECK ("slug" ~ '^[^/?#%[:space:]]+$' and "slug" not in ('.', '..', 'checkout'))
+	CONSTRAINT "product_translations_slug_format" CHECK ("slug" ~ '^[^/?#%[:space:]]+$' and "slug" not in ('.', '..', 'checkout', 'cart'))
 );
 
 ALTER TABLE "skateshop"."product_translations" ADD CONSTRAINT "product_translations_product_fk" FOREIGN KEY ("productId","storeId") REFERENCES "skateshop"."products"("id","storeId") ON DELETE CASCADE;
@@ -954,6 +1021,296 @@ where "skateshop"."variants"."id" = $1
 
 </details>
 
+<a id="table-productImages"></a>
+
+### productImages
+
+Table `skateshop.product_images`.
+
+![productImages and the tables it relates to](tables/productImages.svg)
+
+| Column      | Type        | Constraints                               | Default                        | Description |
+| ----------- | ----------- | ----------------------------------------- | ------------------------------ | ----------- |
+| `id`        | `uuid`      | PK NOT NULL                               | `.defaultRandom()`             |             |
+| `productId` | `uuid`      | NOT NULL → [products.id](#table-products) |                                |             |
+| `storeId`   | `uuid`      | NOT NULL                                  |                                |             |
+| `key`       | `text`      | UNIQUE NOT NULL                           |                                |             |
+| `url`       | `text`      | NOT NULL                                  |                                |             |
+| `alt`       | `text`      | NULL                                      |                                |             |
+| `position`  | `integer`   | NOT NULL                                  | `.default(0)`                  |             |
+| `width`     | `integer`   | NULL                                      |                                |             |
+| `height`    | `integer`   | NULL                                      |                                |             |
+| `createdAt` | `timestamp` | NOT NULL                                  | `.defaultNow()`                |             |
+| `updatedAt` | `timestamp` | NOT NULL                                  | `.defaultNow()` `.$onUpdate()` |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "skateshop"."product_images" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"productId" uuid NOT NULL,
+	"storeId" uuid NOT NULL,
+	"key" text NOT NULL UNIQUE,
+	"url" text NOT NULL,
+	"alt" text,
+	"position" integer DEFAULT 0 NOT NULL,
+	"width" integer,
+	"height" integer,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "product_images_size_positive" CHECK ("width" > 0 and "height" > 0)
+);
+
+CREATE INDEX "product_images_productId_position_index" ON "skateshop"."product_images" ("productId","position");
+
+ALTER TABLE "skateshop"."product_images" ADD CONSTRAINT "product_images_product_fk" FOREIGN KEY ("productId","storeId") REFERENCES "skateshop"."products"("id","storeId") ON DELETE CASCADE;
+```
+
+#### Indexes
+
+- INDEX `productId`, `position`
+
+#### References
+
+- `productId` → [products.id](#table-products) (many to one, on delete cascade)
+- `productId` → [products.id](#table-products) (many to one, defineRelations, no foreign key)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of productImages.
+
+```ts
+db.select().from(productImages);
+```
+
+```sql
+select "id", "productId", "storeId", "key", "url", "alt", "position", "width", "height", "createdAt", "updatedAt"
+from "skateshop"."product_images"
+```
+
+**Count**: How many rows productImages has.
+
+```ts
+db.select({ count: count() }).from(productImages);
+```
+
+```sql
+select count(*)
+from "skateshop"."product_images"
+```
+
+**Find many**: The rows of productImages, through the relational query API.
+
+```ts
+db.query.productImages.findMany();
+```
+
+```sql
+select "d0"."id" as "id", "d0"."productId" as "productId", "d0"."storeId" as "storeId", "d0"."key" as "key", "d0"."url" as "url", "d0"."alt" as "alt", "d0"."position" as "position", "d0"."width" as "width", "d0"."height" as "height", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."product_images" as "d0"
+```
+
+**Find by primary key**: One row of productImages, through the relational query API.
+
+```ts
+db.query.productImages.findFirst({ where: { id: "00000000-0000-0000-0000-000000000000" } });
+```
+
+```sql
+select "d0"."id" as "id", "d0"."productId" as "productId", "d0"."storeId" as "storeId", "d0"."key" as "key", "d0"."url" as "url", "d0"."alt" as "alt", "d0"."position" as "position", "d0"."width" as "width", "d0"."height" as "height", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."product_images" as "d0"
+where "d0"."id" = $1
+limit $2
+-- params: ["00000000-0000-0000-0000-000000000000",1]
+```
+
+**Insert**: Adds a row to productImages, giving the columns that have no default.
+
+```ts
+db.insert(productImages).values({
+  productId: "00000000-0000-0000-0000-000000000000",
+  storeId: "00000000-0000-0000-0000-000000000000",
+  key: "key",
+  url: "url",
+});
+```
+
+```sql
+insert into "skateshop"."product_images" ("id", "productId", "storeId", "key", "url", "alt", "position", "width", "height", "createdAt", "updatedAt")
+values (default, $1, $2, $3, $4, default, default, default, default, default, default)
+-- params: ["00000000-0000-0000-0000-000000000000","00000000-0000-0000-0000-000000000000","key","url"]
+```
+
+**Update**: Changes a row of productImages, found by its primary key.
+
+```ts
+db.update(productImages)
+  .set({ productId: "00000000-0000-0000-0000-000000000000" })
+  .where(eq(productImages.id, "00000000-0000-0000-0000-000000000000"));
+```
+
+```sql
+update "skateshop"."product_images"
+set "productId" = $1, "updatedAt" = $2
+where "skateshop"."product_images"."id" = $3
+-- params: ["00000000-0000-0000-0000-000000000000","2026-01-01T00:00:00.000Z","00000000-0000-0000-0000-000000000000"]
+```
+
+**Delete**: Deletes a row of productImages, found by its primary key.
+
+```ts
+db.delete(productImages).where(eq(productImages.id, "00000000-0000-0000-0000-000000000000"));
+```
+
+```sql
+delete from "skateshop"."product_images"
+where "skateshop"."product_images"."id" = $1
+-- params: ["00000000-0000-0000-0000-000000000000"]
+```
+
+</details>
+
+<a id="table-shippingRates"></a>
+
+### shippingRates
+
+Table `skateshop.shipping_rates`.
+
+![shippingRates and the tables it relates to](tables/shippingRates.svg)
+
+| Column      | Type        | Constraints                           | Default                        | Description |
+| ----------- | ----------- | ------------------------------------- | ------------------------------ | ----------- |
+| `id`        | `uuid`      | PK NOT NULL                           | `.defaultRandom()`             |             |
+| `storeId`   | `uuid`      | NOT NULL → [stores.id](#table-stores) |                                |             |
+| `name`      | `text`      | NOT NULL                              |                                |             |
+| `amount`    | `integer`   | NOT NULL                              |                                |             |
+| `createdAt` | `timestamp` | NOT NULL                              | `.defaultNow()`                |             |
+| `updatedAt` | `timestamp` | NOT NULL                              | `.defaultNow()` `.$onUpdate()` |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "skateshop"."shipping_rates" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"storeId" uuid NOT NULL,
+	"name" text NOT NULL,
+	"amount" integer NOT NULL,
+	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "shipping_rates_id_storeId_unique" UNIQUE("id","storeId"),
+	CONSTRAINT "shipping_rates_amount_non_negative" CHECK ("amount" >= 0)
+);
+
+CREATE INDEX "shipping_rates_storeId_index" ON "skateshop"."shipping_rates" ("storeId");
+
+ALTER TABLE "skateshop"."shipping_rates" ADD CONSTRAINT "shipping_rates_storeId_stores_id_fkey" FOREIGN KEY ("storeId") REFERENCES "skateshop"."stores"("id") ON DELETE CASCADE;
+```
+
+#### Indexes
+
+- INDEX `storeId`
+- UNIQUE `id`, `storeId`
+
+#### References
+
+- `storeId` → [stores.id](#table-stores) (many to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of shippingRates.
+
+```ts
+db.select().from(shippingRates);
+```
+
+```sql
+select "id", "storeId", "name", "amount", "createdAt", "updatedAt"
+from "skateshop"."shipping_rates"
+```
+
+**Count**: How many rows shippingRates has.
+
+```ts
+db.select({ count: count() }).from(shippingRates);
+```
+
+```sql
+select count(*)
+from "skateshop"."shipping_rates"
+```
+
+**Find many**: The rows of shippingRates, through the relational query API.
+
+```ts
+db.query.shippingRates.findMany();
+```
+
+```sql
+select "d0"."id" as "id", "d0"."storeId" as "storeId", "d0"."name" as "name", "d0"."amount" as "amount", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."shipping_rates" as "d0"
+```
+
+**Find by primary key**: One row of shippingRates, through the relational query API.
+
+```ts
+db.query.shippingRates.findFirst({ where: { id: "00000000-0000-0000-0000-000000000000" } });
+```
+
+```sql
+select "d0"."id" as "id", "d0"."storeId" as "storeId", "d0"."name" as "name", "d0"."amount" as "amount", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+from "skateshop"."shipping_rates" as "d0"
+where "d0"."id" = $1
+limit $2
+-- params: ["00000000-0000-0000-0000-000000000000",1]
+```
+
+**Insert**: Adds a row to shippingRates, giving the columns that have no default.
+
+```ts
+db.insert(shippingRates).values({
+  storeId: "00000000-0000-0000-0000-000000000000",
+  name: "name",
+  amount: 1,
+});
+```
+
+```sql
+insert into "skateshop"."shipping_rates" ("id", "storeId", "name", "amount", "createdAt", "updatedAt")
+values (default, $1, $2, $3, default, default)
+-- params: ["00000000-0000-0000-0000-000000000000","name",1]
+```
+
+**Update**: Changes a row of shippingRates, found by its primary key.
+
+```ts
+db.update(shippingRates)
+  .set({ storeId: "00000000-0000-0000-0000-000000000000" })
+  .where(eq(shippingRates.id, "00000000-0000-0000-0000-000000000000"));
+```
+
+```sql
+update "skateshop"."shipping_rates"
+set "storeId" = $1, "updatedAt" = $2
+where "skateshop"."shipping_rates"."id" = $3
+-- params: ["00000000-0000-0000-0000-000000000000","2026-01-01T00:00:00.000Z","00000000-0000-0000-0000-000000000000"]
+```
+
+**Delete**: Deletes a row of shippingRates, found by its primary key.
+
+```ts
+db.delete(shippingRates).where(eq(shippingRates.id, "00000000-0000-0000-0000-000000000000"));
+```
+
+```sql
+delete from "skateshop"."shipping_rates"
+where "skateshop"."shipping_rates"."id" = $1
+-- params: ["00000000-0000-0000-0000-000000000000"]
+```
+
+</details>
+
 <a id="table-stores"></a>
 
 ### stores
@@ -975,6 +1332,14 @@ Table `skateshop.stores`.
 | `currency`          | `text`      | NOT NULL                            | `.default("usd")`                 |             |
 | `stripeAccountId`   | `text`      | UNIQUE NULL                         |                                   |             |
 | `canAcceptPayments` | `boolean`   | NOT NULL                            | `.default(false)`                 |             |
+| `logo`              | `text`      | NULL                                |                                   |             |
+| `logoKey`           | `text`      | NULL                                |                                   |             |
+| `accentColor`       | `text`      | NULL                                |                                   |             |
+| `coverImage`        | `text`      | NULL                                |                                   |             |
+| `coverImageKey`     | `text`      | NULL                                |                                   |             |
+| `coverHeadline`     | `jsonb`     | NULL                                |                                   |             |
+| `coverTagline`      | `jsonb`     | NULL                                |                                   |             |
+| `archivedAt`        | `timestamp` | NULL                                |                                   |             |
 | `createdAt`         | `timestamp` | NOT NULL                            | `.defaultNow()`                   |             |
 | `updatedAt`         | `timestamp` | NOT NULL                            | `.defaultNow()` `.$onUpdate()`    |             |
 
@@ -993,12 +1358,21 @@ CREATE TABLE "skateshop"."stores" (
 	"currency" text DEFAULT 'usd' NOT NULL,
 	"stripeAccountId" text UNIQUE,
 	"canAcceptPayments" boolean DEFAULT false NOT NULL,
+	"logo" text,
+	"logoKey" text,
+	"accentColor" text,
+	"coverImage" text,
+	"coverImageKey" text,
+	"coverHeadline" jsonb,
+	"coverTagline" jsonb,
+	"archivedAt" timestamp with time zone,
 	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
 	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "stores_slug_format" CHECK ("slug" ~ '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$' and "slug" !~ '--' and "slug" not in ('accounts', 'admin', 'api', 'app', 'assets', 'auth', 'blog', 'cdn', 'clerk', 'clkmail', 'dashboard', 'docs', 'help', 'mail', 'new', 'preview', 'shop', 'static', 'status', 'store', 'support', 'www')),
 	CONSTRAINT "stores_default_locale_enabled" CHECK ("defaultLocale" = any("locales")),
 	CONSTRAINT "stores_country_format" CHECK ("country" ~ '^[a-z]{2}$'),
-	CONSTRAINT "stores_currency_format" CHECK ("currency" ~ '^[a-z]{3}$')
+	CONSTRAINT "stores_currency_format" CHECK ("currency" ~ '^[a-z]{3}$'),
+	CONSTRAINT "stores_accent_color_format" CHECK ("accentColor" ~ '^#[0-9A-F]{6}$')
 );
 
 CREATE INDEX "stores_ownerId_index" ON "skateshop"."stores" ("ownerId");
@@ -1018,6 +1392,7 @@ ALTER TABLE "skateshop"."stores" ADD CONSTRAINT "stores_ownerId_users_id_fkey" F
 
 - `id` → [orders.storeId](#table-orders) (one to many, on delete restrict)
 - `id` → [products.storeId](#table-products) (one to many, on delete cascade)
+- `id` → [shippingRates.storeId](#table-shippingRates) (one to many, on delete cascade)
 
 <details>
 <summary>Queries and their SQL</summary>
@@ -1029,7 +1404,7 @@ db.select().from(stores);
 ```
 
 ```sql
-select "id", "slug", "name", "description", "ownerId", "defaultLocale", "locales", "country", "currency", "stripeAccountId", "canAcceptPayments", "createdAt", "updatedAt"
+select "id", "slug", "name", "description", "ownerId", "defaultLocale", "locales", "country", "currency", "stripeAccountId", "canAcceptPayments", "logo", "logoKey", "accentColor", "coverImage", "coverImageKey", "coverHeadline", "coverTagline", "archivedAt", "createdAt", "updatedAt"
 from "skateshop"."stores"
 ```
 
@@ -1051,7 +1426,7 @@ db.query.stores.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."slug" as "slug", "d0"."name" as "name", "d0"."description" as "description", "d0"."ownerId" as "ownerId", "d0"."defaultLocale" as "defaultLocale", "d0"."locales" as "locales", "d0"."country" as "country", "d0"."currency" as "currency", "d0"."stripeAccountId" as "stripeAccountId", "d0"."canAcceptPayments" as "canAcceptPayments", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+select "d0"."id" as "id", "d0"."slug" as "slug", "d0"."name" as "name", "d0"."description" as "description", "d0"."ownerId" as "ownerId", "d0"."defaultLocale" as "defaultLocale", "d0"."locales" as "locales", "d0"."country" as "country", "d0"."currency" as "currency", "d0"."stripeAccountId" as "stripeAccountId", "d0"."canAcceptPayments" as "canAcceptPayments", "d0"."logo" as "logo", "d0"."logoKey" as "logoKey", "d0"."accentColor" as "accentColor", "d0"."coverImage" as "coverImage", "d0"."coverImageKey" as "coverImageKey", "d0"."coverHeadline" as "coverHeadline", "d0"."coverTagline" as "coverTagline", "d0"."archivedAt" as "archivedAt", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
 from "skateshop"."stores" as "d0"
 ```
 
@@ -1062,7 +1437,7 @@ db.query.stores.findFirst({ where: { id: "00000000-0000-0000-0000-000000000000" 
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."slug" as "slug", "d0"."name" as "name", "d0"."description" as "description", "d0"."ownerId" as "ownerId", "d0"."defaultLocale" as "defaultLocale", "d0"."locales" as "locales", "d0"."country" as "country", "d0"."currency" as "currency", "d0"."stripeAccountId" as "stripeAccountId", "d0"."canAcceptPayments" as "canAcceptPayments", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
+select "d0"."id" as "id", "d0"."slug" as "slug", "d0"."name" as "name", "d0"."description" as "description", "d0"."ownerId" as "ownerId", "d0"."defaultLocale" as "defaultLocale", "d0"."locales" as "locales", "d0"."country" as "country", "d0"."currency" as "currency", "d0"."stripeAccountId" as "stripeAccountId", "d0"."canAcceptPayments" as "canAcceptPayments", "d0"."logo" as "logo", "d0"."logoKey" as "logoKey", "d0"."accentColor" as "accentColor", "d0"."coverImage" as "coverImage", "d0"."coverImageKey" as "coverImageKey", "d0"."coverHeadline" as "coverHeadline", "d0"."coverTagline" as "coverTagline", "d0"."archivedAt" as "archivedAt", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt"
 from "skateshop"."stores" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -1076,8 +1451,8 @@ db.insert(stores).values({ slug: "slug", name: "name", ownerId: "ownerId" });
 ```
 
 ```sql
-insert into "skateshop"."stores" ("id", "slug", "name", "description", "ownerId", "defaultLocale", "locales", "country", "currency", "stripeAccountId", "canAcceptPayments", "createdAt", "updatedAt")
-values (default, $1, $2, default, $3, default, default, default, default, default, default, default, default)
+insert into "skateshop"."stores" ("id", "slug", "name", "description", "ownerId", "defaultLocale", "locales", "country", "currency", "stripeAccountId", "canAcceptPayments", "logo", "logoKey", "accentColor", "coverImage", "coverImageKey", "coverHeadline", "coverTagline", "archivedAt", "createdAt", "updatedAt")
+values (default, $1, $2, default, $3, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["slug","name","ownerId"]
 ```
 

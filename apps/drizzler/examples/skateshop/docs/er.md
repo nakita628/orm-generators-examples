@@ -6,9 +6,12 @@ erDiagram
     "skateshop.stores" ||--o{ "skateshop.products" : "(id) - (storeId)"
     "skateshop.products" ||--o{ "skateshop.product_translations" : "(id, storeId) - (productId, storeId)"
     "skateshop.products" ||--o{ "skateshop.variants" : "(id, storeId) - (productId, storeId)"
+    "skateshop.products" ||--o{ "skateshop.product_images" : "(id, storeId) - (productId, storeId)"
+    "skateshop.stores" ||--o{ "skateshop.shipping_rates" : "(id) - (storeId)"
     "skateshop.users" ||--o{ "skateshop.stores" : "(id) - (ownerId)"
     "skateshop.products" ||..o{ "skateshop.product_translations" : "(id) - (productId)"
     "skateshop.products" ||..o{ "skateshop.variants" : "(id) - (productId)"
+    "skateshop.products" ||..o{ "skateshop.product_images" : "(id) - (productId)"
     "skateshop.orders" ||..o{ "skateshop.order_items" : "(id) - (orderId)"
     "skateshop.variants" |o..o{ "skateshop.order_items" : "(id) - (variantId)"
     "skateshop.orders" {
@@ -25,7 +28,13 @@ erDiagram
         text stripeCheckoutSessionId
         text stripePaymentIntentId
         jsonb shippingAddress
+        integer shippingTotal
+        text shippingRateName
+        text trackingNumber
+        integer refundedAmount
         timestamptz paidAt
+        timestamptz shippedAt
+        timestamptz refundedAt
         timestamptz createdAt
         timestamptz updatedAt
     }
@@ -69,6 +78,27 @@ erDiagram
         timestamptz createdAt
         timestamptz updatedAt
     }
+    "skateshop.product_images" {
+        uuid id PK
+        uuid productId FK
+        uuid storeId FK
+        text key
+        text url
+        text alt
+        integer position
+        integer width
+        integer height
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+    "skateshop.shipping_rates" {
+        uuid id PK
+        uuid storeId FK
+        text name
+        integer amount
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
     "skateshop.stores" {
         uuid id PK
         text slug
@@ -81,6 +111,14 @@ erDiagram
         text currency
         text stripeAccountId
         boolean canAcceptPayments
+        text logo
+        text logoKey
+        text accentColor
+        text coverImage
+        text coverImageKey
+        jsonb coverHeadline
+        jsonb coverTagline
+        timestamptz archivedAt
         timestamptz createdAt
         timestamptz updatedAt
     }

@@ -1,8 +1,8 @@
 # skateshop
 
-The schema of Skateshop, sadmann7's open-source multi-store commerce app built with Next.js, where every store has its own Stripe account through Stripe Connect and users sign in with Clerk: users, stores, products with their translations and variants, and orders with their items, all in a `skateshop` PostgreSQL schema. Skateshop is being rebuilt upstream; this is the rebuilt schema (the previous app is tagged `v1`).
+The schema of Skateshop, sadmann7's open-source multi-store commerce app built with Next.js, where every store has its own Stripe account through Stripe Connect and users sign in with Clerk: users, stores and their shipping rates, products with their translations, variants and images, and orders with their items, all in a `skateshop` PostgreSQL schema. Skateshop is being rebuilt upstream; this is the rebuilt schema (the previous app is tagged `v1`).
 
-- Source: [sadmann7/skateshop `packages/db/src/schema`](https://github.com/sadmann7/skateshop/tree/26bacf83a5ebf5985495a02dd5ff75cfef6c110b/packages/db/src/schema) (MIT)
+- Source: [sadmann7/skateshop `packages/db/src/schema`](https://github.com/sadmann7/skateshop/tree/fa4a5a60fd1ca300a5c541e3203e21ed2add1aff/packages/db/src/schema) (MIT)
 - Dialect: PostgreSQL
 - Covers: a `pgSchema` whose `.table()` and `.enum()` build every table and enum, a directory of one file per table behind an `index.ts` (imports spelled with `.ts` extensions), a shared `id()` helper (`uuid().primaryKey().defaultRandom()`) and a `timestamps` object spread into tables (`$onUpdate`), unnamed columns (`text()`), `check` constraints built from `sql`, composite primary and foreign keys with `onDelete`, a partial unique index, `text().array()`, `jsonb().$type<...>()`, and v1 `relations`
 
