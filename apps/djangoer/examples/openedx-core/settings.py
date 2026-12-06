@@ -14,6 +14,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "openedx_catalog",
     "openedx_content",
     "openedx_content.backcompat.backup_restore",
     "openedx_content.backcompat.collections",
@@ -24,6 +25,7 @@ INSTALLED_APPS = [
     "openedx_content.backcompat.subsections",
     "openedx_content.backcompat.units",
     "openedx_tagging",
+    "organizations",
     "rules.apps.AutodiscoverRulesConfig",
 ]
 

@@ -2,7 +2,7 @@
 
 ![ER diagram](er.svg)
 
-[LogEntry](#logentry) · [Permission](#permission) · [Group](#group) · [User](#user) · [ContentType](#contenttype) · [Session](#session) · [Key](#key) · [LtiRegistration](#ltiregistration) · [LtiPlatformInstance](#ltiplatforminstance) · [LtiDeployment](#ltideployment) · [LtiUser](#ltiuser) · [LtiContext](#lticontext) · [LtiMembership](#ltimembership) · [LtiResourceLink](#ltiresourcelink) · [LtiLineItem](#ltilineitem)
+[LogEntry](#logentry) · [Permission](#permission) · [Group](#group) · [User](#user) · [ContentType](#contenttype) · [Session](#session) · [Key](#key) · [LtiRegistration](#ltiregistration) · [EmbedDomain](#embeddomain) · [LtiPlatformInstance](#ltiplatforminstance) · [LtiDeployment](#ltideployment) · [LtiUser](#ltiuser) · [LtiContext](#lticontext) · [LtiMembership](#ltimembership) · [LtiResourceLink](#ltiresourcelink) · [LtiLineItem](#ltilineitem)
 
 <details>
 <summary>The whole schema as SQL</summary>
@@ -29,6 +29,8 @@ CREATE TABLE "django_session" ("session_key" varchar(40) NOT NULL PRIMARY KEY, "
 CREATE TABLE "lti_tool_key" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "public_key" text NOT NULL, "private_key" text NOT NULL, "is_active" bool NOT NULL, "datetime_created" datetime NOT NULL, "datetime_modified" datetime NOT NULL);
 
 CREATE TABLE "lti_tool_ltiregistration" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "name" varchar(255) NOT NULL, "uuid" char(32) NOT NULL, "issuer" varchar(255) NOT NULL, "client_id" varchar(255) NOT NULL, "audience" varchar(255) NOT NULL, "auth_url" varchar(200) NOT NULL, "token_url" varchar(200) NOT NULL, "keyset_url" varchar(200) NOT NULL, "is_active" bool NOT NULL, "public_key" text NOT NULL, "private_key" text NOT NULL, "datetime_created" datetime NOT NULL, "datetime_modified" datetime NOT NULL, CONSTRAINT "unique_client_id_per_issuer" UNIQUE ("issuer", "client_id"));
+
+CREATE TABLE "lti_tool_embeddomain" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "registration_id" integer NOT NULL REFERENCES "lti_tool_ltiregistration" ("id") DEFERRABLE INITIALLY DEFERRED, "domain" varchar(253) NOT NULL, CONSTRAINT "unique_domain_per_registration" UNIQUE ("registration_id", "domain"));
 
 CREATE TABLE "lti_tool_ltiplatforminstance" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "issuer" varchar(255) NOT NULL, "guid" varchar(255) NOT NULL, "lti1p1_id_on_platform" varchar(255) NOT NULL, "contact_email" varchar(254) NOT NULL, "description" text NOT NULL, "name" varchar(500) NOT NULL, "url" varchar(200) NOT NULL, "product_family_code" varchar(500) NOT NULL, "version" varchar(500) NOT NULL, CONSTRAINT "unique_guid_per_issuer" UNIQUE ("issuer", "guid"));
 
@@ -73,6 +75,8 @@ CREATE INDEX "auth_user_user_permissions_permission_id_1fbb5f2c" ON "auth_user_u
 CREATE UNIQUE INDEX "django_content_type_app_label_model_76bd3d3b_uniq" ON "django_content_type" ("app_label", "model");
 
 CREATE INDEX "django_session_expire_date_a5c62663" ON "django_session" ("expire_date");
+
+CREATE INDEX "lti_tool_embeddomain_registration_id_49799f0e" ON "lti_tool_embeddomain" ("registration_id");
 
 CREATE INDEX "lti_tool_ltideployment_registration_id_cb081313" ON "lti_tool_ltideployment" ("registration_id");
 
@@ -360,8 +364,32 @@ Indexes:
 
 Relations:
 
+- [EmbedDomain](#embeddomain).`registration_id` → `id`, on delete cascade
 - [LtiDeployment](#ltideployment).`registration_id` → `id`, on delete cascade
 - [LtiUser](#ltiuser).`registration_id` → `id`, on delete cascade
+
+## EmbedDomain
+
+Table `lti_tool_embeddomain`, app `lti_tool`.
+
+A domain allowed to embed the tool via CSP frame-ancestors.
+
+![EmbedDomain and the models it relates to](tables/EmbedDomain.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
+| `registration_id` | `ForeignKey` | `integer` |  | FK |  |  |
+| `domain` | `CharField` | `varchar(253)` |  |  |  |  |
+
+Indexes:
+
+- index `lti_tool_embeddomain_registration_id_49799f0e` on `registration_id`
+- unique `unique_domain_per_registration` on `registration_id`, `domain`
+
+Relations:
+
+- `registration_id` → [LtiRegistration](#ltiregistration).`id`, on delete cascade
 
 ## LtiPlatformInstance
 

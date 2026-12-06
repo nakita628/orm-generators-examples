@@ -193,6 +193,19 @@ Attributes:
     datetime_modified (datetime): When the registration was last modified.'''
 }
 
+Table lti_tool_embeddomain {
+  id integer [pk, increment]
+  registration_id integer [not null]
+  domain varchar(253) [not null]
+
+  indexes {
+    (registration_id) [name: 'lti_tool_embeddomain_registration_id_49799f0e']
+    (registration_id, domain) [unique, name: 'unique_domain_per_registration']
+  }
+
+  Note: '''A domain allowed to embed the tool via CSP frame-ancestors.'''
+}
+
 Table lti_tool_ltiplatforminstance {
   id integer [pk, increment]
   issuer varchar(255) [not null]
@@ -434,6 +447,8 @@ Table auth_user_user_permissions {
 Ref auth_user_user_permissions_user_id_fk: auth_user_user_permissions.user_id > auth_user.id [delete: cascade]
 
 Ref auth_user_user_permissions_permission_id_fk: auth_user_user_permissions.permission_id > auth_permission.id [delete: cascade]
+
+Ref lti_tool_embeddomain_registration_id_fk: lti_tool_embeddomain.registration_id > lti_tool_ltiregistration.id [delete: cascade]
 
 Ref lti_tool_ltideployment_registration_id_fk: lti_tool_ltideployment.registration_id > lti_tool_ltiregistration.id [delete: cascade]
 

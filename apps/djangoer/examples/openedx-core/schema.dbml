@@ -4,12 +4,30 @@ Enum LogEntryActionFlag {
   "3"
 }
 
+Enum AssetPermissions {
+  "public"
+  "enrolled"
+  "staff"
+}
+
 Enum TagImportTaskState {
   "loading_data"
   "planning"
   "executing"
   "success"
   "error"
+}
+
+Enum HistoricalOrganizationHistoryType {
+  "+"
+  "~"
+  "-"
+}
+
+Enum HistoricalOrganizationCourseHistoryType {
+  "+"
+  "~"
+  "-"
 }
 
 Table django_admin_log {
@@ -141,6 +159,226 @@ the sessions documentation that is shipped with Django (also available
 on the Django web site).
 
 Columns from AbstractBaseSession (abstract): session_key, session_data, expire_date.'''
+}
+
+Table openedx_catalog_catalogcourse {
+  id integer [pk, increment, note: 'The internal database ID for this catalog course. Should not be exposed to users nor in APIs.']
+  org_id bigint [not null]
+  course_code varchar(255) [not null, note: 'The course code/number, e.g. "Math100".']
+  created datetime [not null, note: 'default in Python: now()']
+  title varchar(255) [not null, note: 'The full title (display name) of this catalog course. e.g. "Introduction to Calculus". Individual course runs may override this, e.g. "Intro to Calc (Fall 2026 with Dr. Newton)".']
+  language varchar(64) [not null, note: 'The code representing the primary language of this catalog course\'s content - the language in which the content is authored and which learners can learn without translation. (Translated versions of the course or parts of the course may be available in other languages if supported by the platform.) The first two digits must be the lowercase ISO 639-1 language code, optionally followed by a country/locale code. e.g. "en", "es", "fr-ca", "pt-br", "zh-cn", "zh-hk".. default in Python: get_default_language_code()']
+
+  indexes {
+    (org_id) [name: 'openedx_catalog_catalogcourse_org_id_93ca776b']
+    (org_id, `LOWER("course_code")`) [unique, name: 'oex_catalog_catalogcourse_org_code_uniq_ci']
+    (org_id, course_code) [name: 'openedx_cat_org_id_bd314b_idx']
+  }
+
+  checks {
+    `LENGTH("course_code") > 0` [name: 'oex_catalog_catalogcourse_course_code_not_blank']
+    `LENGTH("title") > 0` [name: 'oex_catalog_catalogcourse_title_not_blank']
+    `"language" REGEXP '^[a-z][a-z](\-[a-z0-9]+)*$'` [name: 'oex_catalog_catalogcourse_language_regex']
+  }
+
+  Note: '''A **catalog course** is a set of course runs.
+
+For example, the "Math 100" catalog course is comprised of one or more
+"course runs" (e.g. "Math 100 2025Fall", "Math 100 2026Spring").
+
+Note that most parts of the Open edX system only need to know/care about
+course runs, not catalog courses, but this package nevertheless provides the
+CatalogCourse model as a foundation for the few use cases that require it.
+
+⚠️ `CatalogCourse`s and `CourseRun`s may exist as marketing/enrollment
+placeholders for courses that do not yet otherwise exist (do not yet have
+content). So in general, you should not assume that any related models /
+content exist just because the `CatalogCourse` or `CourseRun` exists.
+
+A `CatalogCourse` may exist without any `CourseRun`s, but a `CourseRun`
+cannot exist without a `CatalogCourse`, and this is enforced by the
+database.
+
+🔍 This model is intentionally as minimal as possible. For anything else you
+may want to do that involves new fields, please add them via a related model
+in your own app, and make a `ForeignKey` or `OneToOneField` relationship to
+this model. (Unless you really think it\'s something core that all catalog
+courses in all instances of Open edX will need.)'''
+}
+
+Table openedx_catalog_pathwaycategory {
+  id integer [pk, increment, note: 'The internal database ID for this pathway category. Should not be exposed to users nor in APIs.']
+  category_code varchar(255) [not null, note: 'A stable slug identifying this category, e.g. "masters-degree". Not shown to learners.']
+  title varchar(255) [not null, note: 'The learner-facing title of this category, e.g. "Master\'s Degree". Operators may change this.']
+  title_plural varchar(255) [default: '', not null, note: 'The plural of the title. Leave blank to use the title with an "s" appended, which suits most titles; set it for titles that don\'t pluralize that way, e.g. "Classes" for "Class".']
+
+  indexes {
+    (`LOWER("category_code")`) [unique, name: 'oex_catalog_pathwaycategory_code_uniq_ci']
+  }
+
+  checks {
+    `"category_code" REGEXP '^[a-zA-Z0-9_.-]+\Z'` [name: 'oex_catalog_pathwaycategory_code_regex']
+    `LENGTH("title") > 0` [name: 'oex_catalog_pathwaycategory_title_not_blank']
+  }
+
+  Note: '''A student-facing label for a kind of Pathway.
+
+Learners are shown the category ("Master\'s Degree", "Annual Training") rather than the word "Pathway". In authoring
+contexts - Studio, Django admin, code, docs - the terminology stays "Pathway", with the category shown explicitly;
+relabelling is a learner-facing concern of the catalog side only.
+
+The ``category_code`` is the stable identifier that code and imports may key off. The ``title`` is what learners
+see, and operators are free to change it.
+
+Where learners see several pathways of a category together ("3 Master\'s Degrees"), use `get_title_plural`.
+
+.. no_pii:'''
+}
+
+Table openedx_catalog_catalogpathway {
+  id integer [pk, increment, note: 'The internal database ID for this catalog pathway. Should not be exposed to users nor in APIs.']
+  org_id bigint [not null]
+  pathway_code varchar(255) [not null, note: 'The pathway code/number, e.g. "DataScience2026".']
+  created datetime [not null, note: 'default in Python: now()']
+  modified datetime [not null, note: 'When the catalog fields of this pathway were last edited. Unrelated to its content.. default in Python: now()']
+  title varchar(255) [not null, note: 'The full title (display name) of this pathway, e.g. "Data Science Professional Certificate". Leave blank to use the pathway code as the title.']
+  category_id integer [not null, note: 'The learner-facing kind of pathway this is.']
+  description text [default: '', not null, note: 'The description shown to learners browsing the catalog.']
+
+  indexes {
+    (org_id) [name: 'openedx_catalog_catalogpathway_org_id_172ca62c']
+    (category_id) [name: 'openedx_catalog_catalogpathway_category_id_30644f56']
+    (org_id, `LOWER("pathway_code")`) [unique, name: 'oex_catalog_catalogpathway_org_code_uniq_ci']
+    (org_id, pathway_code) [name: 'openedx_cat_org_id_037ff8_idx']
+  }
+
+  checks {
+    `"pathway_code" REGEXP '^[a-zA-Z0-9_.-]+\Z'` [name: 'oex_catalog_catalogpathway_pathway_code_regex']
+    `LENGTH("title") > 0` [name: 'oex_catalog_catalogpathway_title_not_blank']
+  }
+
+  Note: '''The learner-browsable, enrollable half of a Pathway.
+
+A Pathway is split in two (see the openedx_learning ADR 0007). This model is the catalog half: the display name, the
+description shown in the catalog, and the `PathwayCategory`. It is **not versioned**, because marketing copy is
+revised frequently and casually and versioning it would be pure overhead.
+
+The other half - the *definition* of the Pathway, meaning its Items and completion criteria - lives in
+`openedx_learning.applets.pathways` and *is* versioned, so that progress and credentials can be judged against the
+definition that was in effect at the time.
+
+The link between the two halves lives on the content side (`Pathway.catalog_pathway`, one-to-one), never here: this
+app stays unaware of content, so that changes in how content is represented never reach it (see the openedx_catalog
+ADR 0001, decision 2). A `CatalogPathway` therefore cannot, on its own, tell you which content implements it;
+queries in that direction start from the content side.
+
+A `CatalogPathway` may exist before any content implements it, in the same way that a `CatalogCourse` may exist as a
+marketing placeholder for a course that has no content yet.
+
+Like `CatalogCourse`, this model is intentionally minimal. Additional catalog-side fields should generally go in a
+related model in your own app, with a `ForeignKey` or `OneToOneField` to this one.
+
+.. no_pii:'''
+}
+
+Table openedx_catalog_courserun {
+  id integer [pk, increment, note: 'The internal database ID for this course. Should not be exposed to users nor in APIs.']
+  course_key varchar(255) [not null, note: 'The main identifier for this course. Includes the org, course code, and run.']
+  catalog_course_id bigint [not null]
+  run_code varchar(128) [not null, note: 'The code that identifies this particular run of the course, e.g. "2026", "2026Fall" or "2T2026"']
+  created datetime [not null, note: 'default in Python: now()']
+  title varchar(255) [not null, note: 'The full title (display name) of this course. e.g. "Introduction to Calculus". This is required and will override the title of the catalog course. Leave blank to use the same title as the catalog course.']
+
+  indexes {
+    (course_key) [name: 'openedx_catalog_courserun_course_key_56d595ec']
+    (catalog_course_id) [name: 'openedx_catalog_courserun_catalog_course_id_add0494b']
+    (catalog_course_id, run_code) [unique, name: 'oex_catalog_courserun_catalog_course_run_code_uniq', note: 'where NOT ("course_key" LIKE \'ccx%\' ESCAPE \'\\\')']
+    (`LOWER("course_key")`) [unique, name: 'oex_catalog_courserun_course_key_ci']
+  }
+
+  checks {
+    `LENGTH("run_code") > 0` [name: 'oex_catalog_courserun_run_code_not_blank']
+    `LENGTH("title") > 0` [name: 'oex_catalog_courserun_title_not_blank']
+    `INSTR("course_key", "run_code") > 0` [name: 'oex_catalog_courserun_course_key_run_code_match_exactly']
+  }
+
+  Note: '''The principal canonical model for courses (course runs).
+
+This is a NEW model (as of 2026). Going forward:
+Anytime you need to reference a course [run] in a django model, you should
+do so by creating a foreign key to this model. However, any APIs or events
+should always identify courses by their full string course key
+("course-v1:...") and never expose the integer primary key of this model.
+
+Note: throughout the system, we often abbreviate "course run" as just
+"course", so the two terms are often interchangeable. The _set_ of runs of
+a given course should always be called a "catalog course" in the code to
+avoid ambiguity. That is, a "catalog course" (e.g. "Math 100") is comprised
+of one or more "course runs" (e.g. "Math 100 2025Fall", "Math 100
+2026Spring"), and we generally refer to those course runs as "courses". Most
+parts of the Open edX system only need to know/care about course runs, not
+catalog courses.
+
+⚠️ `CourseRun`s (this model) may exist as marketing/enrollment placeholders
+for courses that do not yet otherwise exist (do not yet have content). So
+in general, you should not assume that any related models/content exist just
+because the `CourseRun` exists.
+
+`CourseRun` is NOT a generic model for a learning context; this model only
+represents courses and never represents content libraries, pathways, etc.
+
+Existing related models:
+- This `CourseRun` model should generally be 1:1 with `CourseOverview`;
+  however, `CourseOverview` has a number of design issues so we intend to
+  slowly transition all use cases to this new model. (In particular,
+  `CourseOverview` uses very large string primary keys; has way too many
+  fields; and has weird magic behavior when some fields are accessed).
+    * Do not assume that `CourseOverview` exists just because `CourseRun`
+      exists, nor that `CourseOverview` can be created from a `CourseRun`
+      alone.
+- For modulestore courses (in MongoDB), there is a 1:1 relationship to
+  `SplitModulestoreCourseIndex`, if content exists, but this relationship
+  should only be used for very low-level code, and we intend to delete it in
+  the future as content is migrated to Learning Core.
+
+Future related models:
+- In the future, course metadata should be attached via a series of models,
+  like `CourseSchedule`, `CourseGradingPolicy`, `CourseEnrollmentOptions`,
+  `CourseMode`, `CoursePricing`, etc. Each of these models may be part of
+  this catalog app or other apps. They should either be versioned using
+  `PublishableEntity` or use the `HistoricalRecords()` history from
+  `django-simple-history` to preserve a record of all changes.
+- This app is deliberately not aware of content. The mapping from a course
+  run to its content (a Learning Package and/or an OutlineRoot container in
+  `openedx_content`) is maintained on the `openedx_content` side, never as a
+  field on this model. See docs/openedx_catalog/decisions/0001.'''
+}
+
+Table openedx_catalog_pathwayenrollment {
+  id integer [pk, increment, note: 'The internal database ID for this enrollment. Should not be exposed to users nor in APIs.']
+  user_id integer [not null]
+  catalog_pathway_id bigint [not null]
+  created datetime [not null, note: 'default in Python: now()']
+  modified datetime [not null, note: 'default in Python: now()']
+  is_active bool [default: true, not null, note: 'False once the learner has unenrolled. The row is kept so re-enrolling reuses it.']
+
+  indexes {
+    (user_id) [name: 'openedx_catalog_pathwayenrollment_user_id_29c000ed']
+    (catalog_pathway_id) [name: 'openedx_catalog_pathwayenrollment_catalog_pathway_id_3e9eed69']
+    (user_id, catalog_pathway_id) [unique, name: 'oex_catalog_pathwayenrollment_uniq_user_pathway']
+  }
+
+  Note: '''Ties a learner to a `CatalogPathway`.
+
+Enrollment is against the *catalog* half of a Pathway, never against a version of its content. Progress is evaluated
+against whichever content version is published at the time of evaluation, not against a version frozen at enrollment
+time, so that authoring changes reach learners who are already enrolled. That is why this model pins no version. See
+the openedx_learning ADR 0007, decision 5.
+
+Unenrolling sets ``is_active`` to False rather than deleting the row, so that "unenrolled" can be told apart from
+"never enrolled" and the original enrollment date survives. Re-enrolling reactivates the same row.
+
+.. no_pii:'''
 }
 
 Table openedx_content_learningpackage {
@@ -763,48 +1001,6 @@ direct side-effects and transitive side-effects in the model.
 .. no_pii:'''
 }
 
-Table openedx_content_collection {
-  id integer [pk, increment]
-  learning_package_id integer [not null]
-  collection_code varchar(255) [not null]
-  title varchar(500) [not null, note: 'The title of the collection.']
-  description text [default: '', not null, note: 'Provides extra information for the user about this collection.']
-  enabled bool [default: true, not null, note: 'Disabled collections are "soft deleted", and should be re-enabled before use, or be deleted.']
-  created_by_id integer
-  created datetime [not null, note: 'default in Python: now()']
-  modified datetime [not null, note: 'default in Python: now()']
-
-  indexes {
-    (learning_package_id) [name: 'openedx_content_collection_learning_package_id_3c7da4e7']
-    (created_by_id) [name: 'openedx_content_collection_created_by_id_c2734735']
-    (learning_package_id, collection_code) [unique, name: 'oel_coll_uniq_lp_key']
-    (learning_package_id, title) [name: 'openedx_content_coll_lp_title']
-  }
-
-  checks {
-    `"collection_code" REGEXP '^[a-zA-Z0-9_.-]+\Z'` [name: 'oel_coll_collection_code_regex']
-  }
-
-  Note: '''Represents a collection of library components'''
-}
-
-Table openedx_content_collectionpublishableentity {
-  id integer [pk, increment]
-  collection_id integer [not null]
-  entity_id bigint [not null]
-  created_by_id integer
-  created datetime [not null, note: 'default in Python: now()']
-
-  indexes {
-    (collection_id) [name: 'openedx_content_collectionpublishableentity_collection_id_30209c12']
-    (entity_id) [name: 'openedx_content_collectionpublishableentity_entity_id_67b1c7ec']
-    (created_by_id) [name: 'openedx_content_collectionpublishableentity_created_by_id_0436fdae']
-    (collection_id, entity_id) [unique, name: 'oel_collections_cpe_uniq_col_ent']
-  }
-
-  Note: ''':class:`Collection` → :class:`PublishableEntity` association.'''
-}
-
 Table openedx_content_mediatype {
   id integer [pk, increment]
   type varchar(127) [not null]
@@ -975,6 +1171,103 @@ Third-party apps are encouraged to create models that have a
 ``ImageMedia`` model might join 1:1 with all :class:`Media` that has
 ``image/*`` media types, and provide additional metadata for that
 data.'''
+}
+
+Table openedx_content_asset {
+  publishable_entity_id bigint [pk]
+  learning_package_id integer [not null]
+  path varchar(480) [not null]
+  permissions AssetPermissions [default: 'public', not null]
+  allow_scripts bool [default: false, not null]
+
+  indexes {
+    (learning_package_id) [name: 'openedx_content_asset_learning_package_id_e3eaf6d1']
+    (learning_package_id, path) [unique, name: 'oe_content_asset_uniq_path']
+  }
+
+  checks {
+    `"path" REGEXP '^(?![^\x00-\x1f\x7f]*[\x00-\x1f\x7f])(?!.*(?:^|/)\.{1,2}(?:/|$))[^/\\*\s](?:[^/\\*]*[^/\\*\s])?(?:/[^/\\*\s](?:[^/\\*]*[^/\\*\s])?)*$'` [name: 'oe_content_asset_valid_path']
+    `LENGTH("path") <= 480` [name: 'oe_content_asset_valid_path_maxlength']
+    `"permissions" IN ('public', 'enrolled', 'staff')` [name: 'oe_content_asset_permissions_enum']
+  }
+
+  Note: '''An :class:`Asset` represents a shared asset file in a learning package.
+
+Each file in a course run\'s "Files" section is an :class:`Asset`.
+
+:class:`Asset` is distinct from the media files that are attached to
+individual :class:`Component` instances, although both use :class:`Media` to
+store the actual files. The main difference is that the Component-local
+Media are scoped to a single Component, whereas each :class:`Asset`
+represents a file that can be used by many different Components from the
+:class:`LearningPackage`, or used by no Components at all in the case of a
+course-level Asset like a textbook PDF or the course card image used in the
+catalog. The other significant difference is that each :class:`Asset` holds
+only a single file, whereas a :class:`Component` can have many files
+attached.
+
+.. no_pii:
+
+Columns from PublishableEntityMixin (abstract): publishable_entity_id.'''
+}
+
+Table openedx_content_assetversion {
+  publishable_entity_version_id bigint [pk]
+  asset_id bigint [not null]
+  media_id bigint [not null]
+
+  indexes {
+    (asset_id) [name: 'openedx_content_assetversion_asset_id_d4f8d0bf']
+    (media_id) [name: 'openedx_content_assetversion_media_id_c9ad4c62']
+  }
+
+  Note: '''A particular version of a :class:`Asset`.
+
+.. no_pii:
+
+Columns from PublishableEntityVersionMixin (abstract): publishable_entity_version_id.'''
+}
+
+Table openedx_content_collection {
+  id integer [pk, increment]
+  learning_package_id integer [not null]
+  collection_code varchar(255) [not null]
+  title varchar(500) [not null, note: 'The title of the collection.']
+  description text [default: '', not null, note: 'Provides extra information for the user about this collection.']
+  enabled bool [default: true, not null, note: 'Disabled collections are "soft deleted", and should be re-enabled before use, or be deleted.']
+  created_by_id integer
+  created datetime [not null, note: 'default in Python: now()']
+  modified datetime [not null, note: 'default in Python: now()']
+
+  indexes {
+    (learning_package_id) [name: 'openedx_content_collection_learning_package_id_3c7da4e7']
+    (created_by_id) [name: 'openedx_content_collection_created_by_id_c2734735']
+    (learning_package_id, collection_code) [unique, name: 'oel_coll_uniq_lp_key']
+    (learning_package_id, title) [name: 'openedx_content_coll_lp_title']
+  }
+
+  checks {
+    `"collection_code" REGEXP '^[a-zA-Z0-9_.-]+\Z'` [name: 'oel_coll_collection_code_regex']
+  }
+
+  Note: '''Represents a collection of library components'''
+}
+
+Table openedx_content_collectionpublishableentity {
+  id integer [pk, increment]
+  collection_id integer [not null]
+  entity_id bigint [not null]
+  created_by_id integer
+  created datetime [not null, note: 'default in Python: now()']
+
+  indexes {
+    (collection_id) [name: 'openedx_content_collectionpublishableentity_collection_id_30209c12']
+    (entity_id) [name: 'openedx_content_collectionpublishableentity_entity_id_67b1c7ec']
+    (created_by_id) [name: 'openedx_content_collectionpublishableentity_created_by_id_0436fdae']
+    (collection_id, entity_id) [unique, name: 'oel_collections_cpe_uniq_col_ent']
+  }
+
+  Note: ''':class:`Collection` → :class:`PublishableEntity` association.'''
 }
 
 Table openedx_content_componenttype {
@@ -1409,6 +1702,99 @@ Table oel_tagging_tagimporttask {
   Note: '''Stores the state, plan and logs of a tag import task'''
 }
 
+Table organizations_historicalorganization {
+  id bigint [not null]
+  created datetime [not null, note: 'default in Python: now()']
+  modified datetime [not null, note: 'default in Python: now()']
+  name varchar(255) [not null]
+  short_name varchar(255) [not null, note: 'Unique, short string identifier for organization. Please do not use spaces or special characters. Only allowed special characters are period (.), hyphen (-) and underscore (_).']
+  description text
+  logo text [note: 'Please add only .PNG files for logo images. This logo will be used on certificates.']
+  active bool [default: true, not null]
+  history_id integer [pk, increment]
+  history_date datetime [not null]
+  history_change_reason varchar(100)
+  history_type HistoricalOrganizationHistoryType [not null]
+  history_user_id integer
+
+  indexes {
+    (id) [name: 'organizations_historicalorganization_id_4327d8f9']
+    (name) [name: 'organizations_historicalorganization_name_5f4e354b']
+    (short_name) [name: 'organizations_historicalorganization_short_name_07087b46']
+    (history_date) [name: 'organizations_historicalorganization_history_date_b6529134']
+    (history_user_id) [name: 'organizations_historicalorganization_history_user_id_bb516493']
+  }
+}
+
+Table organizations_organization {
+  id integer [pk, increment]
+  created datetime [not null, note: 'default in Python: now()']
+  modified datetime [not null, note: 'default in Python: now()']
+  name varchar(255) [not null]
+  short_name varchar(255) [unique, not null, note: 'Unique, short string identifier for organization. Please do not use spaces or special characters. Only allowed special characters are period (.), hyphen (-) and underscore (_).']
+  description text
+  logo varchar(255) [note: 'Please add only .PNG files for logo images. This logo will be used on certificates.']
+  active bool [default: true, not null]
+
+  indexes {
+    (name) [name: 'organizations_organization_name_71edc74b']
+  }
+
+  Note: '''An Organization is a representation of an entity which publishes/provides
+one or more courses delivered by the LMS. Organizations have a base set of
+metadata describing the organization, including id, name, and description.
+
+.. no_pii:
+
+Columns from TimeStampedModel (abstract): created, modified.'''
+}
+
+Table organizations_historicalorganizationcourse {
+  id bigint [not null]
+  created datetime [not null, note: 'default in Python: now()']
+  modified datetime [not null, note: 'default in Python: now()']
+  course_id varchar(255) [not null]
+  active bool [default: true, not null]
+  organization_id bigint [note: 'refers to organizations_organization.id, with no foreign key in the database']
+  history_id integer [pk, increment]
+  history_date datetime [not null]
+  history_change_reason varchar(100)
+  history_type HistoricalOrganizationCourseHistoryType [not null]
+  history_user_id integer
+
+  indexes {
+    (id) [name: 'organizations_historicalorganizationcourse_id_9a1564c8']
+    (course_id) [name: 'organizations_historicalorganizationcourse_course_id_4c93708c']
+    (organization_id) [name: 'organizations_historicalorganizationcourse_organization_id_7cc0ed83']
+    (history_date) [name: 'organizations_historicalorganizationcourse_history_date_be54a21b']
+    (history_user_id) [name: 'organizations_historicalorganizationcourse_history_user_id_0f165c1b']
+  }
+}
+
+Table organizations_organizationcourse {
+  id integer [pk, increment]
+  created datetime [not null, note: 'default in Python: now()']
+  modified datetime [not null, note: 'default in Python: now()']
+  course_id varchar(255) [not null]
+  organization_id bigint [not null]
+  active bool [default: true, not null]
+
+  indexes {
+    (course_id) [name: 'organizations_organizationcourse_course_id_227b73bc']
+    (organization_id) [name: 'organizations_organizationcourse_organization_id_99e77fe0']
+    (course_id, organization_id) [unique, name: 'organizations_organizationcourse_course_id_organization_id_06b1db31_uniq']
+  }
+
+  Note: '''An OrganizationCourse represents the link between an Organization and a
+Course (via course key). Because Courses are not true Open edX entities
+(in the Django/ORM sense) the modeling and integrity is limited to that
+of specifying course identifier strings in this model.
+
+.. no_pii:
+
+Columns from TimeStampedModel (abstract): created, modified.'''
+}
+
 Ref django_admin_log_user_id_fk: django_admin_log.user_id > auth_user.id [delete: cascade]
 
 Ref django_admin_log_content_type_id_fk: django_admin_log.content_type_id > django_content_type.id [delete: set null]
@@ -1462,6 +1848,18 @@ Table auth_user_user_permissions {
 Ref auth_user_user_permissions_user_id_fk: auth_user_user_permissions.user_id > auth_user.id [delete: cascade]
 
 Ref auth_user_user_permissions_permission_id_fk: auth_user_user_permissions.permission_id > auth_permission.id [delete: cascade]
+
+Ref openedx_catalog_catalogcourse_org_id_fk: openedx_catalog_catalogcourse.org_id > organizations_organization.id [delete: restrict]
+
+Ref openedx_catalog_catalogpathway_org_id_fk: openedx_catalog_catalogpathway.org_id > organizations_organization.id [delete: restrict]
+
+Ref openedx_catalog_catalogpathway_category_id_fk: openedx_catalog_catalogpathway.category_id > openedx_catalog_pathwaycategory.id [delete: restrict]
+
+Ref openedx_catalog_courserun_catalog_course_id_fk: openedx_catalog_courserun.catalog_course_id > openedx_catalog_catalogcourse.id [delete: restrict]
+
+Ref openedx_catalog_pathwayenrollment_user_id_fk: openedx_catalog_pathwayenrollment.user_id > auth_user.id [delete: cascade]
+
+Ref openedx_catalog_pathwayenrollment_catalog_pathway_id_fk: openedx_catalog_pathwayenrollment.catalog_pathway_id > openedx_catalog_catalogpathway.id [delete: restrict]
 
 Ref openedx_content_publishableentity_learning_package_id_fk: openedx_content_publishableentity.learning_package_id > openedx_content_learningpackage.id [delete: cascade]
 
@@ -1519,6 +1917,20 @@ Ref openedx_content_publishsideeffect_cause_id_fk: openedx_content_publishsideef
 
 Ref openedx_content_publishsideeffect_effect_id_fk: openedx_content_publishsideeffect.effect_id > openedx_content_publishlogrecord.id [delete: restrict]
 
+Ref openedx_content_media_learning_package_id_fk: openedx_content_media.learning_package_id > openedx_content_learningpackage.id [delete: cascade]
+
+Ref openedx_content_media_media_type_id_fk: openedx_content_media.media_type_id > openedx_content_mediatype.id [delete: restrict]
+
+Ref openedx_content_asset_publishable_entity_id_fk: openedx_content_asset.publishable_entity_id - openedx_content_publishableentity.id [delete: cascade]
+
+Ref openedx_content_asset_learning_package_id_fk: openedx_content_asset.learning_package_id > openedx_content_learningpackage.id [delete: cascade]
+
+Ref openedx_content_assetversion_publishable_entity_version_id_fk: openedx_content_assetversion.publishable_entity_version_id - openedx_content_publishableentityversion.id [delete: cascade]
+
+Ref openedx_content_assetversion_asset_id_fk: openedx_content_assetversion.asset_id > openedx_content_asset.publishable_entity_id [delete: cascade]
+
+Ref openedx_content_assetversion_media_id_fk: openedx_content_assetversion.media_id > openedx_content_media.id [delete: restrict]
+
 Ref openedx_content_collection_learning_package_id_fk: openedx_content_collection.learning_package_id > openedx_content_learningpackage.id [delete: cascade]
 
 Ref openedx_content_collection_created_by_id_fk: openedx_content_collection.created_by_id > auth_user.id [delete: set null]
@@ -1528,10 +1940,6 @@ Ref openedx_content_collectionpublishableentity_collection_id_fk: openedx_conten
 Ref openedx_content_collectionpublishableentity_entity_id_fk: openedx_content_collectionpublishableentity.entity_id > openedx_content_publishableentity.id [delete: restrict]
 
 Ref openedx_content_collectionpublishableentity_created_by_id_fk: openedx_content_collectionpublishableentity.created_by_id > auth_user.id [delete: set null]
-
-Ref openedx_content_media_learning_package_id_fk: openedx_content_media.learning_package_id > openedx_content_learningpackage.id [delete: cascade]
-
-Ref openedx_content_media_media_type_id_fk: openedx_content_media.media_type_id > openedx_content_mediatype.id [delete: restrict]
 
 Ref openedx_content_component_publishable_entity_id_fk: openedx_content_component.publishable_entity_id - openedx_content_publishableentity.id [delete: cascade]
 
@@ -1590,3 +1998,9 @@ Ref oel_tagging_objecttag_taxonomy_id_fk: oel_tagging_objecttag.taxonomy_id > oe
 Ref oel_tagging_objecttag_tag_id_fk: oel_tagging_objecttag.tag_id > oel_tagging_tag.id [delete: set null]
 
 Ref oel_tagging_tagimporttask_taxonomy_id_fk: oel_tagging_tagimporttask.taxonomy_id > oel_tagging_taxonomy.id [delete: cascade]
+
+Ref organizations_historicalorganization_history_user_id_fk: organizations_historicalorganization.history_user_id > auth_user.id [delete: set null]
+
+Ref organizations_historicalorganizationcourse_history_user_id_fk: organizations_historicalorganizationcourse.history_user_id > auth_user.id [delete: set null]
+
+Ref organizations_organizationcourse_organization_id_fk: organizations_organizationcourse.organization_id > organizations_organization.id [delete: cascade]

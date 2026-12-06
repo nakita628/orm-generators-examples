@@ -28,7 +28,7 @@ CREATE TABLE "django_session" ("session_key" varchar(40) NOT NULL PRIMARY KEY, "
 
 CREATE TABLE "django_ses_sesstat" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "date" date NOT NULL UNIQUE, "delivery_attempts" integer unsigned NOT NULL CHECK ("delivery_attempts" >= 0), "bounces" integer unsigned NOT NULL CHECK ("bounces" >= 0), "complaints" integer unsigned NOT NULL CHECK ("complaints" >= 0), "rejects" integer unsigned NOT NULL CHECK ("rejects" >= 0));
 
-CREATE TABLE "django_ses_blacklistedemail" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "email" varchar(255) NOT NULL UNIQUE);
+CREATE TABLE "django_ses_blacklistedemail" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "email" varchar(255) NOT NULL UNIQUE, "reason" text NOT NULL);
 
 CREATE INDEX "django_admin_log_user_id_c564eba6" ON "django_admin_log" ("user_id");
 
@@ -276,6 +276,7 @@ Table `django_ses_blacklistedemail`, app `django_ses`.
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
 | `email` | `EmailField` | `varchar(255)` |  | unique |  |  |
+| `reason` | `TextField` | `text` |  |  | `''` | Why the email was blacklisted, such as the bounce or complaint details SES sent. |
 
 # Enums
 

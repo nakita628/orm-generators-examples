@@ -139,6 +139,8 @@ erDiagram
         AppointmentRequestPaymentType payment_type
         CharField id_request
         PositiveIntegerField reschedule_attempts "Number of times this appointment has been rescheduled."
+        CharField client_timezone "The client's browser time zone when they booked, like 'America/New_York'."
+        JSONField booking_context "Values a site kept from the moment the client booked, under the keys in APPOINTMENT_BOOKING_CONTEXT_KEYS. They come from the browser and can be faked."
         DateTimeField created_at
         DateTimeField updated_at
     }

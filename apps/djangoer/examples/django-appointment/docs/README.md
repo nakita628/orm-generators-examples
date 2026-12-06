@@ -38,7 +38,7 @@ CREATE TABLE "appointment_staffmember" ("id" integer NOT NULL PRIMARY KEY AUTOIN
 
 CREATE TABLE "appointment_staffmember_services_offered" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "staffmember_id" bigint NOT NULL REFERENCES "appointment_staffmember" ("id") DEFERRABLE INITIALLY DEFERRED, "service_id" bigint NOT NULL REFERENCES "appointment_service" ("id") DEFERRABLE INITIALLY DEFERRED);
 
-CREATE TABLE "appointment_appointmentrequest" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "date" date NOT NULL, "start_time" time NOT NULL, "end_time" time NOT NULL, "service_id" bigint NOT NULL REFERENCES "appointment_service" ("id") DEFERRABLE INITIALLY DEFERRED, "staff_member_id" bigint NULL REFERENCES "appointment_staffmember" ("id") DEFERRABLE INITIALLY DEFERRED, "payment_type" varchar(4) NOT NULL, "id_request" varchar(100) NULL, "reschedule_attempts" integer unsigned NOT NULL CHECK ("reschedule_attempts" >= 0), "created_at" datetime NOT NULL, "updated_at" datetime NOT NULL);
+CREATE TABLE "appointment_appointmentrequest" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "date" date NOT NULL, "start_time" time NOT NULL, "end_time" time NOT NULL, "service_id" bigint NOT NULL REFERENCES "appointment_service" ("id") DEFERRABLE INITIALLY DEFERRED, "staff_member_id" bigint NULL REFERENCES "appointment_staffmember" ("id") DEFERRABLE INITIALLY DEFERRED, "payment_type" varchar(4) NOT NULL, "id_request" varchar(100) NULL, "reschedule_attempts" integer unsigned NOT NULL CHECK ("reschedule_attempts" >= 0), "client_timezone" varchar(64) NOT NULL, "booking_context" text NULL CHECK ((JSON_VALID("booking_context") OR "booking_context" IS NULL)), "created_at" datetime NOT NULL, "updated_at" datetime NOT NULL);
 
 CREATE TABLE "appointment_appointmentreschedulehistory" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "appointment_request_id" bigint NOT NULL REFERENCES "appointment_appointmentrequest" ("id") DEFERRABLE INITIALLY DEFERRED, "date" date NOT NULL, "start_time" time NOT NULL, "end_time" time NOT NULL, "staff_member_id" bigint NULL REFERENCES "appointment_staffmember" ("id") DEFERRABLE INITIALLY DEFERRED, "reason_for_rescheduling" text NULL, "reschedule_status" varchar(10) NOT NULL, "id_request" varchar(100) NULL, "created_at" datetime NOT NULL, "updated_at" datetime NOT NULL);
 
@@ -125,8 +125,6 @@ CREATE INDEX "appointment_passwordresettoken_user_id_38b97e5a" ON "appointment_p
 CREATE INDEX "appointment_dayoff_staff_member_id_f0c08dcf" ON "appointment_dayoff" ("staff_member_id");
 
 CREATE INDEX "appointment_unavailability_staff_member_id_17b40658" ON "appointment_unavailability" ("staff_member_id");
-
-CREATE UNIQUE INDEX "appointment_workinghours_staff_member_id_day_of_week_d1d65265_uniq" ON "appointment_workinghours" ("staff_member_id", "day_of_week");
 
 CREATE INDEX "appointment_workinghours_staff_member_id_8e0c8746" ON "appointment_workinghours" ("staff_member_id");
 ```
@@ -405,8 +403,8 @@ Since: 1.0.0
 | `name` | `CharField` | `varchar(100)` |  |  |  |  |
 | `description` | `TextField` | `text` | yes |  |  |  |
 | `duration` | `DurationField` | `bigint` |  |  |  |  |
-| `price` | `DecimalField(8, 2)` | `decimal` |  |  |  |  |
-| `down_payment` | `DecimalField(6, 2)` | `decimal` |  |  | `0` |  |
+| `price` | `DecimalField(12, 2)` | `decimal` |  |  |  |  |
+| `down_payment` | `DecimalField(12, 2)` | `decimal` |  |  | `0` |  |
 | `image` | `ImageField` | `varchar(100)` | yes |  |  |  |
 | `currency` | `CharField` | `varchar(3)` |  |  | `'USD'` |  |
 | `background_color` | `CharField` | `varchar(50)` | yes |  | `generate_rgb_color()` |  |
@@ -478,6 +476,8 @@ Since: 1.0.0
 | `payment_type` | `AppointmentRequestPaymentType` | `varchar(4)` |  |  | `'full'` |  |
 | `id_request` | `CharField` | `varchar(100)` | yes |  |  |  |
 | `reschedule_attempts` | `PositiveIntegerField` | `integer unsigned` |  |  | `0` | Number of times this appointment has been rescheduled. |
+| `client_timezone` | `CharField` | `varchar(64)` |  |  | `''` | The client's browser time zone when they booked, like 'America/New_York'. |
+| `booking_context` | `JSONField` | `text` | yes |  |  | Values a site kept from the moment the client booked, under the keys in APPOINTMENT_BOOKING_CONTEXT_KEYS. They come from the browser and can be faked. |
 | `created_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
 | `updated_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
 
@@ -547,7 +547,7 @@ Since: 1.0.0
 | `want_reminder` | `BooleanField` | `bool` |  |  | `False` | Indicates whether the client wants a reminder for the appointment. |
 | `additional_info` | `TextField` | `text` | yes |  |  | Any additional information the client wants to provide for the appointment. |
 | `paid` | `BooleanField` | `bool` |  |  | `False` | Indicates whether the appointment has been paid for. |
-| `amount_to_pay` | `DecimalField(10, 2)` | `decimal` | yes |  |  | The amount to be paid for the appointment. If 0, it means the appointment is free or already paid. |
+| `amount_to_pay` | `DecimalField(12, 2)` | `decimal` | yes |  |  | The amount to be paid for the appointment. If 0, it means the appointment is free or already paid. |
 | `id_request` | `CharField` | `varchar(100)` | yes |  |  |  |
 | `created_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
 | `updated_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
@@ -753,7 +753,6 @@ Table `appointment_workinghours`, app `appointment`.
 Indexes:
 
 - index `appointment_workinghours_staff_member_id_8e0c8746` on `staff_member_id`
-- unique `appointment_workinghours_staff_member_id_day_of_week_d1d65265_uniq` on `staff_member_id`, `day_of_week`
 
 Checks:
 

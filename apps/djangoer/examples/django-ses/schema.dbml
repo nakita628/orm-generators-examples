@@ -147,6 +147,7 @@ Table django_ses_sesstat {
 Table django_ses_blacklistedemail {
   id integer [pk, increment]
   email varchar(255) [unique, not null]
+  reason text [default: '', not null, note: 'Why the email was blacklisted, such as the bounce or complaint details SES sent.']
 }
 
 Ref django_admin_log_user_id_fk: django_admin_log.user_id > auth_user.id [delete: cascade]

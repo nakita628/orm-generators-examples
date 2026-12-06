@@ -937,7 +937,7 @@ Columns from AccrualMixIn (abstract): amount_due, amount_paid, amount_receivable
 
 Columns from PaymentTermsMixIn (abstract): terms, date_due.
 
-Columns from MarkdownNotesMixIn (abstract): markdown_notes.
+Columns from NotesMixIn (abstract): markdown_notes.
 
 Columns from CreateUpdateMixIn (abstract): created, updated.'''
 }
@@ -1005,7 +1005,7 @@ Columns from AccrualMixIn (abstract): amount_due, amount_paid, amount_receivable
 
 Columns from PaymentTermsMixIn (abstract): terms, date_due.
 
-Columns from MarkdownNotesMixIn (abstract): markdown_notes.
+Columns from NotesMixIn (abstract): markdown_notes.
 
 Columns from CreateUpdateMixIn (abstract): created, updated.'''
 }
@@ -1119,7 +1119,7 @@ Columns from PurchaseOrderModelAbstract (abstract): uuid, po_number, po_title, p
 
 Columns from CreateUpdateMixIn (abstract): created, updated.
 
-Columns from MarkdownNotesMixIn (abstract): markdown_notes.'''
+Columns from NotesMixIn (abstract): markdown_notes.'''
 }
 
 Table django_ledger_estimatemodel {
@@ -1168,7 +1168,7 @@ Columns from EstimateModelAbstract (abstract): uuid, estimate_number, entity_id,
 
 Columns from CreateUpdateMixIn (abstract): created, updated.
 
-Columns from MarkdownNotesMixIn (abstract): markdown_notes.'''
+Columns from NotesMixIn (abstract): markdown_notes.'''
 }
 
 Table django_ledger_closingentrymodel {
@@ -1194,7 +1194,7 @@ Table django_ledger_closingentrymodel {
 
 Columns from CreateUpdateMixIn (abstract): created, updated.
 
-Columns from MarkdownNotesMixIn (abstract): markdown_notes.'''
+Columns from NotesMixIn (abstract): markdown_notes.'''
 }
 
 Table django_ledger_closingentrytransactionmodel {
@@ -1262,7 +1262,7 @@ Columns from ReceiptModelAbstract (abstract): uuid, receipt_number, receipt_date
 
 Columns from CreateUpdateMixIn (abstract): created, updated.
 
-Columns from MarkdownNotesMixIn (abstract): markdown_notes.'''
+Columns from NotesMixIn (abstract): markdown_notes.'''
 }
 
 Table django_ledger_importjobmodel {

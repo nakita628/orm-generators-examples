@@ -1411,7 +1411,7 @@ Columns from `AccrualMixIn` (abstract): `amount_due`, `amount_paid`, `amount_rec
 
 Columns from `PaymentTermsMixIn` (abstract): `terms`, `date_due`.
 
-Columns from `MarkdownNotesMixIn` (abstract): `markdown_notes`.
+Columns from `NotesMixIn` (abstract): `markdown_notes`.
 
 Columns from `CreateUpdateMixIn` (abstract): `created`, `updated`.
 
@@ -1499,7 +1499,7 @@ Columns from `AccrualMixIn` (abstract): `amount_due`, `amount_paid`, `amount_rec
 
 Columns from `PaymentTermsMixIn` (abstract): `terms`, `date_due`.
 
-Columns from `MarkdownNotesMixIn` (abstract): `markdown_notes`.
+Columns from `NotesMixIn` (abstract): `markdown_notes`.
 
 Columns from `CreateUpdateMixIn` (abstract): `created`, `updated`.
 
@@ -1675,7 +1675,7 @@ Columns from `PurchaseOrderModelAbstract` (abstract): `uuid`, `po_number`, `po_t
 
 Columns from `CreateUpdateMixIn` (abstract): `created`, `updated`.
 
-Columns from `MarkdownNotesMixIn` (abstract): `markdown_notes`.
+Columns from `NotesMixIn` (abstract): `markdown_notes`.
 
 Purchase Order Base Model
 
@@ -1733,7 +1733,7 @@ Columns from `EstimateModelAbstract` (abstract): `uuid`, `estimate_number`, `ent
 
 Columns from `CreateUpdateMixIn` (abstract): `created`, `updated`.
 
-Columns from `MarkdownNotesMixIn` (abstract): `markdown_notes`.
+Columns from `NotesMixIn` (abstract): `markdown_notes`.
 
 Base EstimateModel Class.
 
@@ -1797,7 +1797,7 @@ Columns from `ClosingEntryModelAbstract` (abstract): `uuid`, `entity_model_id`, 
 
 Columns from `CreateUpdateMixIn` (abstract): `created`, `updated`.
 
-Columns from `MarkdownNotesMixIn` (abstract): `markdown_notes`.
+Columns from `NotesMixIn` (abstract): `markdown_notes`.
 
 ![ClosingEntryModel and the models it relates to](tables/ClosingEntryModel.svg)
 
@@ -1877,7 +1877,7 @@ Columns from `ReceiptModelAbstract` (abstract): `uuid`, `receipt_number`, `recei
 
 Columns from `CreateUpdateMixIn` (abstract): `created`, `updated`.
 
-Columns from `MarkdownNotesMixIn` (abstract): `markdown_notes`.
+Columns from `NotesMixIn` (abstract): `markdown_notes`.
 
 Concrete receipt model ready for migration and admin usage.
 

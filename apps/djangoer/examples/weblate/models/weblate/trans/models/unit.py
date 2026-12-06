@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from copy import deepcopy
 from functools import partial
-from typing import TYPE_CHECKING, Any, TypedDict, cast
+from typing import TYPE_CHECKING, Any, NamedTuple, TypedDict, cast
 
 from django.conf import settings
 from django.contrib.postgres import indexes as postgres_indexes
@@ -130,6 +130,7 @@ UNIT_METADATA_UPDATE_FIELDS = (
     "automatically_translated",
     "flags",
     "last_updated",
+    "line_number",
 )
 UNIT_SOURCE_UPDATE_FIELDS = (
     "translation_parent",
@@ -139,6 +140,14 @@ UNIT_SOURCE_UPDATE_FIELDS = (
     "num_words",
     "last_updated",
 )
+
+
+class UnitFlagAction(NamedTuple):
+    action: str
+    flag: str
+    label: str
+    scope: str
+    disabled_reason: str = ""
 
 
 def orders_units_by_component(obj: object) -> bool:
@@ -668,7 +677,9 @@ class UnitQuerySet(models.QuerySet["Unit", "Unit"]):
             )
         return result
 
-    def order_by_request(self, form_data, obj) -> UnitQuerySet:
+    def order_by_request(
+        self, form_data, obj, *, custom_sources: bool | None = None
+    ) -> UnitQuerySet:
         sort_list_request = form_data.get("sort_by", "").split(",")
         available_sort_choices = [
             "priority",
@@ -727,7 +738,7 @@ class UnitQuerySet(models.QuerySet["Unit", "Unit"]):
                 sort_list = ["-priority", "position"]
         queryset = self
         if "source" in sort_list or "-source" in sort_list:
-            queryset = self.with_source_ordering(obj)
+            queryset = self.with_source_ordering(obj, custom_sources=custom_sources)
             sort_list = [
                 choice.replace("source", "sort_source")
                 if choice in {"source", "-source"}
@@ -740,15 +751,17 @@ class UnitQuerySet(models.QuerySet["Unit", "Unit"]):
             )
         return queryset.order_by(*sort_list)
 
-    def with_source_ordering(self, obj):
-        project = obj if isinstance(obj, Project) else getattr(obj, "project", None)
-        if project is None and hasattr(obj, "component"):
-            project = obj.component.project
-        source = self.effective_source_expression(
-            custom_sources=project is None
-            or bool(project.translation_parent_language_ids)
+    def with_source_ordering(self, obj, *, custom_sources: bool | None = None):
+        if custom_sources is None:
+            project = obj if isinstance(obj, Project) else getattr(obj, "project", None)
+            if project is None and hasattr(obj, "component"):
+                project = obj.component.project
+            custom_sources = project is None or bool(
+                project.translation_parent_language_ids
+            )
+        return self.alias(
+            sort_source=self.effective_source_expression(custom_sources=custom_sources)
         )
-        return self.alias(sort_source=source)
 
     def order_by_count(self, choice: str, count_filter) -> UnitQuerySet:
         model = choice.split("__", 1)[0].replace("-", "")
@@ -915,6 +928,7 @@ class UnitAttributesDict(TypedDict):
     unit: TranslationUnit
     created: bool
     pos: int
+    line_number: int | None
     id_hash: int
     automatically_translated: bool
 
@@ -947,6 +961,8 @@ class Unit(models.Model, LoggerMixin):
     details = models.JSONField(default=dict)
 
     position = models.IntegerField()
+
+    line_number = models.IntegerField(null=True, blank=True)
 
     num_words = models.IntegerField(default=0)
 
@@ -1828,6 +1844,7 @@ class Unit(models.Model, LoggerMixin):
             "pos": pos,
             "id_hash": id_hash,
             "automatically_translated": unit.is_automatically_translated(),
+            "line_number": unit.line_number,
         }
 
     def update_from_unit(  # ruff: ignore[complex-structure, too-many-locals, too-many-statements]
@@ -1865,6 +1882,7 @@ class Unit(models.Model, LoggerMixin):
         unit = unit_attributes["unit"]
         created = unit_attributes["created"]
         pos = unit_attributes["pos"]
+        line_number = unit_attributes["line_number"]
         automatically_translated = unit_attributes["automatically_translated"]
 
         # Should not be needed again
@@ -1956,6 +1974,7 @@ class Unit(models.Model, LoggerMixin):
             and location == self.location
             and note == self.note
             and pos == self.position
+            and line_number == self.line_number
             and automatically_translated == self.automatically_translated
             and not pending
         )
@@ -2014,6 +2033,7 @@ class Unit(models.Model, LoggerMixin):
         # Store updated values
         self.original_state = original_state
         self.position = pos
+        self.line_number = line_number
         self.location = location
         if (not same_data and not preserve_pending_target) or not supports_explanation:
             self.explanation = explanation
@@ -2040,6 +2060,7 @@ class Unit(models.Model, LoggerMixin):
                     "note",
                     "position",
                     "automatically_translated",
+                    "line_number",
                 ]
                 if not supports_explanation:
                     update_fields.append("explanation")
@@ -2453,6 +2474,7 @@ class Unit(models.Model, LoggerMixin):
         request=None,
         *,
         exclude_ids: Collection[int] = (),
+        explicit_approval: bool = False,
         submitted_target: list[str] | None = None,
     ) -> bool:
         """
@@ -2541,8 +2563,11 @@ class Unit(models.Model, LoggerMixin):
             changes = [
                 unit.post_save(
                     user,
-                    user,
+                    author or user,
                     change_action=ActionEvents.PROPAGATED_EDIT,
+                    change_details={"explicit_approval": True}
+                    if explicit_approval and unit.approved
+                    else None,
                     check_new=False,
                     save=False,
                 )
@@ -2596,6 +2621,8 @@ class Unit(models.Model, LoggerMixin):
                 author=author,
                 request=request,
                 exclude_ids=propagation_exclude_ids,
+                explicit_approval=change_details is not None
+                and change_details.get("explicit_approval") is True,
                 submitted_target=submitted_target,
             )
 
@@ -2729,8 +2756,15 @@ class Unit(models.Model, LoggerMixin):
             delta_failed = False
             translation_delta_data: dict[int, TranslationDeltaEntry] = {}
 
-            # Find relevant units
-            units = self.unit_set.exclude(id=self.id).prefetch().prefetch_bulk()
+            # Find relevant units and lock them, each one is fully saved below
+            # and a concurrent change would otherwise be overwritten by stale data
+            units = (
+                self.unit_set.exclude(id=self.id)
+                .order_by("pk")
+                .select_for_update()
+                .prefetch()
+                .prefetch_bulk()
+            )
             for unit in units:
                 if not self.update_unit_from_source_change(
                     unit,
@@ -2976,6 +3010,18 @@ class Unit(models.Model, LoggerMixin):
     def all_checks_names(self) -> set[str]:
         return set(self._all_checks_names())
 
+    def state_with_enforced_checks(
+        self, state: int, enforced_checks: Collection[str]
+    ) -> int:
+        """Resolve a proposed state against the unit's recorded checks."""
+        if (
+            state >= STATE_TRANSLATED
+            and enforced_checks
+            and not self._all_checks_names().isdisjoint(enforced_checks)
+        ):
+            return STATE_NEEDS_REWRITING
+        return state
+
     def has_check(self, name: str) -> bool:
         return name in self._all_checks_names()
 
@@ -3059,8 +3105,12 @@ class Unit(models.Model, LoggerMixin):
             checks = CHECKS.source
             target_checks = False
         elif self.readonly:
-            checks = {}
-            target_checks = False
+            checks = {
+                name: check
+                for name, check in CHECKS.target.items()
+                if not check.ignore_readonly
+            }
+            target_checks = True
         elif self.state:
             checks = CHECKS.target
             target_checks = True
@@ -3166,9 +3216,34 @@ class Unit(models.Model, LoggerMixin):
 
     def nearby(self, count: int) -> models.QuerySet[Unit]:
         """Return list of nearby messages based on location."""
-        if self.position == 0:
-            return Unit.objects.none()
         with start_span(op="unit.nearby", name=f"{self.pk}"):
+            if self.line_number is not None:
+                qs = self.translation.unit_set.exclude(line_number=None)
+                before = list(
+                    qs.filter(
+                        Q(line_number__lt=self.line_number)
+                        | Q(line_number=self.line_number, position__lt=self.position)
+                    )
+                    .order_by("-line_number", "-position")
+                    .values_list("id", flat=True)[:count]
+                )
+                after = list(
+                    qs.filter(
+                        Q(line_number__gt=self.line_number)
+                        | Q(line_number=self.line_number, position__gt=self.position)
+                    )
+                    .order_by("line_number", "position")
+                    .values_list("id", flat=True)[:count]
+                )
+                return (
+                    self.translation.unit_set.filter(id__in=[self.id, *before, *after])
+                    .prefetch_embed()
+                    .order_by("line_number", "position")
+                    .fill_in_source_translation()
+                )
+
+            if self.position == 0:
+                return Unit.objects.none()
             # Limiting the query is needed to avoid issues when unit
             # position is not properly populated
             result = (
@@ -3305,6 +3380,7 @@ class Unit(models.Model, LoggerMixin):
         expected_source_hash: int | None = None,
         expected_state: int | None = None,
         validate_length: bool = True,
+        record_translation_memory: bool = True,
     ) -> bool:
         """
         Store new translation of a unit.
@@ -3396,15 +3472,11 @@ class Unit(models.Model, LoggerMixin):
             submitted_target=submitted_target,
         )
 
-        # Enforced checks can revert the state to needs editing (fuzzy)
-        # Use effective enforced checks (inherited)
-        effective_enforced = component.get_effective_setting("enforced_checks")
-        if (
-            self.state >= STATE_TRANSLATED
-            and effective_enforced
-            and self.all_checks_names & set(effective_enforced)
-        ):
-            self.state = self.original_state = STATE_NEEDS_REWRITING
+        enforced_state = self.state_with_enforced_checks(
+            self.state, component.effective_enforced_checks
+        )
+        if enforced_state != self.state:
+            self.state = self.original_state = enforced_state
             self.save(
                 run_checks=False,
                 same_content=True,
@@ -3415,7 +3487,7 @@ class Unit(models.Model, LoggerMixin):
             )
             if self.pending_unit_change is not None:
                 # Update PendingUnitChange if there is one
-                self.pending_unit_change.state = STATE_NEEDS_REWRITING
+                self.pending_unit_change.state = enforced_state
                 # if already saved update in DB else deferred via bulk create
                 if self.pending_unit_change.pk is not None:
                     self.pending_unit_change.save(update_fields=["state"])
@@ -3431,7 +3503,8 @@ class Unit(models.Model, LoggerMixin):
                 # Indicate as saved
                 saved = True
 
-        self.update_translation_memory(user)
+        if record_translation_memory:
+            self.update_translation_memory(user)
 
         return saved
 
@@ -3445,22 +3518,27 @@ class Unit(models.Model, LoggerMixin):
 
         return Flags(self.translation.all_flags, unit_flags)
 
-    def get_all_flags(self, override: Flags | str | None = None) -> Flags:
+    def get_all_flags(
+        self,
+        override: Flags | str | None = None,
+        *,
+        source_flags: str | None = None,
+        extra_flags: str | None = None,
+    ) -> Flags:
         """Return inherited flags with source and translation overrides."""
+        if source_flags is None:
+            # The source_unit is None before saving the object for the first time.
+            source_flags = getattr(self.source_unit, "extra_flags", "")
         # Ordering is important here as that defines overriding
         flags = Flags(
             self.get_inherited_flags(override),
-            # The source_unit is None before saving the object for the first time
-            getattr(self.source_unit, "extra_flags", ""),
-            # This unit flag overrides
-            self.extra_flags,
+            source_flags,
+            self.extra_flags if extra_flags is None else extra_flags,
         )
 
         # Explicit source-wide read-only cannot be discarded by a translation.
         # Do not inherit source translation restrictions imposed by its format.
-        if not self.is_source and "read-only" in Flags(
-            getattr(self.source_unit, "extra_flags", "")
-        ):
+        if not self.is_source and "read-only" in Flags(source_flags):
             flags.merge("read-only")
         return flags
 
@@ -3478,11 +3556,15 @@ class Unit(models.Model, LoggerMixin):
         edited there (for example source strings of a bilingual file).
         Glossaries use this to tell untranslatable terms apart.
         """
-        # The source_unit is None before saving the object for the first time
-        source_flags = Flags(getattr(self.source_unit, "extra_flags", ""))
+        return self._has_untranslatable_flag(
+            getattr(self.source_unit, "extra_flags", ""), self.extra_flags
+        )
+
+    def _has_untranslatable_flag(self, source_flags: str, extra_flags: str) -> bool:
+        parsed_source = Flags(source_flags)
 
         # Explicit source-wide read-only cannot be discarded by a translation.
-        if not self.is_source and "read-only" in source_flags:
+        if not self.is_source and "read-only" in parsed_source:
             return True
 
         # Validate flags from the unit to avoid crash
@@ -3494,9 +3576,9 @@ class Unit(models.Model, LoggerMixin):
         return "read-only" in Flags(
             # Apply unit flags from the file format
             unit_flags,
-            source_flags,
+            parsed_source,
             # This unit flag overrides
-            self.extra_flags,
+            extra_flags,
         )
 
     def get_unit_flags(self) -> Flags:
@@ -3516,6 +3598,9 @@ class Unit(models.Model, LoggerMixin):
         """Return syntax highlighting mode for Prismjs."""
         flags = self.all_flags
         if "icu-message-format" in flags:
+            icu_flags = flags.get_value_fallback("icu-flags", [])
+            if "xml" in icu_flags or "strict-xml" in icu_flags:
+                return "icu-message-format-xml"
             return "icu-message-format"
         if "rst-text" in flags:
             return "rest"
@@ -3680,9 +3765,55 @@ class Unit(models.Model, LoggerMixin):
         unit = self if self.is_source else self.source_unit
         return unit.labels.all()
 
-    def get_flag_actions(
-        self, user: User | None = None
-    ) -> list[tuple[str, str, str, str]]:
+    def get_flag_action_error(
+        self, action: str, flag: str, extra_flags: str | None = None
+    ) -> str:
+        """Explain why a Tools action on this unit would create a glossary conflict."""
+        if (
+            not self.translation.component.is_glossary
+            or action == "removeflag"
+            or flag not in {"read-only", "forbidden"}
+        ):
+            return ""
+        if extra_flags is None:
+            flags = self.get_unit_flags()
+            flags.merge(flag)
+            extra_flags = flags.format()
+        if self.extra_flags != extra_flags and self._introduces_glossary_flag_conflict(
+            extra_flags
+        ):
+            return gettext(
+                "A glossary entry cannot be both untranslatable and forbidden in the same language."
+            )
+        return ""
+
+    def _introduces_glossary_flag_conflict(self, extra_flags: str) -> bool:
+        source_flags = (
+            self.extra_flags if self.is_source else self.source_unit.extra_flags
+        )
+
+        def has_conflict(unit: Unit, source_flags: str, extra_flags: str) -> bool:
+            return "forbidden" in unit.get_all_flags(
+                source_flags=source_flags, extra_flags=extra_flags
+            ) and unit._has_untranslatable_flag(source_flags, extra_flags)
+
+        if has_conflict(
+            self, extra_flags if self.is_source else source_flags, extra_flags
+        ) and not has_conflict(self, source_flags, self.extra_flags):
+            return True
+
+        if not self.is_source:
+            return False
+
+        for unit in self.unit_set.exclude(pk=self.pk).select_related("translation"):
+            unit.translation.component = self.translation.component
+            if has_conflict(unit, extra_flags, unit.extra_flags) and not has_conflict(
+                unit, source_flags, unit.extra_flags
+            ):
+                return True
+        return False
+
+    def get_flag_actions(self, user: User | None = None) -> list[UnitFlagAction]:
         """Return flag operations with explicit source or translation scope."""
         result = []
         source = self.source_unit
@@ -3707,10 +3838,13 @@ class Unit(models.Model, LoggerMixin):
                 and not source.can_set_extra_flags(user, "terminology")
             ):
                 return
-            if user is None or all(
+            if user is not None and not all(
                 user.has_perm("meta:unit.flag", unit.translation) for unit in targets
             ):
-                result.append((action, flag, label, scope))
+                return
+            # Promotion keeps the translation untranslatable through the source.
+            disabled_reason = targets[0].get_flag_action_error(action, flag)
+            result.append(UnitFlagAction(action, flag, label, scope, disabled_reason))
 
         if source_readonly:
             # Only offer removal when removing the stored flag can unlock it.
@@ -3765,8 +3899,12 @@ class Unit(models.Model, LoggerMixin):
                     "forbidden",
                     self,
                     "source" if self.is_source else "translation",
-                    gettext("Mark as forbidden translation"),
-                    gettext("Unmark as forbidden translation"),
+                    gettext("Mark as forbidden for all languages")
+                    if self.is_source
+                    else gettext("Mark this translation as forbidden"),
+                    gettext("Unmark as forbidden for all languages")
+                    if self.is_source
+                    else gettext("Unmark this translation as forbidden"),
                 ),
                 (
                     "terminology",

@@ -6,6 +6,7 @@ erDiagram
     auth_group }o--o{ auth_permission : "(permissions) - (group_set)"
     auth_user }o--o{ auth_group : "(groups) - (user_set)"
     auth_user }o--o{ auth_permission : "(user_permissions) - (user_set)"
+    lti_tool_ltiregistration ||--o{ lti_tool_embeddomain : "(id) - (registration_id)"
     lti_tool_ltiregistration ||--o{ lti_tool_ltideployment : "(id) - (registration_id)"
     lti_tool_ltiplatforminstance |o--o{ lti_tool_ltideployment : "(id) - (platform_instance_id)"
     lti_tool_ltiregistration ||--o{ lti_tool_ltiuser : "(id) - (registration_id)"
@@ -82,6 +83,11 @@ erDiagram
         TextField private_key
         DateTimeField datetime_created
         DateTimeField datetime_modified
+    }
+    lti_tool_embeddomain {
+        AutoField id PK
+        ForeignKey registration_id FK
+        CharField domain
     }
     lti_tool_ltiplatforminstance {
         AutoField id PK

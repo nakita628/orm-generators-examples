@@ -147,6 +147,7 @@ erDiagram
     trans_project |o--o{ accounts_teamauditlog : "(id) - (project_id)"
     workspaces_workspace |o--o{ accounts_teamauditlog : "(id) - (workspace_id)"
     weblate_auth_user |o--o{ accounts_teamauditlog : "(id) - (actor_id)"
+    weblate_auth_user ||--o| accounts_accountactivity : "(id) - (user_id)"
     weblate_auth_user |o--o{ accounts_auditlog : "(id) - (user_id)"
     social_auth_usersocialauth ||--o{ accounts_verifiedemail : "(id) - (social_id)"
     weblate_auth_user ||--o| accounts_profile : "(id) - (user_id)"
@@ -161,6 +162,8 @@ erDiagram
     wladmin_securityscan ||--o{ wladmin_securityfindingevent : "(id) - (scan_id)"
     weblate_auth_user |o--o{ wladmin_securityfindingevent : "(id) - (actor_id)"
     wladmin_backupservice ||--o{ wladmin_backuplog : "(id) - (service_id)"
+    trans_translation ||--o{ metrics_contributorcount : "(id) - (translation_id)"
+    weblate_auth_user ||--o{ metrics_contributorcount : "(id) - (user_id)"
     django_content_type ||--o{ auth_permission : "(id) - (content_type_id)"
     auth_group }o--o{ auth_permission : "(permissions) - (group_set)"
     weblate_auth_user ||--o{ django_admin_log : "(id) - (user_id)"
@@ -550,6 +553,7 @@ erDiagram
         StringState original_state
         JSONField details
         IntegerField position
+        IntegerField line_number
         IntegerField num_words
         IntegerField priority
         DateTimeField timestamp
@@ -767,6 +771,8 @@ erDiagram
         UUIDField task_id
         DateTimeField requested_at
         CharField error
+        GeneratedField first_pass_text
+        GeneratedField second_pass_text
     }
     fonts_font {
         AutoField id PK
@@ -775,6 +781,7 @@ erDiagram
         FileField font "OpenType and TrueType fonts are supported."
         ForeignKey project_id FK
         DateTimeField timestamp
+        DateTimeField updated
         ForeignKey user_id FK
     }
     fonts_fontgroup {
@@ -811,6 +818,12 @@ erDiagram
         TeamAuditLogEvent event
         JSONField details
         DateTimeField timestamp
+    }
+    accounts_accountactivity {
+        OneToOneField user_id PK
+        DateTimeField last_activity
+        DateTimeField removal_at
+        BooleanField reminded
     }
     accounts_auditlog {
         AutoField id PK
@@ -976,6 +989,19 @@ erDiagram
         BackupLogEvent event
         BooleanField warning
         TextField log
+    }
+    metrics_contributorcount {
+        BigAutoField id PK
+        ForeignKey translation_id FK
+        ForeignKey user_id FK
+        PositiveBigIntegerField contributions
+        PositiveBigIntegerField edits
+    }
+    metrics_contributorcollection {
+        AutoField id PK
+        DateField collection_date
+        BigIntegerField cursor
+        DateField last_completed
     }
     metrics_metric {
         BigAutoField id PK

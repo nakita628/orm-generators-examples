@@ -6,6 +6,12 @@ erDiagram
     auth_group }o--o{ auth_permission : "(permissions) - (group_set)"
     auth_user }o--o{ auth_group : "(groups) - (user_set)"
     auth_user }o--o{ auth_permission : "(user_permissions) - (user_set)"
+    organizations_organization ||--o{ openedx_catalog_catalogcourse : "(id) - (org_id)"
+    organizations_organization ||--o{ openedx_catalog_catalogpathway : "(id) - (org_id)"
+    openedx_catalog_pathwaycategory ||--o{ openedx_catalog_catalogpathway : "(id) - (category_id)"
+    openedx_catalog_catalogcourse ||--o{ openedx_catalog_courserun : "(id) - (catalog_course_id)"
+    auth_user ||--o{ openedx_catalog_pathwayenrollment : "(id) - (user_id)"
+    openedx_catalog_catalogpathway ||--o{ openedx_catalog_pathwayenrollment : "(id) - (catalog_pathway_id)"
     openedx_content_learningpackage ||--o{ openedx_content_publishableentity : "(id) - (learning_package_id)"
     auth_user |o--o{ openedx_content_publishableentity : "(id) - (created_by_id)"
     openedx_content_publishableentity ||--o{ openedx_content_publishableentityversion : "(id) - (entity_id)"
@@ -34,13 +40,18 @@ erDiagram
     openedx_content_publishlogrecord ||--o{ openedx_content_published : "(id) - (publish_log_record_id)"
     openedx_content_publishlogrecord ||--o{ openedx_content_publishsideeffect : "(id) - (cause_id)"
     openedx_content_publishlogrecord ||--o{ openedx_content_publishsideeffect : "(id) - (effect_id)"
+    openedx_content_learningpackage ||--o{ openedx_content_media : "(id) - (learning_package_id)"
+    openedx_content_mediatype ||--o{ openedx_content_media : "(id) - (media_type_id)"
+    openedx_content_publishableentity ||--o| openedx_content_asset : "(id) - (publishable_entity_id)"
+    openedx_content_learningpackage ||--o{ openedx_content_asset : "(id) - (learning_package_id)"
+    openedx_content_publishableentityversion ||--o| openedx_content_assetversion : "(id) - (publishable_entity_version_id)"
+    openedx_content_asset ||--o{ openedx_content_assetversion : "(publishable_entity_id) - (asset_id)"
+    openedx_content_media ||--o{ openedx_content_assetversion : "(id) - (media_id)"
     openedx_content_learningpackage ||--o{ openedx_content_collection : "(id) - (learning_package_id)"
     auth_user |o--o{ openedx_content_collection : "(id) - (created_by_id)"
     openedx_content_collection ||--o{ openedx_content_collectionpublishableentity : "(id) - (collection_id)"
     openedx_content_publishableentity ||--o{ openedx_content_collectionpublishableentity : "(id) - (entity_id)"
     auth_user |o--o{ openedx_content_collectionpublishableentity : "(id) - (created_by_id)"
-    openedx_content_learningpackage ||--o{ openedx_content_media : "(id) - (learning_package_id)"
-    openedx_content_mediatype ||--o{ openedx_content_media : "(id) - (media_type_id)"
     openedx_content_publishableentity ||--o| openedx_content_component : "(id) - (publishable_entity_id)"
     openedx_content_learningpackage ||--o{ openedx_content_component : "(id) - (learning_package_id)"
     openedx_content_componenttype ||--o{ openedx_content_component : "(id) - (component_type_id)"
@@ -70,6 +81,10 @@ erDiagram
     oel_tagging_taxonomy |o--o{ oel_tagging_objecttag : "(id) - (taxonomy_id)"
     oel_tagging_tag |o--o{ oel_tagging_objecttag : "(id) - (tag_id)"
     oel_tagging_taxonomy ||--o{ oel_tagging_tagimporttask : "(id) - (taxonomy_id)"
+    auth_user |o--o{ organizations_historicalorganization : "(id) - (history_user_id)"
+    organizations_organization |o..o{ organizations_historicalorganizationcourse : "(id) - (organization_id), no constraint"
+    auth_user |o--o{ organizations_historicalorganizationcourse : "(id) - (history_user_id)"
+    organizations_organization ||--o{ organizations_organizationcourse : "(id) - (organization_id)"
     django_admin_log {
         AutoField id PK
         DateTimeField action_time
@@ -112,6 +127,46 @@ erDiagram
         CharField session_key PK
         TextField session_data
         DateTimeField expire_date
+    }
+    openedx_catalog_catalogcourse {
+        IDField id PK "The internal database ID for this catalog course. Should not be exposed to users nor in APIs."
+        ForeignKey org_id FK
+        MultiCollationCharField course_code "The course code/number, e.g. 'Math100'."
+        DateTimeField created
+        MultiCollationCharField title "The full title (display name) of this catalog course. e.g. 'Introduction to Calculus'. Individual course runs may override this, e.g. 'Intro to Calc (Fall 2026 with Dr. Newton)'."
+        MultiCollationCharField language "The code representing the primary language of this catalog course's content - the language in which the content is authored and which learners can learn without translation. (Translated versions of the course or parts of the course may be available in other languages if supported by the platform.) The first two digits must be the lowercase ISO 639-1 language code, optionally followed by a country/locale code. e.g. 'en', 'es', 'fr-ca', 'pt-br', 'zh-cn', 'zh-hk'."
+    }
+    openedx_catalog_pathwaycategory {
+        IDField id PK "The internal database ID for this pathway category. Should not be exposed to users nor in APIs."
+        MultiCollationCharField category_code "A stable slug identifying this category, e.g. 'masters-degree'. Not shown to learners."
+        MultiCollationCharField title "The learner-facing title of this category, e.g. 'Master's Degree'. Operators may change this."
+        MultiCollationCharField title_plural "The plural of the title. Leave blank to use the title with an 's' appended, which suits most titles; set it for titles that don't pluralize that way, e.g. 'Classes' for 'Class'."
+    }
+    openedx_catalog_catalogpathway {
+        IDField id PK "The internal database ID for this catalog pathway. Should not be exposed to users nor in APIs."
+        ForeignKey org_id FK
+        MultiCollationCharField pathway_code "The pathway code/number, e.g. 'DataScience2026'."
+        DateTimeField created
+        DateTimeField modified "When the catalog fields of this pathway were last edited. Unrelated to its content."
+        MultiCollationCharField title "The full title (display name) of this pathway, e.g. 'Data Science Professional Certificate'. Leave blank to use the pathway code as the title."
+        ForeignKey category_id FK "The learner-facing kind of pathway this is."
+        MultiCollationTextField description "The description shown to learners browsing the catalog."
+    }
+    openedx_catalog_courserun {
+        IDField id PK "The internal database ID for this course. Should not be exposed to users nor in APIs."
+        CourseKeyField course_key "The main identifier for this course. Includes the org, course code, and run."
+        ForeignKey catalog_course_id FK
+        MultiCollationCharField run_code "The code that identifies this particular run of the course, e.g. '2026', '2026Fall' or '2T2026'"
+        DateTimeField created
+        MultiCollationCharField title "The full title (display name) of this course. e.g. 'Introduction to Calculus'. This is required and will override the title of the catalog course. Leave blank to use the same title as the catalog course."
+    }
+    openedx_catalog_pathwayenrollment {
+        IDField id PK "The internal database ID for this enrollment. Should not be exposed to users nor in APIs."
+        ForeignKey user_id FK
+        ForeignKey catalog_pathway_id FK
+        DateTimeField created
+        DateTimeField modified
+        BooleanField is_active "False once the learner has unenrolled. The row is kept so re-enrolling reuses it."
     }
     openedx_content_learningpackage {
         IDField id PK
@@ -197,6 +252,34 @@ erDiagram
         ForeignKey cause_id FK
         ForeignKey effect_id FK
     }
+    openedx_content_mediatype {
+        AutoField id PK
+        MultiCollationCharField type
+        MultiCollationCharField sub_type
+        MultiCollationCharField suffix
+    }
+    openedx_content_media {
+        IDField id PK
+        ForeignKey learning_package_id FK
+        ForeignKey media_type_id FK
+        PositiveBigIntegerField size
+        CharField hash_digest
+        BooleanField has_file
+        MultiCollationTextField text
+        DateTimeField created
+    }
+    openedx_content_asset {
+        OneToOneField publishable_entity_id PK
+        ForeignKey learning_package_id FK
+        MultiCollationCharField path
+        AssetPermissions permissions
+        BooleanField allow_scripts
+    }
+    openedx_content_assetversion {
+        OneToOneField publishable_entity_version_id PK
+        ForeignKey asset_id FK
+        ForeignKey media_id FK
+    }
     openedx_content_collection {
         AutoField id PK
         ForeignKey learning_package_id FK
@@ -213,22 +296,6 @@ erDiagram
         ForeignKey collection_id FK
         ForeignKey entity_id FK
         ForeignKey created_by_id FK
-        DateTimeField created
-    }
-    openedx_content_mediatype {
-        AutoField id PK
-        MultiCollationCharField type
-        MultiCollationCharField sub_type
-        MultiCollationCharField suffix
-    }
-    openedx_content_media {
-        IDField id PK
-        ForeignKey learning_package_id FK
-        ForeignKey media_type_id FK
-        PositiveBigIntegerField size
-        CharField hash_digest
-        BooleanField has_file
-        MultiCollationTextField text
         DateTimeField created
     }
     openedx_content_componenttype {
@@ -355,5 +422,51 @@ erDiagram
         TextField log "Action execution logs"
         TagImportTaskState status "Task status"
         DateTimeField creation_date
+    }
+    organizations_historicalorganization {
+        BigIntegerField id
+        AutoCreatedField created
+        AutoLastModifiedField modified
+        CharField name
+        CharField short_name "Unique, short string identifier for organization. Please do not use spaces or special characters. Only allowed special characters are period (.), hyphen (-) and underscore (_)."
+        TextField description
+        TextField logo "Please add only .PNG files for logo images. This logo will be used on certificates."
+        BooleanField active
+        AutoField history_id PK
+        DateTimeField history_date
+        CharField history_change_reason
+        HistoricalOrganizationHistoryType history_type
+        ForeignKey history_user_id FK
+    }
+    organizations_organization {
+        BigAutoField id PK
+        AutoCreatedField created
+        AutoLastModifiedField modified
+        CharField name
+        CharField short_name UK "Unique, short string identifier for organization. Please do not use spaces or special characters. Only allowed special characters are period (.), hyphen (-) and underscore (_)."
+        TextField description
+        ImageField logo "Please add only .PNG files for logo images. This logo will be used on certificates."
+        BooleanField active
+    }
+    organizations_historicalorganizationcourse {
+        BigIntegerField id
+        AutoCreatedField created
+        AutoLastModifiedField modified
+        CharField course_id
+        BooleanField active
+        ForeignKey organization_id FK
+        AutoField history_id PK
+        DateTimeField history_date
+        CharField history_change_reason
+        HistoricalOrganizationCourseHistoryType history_type
+        ForeignKey history_user_id FK
+    }
+    organizations_organizationcourse {
+        BigAutoField id PK
+        AutoCreatedField created
+        AutoLastModifiedField modified
+        CharField course_id
+        ForeignKey organization_id FK
+        BooleanField active
     }
 ```

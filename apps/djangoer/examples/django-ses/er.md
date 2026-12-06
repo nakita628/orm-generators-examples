@@ -60,5 +60,6 @@ erDiagram
     django_ses_blacklistedemail {
         AutoField id PK
         EmailField email UK
+        TextField reason "Why the email was blacklisted, such as the bounce or complaint details SES sent."
     }
 ```

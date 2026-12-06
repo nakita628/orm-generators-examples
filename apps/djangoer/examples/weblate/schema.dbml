@@ -118,6 +118,7 @@ Enum CheckName {
   "safe-mdx"
   "same"
   "same-plurals"
+  "save_failed"
   "scheme_format"
   "source-max-length"
   "translated"
@@ -2489,8 +2490,6 @@ Enum ComponentVcs {
   "git"
   "github-app"
   "local"
-  "mercurial"
-  "subversion"
 }
 
 Enum ComponentFileFormat {
@@ -3541,6 +3540,7 @@ Enum ProfileLanguage {
   "kk"
   "ko"
   "lo"
+  "mk"
   "nb"
   "nl"
   "pl"
@@ -4780,6 +4780,7 @@ Table trans_project {
     (workspace_id) [name: 'trans_project_workspace_id_a1945651']
     (access_control) [name: 'trans_project_access_control_c17e787a']
     (secondary_language_id) [name: 'trans_project_secondary_language_id_57e84b09']
+    (`UPPER("slug")`) [unique, name: 'project_slug_ci_unique']
   }
 }
 
@@ -4944,6 +4945,7 @@ Table trans_unit {
   original_state StringState [default: 0, not null]
   details jsonb [not null, note: 'default in Python: dict()']
   position integer [not null]
+  line_number integer
   num_words integer [default: 0, not null]
   priority integer [default: 100, not null]
   timestamp "timestamp with time zone" [not null, note: 'default in Python: now()']
@@ -5090,7 +5092,7 @@ Table trans_component {
     (restricted) [name: 'trans_component_restricted_ec682d06']
     (is_glossary) [name: 'trans_component_is_glossary_b4b922b7']
     (secondary_language_id) [name: 'trans_component_secondary_language_id_496a8d45']
-    (project_id, category_id, slug) [unique, name: 'component_slug_unique', note: 'nulls not distinct']
+    (project_id, category_id, `UPPER("slug")`) [unique, name: 'component_slug_ci_unique', note: 'nulls not distinct']
     (project_id, category_id, name) [unique, name: 'component_name_unique', note: 'nulls not distinct']
     (project_id, allow_translation_propagation) [name: 'trans_compo_project_d044e1_idx']
     (repo, branch) [name: 'trans_comp_repo_branch_idx']
@@ -5324,6 +5326,8 @@ Table screenshots_screenshotocr {
   task_id uuid
   requested_at "timestamp with time zone"
   error varchar(16) [not null]
+  first_pass_text text [note: 'generated (stored): weblate_ocr_pass_text("data", 0)']
+  second_pass_text text [note: 'generated (stored): weblate_ocr_pass_text("data", 1)']
 
   Note: '''Disposable derived data, intentionally excluded from REST and backups.'''
 }
@@ -5335,6 +5339,7 @@ Table fonts_font {
   font varchar(100) [not null, note: 'OpenType and TrueType fonts are supported.']
   project_id integer [not null]
   timestamp "timestamp with time zone" [not null, note: 'default in Python: now()']
+  updated "timestamp with time zone" [not null, note: 'default in Python: now()']
   user_id integer
 
   indexes {
@@ -5411,6 +5416,19 @@ Table accounts_teamauditlog {
   }
 
   Note: '''Private, immutable snapshots of administrative team changes.'''
+}
+
+Table accounts_accountactivity {
+  user_id integer [pk]
+  last_activity "timestamp with time zone"
+  removal_at "timestamp with time zone"
+  reminded boolean [default: false, not null]
+
+  indexes {
+    (removal_at) [name: 'accounts_pending_removal_idx', note: 'where "removal_at" IS NOT NULL']
+  }
+
+  Note: '''Last observed account use and any pending inactivity removal.'''
 }
 
 Table accounts_auditlog {
@@ -5696,6 +5714,31 @@ Table wladmin_backuplog {
     (event) [name: 'wladmin_backuplog_event_fbf23e08']
     (event) [name: 'wladmin_backuplog_event_fbf23e08_like', note: 'varchar_pattern_ops']
   }
+}
+
+Table metrics_contributorcount {
+  id bigint [pk, increment]
+  translation_id integer [not null]
+  user_id integer [not null]
+  contributions bigint [not null]
+  edits bigint [not null]
+
+  indexes {
+    (user_id) [name: 'metrics_contributorcount_user_id_45c518a2']
+    (translation_id, user_id) [unique, name: 'metrics_contributor_scope_unique']
+    (translation_id, edits, user_id) [name: 'metrics_contributor_rank_idx', note: 'descending: edits']
+  }
+
+  checks {
+    `"edits" <= ("contributions")` [name: 'metrics_contributor_edits_valid']
+  }
+}
+
+Table metrics_contributorcollection {
+  id integer [pk, increment]
+  collection_date date [not null]
+  cursor bigint [default: 0, not null]
+  last_completed date
 }
 
 Table metrics_metric {
@@ -6717,6 +6760,8 @@ Ref accounts_teamauditlog_workspace_id_fk: accounts_teamauditlog.workspace_id > 
 
 Ref accounts_teamauditlog_actor_id_fk: accounts_teamauditlog.actor_id > weblate_auth_user.id [delete: set null]
 
+Ref accounts_accountactivity_user_id_fk: accounts_accountactivity.user_id - weblate_auth_user.id [delete: cascade]
+
 Ref accounts_auditlog_user_id_fk: accounts_auditlog.user_id > weblate_auth_user.id [delete: cascade]
 
 Ref accounts_verifiedemail_social_id_fk: accounts_verifiedemail.social_id > social_auth_usersocialauth.id [delete: cascade]
@@ -6786,6 +6831,10 @@ Ref wladmin_securityfindingevent_scan_id_fk: wladmin_securityfindingevent.scan_i
 Ref wladmin_securityfindingevent_actor_id_fk: wladmin_securityfindingevent.actor_id > weblate_auth_user.id [delete: set null]
 
 Ref wladmin_backuplog_service_id_fk: wladmin_backuplog.service_id > wladmin_backupservice.id [delete: cascade]
+
+Ref metrics_contributorcount_translation_id_fk: metrics_contributorcount.translation_id > trans_translation.id [delete: cascade]
+
+Ref metrics_contributorcount_user_id_fk: metrics_contributorcount.user_id > weblate_auth_user.id [delete: cascade]
 
 Ref auth_permission_content_type_id_fk: auth_permission.content_type_id > django_content_type.id [delete: cascade]
 

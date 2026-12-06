@@ -2,7 +2,7 @@
 
 ![ER diagram](er.svg)
 
-[Addon](#addon) · [Event](#event) · [AddonActivityLog](#addonactivitylog) · [KotlinSDKCleanup](#kotlinsdkcleanup) · [KotlinSDKBuild](#kotlinsdkbuild) · [KotlinSDKArtifact](#kotlinsdkartifact) · [weblate_auth.Permission](#weblate_authpermission) · [Role](#role) · [weblate_auth.Group](#weblate_authgroup) · [TeamMembership](#teammembership) · [User](#user) · [AutoGroup](#autogroup) · [UserBlock](#userblock) · [Invitation](#invitation) · [Check](#check) · [MachineryInstallation](#machineryinstallation) · [MachineryError](#machineryerror) · [MachineryExclusion](#machineryexclusion) · [Workspace](#workspace) · [ContributorAgreement](#contributoragreement) · [Alert](#alert) · [Announcement](#announcement) · [BackupAuthorClaim](#backupauthorclaim) · [BackupAuthorVote](#backupauthorvote) · [Category](#category) · [Project](#project) · [Change](#change) · [PendingUnitChange](#pendingunitchange) · [Comment](#comment) · [Suggestion](#suggestion) · [Vote](#vote) · [Variant](#variant) · [Unit](#unit) · [Translation](#translation) · [ComponentLink](#componentlink) · [Component](#component) · [ComponentList](#componentlist) · [AutoComponentList](#autocomponentlist) · [Label](#label) · [Report](#report) · [SavedSearch](#savedsearch) · [WorkflowSetting](#workflowsetting) · [Language](#language) · [Plural](#plural) · [Memory](#memory) · [MemoryScope](#memoryscope) · [MemoryScopeMigrationState](#memoryscopemigrationstate) · [Screenshot](#screenshot) · [ScreenshotOCR](#screenshotocr) · [Font](#font) · [FontGroup](#fontgroup) · [FontOverride](#fontoverride) · [Subscription](#subscription) · [TeamAuditLog](#teamauditlog) · [AuditLog](#auditlog) · [VerifiedEmail](#verifiedemail) · [Profile](#profile) · [Setting](#setting) · [Installation](#installation) · [PendingInstallation](#pendinginstallation) · [GitHubAppCredentials](#githubappcredentials) · [SecurityScan](#securityscan) · [SecurityFinding](#securityfinding) · [SecurityFindingEvent](#securityfindingevent) · [ConfigurationError](#configurationerror) · [SupportStatus](#supportstatus) · [BackupService](#backupservice) · [BackupLog](#backuplog) · [Metric](#metric) · [auth.Permission](#authpermission) · [auth.Group](#authgroup) · [ContentType](#contenttype) · [Session](#session) · [LogEntry](#logentry) · [UserSocialAuth](#usersocialauth) · [Nonce](#nonce) · [Association](#association) · [Code](#code) · [Partial](#partial) · [Token](#token) · [SolarSchedule](#solarschedule) · [IntervalSchedule](#intervalschedule) · [ClockedSchedule](#clockedschedule) · [CrontabSchedule](#crontabschedule) · [PeriodicTasks](#periodictasks) · [PeriodicTask](#periodictask) · [StaticDevice](#staticdevice) · [StaticToken](#statictoken) · [TOTPDevice](#totpdevice) · [WebAuthnCredential](#webauthncredential) · [WebAuthnAttestation](#webauthnattestation) · [WebAuthnUserHandle](#webauthnuserhandle)
+[Addon](#addon) · [Event](#event) · [AddonActivityLog](#addonactivitylog) · [KotlinSDKCleanup](#kotlinsdkcleanup) · [KotlinSDKBuild](#kotlinsdkbuild) · [KotlinSDKArtifact](#kotlinsdkartifact) · [weblate_auth.Permission](#weblate_authpermission) · [Role](#role) · [weblate_auth.Group](#weblate_authgroup) · [TeamMembership](#teammembership) · [User](#user) · [AutoGroup](#autogroup) · [UserBlock](#userblock) · [Invitation](#invitation) · [Check](#check) · [MachineryInstallation](#machineryinstallation) · [MachineryError](#machineryerror) · [MachineryExclusion](#machineryexclusion) · [Workspace](#workspace) · [ContributorAgreement](#contributoragreement) · [Alert](#alert) · [Announcement](#announcement) · [BackupAuthorClaim](#backupauthorclaim) · [BackupAuthorVote](#backupauthorvote) · [Category](#category) · [Project](#project) · [Change](#change) · [PendingUnitChange](#pendingunitchange) · [Comment](#comment) · [Suggestion](#suggestion) · [Vote](#vote) · [Variant](#variant) · [Unit](#unit) · [Translation](#translation) · [ComponentLink](#componentlink) · [Component](#component) · [ComponentList](#componentlist) · [AutoComponentList](#autocomponentlist) · [Label](#label) · [Report](#report) · [SavedSearch](#savedsearch) · [WorkflowSetting](#workflowsetting) · [Language](#language) · [Plural](#plural) · [Memory](#memory) · [MemoryScope](#memoryscope) · [MemoryScopeMigrationState](#memoryscopemigrationstate) · [Screenshot](#screenshot) · [ScreenshotOCR](#screenshotocr) · [Font](#font) · [FontGroup](#fontgroup) · [FontOverride](#fontoverride) · [Subscription](#subscription) · [TeamAuditLog](#teamauditlog) · [AccountActivity](#accountactivity) · [AuditLog](#auditlog) · [VerifiedEmail](#verifiedemail) · [Profile](#profile) · [Setting](#setting) · [Installation](#installation) · [PendingInstallation](#pendinginstallation) · [GitHubAppCredentials](#githubappcredentials) · [SecurityScan](#securityscan) · [SecurityFinding](#securityfinding) · [SecurityFindingEvent](#securityfindingevent) · [ConfigurationError](#configurationerror) · [SupportStatus](#supportstatus) · [BackupService](#backupservice) · [BackupLog](#backuplog) · [ContributorCount](#contributorcount) · [ContributorCollection](#contributorcollection) · [Metric](#metric) · [auth.Permission](#authpermission) · [auth.Group](#authgroup) · [ContentType](#contenttype) · [Session](#session) · [LogEntry](#logentry) · [UserSocialAuth](#usersocialauth) · [Nonce](#nonce) · [Association](#association) · [Code](#code) · [Partial](#partial) · [Token](#token) · [SolarSchedule](#solarschedule) · [IntervalSchedule](#intervalschedule) · [ClockedSchedule](#clockedschedule) · [CrontabSchedule](#crontabschedule) · [PeriodicTasks](#periodictasks) · [PeriodicTask](#periodictask) · [StaticDevice](#staticdevice) · [StaticToken](#statictoken) · [TOTPDevice](#totpdevice) · [WebAuthnCredential](#webauthncredential) · [WebAuthnAttestation](#webauthnattestation) · [WebAuthnUserHandle](#webauthnuserhandle)
 
 <details>
 <summary>The whole schema as SQL</summary>
@@ -96,7 +96,7 @@ CREATE TABLE "trans_variant" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEF
 
 CREATE TABLE "trans_variant_defining_units" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "variant_id" integer NOT NULL, "unit_id" integer NOT NULL);
 
-CREATE TABLE "trans_unit" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "translation_id" integer NOT NULL, "id_hash" bigint NOT NULL, "location" text NOT NULL, "context" text NOT NULL, "note" text NOT NULL, "flags" text NOT NULL, "source" text NOT NULL, "previous_source" text NOT NULL, "target" text NOT NULL, "state" integer NOT NULL, "original_state" integer NOT NULL, "details" jsonb NOT NULL, "position" integer NOT NULL, "num_words" integer NOT NULL, "priority" integer NOT NULL, "timestamp" timestamp with time zone NOT NULL, "last_updated" timestamp with time zone NOT NULL, "extra_flags" text NOT NULL, "explanation" text NOT NULL, "variant_id" integer NULL, "automatically_translated" boolean NOT NULL, "source_unit_id" integer NULL, "translation_parent_id" integer NULL);
+CREATE TABLE "trans_unit" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "translation_id" integer NOT NULL, "id_hash" bigint NOT NULL, "location" text NOT NULL, "context" text NOT NULL, "note" text NOT NULL, "flags" text NOT NULL, "source" text NOT NULL, "previous_source" text NOT NULL, "target" text NOT NULL, "state" integer NOT NULL, "original_state" integer NOT NULL, "details" jsonb NOT NULL, "position" integer NOT NULL, "line_number" integer NULL, "num_words" integer NOT NULL, "priority" integer NOT NULL, "timestamp" timestamp with time zone NOT NULL, "last_updated" timestamp with time zone NOT NULL, "extra_flags" text NOT NULL, "explanation" text NOT NULL, "variant_id" integer NULL, "automatically_translated" boolean NOT NULL, "source_unit_id" integer NULL, "translation_parent_id" integer NULL);
 
 CREATE TABLE "trans_unit_labels" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "unit_id" integer NOT NULL, "label_id" integer NOT NULL);
 
@@ -134,9 +134,9 @@ CREATE TABLE "screenshots_screenshot" ("id" integer NOT NULL PRIMARY KEY GENERAT
 
 CREATE TABLE "screenshots_screenshot_units" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "screenshot_id" integer NOT NULL, "unit_id" integer NOT NULL);
 
-CREATE TABLE "screenshots_screenshotocr" ("screenshot_id" integer NOT NULL PRIMARY KEY, "signature" jsonb NOT NULL, "generation" uuid NOT NULL, "data" jsonb NULL, "task_id" uuid NULL, "requested_at" timestamp with time zone NULL, "error" varchar(16) NOT NULL);
+CREATE TABLE "screenshots_screenshotocr" ("screenshot_id" integer NOT NULL PRIMARY KEY, "signature" jsonb NOT NULL, "generation" uuid NOT NULL, "data" jsonb NULL, "task_id" uuid NULL, "requested_at" timestamp with time zone NULL, "error" varchar(16) NOT NULL, "first_pass_text" text GENERATED ALWAYS AS (weblate_ocr_pass_text("data", 0)) STORED, "second_pass_text" text GENERATED ALWAYS AS (weblate_ocr_pass_text("data", 1)) STORED);
 
-CREATE TABLE "fonts_font" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "family" varchar(100) NOT NULL, "style" varchar(100) NOT NULL, "font" varchar(100) NOT NULL, "project_id" integer NOT NULL, "timestamp" timestamp with time zone NOT NULL, "user_id" integer NULL);
+CREATE TABLE "fonts_font" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "family" varchar(100) NOT NULL, "style" varchar(100) NOT NULL, "font" varchar(100) NOT NULL, "project_id" integer NOT NULL, "timestamp" timestamp with time zone NOT NULL, "updated" timestamp with time zone NOT NULL, "user_id" integer NULL);
 
 CREATE TABLE "fonts_fontgroup" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "name" varchar(100) NOT NULL, "font_id" integer NOT NULL, "project_id" integer NOT NULL);
 
@@ -145,6 +145,8 @@ CREATE TABLE "fonts_fontoverride" ("id" integer NOT NULL PRIMARY KEY GENERATED B
 CREATE TABLE "accounts_subscription" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "user_id" integer NOT NULL, "notification" varchar(100) NOT NULL, "scope" integer NOT NULL, "frequency" integer NOT NULL, "project_id" integer NULL, "component_id" integer NULL, "onetime" boolean NOT NULL);
 
 CREATE TABLE "accounts_teamauditlog" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "team_id" integer NULL, "team_name" varchar(150) NOT NULL, "scope" varchar(10) NOT NULL, "scope_label" varchar(200) NOT NULL, "project_id" integer NULL, "workspace_id" uuid NULL, "actor_id" integer NULL, "event" varchar(20) NOT NULL, "details" jsonb NOT NULL, "timestamp" timestamp with time zone NOT NULL);
+
+CREATE TABLE "accounts_accountactivity" ("user_id" integer NOT NULL PRIMARY KEY, "last_activity" timestamp with time zone NULL, "removal_at" timestamp with time zone NULL, "reminded" boolean NOT NULL);
 
 CREATE TABLE "accounts_auditlog" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "user_id" integer NULL, "activity" varchar(20) NOT NULL, "params" jsonb NOT NULL, "address" inet NULL, "user_agent" varchar(200) NOT NULL, "timestamp" timestamp with time zone NOT NULL);
 
@@ -179,6 +181,10 @@ CREATE TABLE "wladmin_supportstatus" ("id" integer NOT NULL PRIMARY KEY GENERATE
 CREATE TABLE "wladmin_backupservice" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "repository" varchar(500) NOT NULL, "enabled" boolean NOT NULL, "timestamp" timestamp with time zone NOT NULL, "passphrase" varchar(100) NOT NULL, "paperkey" text NOT NULL);
 
 CREATE TABLE "wladmin_backuplog" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "service_id" integer NOT NULL, "timestamp" timestamp with time zone NOT NULL, "event" varchar(100) NOT NULL, "warning" boolean NOT NULL, "log" text NOT NULL);
+
+CREATE TABLE "metrics_contributorcount" ("id" bigint NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "translation_id" integer NOT NULL, "user_id" integer NOT NULL, "contributions" bigint NOT NULL CHECK ("contributions" >= 0), "edits" bigint NOT NULL CHECK ("edits" >= 0), CONSTRAINT "metrics_contributor_scope_unique" UNIQUE ("translation_id", "user_id"), CONSTRAINT "metrics_contributor_edits_valid" CHECK ("edits" <= ("contributions")));
+
+CREATE TABLE "metrics_contributorcollection" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "collection_date" date NOT NULL, "cursor" bigint NOT NULL, "last_completed" date NULL);
 
 CREATE TABLE "metrics_metric" ("id" bigint NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "date" date NOT NULL, "scope" smallint NOT NULL, "relation" integer NOT NULL, "secondary" integer NOT NULL, "changes" integer NOT NULL, "data" jsonb NULL);
 
@@ -580,6 +586,8 @@ ALTER TABLE "trans_project" ADD CONSTRAINT "trans_project_workspace_id_a1945651_
 
 ALTER TABLE "trans_project" ADD CONSTRAINT "trans_project_secondary_language_i_57e84b09_fk_lang_lang" FOREIGN KEY ("secondary_language_id") REFERENCES "lang_language" ("id") DEFERRABLE INITIALLY DEFERRED;
 
+CREATE UNIQUE INDEX "project_slug_ci_unique" ON "trans_project" ((UPPER("slug")));
+
 CREATE INDEX "trans_project_name_a3285a23_like" ON "trans_project" ("name" varchar_pattern_ops);
 
 CREATE INDEX "trans_project_slug_77cd973b_like" ON "trans_project" ("slug" varchar_pattern_ops);
@@ -822,7 +830,7 @@ ALTER TABLE "trans_component" ADD CONSTRAINT "trans_component_source_language_id
 
 ALTER TABLE "trans_component" ADD CONSTRAINT "trans_component_secondary_language_i_496a8d45_fk_lang_lang" FOREIGN KEY ("secondary_language_id") REFERENCES "lang_language" ("id") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "trans_component" ADD CONSTRAINT "component_slug_unique" UNIQUE NULLS NOT DISTINCT ("project_id", "category_id", "slug");
+CREATE UNIQUE INDEX "component_slug_ci_unique" ON "trans_component" ("project_id", "category_id", (UPPER("slug"))) NULLS NOT DISTINCT;
 
 ALTER TABLE "trans_component" ADD CONSTRAINT "component_name_unique" UNIQUE NULLS NOT DISTINCT ("project_id", "category_id", "name");
 
@@ -1088,6 +1096,10 @@ CREATE INDEX "accounts_teamauditlog_actor_id_96cc352d" ON "accounts_teamauditlog
 
 CREATE INDEX "accounts_teamauditlog_timestamp_184b340e" ON "accounts_teamauditlog" ("timestamp");
 
+ALTER TABLE "accounts_accountactivity" ADD CONSTRAINT "accounts_accountacti_user_id_2961ed1d_fk_weblate_a" FOREIGN KEY ("user_id") REFERENCES "weblate_auth_user" ("id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "accounts_pending_removal_idx" ON "accounts_accountactivity" ("removal_at") WHERE "removal_at" IS NOT NULL;
+
 ALTER TABLE "accounts_auditlog" ADD CONSTRAINT "accounts_auditlog_user_id_1dfbca79_fk_weblate_auth_user_id" FOREIGN KEY ("user_id") REFERENCES "weblate_auth_user" ("id") DEFERRABLE INITIALLY DEFERRED;
 
 CREATE INDEX "accounts_auditlog_user_id_1dfbca79" ON "accounts_auditlog" ("user_id");
@@ -1203,6 +1215,14 @@ CREATE INDEX "wladmin_backuplog_service_id_10292c2d" ON "wladmin_backuplog" ("se
 CREATE INDEX "wladmin_backuplog_event_fbf23e08" ON "wladmin_backuplog" ("event");
 
 CREATE INDEX "wladmin_backuplog_event_fbf23e08_like" ON "wladmin_backuplog" ("event" varchar_pattern_ops);
+
+ALTER TABLE "metrics_contributorcount" ADD CONSTRAINT "metrics_contributorc_translation_id_5b96712a_fk_trans_tra" FOREIGN KEY ("translation_id") REFERENCES "trans_translation" ("id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "metrics_contributorcount" ADD CONSTRAINT "metrics_contributorc_user_id_45c518a2_fk_weblate_a" FOREIGN KEY ("user_id") REFERENCES "weblate_auth_user" ("id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "metrics_contributorcount_user_id_45c518a2" ON "metrics_contributorcount" ("user_id");
+
+CREATE INDEX "metrics_contributor_rank_idx" ON "metrics_contributorcount" ("translation_id", "edits" DESC, "user_id");
 
 ALTER TABLE "metrics_metric" ADD CONSTRAINT "metrics_metric_scope_relation_secondary_date_f0ac693e_uniq" UNIQUE ("scope", "relation", "secondary", "date");
 
@@ -1646,11 +1666,13 @@ Relations:
 - [Font](#font).`user_id` → `id`, on delete set null
 - [Subscription](#subscription).`user_id` → `id`, on delete cascade
 - [TeamAuditLog](#teamauditlog).`actor_id` → `id`, on delete set null
+- [AccountActivity](#accountactivity).`user_id` → `id`, on delete cascade
 - [AuditLog](#auditlog).`user_id` → `id`, on delete cascade
 - [Profile](#profile).`user_id` → `id`, on delete cascade
 - [SecurityScan](#securityscan).`actor_id` → `id`, on delete set null
 - [SecurityFinding](#securityfinding).`user_id` → `id`, on delete cascade
 - [SecurityFindingEvent](#securityfindingevent).`actor_id` → `id`, on delete set null
+- [ContributorCount](#contributorcount).`user_id` → `id`, on delete cascade
 - [LogEntry](#logentry).`user_id` → `id`, on delete cascade
 - [UserSocialAuth](#usersocialauth).`user_id` → `id`, on delete cascade
 - [Token](#token).`user_id` → `id`, on delete cascade
@@ -2204,6 +2226,7 @@ Indexes:
 - index `trans_project_workspace_id_a1945651` on `workspace_id`
 - index `trans_project_access_control_c17e787a` on `access_control`
 - index `trans_project_secondary_language_id_57e84b09` on `secondary_language_id`
+- unique `project_slug_ci_unique` on `UPPER("slug")`
 
 Relations:
 
@@ -2494,6 +2517,7 @@ Table `trans_unit`, app `trans`.
 | `original_state` | `StringState` | `integer` |  |  | `0` |  |
 | `details` | `JSONField` | `jsonb` |  |  | `dict()` |  |
 | `position` | `IntegerField` | `integer` |  |  |  |  |
+| `line_number` | `IntegerField` | `integer` | yes |  |  |  |
 | `num_words` | `IntegerField` | `integer` |  |  | `0` |  |
 | `priority` | `IntegerField` | `integer` |  |  | `100` |  |
 | `timestamp` | `DateTimeField` | `timestamp with time zone` |  |  | `now()` |  |
@@ -2569,6 +2593,7 @@ Relations:
 - `language_id` → [Language](#language).`id`, on delete cascade
 - `plural_id` → [Plural](#plural).`id`, on delete cascade
 - [Screenshot](#screenshot).`translation_id` → `id`, on delete cascade
+- [ContributorCount](#contributorcount).`translation_id` → `id`, on delete cascade
 
 ## ComponentLink
 
@@ -2689,7 +2714,7 @@ Indexes:
 - index `trans_component_restricted_ec682d06` on `restricted`
 - index `trans_component_is_glossary_b4b922b7` on `is_glossary`
 - index `trans_component_secondary_language_id_496a8d45` on `secondary_language_id`
-- unique `component_slug_unique` on `project_id`, `category_id`, `slug`, nulls not distinct
+- unique `component_slug_ci_unique` on `project_id`, `category_id`, `UPPER("slug")`, nulls not distinct
 - unique `component_name_unique` on `project_id`, `category_id`, `name`, nulls not distinct
 - index `trans_compo_project_d044e1_idx` on `project_id`, `allow_translation_propagation`
 - index `trans_comp_repo_branch_idx` on `repo`, `branch`
@@ -3111,6 +3136,8 @@ Disposable derived data, intentionally excluded from REST and backups.
 | `task_id` | `UUIDField` | `uuid` | yes |  |  |  |
 | `requested_at` | `DateTimeField` | `timestamp with time zone` | yes |  |  |  |
 | `error` | `CharField` | `varchar(16)` |  |  |  |  |
+| `first_pass_text` | `GeneratedField` | `text` | yes |  | generated (stored): `weblate_ocr_pass_text("data", 0)` |  |
+| `second_pass_text` | `GeneratedField` | `text` | yes |  | generated (stored): `weblate_ocr_pass_text("data", 1)` |  |
 
 Relations:
 
@@ -3130,6 +3157,7 @@ Table `fonts_font`, app `fonts`.
 | `font` | `FileField` | `varchar(100)` |  |  |  | OpenType and TrueType fonts are supported. |
 | `project_id` | `ForeignKey` | `integer` |  | FK |  |  |
 | `timestamp` | `DateTimeField` | `timestamp with time zone` |  |  | `now()` |  |
+| `updated` | `DateTimeField` | `timestamp with time zone` |  |  | `now()` |  |
 | `user_id` | `ForeignKey` | `integer` | yes | FK |  |  |
 
 Indexes:
@@ -3262,6 +3290,29 @@ Relations:
 - `project_id` → [Project](#project).`id`, on delete set null
 - `workspace_id` → [Workspace](#workspace).`id`, on delete set null
 - `actor_id` → [User](#user).`id`, on delete set null
+
+## AccountActivity
+
+Table `accounts_accountactivity`, app `accounts`.
+
+Last observed account use and any pending inactivity removal.
+
+![AccountActivity and the models it relates to](tables/AccountActivity.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `user_id` | `OneToOneField` | `integer` |  | PK, FK |  |  |
+| `last_activity` | `DateTimeField` | `timestamp with time zone` | yes |  |  |  |
+| `removal_at` | `DateTimeField` | `timestamp with time zone` | yes |  |  |  |
+| `reminded` | `BooleanField` | `boolean` |  |  | `False` |  |
+
+Indexes:
+
+- index `accounts_pending_removal_idx` on `removal_at` where `"removal_at" IS NOT NULL`
+
+Relations:
+
+- `user_id` → [User](#user).`id`, on delete cascade
 
 ## AuditLog
 
@@ -3665,6 +3716,46 @@ Indexes:
 Relations:
 
 - `service_id` → [BackupService](#backupservice).`id`, on delete cascade
+
+## ContributorCount
+
+Table `metrics_contributorcount`, app `metrics`.
+
+![ContributorCount and the models it relates to](tables/ContributorCount.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | `BigAutoField` | `bigint` |  | PK | `autoincrement()` |  |
+| `translation_id` | `ForeignKey` | `integer` |  | FK |  |  |
+| `user_id` | `ForeignKey` | `integer` |  | FK |  |  |
+| `contributions` | `PositiveBigIntegerField` | `bigint` |  |  |  |  |
+| `edits` | `PositiveBigIntegerField` | `bigint` |  |  |  |  |
+
+Indexes:
+
+- index `metrics_contributorcount_user_id_45c518a2` on `user_id`
+- unique `metrics_contributor_scope_unique` on `translation_id`, `user_id`
+- index `metrics_contributor_rank_idx` on `translation_id`, `edits` desc, `user_id`
+
+Checks:
+
+- `metrics_contributor_edits_valid`: `"edits" <= ("contributions")`
+
+Relations:
+
+- `translation_id` → [Translation](#translation).`id`, on delete cascade
+- `user_id` → [User](#user).`id`, on delete cascade
+
+## ContributorCollection
+
+Table `metrics_contributorcollection`, app `metrics`.
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
+| `collection_date` | `DateField` | `date` |  |  |  |  |
+| `cursor` | `BigIntegerField` | `bigint` |  |  | `0` |  |
+| `last_completed` | `DateField` | `date` | yes |  |  |  |
 
 ## Metric
 
@@ -4535,6 +4626,7 @@ Relations:
 | `Safe MDX` | `safe-mdx` |
 | `Unchanged translation` | `same` |
 | `Same plurals` | `same-plurals` |
+| `Saving string failed` | `save_failed` |
 | `Scheme format` | `scheme_format` |
 | `Source string length` | `source-max-length` |
 | `Has been translated` | `translated` |
@@ -6940,8 +7032,6 @@ Relations:
 | `Git` | `git` |
 | `GitHub (via Weblate GitHub app)` | `github-app` |
 | `No remote repository` | `local` |
-| `Mercurial` | `mercurial` |
-| `Subversion` | `subversion` |
 
 ## ComponentFileFormat
 
@@ -8032,6 +8122,7 @@ Relations:
 | `Қазақ тілі` | `kk` |
 | `한국어` | `ko` |
 | `ລາວ` | `lo` |
+| `Македонски` | `mk` |
 | `Norsk bokmål` | `nb` |
 | `Nederlands` | `nl` |
 | `Polski` | `pl` |
