@@ -81,5 +81,15 @@ public partial class User
 
     public bool SendStreakEmails { get; set; } = true;
 
+    public int ReviewAskCount { get; set; } = 0;
+
+    public DateTime? ReviewAskedAt { get; set; }
+
+    public DateTime? ReviewClickedAt { get; set; }
+
+    public DateTime? ReviewOptOutAt { get; set; }
+
+    public DateTime? ReviewBannerClosedAt { get; set; }
+
     public virtual ICollection<OAuthAuthorization> OauthAuthorizations { get; set; } = new List<OAuthAuthorization>();
 }

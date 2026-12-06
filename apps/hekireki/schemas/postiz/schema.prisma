@@ -1,6 +1,6 @@
 // Postiz: Postiz social media scheduling: organizations, integrations, posts, comments and media.
 //
-// Imported from https://github.com/gitroomhq/postiz-app/blob/b4b7d80fe2d9bcb72fc6465af070c084d038ec96/libraries/nestjs-libraries/src/database/prisma/schema.prisma
+// Imported from https://github.com/gitroomhq/postiz-app/blob/2677210924a425ea58821df6ef12d30580715e5e/libraries/nestjs-libraries/src/database/prisma/schema.prisma
 // (AGPL-3.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -195,6 +195,11 @@ model User {
   sendSuccessEmails     Boolean              @default(true)
   sendFailureEmails     Boolean              @default(true)
   sendStreakEmails      Boolean              @default(true)
+  reviewAskCount        Int                  @default(0)
+  reviewAskedAt         DateTime?
+  reviewClickedAt       DateTime?
+  reviewOptOutAt        DateTime?
+  reviewBannerClosedAt  DateTime?
   oauthAuthorizations   OAuthAuthorization[]
 
   @@unique([email, providerName])

@@ -30,6 +30,11 @@ defmodule Postiz.User do
           send_success_emails: boolean(),
           send_failure_emails: boolean(),
           send_streak_emails: boolean(),
+          review_ask_count: integer(),
+          review_asked_at: DateTime.t() | nil,
+          review_clicked_at: DateTime.t() | nil,
+          review_opt_out_at: DateTime.t() | nil,
+          review_banner_closed_at: DateTime.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           picture: Postiz.Media.t() | nil,
@@ -69,6 +74,11 @@ defmodule Postiz.User do
     field(:send_success_emails, :boolean, default: true, source: :sendSuccessEmails)
     field(:send_failure_emails, :boolean, default: true, source: :sendFailureEmails)
     field(:send_streak_emails, :boolean, default: true, source: :sendStreakEmails)
+    field(:review_ask_count, :integer, default: 0, source: :reviewAskCount)
+    field(:review_asked_at, Postiz.PrismaDateTime, source: :reviewAskedAt)
+    field(:review_clicked_at, Postiz.PrismaDateTime, source: :reviewClickedAt)
+    field(:review_opt_out_at, Postiz.PrismaDateTime, source: :reviewOptOutAt)
+    field(:review_banner_closed_at, Postiz.PrismaDateTime, source: :reviewBannerClosedAt)
     field(:picture_id, :string, source: :pictureId)
     belongs_to(:picture, Postiz.Media, foreign_key: :picture_id, define_field: false)
     has_one(:agencies, Postiz.SocialMediaAgency, foreign_key: :user_id)

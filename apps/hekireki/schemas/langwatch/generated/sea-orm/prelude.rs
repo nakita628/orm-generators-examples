@@ -198,6 +198,8 @@ pub use super::session::Entity as Session;
 pub use super::share_link::Entity as ShareLink;
 pub use super::sign_in_attempt_lock::Entity as SignInAttemptLock;
 pub use super::sign_in_provider_mount::Entity as SignInProviderMount;
+pub use super::sign_up_attempt::Entity as SignUpAttempt;
+pub use super::sign_up_review::Entity as SignUpReview;
 pub use super::signing_key::Entity as SigningKey;
 pub use super::simulation_suite::Entity as SimulationSuite;
 pub use super::slack_connection_claim::Entity as SlackConnectionClaim;

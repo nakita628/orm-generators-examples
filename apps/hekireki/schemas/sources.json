@@ -106,7 +106,7 @@
   "postiz": {
     "repo": "gitroomhq/postiz-app",
     "path": "libraries/nestjs-libraries/src/database/prisma/schema.prisma",
-    "commit": "b4b7d80fe2d9bcb72fc6465af070c084d038ec96",
+    "commit": "2677210924a425ea58821df6ef12d30580715e5e",
     "license": "AGPL-3.0",
     "app": "Postiz",
     "description": "Postiz social media scheduling: organizations, integrations, posts, comments and media."
@@ -240,7 +240,7 @@
   "langwatch": {
     "repo": "langwatch/langwatch",
     "path": "packages/prisma-client/prisma/schema.prisma",
-    "commit": "33dcab1328269ebf67097fd210170c75a03b83de",
+    "commit": "bba12eabcd2e0e23dec57e21834b7f813da6e761",
     "license": "Apache-2.0",
     "app": "LangWatch",
     "description": "LangWatch LLM observability: organizations, projects, traces, prompts, datasets, evaluations and annotations.",

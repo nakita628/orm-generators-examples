@@ -10,6 +10,7 @@ class User < ApplicationRecord
   attribute :sendSuccessEmails, default: true
   attribute :sendFailureEmails, default: true
   attribute :sendStreakEmails, default: true
+  attribute :reviewAskCount, default: 0
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 

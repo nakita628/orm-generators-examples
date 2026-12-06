@@ -98,6 +98,11 @@ CREATE TABLE "User" (
     "sendSuccessEmails" BOOLEAN NOT NULL DEFAULT true,
     "sendFailureEmails" BOOLEAN NOT NULL DEFAULT true,
     "sendStreakEmails" BOOLEAN NOT NULL DEFAULT true,
+    "reviewAskCount" INTEGER NOT NULL DEFAULT 0,
+    "reviewAskedAt" TIMESTAMP(3),
+    "reviewClickedAt" TIMESTAMP(3),
+    "reviewOptOutAt" TIMESTAMP(3),
+    "reviewBannerClosedAt" TIMESTAMP(3),
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );
@@ -3723,6 +3728,11 @@ RETURNING
 | `sendSuccessEmails`     | `Boolean`                    | NOT NULL                        | `true`       |             |
 | `sendFailureEmails`     | `Boolean`                    | NOT NULL                        | `true`       |             |
 | `sendStreakEmails`      | `Boolean`                    | NOT NULL                        | `true`       |             |
+| `reviewAskCount`        | `Int`                        | NOT NULL                        | `0`          |             |
+| `reviewAskedAt`         | `DateTime`                   | NULL                            |              |             |
+| `reviewClickedAt`       | `DateTime`                   | NULL                            |              |             |
+| `reviewOptOutAt`        | `DateTime`                   | NULL                            |              |             |
+| `reviewBannerClosedAt`  | `DateTime`                   | NULL                            |              |             |
 
 #### Indexes
 
@@ -3783,6 +3793,11 @@ CREATE TABLE "User" (
     "sendSuccessEmails" BOOLEAN NOT NULL DEFAULT true,
     "sendFailureEmails" BOOLEAN NOT NULL DEFAULT true,
     "sendStreakEmails" BOOLEAN NOT NULL DEFAULT true,
+    "reviewAskCount" INTEGER NOT NULL DEFAULT 0,
+    "reviewAskedAt" TIMESTAMP(3),
+    "reviewClickedAt" TIMESTAMP(3),
+    "reviewOptOutAt" TIMESTAMP(3),
+    "reviewBannerClosedAt" TIMESTAMP(3),
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );
@@ -3843,7 +3858,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -3924,7 +3944,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -4174,7 +4199,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -4212,7 +4242,8 @@ INSERT INTO
     "lastOnline",
     "sendSuccessEmails",
     "sendFailureEmails",
-    "sendStreakEmails"
+    "sendStreakEmails",
+    "reviewAskCount"
   )
 VALUES
   (
@@ -4230,7 +4261,8 @@ VALUES
     $12,
     $13,
     $14,
-    $15
+    $15,
+    $16
   )
 RETURNING
   "public"."User"."id",
@@ -4259,8 +4291,13 @@ RETURNING
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
--- params: ["<uuid(4)>","example","LOCAL",false,"0","1","<now()>","<now()>","<now()>",true,false,"<now()>",true,true,true]
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
+-- params: ["<uuid(4)>","example","LOCAL",false,"0","1","<now()>","<now()>","<now()>",true,false,"<now()>",true,true,true,"0"]
 ```
 
 **update**: Update a row
@@ -4306,7 +4343,12 @@ RETURNING
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -4350,7 +4392,12 @@ RETURNING
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 -- params: ["example"]
 ```
 
@@ -4757,7 +4804,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -5637,7 +5689,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -6183,7 +6240,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -6595,7 +6657,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -9597,7 +9664,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -10984,7 +11056,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -11041,7 +11118,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -11382,7 +11464,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -11705,7 +11792,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -11756,7 +11848,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE
@@ -27659,7 +27756,12 @@ SELECT
   "public"."User"."deletedAt",
   "public"."User"."sendSuccessEmails",
   "public"."User"."sendFailureEmails",
-  "public"."User"."sendStreakEmails"
+  "public"."User"."sendStreakEmails",
+  "public"."User"."reviewAskCount",
+  "public"."User"."reviewAskedAt",
+  "public"."User"."reviewClickedAt",
+  "public"."User"."reviewOptOutAt",
+  "public"."User"."reviewBannerClosedAt"
 FROM
   "public"."User"
 WHERE

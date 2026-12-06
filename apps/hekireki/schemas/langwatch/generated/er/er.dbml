@@ -6037,6 +6037,43 @@ Table BannedEmailDomain {
 at sign-up as a throwaway address. Platform-wide; owned by the organization module.'''
 }
 
+Table SignUpAttempt {
+  screeningId String [pk]
+  email String [not null, note: 'Trimmed and lowercased.']
+  name String
+  door String [not null, note: '`social`, `passkey`, `email`, `existing` or `company`.']
+  decision String [not null, note: '`allow`, `refuse` or `unsure`: what the screening decided, refused or not.']
+  decidedBy String [not null, note: '`let_in`, `hard_rule`, `series`, `score` or `model`.']
+  signalIds String[] [not null]
+  underReview Boolean [default: false, not null]
+  userId String [note: 'The account the door wrote after this screening; null until it is written.']
+  announcement String [note: 'How #new-signups heard of it: `card`, `held` for the flood digest, or `digest`; null until then.']
+  review String [note: 'How staff settled it: `accepted` or `switched_off`; null while open.']
+  companyName String [note: 'The company created or renamed, on the `company` door only (ADR-223 decision 8).']
+  companySeriesKey String [note: 'The company name folded with each run of digits read as `#`: what a series check matches on.']
+  companyFoldedName String [note: 'The company name folded the same way, digits kept: the same name is no look-alike of itself.']
+  runnerDecision String [note: '''`allow`, `refuse` or `unsure`: the other layers\' verdict where an enforcing decision model gave
+none, which the runner gate reads; null otherwise (ADR-223).''']
+  createdAt DateTime [default: `now()`, not null]
+
+  Note: '''One sign-up screening\'s personal details and verdict (ADR-223), by the screening id the
+SignUpScreened fact carries; the fact holds ids and enums only. Platform-wide: written before
+any tenant exists. Owned by the organization module.'''
+}
+
+Table SignUpReview {
+  userId String [pk]
+  screeningId String [not null, note: 'The screening that decided it: at sign-up, or at the account\'s first gated door.']
+  decision String [not null, note: 'That screening\'s verdict: allow, unsure or refuse.']
+  underReview Boolean [not null]
+  settledAt DateTime [note: 'When an operator or an agent accepted it; null while it waits or when it never waited.']
+  createdAt DateTime [default: `now()`, not null]
+
+  Note: '''Whether one account waits on sign-up review (ADR-223 decision 3): held from the doors that
+spend, mint a credential or send to a URL until accepted. Ids only, so it outlives the attempt
+sweep; deleted when the account is erased. Platform-wide. Owned by the organization module.'''
+}
+
 Table PlusAddressDomain {
   id String [pk]
   domain String [unique, not null, note: 'Lowercase ASCII, no leading `@` or dot, at least two labels.']

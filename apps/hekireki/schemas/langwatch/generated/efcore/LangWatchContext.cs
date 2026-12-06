@@ -517,6 +517,10 @@ public partial class LangWatchContext : DbContext
 
     public virtual DbSet<BannedEmailDomain> BannedEmailDomains { get; set; }
 
+    public virtual DbSet<SignUpAttempt> SignUpAttempts { get; set; }
+
+    public virtual DbSet<SignUpReview> SignUpReviews { get; set; }
+
     public virtual DbSet<PlusAddressDomain> PlusAddressDomains { get; set; }
 
     public virtual DbSet<PiiRedactionDailyOutcome> PiiRedactionDailyOutcomes { get; set; }
@@ -11173,6 +11177,70 @@ public partial class LangWatchContext : DbContext
                 .HasDefaultValue("ops")
                 .HasColumnName("via");
             entity.Property(e => e.StaffAccessRequestId).HasColumnName("staffAccessRequestId");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+        });
+
+        modelBuilder.Entity<SignUpAttempt>(entity =>
+        {
+            entity.HasKey(e => e.ScreeningId).HasName("SignUpAttempt_pkey");
+
+            entity.ToTable("SignUpAttempt");
+
+            entity.HasIndex(e => new { e.Email, e.CreatedAt }, "SignUpAttempt_email_createdAt_idx");
+
+            entity.HasIndex(e => e.UserId, "SignUpAttempt_userId_idx");
+
+            entity.HasIndex(e => e.CreatedAt, "SignUpAttempt_createdAt_idx");
+
+            entity.HasIndex(e => new { e.Announcement, e.CreatedAt }, "SignUpAttempt_announcement_createdAt_idx");
+
+            entity.HasIndex(e => new { e.CompanySeriesKey, e.CreatedAt }, "SignUpAttempt_companySeriesKey_createdAt_idx");
+
+            entity.Property(e => e.ScreeningId).HasColumnName("screeningId");
+            entity.Property(e => e.Email).HasColumnName("email");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Door).HasColumnName("door");
+            entity.Property(e => e.Decision).HasColumnName("decision");
+            entity.Property(e => e.DecidedBy).HasColumnName("decidedBy");
+            entity.Property(e => e.SignalIds).HasColumnName("signalIds");
+            entity.Property(e => e.UnderReview)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("underReview");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.Announcement).HasColumnName("announcement");
+            entity.Property(e => e.Review).HasColumnName("review");
+            entity.Property(e => e.CompanyName).HasColumnName("companyName");
+            entity.Property(e => e.CompanySeriesKey).HasColumnName("companySeriesKey");
+            entity.Property(e => e.CompanyFoldedName).HasColumnName("companyFoldedName");
+            entity.Property(e => e.RunnerDecision).HasColumnName("runnerDecision");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+        });
+
+        modelBuilder.Entity<SignUpReview>(entity =>
+        {
+            entity.HasKey(e => e.UserId).HasName("SignUpReview_pkey");
+
+            entity.ToTable("SignUpReview");
+
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.ScreeningId).HasColumnName("screeningId");
+            entity.Property(e => e.Decision).HasColumnName("decision");
+            entity.Property(e => e.UnderReview).HasColumnName("underReview");
+            entity.Property(e => e.SettledAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("settledAt");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")

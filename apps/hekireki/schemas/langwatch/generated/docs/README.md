@@ -4199,6 +4199,38 @@ CREATE TABLE "BannedEmailDomain" (
     CONSTRAINT "BannedEmailDomain_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "SignUpAttempt" (
+    "screeningId" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "name" TEXT,
+    "door" TEXT NOT NULL,
+    "decision" TEXT NOT NULL,
+    "decidedBy" TEXT NOT NULL,
+    "signalIds" TEXT[],
+    "underReview" BOOLEAN NOT NULL DEFAULT false,
+    "userId" TEXT,
+    "announcement" TEXT,
+    "review" TEXT,
+    "companyName" TEXT,
+    "companySeriesKey" TEXT,
+    "companyFoldedName" TEXT,
+    "runnerDecision" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "SignUpAttempt_pkey" PRIMARY KEY ("screeningId")
+);
+
+CREATE TABLE "SignUpReview" (
+    "userId" TEXT NOT NULL,
+    "screeningId" TEXT NOT NULL,
+    "decision" TEXT NOT NULL,
+    "underReview" BOOLEAN NOT NULL,
+    "settledAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "SignUpReview_pkey" PRIMARY KEY ("userId")
+);
+
 CREATE TABLE "PlusAddressDomain" (
     "id" TEXT NOT NULL,
     "domain" TEXT NOT NULL,
@@ -5313,6 +5345,16 @@ CREATE UNIQUE INDEX "BannedEmailDomain_domain_key" ON "BannedEmailDomain"("domai
 
 CREATE INDEX "BannedEmailDomain_createdAt_idx" ON "BannedEmailDomain"("createdAt");
 
+CREATE INDEX "SignUpAttempt_email_createdAt_idx" ON "SignUpAttempt"("email", "createdAt");
+
+CREATE INDEX "SignUpAttempt_userId_idx" ON "SignUpAttempt"("userId");
+
+CREATE INDEX "SignUpAttempt_createdAt_idx" ON "SignUpAttempt"("createdAt");
+
+CREATE INDEX "SignUpAttempt_announcement_createdAt_idx" ON "SignUpAttempt"("announcement", "createdAt");
+
+CREATE INDEX "SignUpAttempt_companySeriesKey_createdAt_idx" ON "SignUpAttempt"("companySeriesKey", "createdAt");
+
 CREATE UNIQUE INDEX "PlusAddressDomain_domain_key" ON "PlusAddressDomain"("domain");
 
 CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt");
@@ -5571,6 +5613,8 @@ CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt
 | [StaffAccessCopyLedger](#model-StaffAccessCopyLedger)                             | `StaffAccessCopyLedger`               | The organization copy ledger (staff-access module ADR-002): which source object a copy made which target object from, so a rerun into the same organization adds only what is new.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | [AccountSuspension](#model-AccountSuspension)                                     | `AccountSuspension`                   | One suspension of one person (account-suspension module, ADR-209): what it changed, so a rerun finishes it and an unsuspend gives back exactly what it took. At most one open row per person (a partial unique index in the migration).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [BannedEmailDomain](#model-BannedEmailDomain)                                     | `BannedEmailDomain`                   | A sign-up email domain a platform operator banned (ADR-218): it and every subdomain are refused at sign-up as a throwaway address. Platform-wide; owned by the organization module.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [SignUpAttempt](#model-SignUpAttempt)                                             | `SignUpAttempt`                       | One sign-up screening's personal details and verdict (ADR-223), by the screening id the SignUpScreened fact carries; the fact holds ids and enums only. Platform-wide: written before any tenant exists. Owned by the organization module.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [SignUpReview](#model-SignUpReview)                                               | `SignUpReview`                        | Whether one account waits on sign-up review (ADR-223 decision 3): held from the doors that spend, mint a credential or send to a URL until accepted. Ids only, so it outlives the attempt sweep; deleted when the account is erased. Platform-wide. Owned by the organization module.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | [PlusAddressDomain](#model-PlusAddressDomain)                                     | `PlusAddressDomain`                   | The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | [PiiRedactionDailyOutcome](#model-PiiRedactionDailyOutcome)                       | `PiiRedactionDailyOutcome`            | Strict batches routed to the PII redaction model, per UTC day, organization and outcome, owned by data-privacy: "ok" or "held" when the model answered, else the reason it fell back to Presidio.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
@@ -87985,6 +88029,522 @@ RETURNING
   "public"."BannedEmailDomain"."via",
   "public"."BannedEmailDomain"."staffAccessRequestId",
   "public"."BannedEmailDomain"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-SignUpAttempt"></a>
+
+### SignUpAttempt
+
+One sign-up screening's personal details and verdict (ADR-223), by the screening id the
+SignUpScreened fact carries; the fact holds ids and enums only. Platform-wide: written before
+any tenant exists. Owned by the organization module.
+
+| Field               | Type       | Constraints | Default | Description                                                                                                                                                  |
+| ------------------- | ---------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `screeningId`       | `String`   | PK NOT NULL |         |                                                                                                                                                              |
+| `email`             | `String`   | NOT NULL    |         | Trimmed and lowercased.                                                                                                                                      |
+| `name`              | `String`   | NULL        |         |                                                                                                                                                              |
+| `door`              | `String`   | NOT NULL    |         | `social`, `passkey`, `email`, `existing` or `company`.                                                                                                       |
+| `decision`          | `String`   | NOT NULL    |         | `allow`, `refuse` or `unsure`: what the screening decided, refused or not.                                                                                   |
+| `decidedBy`         | `String`   | NOT NULL    |         | `let_in`, `hard_rule`, `series`, `score` or `model`.                                                                                                         |
+| `signalIds`         | `String[]` | NOT NULL    |         |                                                                                                                                                              |
+| `underReview`       | `Boolean`  | NOT NULL    | `false` |                                                                                                                                                              |
+| `userId`            | `String`   | NULL        |         | The account the door wrote after this screening; null until it is written.                                                                                   |
+| `announcement`      | `String`   | NULL        |         | How #new-signups heard of it: `card`, `held` for the flood digest, or `digest`; null until then.                                                             |
+| `review`            | `String`   | NULL        |         | How staff settled it: `accepted` or `switched_off`; null while open.                                                                                         |
+| `companyName`       | `String`   | NULL        |         | The company created or renamed, on the `company` door only (ADR-223 decision 8).                                                                             |
+| `companySeriesKey`  | `String`   | NULL        |         | The company name folded with each run of digits read as `#`: what a series check matches on.                                                                 |
+| `companyFoldedName` | `String`   | NULL        |         | The company name folded the same way, digits kept: the same name is no look-alike of itself.                                                                 |
+| `runnerDecision`    | `String`   | NULL        |         | `allow`, `refuse` or `unsure`: the other layers' verdict where an enforcing decision model gave none, which the runner gate reads; null otherwise (ADR-223). |
+| `createdAt`         | `DateTime` | NOT NULL    | `now()` |                                                                                                                                                              |
+
+#### Indexes
+
+- `@@index([email, createdAt])`
+- `@@index([userId])`
+- `@@index([createdAt])`
+- `@@index([announcement, createdAt])`
+- `@@index([companySeriesKey, createdAt])`
+
+#### Definition
+
+```sql
+CREATE TABLE "SignUpAttempt" (
+    "screeningId" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "name" TEXT,
+    "door" TEXT NOT NULL,
+    "decision" TEXT NOT NULL,
+    "decidedBy" TEXT NOT NULL,
+    "signalIds" TEXT[],
+    "underReview" BOOLEAN NOT NULL DEFAULT false,
+    "userId" TEXT,
+    "announcement" TEXT,
+    "review" TEXT,
+    "companyName" TEXT,
+    "companySeriesKey" TEXT,
+    "companyFoldedName" TEXT,
+    "runnerDecision" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "SignUpAttempt_pkey" PRIMARY KEY ("screeningId")
+);
+
+CREATE INDEX "SignUpAttempt_email_createdAt_idx" ON "SignUpAttempt"("email", "createdAt");
+
+CREATE INDEX "SignUpAttempt_userId_idx" ON "SignUpAttempt"("userId");
+
+CREATE INDEX "SignUpAttempt_createdAt_idx" ON "SignUpAttempt"("createdAt");
+
+CREATE INDEX "SignUpAttempt_announcement_createdAt_idx" ON "SignUpAttempt"("announcement", "createdAt");
+
+CREATE INDEX "SignUpAttempt_companySeriesKey_createdAt_idx" ON "SignUpAttempt"("companySeriesKey", "createdAt");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.signUpAttempt.findMany();
+```
+
+```sql
+SELECT
+  "public"."SignUpAttempt"."screeningId",
+  "public"."SignUpAttempt"."email",
+  "public"."SignUpAttempt"."name",
+  "public"."SignUpAttempt"."door",
+  "public"."SignUpAttempt"."decision",
+  "public"."SignUpAttempt"."decidedBy",
+  "public"."SignUpAttempt"."signalIds",
+  "public"."SignUpAttempt"."underReview",
+  "public"."SignUpAttempt"."userId",
+  "public"."SignUpAttempt"."announcement",
+  "public"."SignUpAttempt"."review",
+  "public"."SignUpAttempt"."companyName",
+  "public"."SignUpAttempt"."companySeriesKey",
+  "public"."SignUpAttempt"."companyFoldedName",
+  "public"."SignUpAttempt"."runnerDecision",
+  "public"."SignUpAttempt"."createdAt"
+FROM
+  "public"."SignUpAttempt"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.signUpAttempt.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."SignUpAttempt"."screeningId"
+    FROM
+      "public"."SignUpAttempt"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.signUpAttempt.findUnique({ where: { screeningId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."SignUpAttempt"."screeningId",
+  "public"."SignUpAttempt"."email",
+  "public"."SignUpAttempt"."name",
+  "public"."SignUpAttempt"."door",
+  "public"."SignUpAttempt"."decision",
+  "public"."SignUpAttempt"."decidedBy",
+  "public"."SignUpAttempt"."signalIds",
+  "public"."SignUpAttempt"."underReview",
+  "public"."SignUpAttempt"."userId",
+  "public"."SignUpAttempt"."announcement",
+  "public"."SignUpAttempt"."review",
+  "public"."SignUpAttempt"."companyName",
+  "public"."SignUpAttempt"."companySeriesKey",
+  "public"."SignUpAttempt"."companyFoldedName",
+  "public"."SignUpAttempt"."runnerDecision",
+  "public"."SignUpAttempt"."createdAt"
+FROM
+  "public"."SignUpAttempt"
+WHERE
+  (
+    "public"."SignUpAttempt"."screeningId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.signUpAttempt.create({
+  data: {
+    screeningId: "example",
+    email: "example",
+    door: "example",
+    decision: "example",
+    decidedBy: "example",
+    signalIds: ["example"],
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."SignUpAttempt" (
+    "screeningId",
+    "email",
+    "door",
+    "decision",
+    "decidedBy",
+    "signalIds",
+    "underReview",
+    "createdAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING
+  "public"."SignUpAttempt"."screeningId",
+  "public"."SignUpAttempt"."email",
+  "public"."SignUpAttempt"."name",
+  "public"."SignUpAttempt"."door",
+  "public"."SignUpAttempt"."decision",
+  "public"."SignUpAttempt"."decidedBy",
+  "public"."SignUpAttempt"."signalIds",
+  "public"."SignUpAttempt"."underReview",
+  "public"."SignUpAttempt"."userId",
+  "public"."SignUpAttempt"."announcement",
+  "public"."SignUpAttempt"."review",
+  "public"."SignUpAttempt"."companyName",
+  "public"."SignUpAttempt"."companySeriesKey",
+  "public"."SignUpAttempt"."companyFoldedName",
+  "public"."SignUpAttempt"."runnerDecision",
+  "public"."SignUpAttempt"."createdAt"
+-- params: ["example","example","example","example","example",["example"],false,"<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.signUpAttempt.update({
+  where: { screeningId: "example" },
+  data: { email: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."SignUpAttempt"."screeningId"
+FROM
+  "public"."SignUpAttempt"
+WHERE
+  (
+    "public"."SignUpAttempt"."screeningId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."SignUpAttempt"
+SET
+  "email" = $1
+WHERE
+  (
+    "public"."SignUpAttempt"."screeningId" IN ($2)
+    AND (
+      "public"."SignUpAttempt"."screeningId" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."SignUpAttempt"."screeningId",
+  "public"."SignUpAttempt"."email",
+  "public"."SignUpAttempt"."name",
+  "public"."SignUpAttempt"."door",
+  "public"."SignUpAttempt"."decision",
+  "public"."SignUpAttempt"."decidedBy",
+  "public"."SignUpAttempt"."signalIds",
+  "public"."SignUpAttempt"."underReview",
+  "public"."SignUpAttempt"."userId",
+  "public"."SignUpAttempt"."announcement",
+  "public"."SignUpAttempt"."review",
+  "public"."SignUpAttempt"."companyName",
+  "public"."SignUpAttempt"."companySeriesKey",
+  "public"."SignUpAttempt"."companyFoldedName",
+  "public"."SignUpAttempt"."runnerDecision",
+  "public"."SignUpAttempt"."createdAt"
+-- params: ["example","<screeningId of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.signUpAttempt.delete({ where: { screeningId: "example" } });
+```
+
+```sql
+DELETE FROM "public"."SignUpAttempt"
+WHERE
+  (
+    "public"."SignUpAttempt"."screeningId" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."SignUpAttempt"."screeningId",
+  "public"."SignUpAttempt"."email",
+  "public"."SignUpAttempt"."name",
+  "public"."SignUpAttempt"."door",
+  "public"."SignUpAttempt"."decision",
+  "public"."SignUpAttempt"."decidedBy",
+  "public"."SignUpAttempt"."signalIds",
+  "public"."SignUpAttempt"."underReview",
+  "public"."SignUpAttempt"."userId",
+  "public"."SignUpAttempt"."announcement",
+  "public"."SignUpAttempt"."review",
+  "public"."SignUpAttempt"."companyName",
+  "public"."SignUpAttempt"."companySeriesKey",
+  "public"."SignUpAttempt"."companyFoldedName",
+  "public"."SignUpAttempt"."runnerDecision",
+  "public"."SignUpAttempt"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-SignUpReview"></a>
+
+### SignUpReview
+
+Whether one account waits on sign-up review (ADR-223 decision 3): held from the doors that
+spend, mint a credential or send to a URL until accepted. Ids only, so it outlives the attempt
+sweep; deleted when the account is erased. Platform-wide. Owned by the organization module.
+
+| Field         | Type       | Constraints | Default | Description                                                                            |
+| ------------- | ---------- | ----------- | ------- | -------------------------------------------------------------------------------------- |
+| `userId`      | `String`   | PK NOT NULL |         |                                                                                        |
+| `screeningId` | `String`   | NOT NULL    |         | The screening that decided it: at sign-up, or at the account's first gated door.       |
+| `decision`    | `String`   | NOT NULL    |         | That screening's verdict: allow, unsure or refuse.                                     |
+| `underReview` | `Boolean`  | NOT NULL    |         |                                                                                        |
+| `settledAt`   | `DateTime` | NULL        |         | When an operator or an agent accepted it; null while it waits or when it never waited. |
+| `createdAt`   | `DateTime` | NOT NULL    | `now()` |                                                                                        |
+
+#### Definition
+
+```sql
+CREATE TABLE "SignUpReview" (
+    "userId" TEXT NOT NULL,
+    "screeningId" TEXT NOT NULL,
+    "decision" TEXT NOT NULL,
+    "underReview" BOOLEAN NOT NULL,
+    "settledAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "SignUpReview_pkey" PRIMARY KEY ("userId")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.signUpReview.findMany();
+```
+
+```sql
+SELECT
+  "public"."SignUpReview"."userId",
+  "public"."SignUpReview"."screeningId",
+  "public"."SignUpReview"."decision",
+  "public"."SignUpReview"."underReview",
+  "public"."SignUpReview"."settledAt",
+  "public"."SignUpReview"."createdAt"
+FROM
+  "public"."SignUpReview"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.signUpReview.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."SignUpReview"."userId"
+    FROM
+      "public"."SignUpReview"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.signUpReview.findUnique({ where: { userId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."SignUpReview"."userId",
+  "public"."SignUpReview"."screeningId",
+  "public"."SignUpReview"."decision",
+  "public"."SignUpReview"."underReview",
+  "public"."SignUpReview"."settledAt",
+  "public"."SignUpReview"."createdAt"
+FROM
+  "public"."SignUpReview"
+WHERE
+  (
+    "public"."SignUpReview"."userId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.signUpReview.create({
+  data: { userId: "example", screeningId: "example", decision: "example", underReview: true },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."SignUpReview" (
+    "userId",
+    "screeningId",
+    "decision",
+    "underReview",
+    "createdAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5)
+RETURNING
+  "public"."SignUpReview"."userId",
+  "public"."SignUpReview"."screeningId",
+  "public"."SignUpReview"."decision",
+  "public"."SignUpReview"."underReview",
+  "public"."SignUpReview"."settledAt",
+  "public"."SignUpReview"."createdAt"
+-- params: ["example","example","example",true,"<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.signUpReview.update({
+  where: { userId: "example" },
+  data: { screeningId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."SignUpReview"."userId"
+FROM
+  "public"."SignUpReview"
+WHERE
+  (
+    "public"."SignUpReview"."userId" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."SignUpReview"
+SET
+  "screeningId" = $1
+WHERE
+  (
+    "public"."SignUpReview"."userId" IN ($2)
+    AND (
+      "public"."SignUpReview"."userId" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."SignUpReview"."userId",
+  "public"."SignUpReview"."screeningId",
+  "public"."SignUpReview"."decision",
+  "public"."SignUpReview"."underReview",
+  "public"."SignUpReview"."settledAt",
+  "public"."SignUpReview"."createdAt"
+-- params: ["example","<userId of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.signUpReview.delete({ where: { userId: "example" } });
+```
+
+```sql
+DELETE FROM "public"."SignUpReview"
+WHERE
+  (
+    "public"."SignUpReview"."userId" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."SignUpReview"."userId",
+  "public"."SignUpReview"."screeningId",
+  "public"."SignUpReview"."decision",
+  "public"."SignUpReview"."underReview",
+  "public"."SignUpReview"."settledAt",
+  "public"."SignUpReview"."createdAt"
 -- params: ["example"]
 ```
 

@@ -42,6 +42,11 @@ object UserTable : IdTable<String>("\"User\"") {
     val sendSuccessEmails = bool("sendSuccessEmails").default(true)
     val sendFailureEmails = bool("sendFailureEmails").default(true)
     val sendStreakEmails = bool("sendStreakEmails").default(true)
+    val reviewAskCount = integer("reviewAskCount").default(0)
+    val reviewAskedAt = pgTimestamp("reviewAskedAt", 3).nullable()
+    val reviewClickedAt = pgTimestamp("reviewClickedAt", 3).nullable()
+    val reviewOptOutAt = pgTimestamp("reviewOptOutAt", 3).nullable()
+    val reviewBannerClosedAt = pgTimestamp("reviewBannerClosedAt", 3).nullable()
     override val primaryKey = PrimaryKey(id, name = "\"User_pkey\"")
 
     init {

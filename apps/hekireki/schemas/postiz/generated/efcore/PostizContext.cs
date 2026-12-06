@@ -468,6 +468,26 @@ public partial class PostizContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(true)
                 .HasColumnName("sendStreakEmails");
+            entity.Property(e => e.ReviewAskCount)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("reviewAskCount");
+            entity.Property(e => e.ReviewAskedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("reviewAskedAt");
+            entity.Property(e => e.ReviewClickedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("reviewClickedAt");
+            entity.Property(e => e.ReviewOptOutAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("reviewOptOutAt");
+            entity.Property(e => e.ReviewBannerClosedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("reviewBannerClosedAt");
 
             entity.HasOne(d => d.Picture).WithMany(p => p.UserPicture)
                 .HasForeignKey(d => d.PictureId)

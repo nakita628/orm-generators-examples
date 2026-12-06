@@ -317,6 +317,8 @@ object PrismaSchema {
             StaffAccessCopyLedgerTable,
             AccountSuspensionTable,
             BannedEmailDomainTable,
+            SignUpAttemptTable,
+            SignUpReviewTable,
             PlusAddressDomainTable,
             PiiRedactionDailyOutcomeTable,
         )

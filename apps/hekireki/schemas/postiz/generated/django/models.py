@@ -268,6 +268,11 @@ class User(models.Model):
     send_success_emails = models.BooleanField(db_column="sendSuccessEmails", default=True, db_default=True)
     send_failure_emails = models.BooleanField(db_column="sendFailureEmails", default=True, db_default=True)
     send_streak_emails = models.BooleanField(db_column="sendStreakEmails", default=True, db_default=True)
+    review_ask_count = models.IntegerField(db_column="reviewAskCount", default=0, db_default=0)
+    review_asked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reviewAskedAt")
+    review_clicked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reviewClickedAt")
+    review_opt_out_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reviewOptOutAt")
+    review_banner_closed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reviewBannerClosedAt")
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:

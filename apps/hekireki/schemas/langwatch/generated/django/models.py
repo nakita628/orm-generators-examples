@@ -8638,6 +8638,73 @@ class BannedEmailDomain(models.Model):
         ]
 
 
+class SignUpAttempt(models.Model):
+    """One sign-up screening's personal details and verdict (ADR-223), by the screening id the
+    SignUpScreened fact carries; the fact holds ids and enums only. Platform-wide: written before
+    any tenant exists. Owned by the organization module.
+    """
+
+    screening_id = models.TextField(primary_key=True, db_column="screeningId", default=None)
+    email = models.TextField()
+    """Trimmed and lowercased."""
+    name = models.TextField(null=True)
+    door = models.TextField()
+    """`social`, `passkey`, `email`, `existing` or `company`."""
+    decision = models.TextField()
+    """`allow`, `refuse` or `unsure`: what the screening decided, refused or not."""
+    decided_by = models.TextField(db_column="decidedBy")
+    """`let_in`, `hard_rule`, `series`, `score` or `model`."""
+    signal_ids = ArrayField(models.TextField(), db_column="signalIds")
+    under_review = models.BooleanField(db_column="underReview", default=False, db_default=False)
+    user_id = models.TextField(null=True, db_column="userId")
+    """The account the door wrote after this screening; null until it is written."""
+    announcement = models.TextField(null=True)
+    """How #new-signups heard of it: `card`, `held` for the flood digest, or `digest`; null until then."""
+    review = models.TextField(null=True)
+    """How staff settled it: `accepted` or `switched_off`; null while open."""
+    company_name = models.TextField(null=True, db_column="companyName")
+    """The company created or renamed, on the `company` door only (ADR-223 decision 8)."""
+    company_series_key = models.TextField(null=True, db_column="companySeriesKey")
+    """The company name folded with each run of digits read as `#`: what a series check matches on."""
+    company_folded_name = models.TextField(null=True, db_column="companyFoldedName")
+    """The company name folded the same way, digits kept: the same name is no look-alike of itself."""
+    runner_decision = models.TextField(null=True, db_column="runnerDecision")
+    """`allow`, `refuse` or `unsure`: the other layers' verdict where an enforcing decision model gave
+    none, which the runner gate reads; null otherwise (ADR-223).
+    """
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "SignUpAttempt"
+        indexes = [
+            models.Index(fields=["email", "created_at"]),
+            models.Index(fields=["user_id"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["announcement", "created_at"]),
+            models.Index(fields=["company_series_key", "created_at"]),
+        ]
+
+
+class SignUpReview(models.Model):
+    """Whether one account waits on sign-up review (ADR-223 decision 3): held from the doors that
+    spend, mint a credential or send to a URL until accepted. Ids only, so it outlives the attempt
+    sweep; deleted when the account is erased. Platform-wide. Owned by the organization module.
+    """
+
+    user_id = models.TextField(primary_key=True, db_column="userId", default=None)
+    screening_id = models.TextField(db_column="screeningId")
+    """The screening that decided it: at sign-up, or at the account's first gated door."""
+    decision = models.TextField()
+    """That screening's verdict: allow, unsure or refuse."""
+    under_review = models.BooleanField(db_column="underReview")
+    settled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="settledAt")
+    """When an operator or an agent accepted it; null while it waits or when it never waited."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+
+    class Meta:
+        db_table = "SignUpReview"
+
+
 class PlusAddressDomain(models.Model):
     """The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it."""
 

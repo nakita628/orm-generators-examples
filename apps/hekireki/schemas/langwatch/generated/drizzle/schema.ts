@@ -11139,6 +11139,80 @@ export const bannedEmailDomain = pgTable(
   ],
 )
 
+/**
+ * One sign-up screening's personal details and verdict (ADR-223), by the screening id the
+ * SignUpScreened fact carries; the fact holds ids and enums only. Platform-wide: written before
+ * any tenant exists. Owned by the organization module.
+ */
+export const signUpAttempt = pgTable(
+  'SignUpAttempt',
+  {
+    screeningId: text('screeningId').primaryKey(),
+    /** Trimmed and lowercased. */
+    email: text('email').notNull(),
+    name: text('name'),
+    /** `social`, `passkey`, `email`, `existing` or `company`. */
+    door: text('door').notNull(),
+    /** `allow`, `refuse` or `unsure`: what the screening decided, refused or not. */
+    decision: text('decision').notNull(),
+    /** `let_in`, `hard_rule`, `series`, `score` or `model`. */
+    decidedBy: text('decidedBy').notNull(),
+    signalIds: text('signalIds').array(),
+    underReview: boolean('underReview').notNull().default(false),
+    /** The account the door wrote after this screening; null until it is written. */
+    userId: text('userId'),
+    /** How #new-signups heard of it: `card`, `held` for the flood digest, or `digest`; null until then. */
+    announcement: text('announcement'),
+    /** How staff settled it: `accepted` or `switched_off`; null while open. */
+    review: text('review'),
+    /** The company created or renamed, on the `company` door only (ADR-223 decision 8). */
+    companyName: text('companyName'),
+    /** The company name folded with each run of digits read as `#`: what a series check matches on. */
+    companySeriesKey: text('companySeriesKey'),
+    /** The company name folded the same way, digits kept: the same name is no look-alike of itself. */
+    companyFoldedName: text('companyFoldedName'),
+    /**
+     * `allow`, `refuse` or `unsure`: the other layers' verdict where an enforcing decision model gave
+     * none, which the runner gate reads; null otherwise (ADR-223).
+     */
+    runnerDecision: text('runnerDecision'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    index('SignUpAttempt_email_createdAt_idx').on(table.email, table.createdAt),
+    index('SignUpAttempt_userId_idx').on(table.userId),
+    index('SignUpAttempt_createdAt_idx').on(table.createdAt),
+    index('SignUpAttempt_announcement_createdAt_idx').on(table.announcement, table.createdAt),
+    index('SignUpAttempt_companySeriesKey_createdAt_idx').on(
+      table.companySeriesKey,
+      table.createdAt,
+    ),
+  ],
+)
+
+/**
+ * Whether one account waits on sign-up review (ADR-223 decision 3): held from the doors that
+ * spend, mint a credential or send to a URL until accepted. Ids only, so it outlives the attempt
+ * sweep; deleted when the account is erased. Platform-wide. Owned by the organization module.
+ */
+export const signUpReview = pgTable('SignUpReview', {
+  userId: text('userId').primaryKey(),
+  /** The screening that decided it: at sign-up, or at the account's first gated door. */
+  screeningId: text('screeningId').notNull(),
+  /** That screening's verdict: allow, unsure or refuse. */
+  decision: text('decision').notNull(),
+  underReview: boolean('underReview').notNull(),
+  /** When an operator or an agent accepted it; null while it waits or when it never waited. */
+  settledAt: timestamp('settledAt', { precision: 3 }),
+  createdAt: timestamp('createdAt', { precision: 3 })
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`)
+    .$defaultFn(utcNow),
+})
+
 /** The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it. */
 export const plusAddressDomain = pgTable(
   'PlusAddressDomain',
@@ -11434,6 +11508,8 @@ export const relations = defineRelations(
     staffAccessCopyLedger,
     accountSuspension,
     bannedEmailDomain,
+    signUpAttempt,
+    signUpReview,
     plusAddressDomain,
     piiRedactionDailyOutcome,
   },

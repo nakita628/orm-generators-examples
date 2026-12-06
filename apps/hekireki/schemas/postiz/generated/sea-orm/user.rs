@@ -73,6 +73,28 @@ pub struct Model {
     pub send_failure_emails: bool,
     #[sea_orm(column_name = "sendStreakEmails", default_value = true)]
     pub send_streak_emails: bool,
+    #[sea_orm(column_name = "reviewAskCount", default_value = 0)]
+    pub review_ask_count: i32,
+    #[sea_orm(
+        column_name = "reviewAskedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub review_asked_at: Option<DateTime>,
+    #[sea_orm(
+        column_name = "reviewClickedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub review_clicked_at: Option<DateTime>,
+    #[sea_orm(
+        column_name = "reviewOptOutAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub review_opt_out_at: Option<DateTime>,
+    #[sea_orm(
+        column_name = "reviewBannerClosedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub review_banner_closed_at: Option<DateTime>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

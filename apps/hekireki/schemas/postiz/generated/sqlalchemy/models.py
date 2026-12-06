@@ -158,6 +158,11 @@ class User(Base):
     send_success_emails: Mapped[bool] = mapped_column("sendSuccessEmails", default=True, server_default=text("true"))
     send_failure_emails: Mapped[bool] = mapped_column("sendFailureEmails", default=True, server_default=text("true"))
     send_streak_emails: Mapped[bool] = mapped_column("sendStreakEmails", default=True, server_default=text("true"))
+    review_ask_count: Mapped[int] = mapped_column("reviewAskCount", default=0, server_default=text("0"))
+    review_asked_at: Mapped[Optional[datetime]] = mapped_column("reviewAskedAt")
+    review_clicked_at: Mapped[Optional[datetime]] = mapped_column("reviewClickedAt")
+    review_opt_out_at: Mapped[Optional[datetime]] = mapped_column("reviewOptOutAt")
+    review_banner_closed_at: Mapped[Optional[datetime]] = mapped_column("reviewBannerClosedAt")
 
     __table_args__ = (
         Index("User_providerId_providerName_idx", "providerId", "providerName"),

@@ -47,6 +47,11 @@ class User extends Model
         'sendSuccessEmails',
         'sendFailureEmails',
         'sendStreakEmails',
+        'reviewAskCount',
+        'reviewAskedAt',
+        'reviewClickedAt',
+        'reviewOptOutAt',
+        'reviewBannerClosedAt',
     ];
 
     protected $attributes = [
@@ -57,6 +62,7 @@ class User extends Model
         'sendSuccessEmails' => true,
         'sendFailureEmails' => true,
         'sendStreakEmails' => true,
+        'reviewAskCount' => 0,
     ];
 
     protected $casts = [
@@ -72,6 +78,11 @@ class User extends Model
         'sendSuccessEmails' => 'boolean',
         'sendFailureEmails' => 'boolean',
         'sendStreakEmails' => 'boolean',
+        'reviewAskCount' => 'integer',
+        'reviewAskedAt' => 'datetime',
+        'reviewClickedAt' => 'datetime',
+        'reviewOptOutAt' => 'datetime',
+        'reviewBannerClosedAt' => 'datetime',
     ];
 
     public function save(array $options = [])

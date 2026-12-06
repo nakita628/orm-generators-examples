@@ -91,6 +91,11 @@ export interface User {
   sendSuccessEmails: Generated<boolean>
   sendFailureEmails: Generated<boolean>
   sendStreakEmails: Generated<boolean>
+  reviewAskCount: Generated<number>
+  reviewAskedAt: Timestamp | null
+  reviewClickedAt: Timestamp | null
+  reviewOptOutAt: Timestamp | null
+  reviewBannerClosedAt: Timestamp | null
 }
 
 export interface UsedCodes {

@@ -6503,6 +6503,61 @@ export interface BannedEmailDomain {
   createdAt: Generated<Timestamp>
 }
 
+/**
+ * One sign-up screening's personal details and verdict (ADR-223), by the screening id the
+ * SignUpScreened fact carries; the fact holds ids and enums only. Platform-wide: written before
+ * any tenant exists. Owned by the organization module.
+ */
+export interface SignUpAttempt {
+  screeningId: string
+  /** Trimmed and lowercased. */
+  email: string
+  name: string | null
+  /** `social`, `passkey`, `email`, `existing` or `company`. */
+  door: string
+  /** `allow`, `refuse` or `unsure`: what the screening decided, refused or not. */
+  decision: string
+  /** `let_in`, `hard_rule`, `series`, `score` or `model`. */
+  decidedBy: string
+  signalIds: string[]
+  underReview: Generated<boolean>
+  /** The account the door wrote after this screening; null until it is written. */
+  userId: string | null
+  /** How #new-signups heard of it: `card`, `held` for the flood digest, or `digest`; null until then. */
+  announcement: string | null
+  /** How staff settled it: `accepted` or `switched_off`; null while open. */
+  review: string | null
+  /** The company created or renamed, on the `company` door only (ADR-223 decision 8). */
+  companyName: string | null
+  /** The company name folded with each run of digits read as `#`: what a series check matches on. */
+  companySeriesKey: string | null
+  /** The company name folded the same way, digits kept: the same name is no look-alike of itself. */
+  companyFoldedName: string | null
+  /**
+   * `allow`, `refuse` or `unsure`: the other layers' verdict where an enforcing decision model gave
+   * none, which the runner gate reads; null otherwise (ADR-223).
+   */
+  runnerDecision: string | null
+  createdAt: Generated<Timestamp>
+}
+
+/**
+ * Whether one account waits on sign-up review (ADR-223 decision 3): held from the doors that
+ * spend, mint a credential or send to a URL until accepted. Ids only, so it outlives the attempt
+ * sweep; deleted when the account is erased. Platform-wide. Owned by the organization module.
+ */
+export interface SignUpReview {
+  userId: string
+  /** The screening that decided it: at sign-up, or at the account's first gated door. */
+  screeningId: string
+  /** That screening's verdict: allow, unsure or refuse. */
+  decision: string
+  underReview: boolean
+  /** When an operator or an agent accepted it; null while it waits or when it never waited. */
+  settledAt: Timestamp | null
+  createdAt: Generated<Timestamp>
+}
+
 /** The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it. */
 export interface PlusAddressDomain {
   id: string
@@ -6778,6 +6833,8 @@ export interface DB {
   StaffAccessCopyLedger: StaffAccessCopyLedger
   AccountSuspension: AccountSuspension
   BannedEmailDomain: BannedEmailDomain
+  SignUpAttempt: SignUpAttempt
+  SignUpReview: SignUpReview
   PlusAddressDomain: PlusAddressDomain
   PiiRedactionDailyOutcome: PiiRedactionDailyOutcome
 }

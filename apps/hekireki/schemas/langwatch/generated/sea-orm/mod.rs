@@ -244,6 +244,8 @@ pub mod share_resource_type;
 pub mod share_visibility;
 pub mod sign_in_attempt_lock;
 pub mod sign_in_provider_mount;
+pub mod sign_up_attempt;
+pub mod sign_up_review;
 pub mod signing_key;
 pub mod simulation_suite;
 pub mod slack_connection_claim;

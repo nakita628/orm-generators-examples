@@ -144,6 +144,11 @@ Table User {
   sendSuccessEmails Boolean [default: true, not null]
   sendFailureEmails Boolean [default: true, not null]
   sendStreakEmails Boolean [default: true, not null]
+  reviewAskCount Int [default: 0, not null]
+  reviewAskedAt DateTime
+  reviewClickedAt DateTime
+  reviewOptOutAt DateTime
+  reviewBannerClosedAt DateTime
 
   indexes {
     (email, providerName) [unique]

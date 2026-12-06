@@ -121,6 +121,11 @@ erDiagram
         boolean sendSuccessEmails
         boolean sendFailureEmails
         boolean sendStreakEmails
+        int reviewAskCount
+        datetime reviewAskedAt
+        datetime reviewClickedAt
+        datetime reviewOptOutAt
+        datetime reviewBannerClosedAt
     }
     UsedCodes {
         string id PK

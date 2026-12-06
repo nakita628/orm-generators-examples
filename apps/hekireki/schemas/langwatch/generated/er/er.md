@@ -3465,6 +3465,32 @@ erDiagram
         string staffAccessRequestId "The staff access request an agent's ban ran under."
         datetime createdAt
     }
+    SignUpAttempt {
+        string screeningId PK
+        string email "Trimmed and lowercased."
+        string name
+        string door "`social`, `passkey`, `email`, `existing` or `company`."
+        string decision "`allow`, `refuse` or `unsure`: what the screening decided, refused or not."
+        string decidedBy "`let_in`, `hard_rule`, `series`, `score` or `model`."
+        string[] signalIds
+        boolean underReview
+        string userId "The account the door wrote after this screening; null until it is written."
+        string announcement "How #new-signups heard of it: `card`, `held` for the flood digest, or `digest`; null until then."
+        string review "How staff settled it: `accepted` or `switched_off`; null while open."
+        string companyName "The company created or renamed, on the `company` door only (ADR-223 decision 8)."
+        string companySeriesKey "The company name folded with each run of digits read as `#`: what a series check matches on."
+        string companyFoldedName "The company name folded the same way, digits kept: the same name is no look-alike of itself."
+        string runnerDecision "`allow`, `refuse` or `unsure`: the other layers' verdict where an enforcing decision model gave none, which the runner gate reads; null otherwise (ADR-223)."
+        datetime createdAt
+    }
+    SignUpReview {
+        string userId PK
+        string screeningId "The screening that decided it: at sign-up, or at the account's first gated door."
+        string decision "That screening's verdict: allow, unsure or refuse."
+        boolean underReview
+        datetime settledAt "When an operator or an agent accepted it; null while it waits or when it never waited."
+        datetime createdAt
+    }
     PlusAddressDomain {
         string id PK
         string domain UK "Lowercase ASCII, no leading `@` or dot, at least two labels."

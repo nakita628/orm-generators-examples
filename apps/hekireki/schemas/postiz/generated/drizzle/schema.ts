@@ -220,6 +220,11 @@ export const user = pgTable(
     sendSuccessEmails: boolean('sendSuccessEmails').notNull().default(true),
     sendFailureEmails: boolean('sendFailureEmails').notNull().default(true),
     sendStreakEmails: boolean('sendStreakEmails').notNull().default(true),
+    reviewAskCount: integer('reviewAskCount').notNull().default(0),
+    reviewAskedAt: timestamp('reviewAskedAt', { precision: 3 }),
+    reviewClickedAt: timestamp('reviewClickedAt', { precision: 3 }),
+    reviewOptOutAt: timestamp('reviewOptOutAt', { precision: 3 }),
+    reviewBannerClosedAt: timestamp('reviewBannerClosedAt', { precision: 3 }),
   },
   (table) => [
     index('User_providerId_providerName_idx').on(table.providerId, table.providerName),

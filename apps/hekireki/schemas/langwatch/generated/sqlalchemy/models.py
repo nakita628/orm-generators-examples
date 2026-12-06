@@ -7961,6 +7961,70 @@ class BannedEmailDomain(Base):
         Index("BannedEmailDomain_createdAt_idx", "createdAt"),
     )
 
+class SignUpAttempt(Base):
+    """One sign-up screening's personal details and verdict (ADR-223), by the screening id the
+    SignUpScreened fact carries; the fact holds ids and enums only. Platform-wide: written before
+    any tenant exists. Owned by the organization module.
+    """
+
+    __tablename__ = "SignUpAttempt"
+
+    screening_id: Mapped[str] = mapped_column("screeningId", primary_key=True)
+    email: Mapped[str]
+    """Trimmed and lowercased."""
+    name: Mapped[Optional[str]]
+    door: Mapped[str]
+    """`social`, `passkey`, `email`, `existing` or `company`."""
+    decision: Mapped[str]
+    """`allow`, `refuse` or `unsure`: what the screening decided, refused or not."""
+    decided_by: Mapped[str] = mapped_column("decidedBy")
+    """`let_in`, `hard_rule`, `series`, `score` or `model`."""
+    signal_ids: Mapped[list[str]] = mapped_column("signalIds", ARRAY(Text), nullable=True)
+    under_review: Mapped[bool] = mapped_column("underReview", default=False, server_default=text("false"))
+    user_id: Mapped[Optional[str]] = mapped_column("userId")
+    """The account the door wrote after this screening; null until it is written."""
+    announcement: Mapped[Optional[str]]
+    """How #new-signups heard of it: `card`, `held` for the flood digest, or `digest`; null until then."""
+    review: Mapped[Optional[str]]
+    """How staff settled it: `accepted` or `switched_off`; null while open."""
+    company_name: Mapped[Optional[str]] = mapped_column("companyName")
+    """The company created or renamed, on the `company` door only (ADR-223 decision 8)."""
+    company_series_key: Mapped[Optional[str]] = mapped_column("companySeriesKey")
+    """The company name folded with each run of digits read as `#`: what a series check matches on."""
+    company_folded_name: Mapped[Optional[str]] = mapped_column("companyFoldedName")
+    """The company name folded the same way, digits kept: the same name is no look-alike of itself."""
+    runner_decision: Mapped[Optional[str]] = mapped_column("runnerDecision")
+    """`allow`, `refuse` or `unsure`: the other layers' verdict where an enforcing decision model gave
+    none, which the runner gate reads; null otherwise (ADR-223).
+    """
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("SignUpAttempt_email_createdAt_idx", "email", "createdAt"),
+        Index("SignUpAttempt_userId_idx", "userId"),
+        Index("SignUpAttempt_createdAt_idx", "createdAt"),
+        Index("SignUpAttempt_announcement_createdAt_idx", "announcement", "createdAt"),
+        Index("SignUpAttempt_companySeriesKey_createdAt_idx", "companySeriesKey", "createdAt"),
+    )
+
+class SignUpReview(Base):
+    """Whether one account waits on sign-up review (ADR-223 decision 3): held from the doors that
+    spend, mint a credential or send to a URL until accepted. Ids only, so it outlives the attempt
+    sweep; deleted when the account is erased. Platform-wide. Owned by the organization module.
+    """
+
+    __tablename__ = "SignUpReview"
+
+    user_id: Mapped[str] = mapped_column("userId", primary_key=True)
+    screening_id: Mapped[str] = mapped_column("screeningId")
+    """The screening that decided it: at sign-up, or at the account's first gated door."""
+    decision: Mapped[str]
+    """That screening's verdict: allow, unsure or refuse."""
+    under_review: Mapped[bool] = mapped_column("underReview")
+    settled_at: Mapped[Optional[datetime]] = mapped_column("settledAt")
+    """When an operator or an agent accepted it; null while it waits or when it never waited."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
 class PlusAddressDomain(Base):
     """The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it."""
 

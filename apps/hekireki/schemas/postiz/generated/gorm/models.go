@@ -178,6 +178,11 @@ type User struct {
 	SendSuccessEmails     *bool                `gorm:"column:sendSuccessEmails;default:true;not null" json:"sendSuccessEmails"`
 	SendFailureEmails     *bool                `gorm:"column:sendFailureEmails;default:true;not null" json:"sendFailureEmails"`
 	SendStreakEmails      *bool                `gorm:"column:sendStreakEmails;default:true;not null" json:"sendStreakEmails"`
+	ReviewAskCount        int                  `gorm:"column:reviewAskCount;size:32;default:0;not null" json:"reviewAskCount"`
+	ReviewAskedAt         *DateTime            `gorm:"column:reviewAskedAt;type:timestamp(3)" json:"reviewAskedAt"`
+	ReviewClickedAt       *DateTime            `gorm:"column:reviewClickedAt;type:timestamp(3)" json:"reviewClickedAt"`
+	ReviewOptOutAt        *DateTime            `gorm:"column:reviewOptOutAt;type:timestamp(3)" json:"reviewOptOutAt"`
+	ReviewBannerClosedAt  *DateTime            `gorm:"column:reviewBannerClosedAt;type:timestamp(3)" json:"reviewBannerClosedAt"`
 	Picture               *Media               `gorm:"foreignKey:PictureID;belongsTo"`
 	Comments              []Comments           `gorm:"foreignKey:UserID;constraint:Comments_userId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	Items                 []ItemUser           `gorm:"foreignKey:UserID;constraint:ItemUser_userId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`

@@ -10245,6 +10245,79 @@ func (m *BannedEmailDomain) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
+// One sign-up screening's personal details and verdict (ADR-223), by the screening id the
+// SignUpScreened fact carries; the fact holds ids and enums only. Platform-wide: written before
+// any tenant exists. Owned by the organization module.
+type SignUpAttempt struct {
+	ScreeningID string `gorm:"column:screeningId;primaryKey" json:"screeningId"`
+	// Trimmed and lowercased.
+	Email string  `gorm:"column:email;index:SignUpAttempt_email_createdAt_idx,priority:1;not null" json:"email"`
+	Name  *string `gorm:"column:name" json:"name"`
+	// `social`, `passkey`, `email`, `existing` or `company`.
+	Door string `gorm:"column:door;not null" json:"door"`
+	// `allow`, `refuse` or `unsure`: what the screening decided, refused or not.
+	Decision string `gorm:"column:decision;not null" json:"decision"`
+	// `let_in`, `hard_rule`, `series`, `score` or `model`.
+	DecidedBy   string             `gorm:"column:decidedBy;not null" json:"decidedBy"`
+	SignalIds   ScalarList[string] `gorm:"column:signalIds;type:text[]" json:"signalIds"`
+	UnderReview bool               `gorm:"column:underReview;default:false;not null" json:"underReview"`
+	// The account the door wrote after this screening; null until it is written.
+	UserID *string `gorm:"column:userId;index:SignUpAttempt_userId_idx" json:"userId"`
+	// How #new-signups heard of it: `card`, `held` for the flood digest, or `digest`; null until then.
+	Announcement *string `gorm:"column:announcement;index:SignUpAttempt_announcement_createdAt_idx,priority:1" json:"announcement"`
+	// How staff settled it: `accepted` or `switched_off`; null while open.
+	Review *string `gorm:"column:review" json:"review"`
+	// The company created or renamed, on the `company` door only (ADR-223 decision 8).
+	CompanyName *string `gorm:"column:companyName" json:"companyName"`
+	// The company name folded with each run of digits read as `#`: what a series check matches on.
+	CompanySeriesKey *string `gorm:"column:companySeriesKey;index:SignUpAttempt_companySeriesKey_createdAt_idx,priority:1" json:"companySeriesKey"`
+	// The company name folded the same way, digits kept: the same name is no look-alike of itself.
+	CompanyFoldedName *string `gorm:"column:companyFoldedName" json:"companyFoldedName"`
+	// `allow`, `refuse` or `unsure`: the other layers' verdict where an enforcing decision model gave
+	// none, which the runner gate reads; null otherwise (ADR-223).
+	RunnerDecision *string  `gorm:"column:runnerDecision" json:"runnerDecision"`
+	CreatedAt      DateTime `gorm:"column:createdAt;index:SignUpAttempt_email_createdAt_idx,priority:2;index:SignUpAttempt_createdAt_idx;index:SignUpAttempt_announcement_createdAt_idx,priority:2;index:SignUpAttempt_companySeriesKey_createdAt_idx,priority:2;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+}
+
+func (SignUpAttempt) TableName() string {
+	return "SignUpAttempt"
+}
+
+func (m *SignUpAttempt) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+// Whether one account waits on sign-up review (ADR-223 decision 3): held from the doors that
+// spend, mint a credential or send to a URL until accepted. Ids only, so it outlives the attempt
+// sweep; deleted when the account is erased. Platform-wide. Owned by the organization module.
+type SignUpReview struct {
+	UserID string `gorm:"column:userId;primaryKey" json:"userId"`
+	// The screening that decided it: at sign-up, or at the account's first gated door.
+	ScreeningID string `gorm:"column:screeningId;not null" json:"screeningId"`
+	// That screening's verdict: allow, unsure or refuse.
+	Decision    string `gorm:"column:decision;not null" json:"decision"`
+	UnderReview bool   `gorm:"column:underReview;not null" json:"underReview"`
+	// When an operator or an agent accepted it; null while it waits or when it never waited.
+	SettledAt *DateTime `gorm:"column:settledAt;type:timestamp(3)" json:"settledAt"`
+	CreatedAt DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+}
+
+func (SignUpReview) TableName() string {
+	return "SignUpReview"
+}
+
+func (m *SignUpReview) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
 // The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it.
 type PlusAddressDomain struct {
 	ID string `gorm:"column:id;primaryKey" json:"id"`
