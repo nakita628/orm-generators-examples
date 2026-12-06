@@ -52,6 +52,8 @@ public partial class Organization
 
     public virtual ICollection<FeedbackDirectory> FeedbackDirectories { get; set; } = new List<FeedbackDirectory>();
 
+    public virtual ICollection<ContactDirectory> ContactDirectories { get; set; } = new List<ContactDirectory>();
+
     public virtual ICollection<RetentionPolicy> RetentionPolicies { get; set; } = new List<RetentionPolicy>();
 
     public virtual ICollection<RetentionExemption> RetentionExemptions { get; set; } = new List<RetentionExemption>();

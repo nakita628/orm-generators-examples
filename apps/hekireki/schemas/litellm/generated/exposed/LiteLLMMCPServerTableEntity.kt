@@ -55,6 +55,7 @@ class LiteLLMMCPServerTableEntity(
     var oauthPassthrough by LiteLLMMCPServerTableTable.oauthPassthrough
     var dcrBridge by LiteLLMMCPServerTableTable.dcrBridge
     var perServerOauthDiscovery by LiteLLMMCPServerTableTable.perServerOauthDiscovery
+    var forwardClientMeta by LiteLLMMCPServerTableTable.forwardClientMeta
     var isByok by LiteLLMMCPServerTableTable.isByok
     var byokDescription by LiteLLMMCPServerTableTable.byokDescription
     var byokApiKeyHelpUrl by LiteLLMMCPServerTableTable.byokApiKeyHelpUrl

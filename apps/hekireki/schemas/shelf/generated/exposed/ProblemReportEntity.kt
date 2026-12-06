@@ -21,6 +21,9 @@ class ProblemReportEntity(
     var organizationId by ProblemReportTable.organizationId
     var reporter by UserEntity optionalReferencedOn ProblemReportTable.reporterId
     var reporterId by ProblemReportTable.reporterId
+    var resolvedAt by ProblemReportTable.resolvedAt
+    var resolvedBy by UserEntity optionalReferencedOn ProblemReportTable.resolvedById
+    var resolvedById by ProblemReportTable.resolvedById
     var note by NoteEntity referencedOn ProblemReportTable.noteId
     var noteId by ProblemReportTable.noteId
 

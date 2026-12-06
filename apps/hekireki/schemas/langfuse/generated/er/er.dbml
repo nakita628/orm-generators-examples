@@ -35,6 +35,7 @@ Enum GatewayProvider {
   azure
   google_ai_studio
   vertex
+  alibaba_cloud
 }
 
 Enum GatewayConnectionStatus {
@@ -46,6 +47,8 @@ Enum GatewayConnectionStatus {
 Enum GatewaySpendLimitScope {
   API_KEY
   USER
+  GROUP
+  GROUP_MEMBER_DEFAULT
   API_KEY_DEFAULT
   USER_DEFAULT
   ORGANIZATION
@@ -90,11 +93,24 @@ Enum GatewayGuardrailAssignmentScope {
   ORGANIZATION
   API_KEY
   USER
+  GROUP
+}
+
+Enum GatewayModelAccessAssignmentScope {
+  ORGANIZATION
+  GROUP
+  USER
+  API_KEY
 }
 
 Enum InAppAgentConversationVisibilityScope {
   PERSONAL
   PROJECT
+}
+
+Enum GroupSource {
+  SCIM
+  MANUAL
 }
 
 Enum Role {
@@ -328,6 +344,12 @@ Enum MonitorStatus {
 Enum SurveyName {
   org_onboarding
   user_onboarding
+  org_cancellation
+}
+
+Enum EncryptionKeyStatus {
+  ACTIVE
+  DECRYPT_ONLY
 }
 
 Table Account {
@@ -445,6 +467,7 @@ Table role_assignments {
   principal_id String [not null]
   user_id String
   api_key_id String
+  group_id String
   role_id String [not null]
   system_role SystemRole [not null]
   expires_at DateTime
@@ -505,6 +528,7 @@ Table gateway_spend_limits {
   scope GatewaySpendLimitScope [not null]
   api_key_id String
   user_id String
+  group_id String
   interval GatewaySpendLimitInterval [not null]
   limit_usd Decimal [not null]
   alert_thresholds Int[] [not null]
@@ -516,6 +540,7 @@ Table gateway_spend_limits {
   indexes {
     (api_key_id, interval) [unique]
     (organization_id, user_id, interval) [unique]
+    (organization_id, group_id, scope) [unique]
   }
 }
 
@@ -563,6 +588,33 @@ Table gateway_guardrail_assignments {
   scope GatewayGuardrailAssignmentScope [not null]
   api_key_id String
   user_id String
+  group_id String
+  created_at DateTime [default: `now()`, not null]
+}
+
+Table gateway_model_access_policies {
+  id String [pk]
+  organization_id String [not null]
+  name String [not null]
+  allowed_models Json [default: '[]', not null]
+  only_priced_models Boolean [default: false, not null]
+  created_by String
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [default: `now()`, not null]
+
+  indexes {
+    (organization_id, name) [unique]
+  }
+}
+
+Table gateway_model_access_policy_assignments {
+  id String [pk]
+  policy_id String [not null]
+  organization_id String [not null]
+  scope GatewayModelAccessAssignmentScope [not null]
+  api_key_id String
+  user_id String
+  group_id String
   created_at DateTime [default: `now()`, not null]
 }
 
@@ -682,6 +734,27 @@ Table organization_memberships {
 
   indexes {
     (org_id, user_id) [unique]
+  }
+}
+
+Table groups {
+  id String [pk]
+  org_id String [not null]
+  display_name String [not null]
+  external_id String
+  source GroupSource [not null]
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [default: `now()`, not null]
+}
+
+Table group_memberships {
+  id String [pk]
+  group_id String [not null]
+  org_membership_id String [not null]
+  created_at DateTime [default: `now()`, not null]
+
+  indexes {
+    (group_id, org_membership_id) [unique]
   }
 }
 
@@ -1529,6 +1602,8 @@ Table dashboard_widgets {
   chart_type DashboardWidgetChartType [not null]
   chart_config Json [not null]
   min_version Int [default: 1, not null]
+  definition Json
+  revision Int [default: 0, not null]
 }
 
 Table table_view_presets {
@@ -1728,6 +1803,17 @@ Table topic_clustering_runs {
   batch_action_id String
 }
 
+Table encryption_keys {
+  id String [pk]
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [default: `now()`, not null]
+  version Int [unique, not null]
+  wrapped_key Bytes [not null]
+  provider String [not null]
+  kek_ref String [not null]
+  status EncryptionKeyStatus [default: 'ACTIVE', not null]
+}
+
 Ref Account_user_id_fk: Account.user_id > users.id [delete: cascade]
 
 Ref Session_user_id_fk: Session.user_id > users.id [delete: cascade]
@@ -1754,6 +1840,8 @@ Ref role_assignments_user_id_fk: role_assignments.user_id > users.id [delete: ca
 
 Ref role_assignments_api_key_id_fk: role_assignments.api_key_id > api_keys.id [delete: cascade]
 
+Ref role_assignments_group_id_fk: role_assignments.group_id > groups.id [delete: cascade]
+
 Ref gateway_configs_organization_id_fk: gateway_configs.organization_id - organizations.id [delete: cascade]
 
 Ref gateway_configs_default_ingestion_project_id_fk: gateway_configs.default_ingestion_project_id > projects.id [delete: set null]
@@ -1767,6 +1855,8 @@ Ref gateway_spend_limits_organization_id_fk: gateway_spend_limits.organization_i
 Ref gateway_spend_limits_api_key_id_fk: gateway_spend_limits.api_key_id > api_keys.id [delete: cascade]
 
 Ref gateway_spend_limits_user_id_fk: gateway_spend_limits.user_id > users.id [delete: cascade]
+
+Ref gateway_spend_limits_group_id_fk: gateway_spend_limits.group_id > groups.id [delete: cascade]
 
 Ref gateway_spend_limits_owner_user_id_fk: gateway_spend_limits.owner_user_id > users.id [delete: set null]
 
@@ -1783,6 +1873,22 @@ Ref gateway_guardrail_assignments_organization_id_fk: gateway_guardrail_assignme
 Ref gateway_guardrail_assignments_api_key_id_fk: gateway_guardrail_assignments.api_key_id > api_keys.id [delete: cascade]
 
 Ref gateway_guardrail_assignments_user_id_fk: gateway_guardrail_assignments.user_id > users.id [delete: cascade]
+
+Ref gateway_guardrail_assignments_group_id_fk: gateway_guardrail_assignments.group_id > groups.id [delete: cascade]
+
+Ref gateway_model_access_policies_organization_id_fk: gateway_model_access_policies.organization_id > organizations.id [delete: cascade]
+
+Ref gateway_model_access_policies_created_by_fk: gateway_model_access_policies.created_by > users.id [delete: set null]
+
+Ref gateway_model_access_policy_assignments_policy_id_fk: gateway_model_access_policy_assignments.policy_id > gateway_model_access_policies.id [delete: cascade]
+
+Ref gateway_model_access_policy_assignments_organization_id_fk: gateway_model_access_policy_assignments.organization_id > organizations.id [delete: cascade]
+
+Ref gateway_model_access_policy_assignments_api_key_id_fk: gateway_model_access_policy_assignments.api_key_id > api_keys.id [delete: cascade]
+
+Ref gateway_model_access_policy_assignments_user_id_fk: gateway_model_access_policy_assignments.user_id > users.id [delete: cascade]
+
+Ref gateway_model_access_policy_assignments_group_id_fk: gateway_model_access_policy_assignments.group_id > groups.id [delete: cascade]
 
 Ref in_app_agent_conversations_project_id_fk: in_app_agent_conversations.project_id > projects.id [delete: cascade]
 
@@ -1811,6 +1917,12 @@ Ref llm_api_keys_organization_id_fk: llm_api_keys.organization_id > organization
 Ref organization_memberships_org_id_fk: organization_memberships.org_id > organizations.id [delete: cascade]
 
 Ref organization_memberships_user_id_fk: organization_memberships.user_id > users.id [delete: cascade]
+
+Ref groups_org_id_fk: groups.org_id > organizations.id [delete: cascade]
+
+Ref group_memberships_group_id_fk: group_memberships.group_id > groups.id [delete: cascade]
+
+Ref group_memberships_org_membership_id_fk: group_memberships.org_membership_id > organization_memberships.id [delete: cascade]
 
 Ref project_memberships_org_membership_id_fk: project_memberships.org_membership_id > organization_memberships.id [delete: cascade]
 

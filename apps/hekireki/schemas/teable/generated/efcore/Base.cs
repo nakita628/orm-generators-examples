@@ -23,6 +23,11 @@ public partial class Base
 
     public ProvisionState ProvisionState { get; set; } = ProvisionState.Ready;
 
+    /// <summary>
+    /// Where the project runs when not here: "next" is teable-next, which holds its data and code
+    /// </summary>
+    public string? Runtime { get; set; }
+
     public DateTime? DeletedTime { get; set; }
 
     public DateTime CreatedTime { get; set; }

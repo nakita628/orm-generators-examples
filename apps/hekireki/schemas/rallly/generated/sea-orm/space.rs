@@ -33,6 +33,8 @@ pub struct Model {
     #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
     pub nonprofit_discount_granted_at: Option<DateTime>,
     pub api_poll_quota_override: Option<i32>,
+    #[sea_orm(default_value = false)]
+    pub self_managed_participant_emails: bool,
     #[sea_orm(
         column_type = "custom(\"timestamp(3)\")",
         default_expr = "Expr::current_timestamp()"
@@ -74,6 +76,10 @@ pub enum Relation {
     Webhooks,
     #[sea_orm(has_many = "super::space_usage::Entity")]
     Usage,
+    #[sea_orm(has_many = "super::contact::Entity")]
+    Contacts,
+    #[sea_orm(has_many = "super::contact_group::Entity")]
+    ContactGroups,
 }
 
 impl Related<super::user::Entity> for Entity {
@@ -145,6 +151,18 @@ impl Related<super::space_webhook::Entity> for Entity {
 impl Related<super::space_usage::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Usage.def()
+    }
+}
+
+impl Related<super::contact::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Contacts.def()
+    }
+}
+
+impl Related<super::contact_group::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ContactGroups.def()
     }
 }
 

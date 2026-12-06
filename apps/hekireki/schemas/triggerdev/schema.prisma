@@ -1,6 +1,6 @@
 // Trigger: Trigger.dev background jobs: organizations, projects, tasks, runs, queues and deployments.
 //
-// Imported from https://github.com/triggerdotdev/trigger.dev/blob/94b5d19cca0b9658cdde553c4360db54ec864031/internal-packages/database/prisma/schema.prisma
+// Imported from https://github.com/triggerdotdev/trigger.dev/blob/7e40289a7cfde2a391b487c0b22fedb3e5e46197/internal-packages/database/prisma/schema.prisma
 // (Apache-2.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -299,6 +299,7 @@ model OAuthClient {
   selfReportedName String?
   redirectUris     String[]
   dedupeKey        String?  @unique
+  familyKey        String?
 
   metadataExpiresAt DateTime?
   lastUsedAt        DateTime?
@@ -711,6 +712,7 @@ model RuntimeEnvironment {
   @@unique([projectId, slug, orgMemberId])
   @@unique([projectId, shortcode])
   @@index([parentEnvironmentId])
+  @@index([parentEnvironmentId, branchName])
   @@index([projectId])
   @@index([organizationId])
 }
@@ -2954,14 +2956,14 @@ enum WorkerDeploymentStatus {
   TIMED_OUT
 }
 
-/// The image of a machine from defineMachine() that a deployment built, and its microVM template
+/// A named machine's image built by a deployment, and its microVM template
 model WorkerDeploymentMachine {
   id String @id @default(cuid())
 
   deployment   WorkerDeployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   deploymentId String
 
-  /// The id given to defineMachine(), e.g. "coding-box"
+  /// The id given to machine(), e.g. "coding-box"
   machineId      String
   /// Pinned by digest
   imageReference String

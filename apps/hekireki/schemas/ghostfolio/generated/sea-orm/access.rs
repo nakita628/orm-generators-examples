@@ -24,6 +24,9 @@ pub struct Model {
     pub id: String,
     #[sea_orm(column_name = "lastUsedAt", column_type = "custom(\"timestamp(3)\")")]
     pub last_used_at: Option<DateTime>,
+    #[sea_orm(unique)]
+    #[sea_orm(column_name = "oauthRefreshTokenHash", column_type = "Text")]
+    pub oauth_refresh_token_hash: Option<String>,
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
     pub scopes: Vec<String>,
     #[sea_orm(column_type = "JsonBinary", default_value = "{}")]

@@ -28,6 +28,7 @@ erDiagram
         string granteeUserId FK
         string id PK
         datetime lastUsedAt
+        string oauthRefreshTokenHash UK
         string[] scopes
         json settings
         accesstype type

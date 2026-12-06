@@ -23,6 +23,7 @@ class GatewayGuardrailAssignment extends \Illuminate\Database\Eloquent\Model
         'scope',
         'api_key_id',
         'user_id',
+        'group_id',
     ];
 
     protected $casts = [
@@ -47,5 +48,10 @@ class GatewayGuardrailAssignment extends \Illuminate\Database\Eloquent\Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(Group::class, 'group_id');
     }
 }

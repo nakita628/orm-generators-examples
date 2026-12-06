@@ -157,8 +157,11 @@ export type DeletionCleanupKind =
   | 'storageFiles'
   | 'storageSurveyFolder'
   | 'hubResponseOutcome'
+  | 'hubTenant'
 
 export type AttachmentExportStatus = 'queued' | 'running' | 'completed' | 'failed' | 'expired'
+
+export type ContactDirectoryMatchingKey = 'email' | 'userId'
 
 export type DashboardViewerAccessJoin = 'all' | 'any'
 
@@ -387,7 +390,8 @@ export interface ContactAttribute {
  * @property name - Display name for the attribute
  * @property type - Whether this is a default or custom attribute
  * @property dataType - The data type of the attribute (string, number, date)
- * @property workspace - The workspace this attribute belongs to
+ * @property directory - The contact directory this attribute key belongs to
+ * @property workspace - The workspace the key was created from; never used for lookup or access
  */
 export interface ContactAttributeKey {
   id: string
@@ -399,15 +403,17 @@ export interface ContactAttributeKey {
   description: string | null
   type: Generated<ContactAttributeType>
   dataType: Generated<ContactAttributeDataType>
-  workspaceId: string
+  workspaceId: string | null
+  directoryId: string | null
 }
 
 /**
  * Represents a person or user who can receive and respond to surveys.
- * Contacts are workspace-specific and can have multiple attributes and responses.
+ * Contacts belong to a contact directory and can have multiple attributes and responses.
  *
  * @property id - Unique identifier for the contact
- * @property workspace - The workspace this contact belongs to
+ * @property directory - The contact directory this contact belongs to
+ * @property workspace - The workspace the contact was created from; never used for lookup or access
  * @property responses - Survey responses from this contact
  * @property attributes - Custom attributes associated with this contact
  * @property displays - Record of surveys shown to this contact
@@ -416,7 +422,8 @@ export interface Contact {
   id: string
   created_at: Generated<Timestamp>
   updated_at: Timestamp
-  workspaceId: string
+  workspaceId: string | null
+  directoryId: string | null
 }
 
 /**
@@ -860,6 +867,7 @@ export interface Workspace {
    * submitting its source again through the current processor and authorization checks.
    */
   customCssPrevious: unknown
+  contactDirectoryId: string | null
 }
 
 /**
@@ -1438,7 +1446,8 @@ export interface InstanceSetup {
  * @property title - Display name of the segment
  * @property filters - Rules defining the segment
  * @property isPrivate - Whether the segment is private
- * @property workspace - The workspace this segment belongs to
+ * @property directory - The contact directory this segment belongs to
+ * @property workspace - The workspace the segment was created in; never used for lookup or access
  */
 export interface Segment {
   id: string
@@ -1449,7 +1458,8 @@ export interface Segment {
   isPrivate: Generated<boolean>
   /** [SegmentFilter] */
   filters: Generated<unknown>
-  workspaceId: string
+  workspaceId: string | null
+  directoryId: string | null
 }
 
 /**
@@ -1750,9 +1760,14 @@ export interface DeletionCleanup {
   kind: DeletionCleanupKind
   /** Scoping and logs. Not foreign keys: the rows they name are usually gone already. */
   organizationId: string
-  workspaceId: string
-  surveyId: string
-  /** Hub kinds: the organisation's feedback directories, read inside the delete's transaction. */
+  /** Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK). */
+  workspaceId: string | null
+  /** Set for every kind but `hubTenant` (the table's CHECK). */
+  surveyId: string | null
+  /**
+   * Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+   * exactly one.
+   */
   tenantIds: Generated<string[]>
   /** `hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response. */
   responseIds: Generated<string[]>
@@ -1879,6 +1894,28 @@ export interface FeedbackSourceFieldMapping {
   source_field_id: string
   target_field_id: string
   static_value: string | null
+}
+
+/**
+ * An organization-level home for contacts, their attribute keys and segments. Workspaces link to one
+ * directory (or none); several workspaces can share one.
+ *
+ * @property name - Required, unique per organization. The 6.3 migration names each directory after its
+ * workspace.
+ * @property matchingKey - How a contact is matched: email or userId. Chosen at creation, never changed.
+ * @property isArchived - An archived directory has no workspaces and keeps its contacts out of view. Only
+ * an explicit archive sets it; an active directory may have no workspaces (ADR 0064).
+ * @property workspaces - Workspaces that use this directory. Removing or deleting the last one leaves the
+ * directory active.
+ */
+export interface ContactDirectory {
+  id: string
+  created_at: Generated<Timestamp>
+  updated_at: Timestamp
+  name: string
+  matchingKey: ContactDirectoryMatchingKey
+  isArchived: Generated<boolean>
+  organizationId: string
 }
 
 /**
@@ -2381,6 +2418,7 @@ export interface DB {
   FeedbackSource: FeedbackSource
   FeedbackSourceFormbricksMapping: FeedbackSourceFormbricksMapping
   FeedbackSourceFieldMapping: FeedbackSourceFieldMapping
+  ContactDirectory: ContactDirectory
   FeedbackDirectory: FeedbackDirectory
   FeedbackDirectoryViewerCondition: FeedbackDirectoryViewerCondition
   FeedbackDirectoryWorkspace: FeedbackDirectoryWorkspace

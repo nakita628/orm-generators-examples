@@ -23,6 +23,8 @@ public partial class OAuthClient
 
     public string? DedupeKey { get; set; }
 
+    public string? FamilyKey { get; set; }
+
     public DateTime? MetadataExpiresAt { get; set; }
 
     public DateTime? LastUsedAt { get; set; }

@@ -38,6 +38,7 @@ class Workspace < ApplicationRecord
   validates :legacyEnvironmentId, uniqueness: { allow_nil: true }
 
   belongs_to :organization, foreign_key: "organizationId", inverse_of: :workspaces
+  belongs_to :contact_directory, foreign_key: "contactDirectoryId", optional: true, inverse_of: :workspaces
   has_many :languages, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :embedded_data, class_name: "EmbeddedData", foreign_key: "workspaceId", inverse_of: :workspace,
                            dependent: :destroy
@@ -49,12 +50,12 @@ class Workspace < ApplicationRecord
   has_many :creatives, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :attachment_exports, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :surveys, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
-  has_many :contacts, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
+  has_many :contacts, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :nullify
   has_many :action_classes, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
-  has_many :contact_attribute_keys, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
+  has_many :contact_attribute_keys, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :nullify
   has_many :webhooks, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :tags, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
-  has_many :segments, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
+  has_many :segments, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :nullify
   has_many :integrations, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :api_key_workspaces, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy
   has_many :feedback_sources, foreign_key: "workspaceId", inverse_of: :workspace, dependent: :destroy

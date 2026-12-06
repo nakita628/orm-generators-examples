@@ -12,4 +12,5 @@ enum class GatewayProvider(
     AZURE("azure"),
     GOOGLE_AI_STUDIO("google_ai_studio"),
     VERTEX("vertex"),
+    ALIBABA_CLOUD("alibaba_cloud"),
 }

@@ -44,5 +44,7 @@ object DashboardWidgetTable : IdTable<String>("dashboard_widgets") {
     val chartType = pgEnum("chart_type", "\"DashboardWidgetChartType\"", DashboardWidgetChartType.entries, DashboardWidgetChartType::dbName)
     val chartConfig = jsonb<String>("chart_config", { it }, { it })
     val minVersion = integer("min_version").default(1)
+    val definition = jsonb<String>("definition", { it }, { it }).nullable()
+    val revision = integer("revision").default(0)
     override val primaryKey = PrimaryKey(id, name = "dashboard_widgets_pkey")
 }

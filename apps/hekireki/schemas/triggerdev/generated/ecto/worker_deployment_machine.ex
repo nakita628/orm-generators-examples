@@ -1,6 +1,6 @@
 defmodule Trigger.WorkerDeploymentMachine do
   @moduledoc """
-  The image of a machine from defineMachine() that a deployment built, and its microVM template
+  A named machine's image built by a deployment, and its microVM template
   """
 
   use Ecto.Schema
@@ -20,7 +20,7 @@ defmodule Trigger.WorkerDeploymentMachine do
 
   schema "WorkerDeploymentMachine" do
     field(:id, :string, primary_key: true)
-    # The id given to defineMachine(), e.g. "coding-box"
+    # The id given to machine(), e.g. "coding-box"
     field(:machine_id, :string, source: :machineId)
     # Pinned by digest
     field(:image_reference, :string, source: :imageReference)

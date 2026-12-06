@@ -274,6 +274,7 @@ class OAuthClient(Base):
     self_reported_name: Mapped[Optional[str]] = mapped_column("selfReportedName")
     redirect_uris: Mapped[list[str]] = mapped_column("redirectUris", ARRAY(Text), nullable=True)
     dedupe_key: Mapped[Optional[str]] = mapped_column("dedupeKey")
+    family_key: Mapped[Optional[str]] = mapped_column("familyKey")
     metadata_expires_at: Mapped[Optional[datetime]] = mapped_column("metadataExpiresAt")
     last_used_at: Mapped[Optional[datetime]] = mapped_column("lastUsedAt")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
@@ -600,6 +601,7 @@ class RuntimeEnvironment(Base):
         Index("RuntimeEnvironment_apiKey_key", "apiKey", unique=True),
         Index("RuntimeEnvironment_pkApiKey_key", "pkApiKey", unique=True),
         Index("RuntimeEnvironment_parentEnvironmentId_idx", "parentEnvironmentId"),
+        Index("RuntimeEnvironment_parentEnvironmentId_branchName_idx", "parentEnvironmentId", "branchName"),
         Index("RuntimeEnvironment_projectId_idx", "projectId"),
         Index("RuntimeEnvironment_organizationId_idx", "organizationId"),
         Index("RuntimeEnvironment_projectId_slug_orgMemberId_key", "projectId", "slug", "orgMemberId", unique=True),
@@ -2425,14 +2427,14 @@ class WorkerDeployment(Base):
     integration_deployments: Mapped[list["IntegrationDeployment"]] = relationship(back_populates="worker_deployment")
 
 class WorkerDeploymentMachine(Base):
-    """The image of a machine from defineMachine() that a deployment built, and its microVM template"""
+    """A named machine's image built by a deployment, and its microVM template"""
 
     __tablename__ = "WorkerDeploymentMachine"
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     deployment_id: Mapped[str] = mapped_column("deploymentId", ForeignKey("WorkerDeployment.id", ondelete="CASCADE", onupdate="CASCADE", name="WorkerDeploymentMachine_deploymentId_fkey"))
     machine_id: Mapped[str] = mapped_column("machineId")
-    """The id given to defineMachine(), e.g. "coding-box\""""
+    """The id given to machine(), e.g. "coding-box\""""
     image_reference: Mapped[str] = mapped_column("imageReference")
     """Pinned by digest"""
     template_key: Mapped[Optional[str]] = mapped_column("templateKey")

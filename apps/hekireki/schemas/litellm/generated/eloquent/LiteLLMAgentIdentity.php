@@ -28,6 +28,7 @@ class LiteLLMAgentIdentity extends Model
         'tenant_id',
         'client_id',
         'service_principal_id',
+        'workload_principal_id',
         'required_roles',
         'required_scopes',
         'revision',

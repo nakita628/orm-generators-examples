@@ -29,6 +29,7 @@ defmodule LangWatch.GatewayRealtimeSession do
           last_report_at: DateTime.t() | nil,
           reported_cost_nano_usd: integer(),
           report_count: integer(),
+          erasure_pending: boolean(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t()
         }
@@ -58,6 +59,7 @@ defmodule LangWatch.GatewayRealtimeSession do
     field(:last_report_at, LangWatch.PrismaDateTime, source: :lastReportAt)
     field(:reported_cost_nano_usd, :integer, default: 0, source: :reportedCostNanoUsd)
     field(:report_count, :integer, default: 0, source: :reportCount)
+    field(:erasure_pending, :boolean, default: false, source: :erasurePending)
     timestamps(inserted_at_source: :createdAt, updated_at_source: :updatedAt)
   end
 end

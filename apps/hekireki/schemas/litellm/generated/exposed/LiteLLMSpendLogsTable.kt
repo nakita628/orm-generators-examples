@@ -7,6 +7,7 @@ import java.time.temporal.ChronoUnit
 
 object LiteLLMSpendLogsTable : IdTable<String>("\"LiteLLM_SpendLogs\"") {
     override val id = text("request_id").entityId()
+    val aiTool = text("ai_tool").nullable()
     val callType = text("call_type")
     val apiKey = text("api_key").default("")
     val spend = double("spend").default(0.0)

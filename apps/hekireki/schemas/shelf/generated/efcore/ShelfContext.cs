@@ -1360,6 +1360,10 @@ public partial class ShelfContext : DbContext
 
             entity.HasIndex(e => e.ReporterId, "ProblemReport_reporterId_idx");
 
+            entity.HasIndex(e => e.ResolvedById, "ProblemReport_resolvedById_idx");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.CreatedAt, e.Id }, "ProblemReport_organizationId_createdAt_id_idx").IsDescending(false, true, true);
+
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");
@@ -1377,6 +1381,11 @@ public partial class ShelfContext : DbContext
             entity.Property(e => e.AssetId).HasColumnName("assetId");
             entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
             entity.Property(e => e.ReporterId).HasColumnName("reporterId");
+            entity.Property(e => e.ResolvedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("resolvedAt");
+            entity.Property(e => e.ResolvedById).HasColumnName("resolvedById");
             entity.Property(e => e.NoteId).HasColumnName("noteId");
 
             entity.HasOne(d => d.Asset).WithMany(p => p.ProblemReports)
@@ -1393,6 +1402,11 @@ public partial class ShelfContext : DbContext
                 .HasForeignKey(d => d.ReporterId)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("ProblemReport_reporterId_fkey");
+
+            entity.HasOne(d => d.ResolvedBy).WithMany(p => p.ResolvedProblemReports)
+                .HasForeignKey(d => d.ResolvedById)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("ProblemReport_resolvedById_fkey");
 
             entity.HasOne(d => d.Note).WithOne(p => p.ProblemReport)
                 .HasForeignKey<ProblemReport>(d => d.NoteId)

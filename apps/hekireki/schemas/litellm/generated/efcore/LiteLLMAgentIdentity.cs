@@ -23,6 +23,8 @@ public partial class LiteLLMAgentIdentity
 
     public string? ServicePrincipalId { get; set; }
 
+    public string? WorkloadPrincipalId { get; set; }
+
     public List<string>? RequiredRoles { get; set; } = new List<string>();
 
     public List<string>? RequiredScopes { get; set; } = new List<string> { "user_impersonation" };

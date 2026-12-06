@@ -237,6 +237,8 @@ CREATE TABLE "Credits" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "type" TEXT NOT NULL DEFAULT 'ai_images',
+    "mediaId" TEXT,
+    "source" TEXT,
 
     CONSTRAINT "Credits_pkey" PRIMARY KEY ("id")
 );
@@ -384,6 +386,7 @@ CREATE TABLE "Post" (
     "parentPostId" TEXT,
     "releaseId" TEXT,
     "releaseURL" TEXT,
+    "publishedAt" TIMESTAMP(3),
     "automationId" TEXT,
     "settings" TEXT,
     "image" TEXT,
@@ -2519,7 +2522,9 @@ SELECT
   "public"."Credits"."credits",
   "public"."Credits"."createdAt",
   "public"."Credits"."updatedAt",
-  "public"."Credits"."type"
+  "public"."Credits"."type",
+  "public"."Credits"."mediaId",
+  "public"."Credits"."source"
 FROM
   "public"."Credits"
 WHERE
@@ -2766,6 +2771,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -2802,6 +2808,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -3536,6 +3543,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -6982,6 +6990,8 @@ RETURNING
 | `createdAt`      | `DateTime` | NOT NULL                                          | `now()`       |             |
 | `updatedAt`      | `DateTime` | NOT NULL                                          | `@updatedAt`  |             |
 | `type`           | `String`   | NOT NULL                                          | `"ai_images"` |             |
+| `mediaId`        | `String`   | NULL                                              |               |             |
+| `source`         | `String`   | NULL                                              |               |             |
 
 #### Indexes
 
@@ -7002,6 +7012,8 @@ CREATE TABLE "Credits" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "type" TEXT NOT NULL DEFAULT 'ai_images',
+    "mediaId" TEXT,
+    "source" TEXT,
 
     CONSTRAINT "Credits_pkey" PRIMARY KEY ("id")
 );
@@ -7029,7 +7041,9 @@ SELECT
   "public"."Credits"."credits",
   "public"."Credits"."createdAt",
   "public"."Credits"."updatedAt",
-  "public"."Credits"."type"
+  "public"."Credits"."type",
+  "public"."Credits"."mediaId",
+  "public"."Credits"."source"
 FROM
   "public"."Credits"
 WHERE
@@ -7075,7 +7089,9 @@ SELECT
   "public"."Credits"."credits",
   "public"."Credits"."createdAt",
   "public"."Credits"."updatedAt",
-  "public"."Credits"."type"
+  "public"."Credits"."type",
+  "public"."Credits"."mediaId",
+  "public"."Credits"."source"
 FROM
   "public"."Credits"
 WHERE
@@ -7119,7 +7135,9 @@ SELECT
   "public"."Credits"."credits",
   "public"."Credits"."createdAt",
   "public"."Credits"."updatedAt",
-  "public"."Credits"."type"
+  "public"."Credits"."type",
+  "public"."Credits"."mediaId",
+  "public"."Credits"."source"
 FROM
   "public"."Credits"
 WHERE
@@ -7158,7 +7176,9 @@ RETURNING
   "public"."Credits"."credits",
   "public"."Credits"."createdAt",
   "public"."Credits"."updatedAt",
-  "public"."Credits"."type"
+  "public"."Credits"."type",
+  "public"."Credits"."mediaId",
+  "public"."Credits"."source"
 -- params: ["<uuid(4)>","example","1","<now()>","<now()>","ai_images"]
 ```
 
@@ -7184,7 +7204,9 @@ RETURNING
   "public"."Credits"."credits",
   "public"."Credits"."createdAt",
   "public"."Credits"."updatedAt",
-  "public"."Credits"."type"
+  "public"."Credits"."type",
+  "public"."Credits"."mediaId",
+  "public"."Credits"."source"
 -- params: ["1",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -7207,7 +7229,9 @@ RETURNING
   "public"."Credits"."credits",
   "public"."Credits"."createdAt",
   "public"."Credits"."updatedAt",
-  "public"."Credits"."type"
+  "public"."Credits"."type",
+  "public"."Credits"."mediaId",
+  "public"."Credits"."source"
 -- params: ["example"]
 ```
 
@@ -8818,6 +8842,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -9523,6 +9548,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -9790,6 +9816,7 @@ RETURNING
 | `parentPostId`               | `String`                                                       | NULL → [Post.id](#model-Post)                     |              |             |
 | `releaseId`                  | `String`                                                       | NULL                                              |              |             |
 | `releaseURL`                 | `String`                                                       | NULL                                              |              |             |
+| `publishedAt`                | `DateTime`                                                     | NULL                                              |              |             |
 | `automationId`               | `String`                                                       | NULL                                              |              |             |
 | `settings`                   | `String`                                                       | NULL                                              |              |             |
 | `image`                      | `String`                                                       | NULL                                              |              |             |
@@ -9857,6 +9884,7 @@ CREATE TABLE "Post" (
     "parentPostId" TEXT,
     "releaseId" TEXT,
     "releaseURL" TEXT,
+    "publishedAt" TIMESTAMP(3),
     "automationId" TEXT,
     "settings" TEXT,
     "image" TEXT,
@@ -9942,6 +9970,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -10023,6 +10052,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -10187,6 +10217,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -10223,6 +10254,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -10318,6 +10350,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -10405,6 +10438,7 @@ RETURNING
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -10452,6 +10486,7 @@ RETURNING
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -10496,6 +10531,7 @@ RETURNING
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -11297,6 +11333,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -11760,6 +11797,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -12338,6 +12376,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",
@@ -15648,6 +15687,7 @@ SELECT
   "public"."Post"."parentPostId",
   "public"."Post"."releaseId",
   "public"."Post"."releaseURL",
+  "public"."Post"."publishedAt",
   "public"."Post"."automationId",
   "public"."Post"."settings",
   "public"."Post"."image",

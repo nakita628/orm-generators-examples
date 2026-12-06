@@ -176,6 +176,7 @@ Table base {
   schema_pass String
   v2_enabled Boolean [default: false, not null]
   provision_state ProvisionState [default: 'ready', not null]
+  runtime String [note: 'Where the project runs when not here: "next" is teable-next, which holds its data and code']
   deleted_time DateTime
   created_time DateTime [default: `now()`, not null]
   created_by String [not null]

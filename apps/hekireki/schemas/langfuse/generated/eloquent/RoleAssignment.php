@@ -22,6 +22,7 @@ class RoleAssignment extends \Illuminate\Database\Eloquent\Model
         'principal_id',
         'user_id',
         'api_key_id',
+        'group_id',
         'role_id',
         'system_role',
         'expires_at',
@@ -52,5 +53,10 @@ class RoleAssignment extends \Illuminate\Database\Eloquent\Model
     public function apiKey(): BelongsTo
     {
         return $this->belongsTo(ApiKey::class, 'api_key_id');
+    }
+
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(Group::class, 'group_id');
     }
 }

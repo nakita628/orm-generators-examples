@@ -723,6 +723,7 @@ public partial class TriggerContext : DbContext
             entity.Property(e => e.SelfReportedName).HasColumnName("selfReportedName");
             entity.Property(e => e.RedirectUris).HasColumnName("redirectUris");
             entity.Property(e => e.DedupeKey).HasColumnName("dedupeKey");
+            entity.Property(e => e.FamilyKey).HasColumnName("familyKey");
             entity.Property(e => e.MetadataExpiresAt)
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
@@ -1198,6 +1199,8 @@ public partial class TriggerContext : DbContext
             entity.HasIndex(e => e.PkApiKey, "RuntimeEnvironment_pkApiKey_key").IsUnique();
 
             entity.HasIndex(e => e.ParentEnvironmentId, "RuntimeEnvironment_parentEnvironmentId_idx");
+
+            entity.HasIndex(e => new { e.ParentEnvironmentId, e.BranchName }, "RuntimeEnvironment_parentEnvironmentId_branchName_idx");
 
             entity.HasIndex(e => e.ProjectId, "RuntimeEnvironment_projectId_idx");
 

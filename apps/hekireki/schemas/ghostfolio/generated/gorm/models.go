@@ -16,19 +16,20 @@ import (
 var NamingStrategy = schema.NamingStrategy{SingularTable: true, NoLowerCase: true}
 
 type Access struct {
-	Alias         *string            `gorm:"column:alias;index:Access_alias_idx" json:"alias"`
-	CreatedAt     DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	ExpiresAt     DateTime           `gorm:"column:expiresAt;type:timestamp(3);not null" json:"expiresAt"`
-	GranteeUserID *string            `gorm:"column:granteeUserId;index:Access_granteeUserId_idx" json:"granteeUserId"`
-	ID            string             `gorm:"column:id;primaryKey" json:"id"`
-	LastUsedAt    *DateTime          `gorm:"column:lastUsedAt;type:timestamp(3)" json:"lastUsedAt"`
-	Scopes        ScalarList[string] `gorm:"column:scopes;type:text[]" json:"scopes"`
-	Settings      datatypes.JSON     `gorm:"column:settings;default:'{}';not null" json:"settings"`
-	Type          string             `gorm:"column:type;default:'PRIVATE';not null" json:"type"`
-	UpdatedAt     DateTime           `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
-	UserID        string             `gorm:"column:userId;index:Access_userId_idx;not null" json:"userId"`
-	GranteeUser   *User              `gorm:"foreignKey:GranteeUserID;belongsTo"`
-	User          *User              `gorm:"foreignKey:UserID;belongsTo"`
+	Alias                 *string            `gorm:"column:alias;index:Access_alias_idx" json:"alias"`
+	CreatedAt             DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	ExpiresAt             DateTime           `gorm:"column:expiresAt;type:timestamp(3);not null" json:"expiresAt"`
+	GranteeUserID         *string            `gorm:"column:granteeUserId;index:Access_granteeUserId_idx" json:"granteeUserId"`
+	ID                    string             `gorm:"column:id;primaryKey" json:"id"`
+	LastUsedAt            *DateTime          `gorm:"column:lastUsedAt;type:timestamp(3)" json:"lastUsedAt"`
+	OauthRefreshTokenHash *string            `gorm:"column:oauthRefreshTokenHash;uniqueIndex:Access_oauthRefreshTokenHash_key" json:"oauthRefreshTokenHash"`
+	Scopes                ScalarList[string] `gorm:"column:scopes;type:text[]" json:"scopes"`
+	Settings              datatypes.JSON     `gorm:"column:settings;default:'{}';not null" json:"settings"`
+	Type                  string             `gorm:"column:type;default:'PRIVATE';not null" json:"type"`
+	UpdatedAt             DateTime           `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	UserID                string             `gorm:"column:userId;index:Access_userId_idx;not null" json:"userId"`
+	GranteeUser           *User              `gorm:"foreignKey:GranteeUserID;belongsTo"`
+	User                  *User              `gorm:"foreignKey:UserID;belongsTo"`
 }
 
 func (Access) TableName() string {

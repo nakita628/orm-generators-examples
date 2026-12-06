@@ -362,19 +362,22 @@ func (*ContactAttribute) BeforeUpdate(tx *gorm.DB) error {
 // @property name - Display name for the attribute
 // @property type - Whether this is a default or custom attribute
 // @property dataType - The data type of the attribute (string, number, date)
-// @property workspace - The workspace this attribute belongs to
+// @property directory - The contact directory this attribute key belongs to
+// @property workspace - The workspace the key was created from; never used for lookup or access
 type ContactAttributeKey struct {
 	ID               string                  `gorm:"column:id;primaryKey" json:"id"`
 	CreatedAt        DateTime                `gorm:"column:created_at;index:ContactAttributeKey_workspaceId_created_at_idx,priority:2;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
 	UpdatedAt        DateTime                `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
 	IsUnique         bool                    `gorm:"column:isUnique;default:false;not null" json:"isUnique"`
-	Key              string                  `gorm:"column:key;uniqueIndex:ContactAttributeKey_key_workspaceId_key,priority:1;not null" json:"key"`
+	Key              string                  `gorm:"column:key;uniqueIndex:ContactAttributeKey_key_workspaceId_key,priority:1;uniqueIndex:ContactAttributeKey_directoryId_key_key,priority:2;not null" json:"key"`
 	Name             *string                 `gorm:"column:name" json:"name"`
 	Description      *string                 `gorm:"column:description" json:"description"`
 	Type             string                  `gorm:"column:type;default:'custom';not null" json:"type"`
 	DataType         string                  `gorm:"column:dataType;default:'string';not null" json:"dataType"`
-	WorkspaceID      string                  `gorm:"column:workspaceId;uniqueIndex:ContactAttributeKey_key_workspaceId_key,priority:2;index:ContactAttributeKey_workspaceId_created_at_idx,priority:1;not null" json:"workspaceId"`
+	WorkspaceID      *string                 `gorm:"column:workspaceId;uniqueIndex:ContactAttributeKey_key_workspaceId_key,priority:2;index:ContactAttributeKey_workspaceId_created_at_idx,priority:1" json:"workspaceId"`
+	DirectoryID      *string                 `gorm:"column:directoryId;uniqueIndex:ContactAttributeKey_directoryId_key_key,priority:1" json:"directoryId"`
 	Workspace        *Workspace              `gorm:"belongsTo"`
+	Directory        *ContactDirectory       `gorm:"foreignKey:DirectoryID;belongsTo"`
 	Attributes       []ContactAttribute      `gorm:"foreignKey:AttributeKeyID;constraint:ContactAttribute_attributeKeyId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	AttributeFilters []SurveyAttributeFilter `gorm:"foreignKey:AttributeKeyID;constraint:SurveyAttributeFilter_attributeKeyId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
@@ -406,10 +409,11 @@ func (*ContactAttributeKey) BeforeUpdate(tx *gorm.DB) error {
 }
 
 // Represents a person or user who can receive and respond to surveys.
-// Contacts are workspace-specific and can have multiple attributes and responses.
+// Contacts belong to a contact directory and can have multiple attributes and responses.
 //
 // @property id - Unique identifier for the contact
-// @property workspace - The workspace this contact belongs to
+// @property directory - The contact directory this contact belongs to
+// @property workspace - The workspace the contact was created from; never used for lookup or access
 // @property responses - Survey responses from this contact
 // @property attributes - Custom attributes associated with this contact
 // @property displays - Record of surveys shown to this contact
@@ -417,8 +421,10 @@ type Contact struct {
 	ID          string             `gorm:"column:id;primaryKey" json:"id"`
 	CreatedAt   DateTime           `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
 	UpdatedAt   DateTime           `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
-	WorkspaceID string             `gorm:"column:workspaceId;index:Contact_workspaceId_idx;not null" json:"workspaceId"`
+	WorkspaceID *string            `gorm:"column:workspaceId;index:Contact_workspaceId_idx" json:"workspaceId"`
+	DirectoryID *string            `gorm:"column:directoryId;index:Contact_directoryId_idx" json:"directoryId"`
 	Workspace   *Workspace         `gorm:"belongsTo"`
+	Directory   *ContactDirectory  `gorm:"foreignKey:DirectoryID;belongsTo"`
 	Responses   []Response         `gorm:"foreignKey:ContactID;constraint:Response_contactId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Attributes  []ContactAttribute `gorm:"foreignKey:ContactID;constraint:ContactAttribute_contactId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Displays    []Display          `gorm:"foreignKey:ContactID;constraint:Display_contactId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -1154,7 +1160,9 @@ type Workspace struct {
 	// [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
 	// submitting its source again through the current processor and authorization checks.
 	CustomCSSPrevious           datatypes.JSON               `gorm:"column:customCssPrevious" json:"customCssPrevious"`
+	ContactDirectoryID          *string                      `gorm:"column:contactDirectoryId;index:Workspace_contactDirectoryId_idx" json:"contactDirectoryId"`
 	Organization                *Organization                `gorm:"belongsTo"`
+	ContactDirectory            *ContactDirectory            `gorm:"belongsTo"`
 	Languages                   []Language                   `gorm:"foreignKey:WorkspaceID;constraint:Language_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	EmbeddedData                []EmbeddedData               `gorm:"foreignKey:WorkspaceID;constraint:EmbeddedData_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	WorkspaceTeams              []WorkspaceTeam              `gorm:"foreignKey:WorkspaceID;constraint:WorkspaceTeam_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -1165,12 +1173,12 @@ type Workspace struct {
 	Creatives                   []Creative                   `gorm:"foreignKey:WorkspaceID;constraint:Creative_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	AttachmentExports           []AttachmentExport           `gorm:"foreignKey:WorkspaceID;constraint:AttachmentExport_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Surveys                     []Survey                     `gorm:"foreignKey:WorkspaceID;constraint:Survey_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Contacts                    []Contact                    `gorm:"foreignKey:WorkspaceID;constraint:Contact_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Contacts                    []Contact                    `gorm:"foreignKey:WorkspaceID;constraint:Contact_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	ActionClasses               []ActionClass                `gorm:"foreignKey:WorkspaceID;constraint:ActionClass_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	ContactAttributeKeys        []ContactAttributeKey        `gorm:"foreignKey:WorkspaceID;constraint:ContactAttributeKey_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ContactAttributeKeys        []ContactAttributeKey        `gorm:"foreignKey:WorkspaceID;constraint:ContactAttributeKey_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	Webhooks                    []Webhook                    `gorm:"foreignKey:WorkspaceID;constraint:Webhook_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Tags                        []Tag                        `gorm:"foreignKey:WorkspaceID;constraint:Tag_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Segments                    []Segment                    `gorm:"foreignKey:WorkspaceID;constraint:Segment_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Segments                    []Segment                    `gorm:"foreignKey:WorkspaceID;constraint:Segment_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	Integrations                []Integration                `gorm:"foreignKey:WorkspaceID;constraint:Integration_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	APIKeyWorkspaces            []APIKeyWorkspace            `gorm:"foreignKey:WorkspaceID;constraint:ApiKeyWorkspace_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	FeedbackSources             []FeedbackSource             `gorm:"foreignKey:WorkspaceID;constraint:FeedbackSource_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -1232,6 +1240,7 @@ type Organization struct {
 	Teams                 []Team                 `gorm:"foreignKey:OrganizationID;constraint:Team_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	APIKeys               []APIKey               `gorm:"foreignKey:OrganizationID;constraint:ApiKey_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	FeedbackDirectories   []FeedbackDirectory    `gorm:"foreignKey:OrganizationID;constraint:FeedbackDirectory_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ContactDirectories    []ContactDirectory     `gorm:"foreignKey:OrganizationID;constraint:ContactDirectory_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	RetentionPolicies     []RetentionPolicy      `gorm:"foreignKey:OrganizationID;constraint:RetentionPolicy_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	RetentionExemptions   []RetentionExemption   `gorm:"foreignKey:OrganizationID;constraint:RetentionExemption_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	RetentionRuns         []RetentionRun         `gorm:"foreignKey:OrganizationID;constraint:RetentionRun_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -2233,19 +2242,22 @@ func (m *InstanceSetup) BeforeCreate(tx *gorm.DB) error {
 // @property title - Display name of the segment
 // @property filters - Rules defining the segment
 // @property isPrivate - Whether the segment is private
-// @property workspace - The workspace this segment belongs to
+// @property directory - The contact directory this segment belongs to
+// @property workspace - The workspace the segment was created in; never used for lookup or access
 type Segment struct {
 	ID          string   `gorm:"column:id;primaryKey" json:"id"`
 	CreatedAt   DateTime `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
 	UpdatedAt   DateTime `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
-	Title       string   `gorm:"column:title;uniqueIndex:Segment_workspaceId_title_key,priority:2;not null" json:"title"`
+	Title       string   `gorm:"column:title;uniqueIndex:Segment_workspaceId_title_key,priority:2;uniqueIndex:Segment_directoryId_title_key,priority:2;not null" json:"title"`
 	Description *string  `gorm:"column:description" json:"description"`
 	IsPrivate   *bool    `gorm:"column:isPrivate;default:true;not null" json:"isPrivate"`
 	// [SegmentFilter]
-	Filters     datatypes.JSON `gorm:"column:filters;default:'[]';not null" json:"filters"`
-	WorkspaceID string         `gorm:"column:workspaceId;uniqueIndex:Segment_workspaceId_title_key,priority:1;index:Segment_workspaceId_idx;not null" json:"workspaceId"`
-	Workspace   *Workspace     `gorm:"belongsTo"`
-	Surveys     []Survey       `gorm:"foreignKey:SegmentID;constraint:Survey_segmentId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	Filters     datatypes.JSON    `gorm:"column:filters;default:'[]';not null" json:"filters"`
+	WorkspaceID *string           `gorm:"column:workspaceId;uniqueIndex:Segment_workspaceId_title_key,priority:1;index:Segment_workspaceId_idx" json:"workspaceId"`
+	DirectoryID *string           `gorm:"column:directoryId;uniqueIndex:Segment_directoryId_title_key,priority:1" json:"directoryId"`
+	Workspace   *Workspace        `gorm:"belongsTo"`
+	Directory   *ContactDirectory `gorm:"foreignKey:DirectoryID;belongsTo"`
+	Surveys     []Survey          `gorm:"foreignKey:SegmentID;constraint:Survey_segmentId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 }
 
 func (Segment) TableName() string {
@@ -2876,9 +2888,12 @@ type DeletionCleanup struct {
 	Kind      string   `gorm:"column:kind;not null" json:"kind"`
 	// Scoping and logs. Not foreign keys: the rows they name are usually gone already.
 	OrganizationID string `gorm:"column:organizationId;index:DeletionCleanup_organizationId_created_at_idx,priority:1;not null" json:"organizationId"`
-	WorkspaceID    string `gorm:"column:workspaceId;not null" json:"workspaceId"`
-	SurveyID       string `gorm:"column:surveyId;not null" json:"surveyId"`
-	// Hub kinds: the organisation's feedback directories, read inside the delete's transaction.
+	// Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK).
+	WorkspaceID *string `gorm:"column:workspaceId" json:"workspaceId"`
+	// Set for every kind but `hubTenant` (the table's CHECK).
+	SurveyID *string `gorm:"column:surveyId" json:"surveyId"`
+	// Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+	// exactly one.
 	TenantIds ScalarList[string] `gorm:"column:tenantIds;type:text[]" json:"tenantIds"`
 	// `hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response.
 	ResponseIds ScalarList[string] `gorm:"column:responseIds;type:text[]" json:"responseIds"`
@@ -3114,6 +3129,57 @@ func (m *FeedbackSourceFieldMapping) BeforeCreate(tx *gorm.DB) error {
 	}
 	if m.CreatedAt.IsZero() {
 		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+// An organization-level home for contacts, their attribute keys and segments. Workspaces link to one
+// directory (or none); several workspaces can share one.
+//
+// @property name - Required, unique per organization. The 6.3 migration names each directory after its
+// workspace.
+// @property matchingKey - How a contact is matched: email or userId. Chosen at creation, never changed.
+// @property isArchived - An archived directory has no workspaces and keeps its contacts out of view. Only
+// an explicit archive sets it; an active directory may have no workspaces (ADR 0064).
+// @property workspaces - Workspaces that use this directory. Removing or deleting the last one leaves the
+// directory active.
+type ContactDirectory struct {
+	ID             string                `gorm:"column:id;primaryKey" json:"id"`
+	CreatedAt      DateTime              `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt      DateTime              `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	Name           string                `gorm:"column:name;uniqueIndex:ContactDirectory_organizationId_name_key,priority:2;not null" json:"name"`
+	MatchingKey    string                `gorm:"column:matchingKey;not null" json:"matchingKey"`
+	IsArchived     bool                  `gorm:"column:isArchived;default:false;not null" json:"isArchived"`
+	OrganizationID string                `gorm:"column:organizationId;uniqueIndex:ContactDirectory_organizationId_name_key,priority:1;not null" json:"organizationId"`
+	Organization   *Organization         `gorm:"belongsTo"`
+	Workspaces     []Workspace           `gorm:"foreignKey:ContactDirectoryID;constraint:Workspace_contactDirectoryId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	Contacts       []Contact             `gorm:"foreignKey:DirectoryID;constraint:Contact_directoryId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	AttributeKeys  []ContactAttributeKey `gorm:"foreignKey:DirectoryID;constraint:ContactAttributeKey_directoryId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Segments       []Segment             `gorm:"foreignKey:DirectoryID;constraint:Segment_directoryId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (ContactDirectory) TableName() string {
+	return "ContactDirectory"
+}
+
+func (m *ContactDirectory) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*ContactDirectory) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
 	}
 	return nil
 }

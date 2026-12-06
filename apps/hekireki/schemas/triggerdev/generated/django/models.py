@@ -675,6 +675,7 @@ class OAuthClient(models.Model):
     self_reported_name = models.TextField(null=True, db_column="selfReportedName")
     redirect_uris = ArrayField(models.TextField(), db_column="redirectUris")
     dedupe_key = models.TextField(null=True, unique=True, db_column="dedupeKey")
+    family_key = models.TextField(null=True, db_column="familyKey")
     metadata_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="metadataExpiresAt")
     last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
@@ -972,6 +973,7 @@ class RuntimeEnvironment(models.Model):
         ]
         indexes = [
             models.Index(fields=["parent_environment"]),
+            models.Index(fields=["parent_environment", "branch_name"]),
             models.Index(fields=["project"]),
             models.Index(fields=["organization"]),
         ]
@@ -2586,12 +2588,12 @@ class WorkerDeployment(models.Model):
 
 
 class WorkerDeploymentMachine(models.Model):
-    """The image of a machine from defineMachine() that a deployment built, and its microVM template"""
+    """A named machine's image built by a deployment, and its microVM template"""
 
     id = models.TextField(primary_key=True, default=cuid_str)
     deployment = models.ForeignKey("WorkerDeployment", on_delete=models.CASCADE, related_name="machines", db_column="deploymentId", db_index=False)
     machine_id = models.TextField(db_column="machineId")
-    """The id given to defineMachine(), e.g. "coding-box\""""
+    """The id given to machine(), e.g. "coding-box\""""
     image_reference = models.TextField(db_column="imageReference")
     """Pinned by digest"""
     template_key = models.TextField(null=True, db_column="templateKey")

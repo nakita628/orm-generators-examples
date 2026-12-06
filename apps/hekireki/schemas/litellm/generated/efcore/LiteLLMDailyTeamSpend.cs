@@ -10,6 +10,10 @@ public partial class LiteLLMDailyTeamSpend
 
     public string? TeamId { get; set; }
 
+    public string UserId { get; set; } = "";
+
+    public string AiTool { get; set; } = "";
+
     public string Date { get; set; } = null!;
 
     public string ApiKey { get; set; } = null!;

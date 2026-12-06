@@ -35,6 +35,8 @@ public partial class Post
 
     public string? ReleaseURL { get; set; }
 
+    public DateTime? PublishedAt { get; set; }
+
     public string? AutomationId { get; set; }
 
     public string? Settings { get; set; }

@@ -13,6 +13,7 @@ defmodule Trigger.OAuthClient do
           self_reported_name: String.t() | nil,
           redirect_uris: [String.t()],
           dedupe_key: String.t() | nil,
+          family_key: String.t() | nil,
           metadata_expires_at: DateTime.t() | nil,
           last_used_at: DateTime.t() | nil,
           inserted_at: DateTime.t(),
@@ -32,6 +33,7 @@ defmodule Trigger.OAuthClient do
     field(:self_reported_name, :string, source: :selfReportedName)
     field(:redirect_uris, {:array, :string}, source: :redirectUris)
     field(:dedupe_key, :string, source: :dedupeKey)
+    field(:family_key, :string, source: :familyKey)
     field(:metadata_expires_at, Trigger.PrismaDateTime, source: :metadataExpiresAt)
     field(:last_used_at, Trigger.PrismaDateTime, source: :lastUsedAt)
     has_many(:authorization_codes, Trigger.AuthorizationCode, foreign_key: :oauth_client_id, references: :id)

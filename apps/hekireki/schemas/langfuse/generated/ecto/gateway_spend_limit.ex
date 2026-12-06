@@ -16,13 +16,14 @@ defmodule Langfuse.GatewaySpendLimit do
           organization: Langfuse.Organization.t() | nil,
           api_key: Langfuse.ApiKey.t() | nil,
           user: Langfuse.User.t() | nil,
+          group: Langfuse.Group.t() | nil,
           owner_user: Langfuse.User.t() | nil,
           alerts: [Langfuse.GatewaySpendLimitAlert.t()]
         }
 
   schema "gateway_spend_limits" do
     field(:id, :string, primary_key: true)
-    field(:scope, Ecto.Enum, values: [:API_KEY, :USER, :API_KEY_DEFAULT, :USER_DEFAULT, :ORGANIZATION])
+    field(:scope, Ecto.Enum, values: [:API_KEY, :USER, :GROUP, :GROUP_MEMBER_DEFAULT, :API_KEY_DEFAULT, :USER_DEFAULT, :ORGANIZATION])
     field(:interval, Ecto.Enum, values: [:DAILY, :WEEKLY, :MONTHLY, :TOTAL])
     field(:limit_usd, :decimal)
     field(:alert_thresholds, {:array, :integer})
@@ -30,6 +31,7 @@ defmodule Langfuse.GatewaySpendLimit do
     belongs_to(:organization, Langfuse.Organization, foreign_key: :organization_id, type: :string)
     belongs_to(:api_key, Langfuse.ApiKey, foreign_key: :api_key_id, type: :string)
     belongs_to(:user, Langfuse.User, foreign_key: :user_id, type: :string)
+    belongs_to(:group, Langfuse.Group, foreign_key: :group_id, type: :string)
     belongs_to(:owner_user, Langfuse.User, foreign_key: :owner_user_id, type: :string)
     has_many(:alerts, Langfuse.GatewaySpendLimitAlert, foreign_key: :spend_limit_id, references: :id)
     timestamps(inserted_at_source: :created_at)

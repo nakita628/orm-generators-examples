@@ -76,6 +76,8 @@ pub struct Model {
     /// submitting its source again through the current processor and authorization checks.
     #[sea_orm(column_name = "customCssPrevious", column_type = "JsonBinary")]
     pub custom_css_previous: Option<Json>,
+    #[sea_orm(column_name = "contactDirectoryId", column_type = "Text")]
+    pub contact_directory_id: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -88,6 +90,14 @@ pub enum Relation {
         fk_name = "Workspace_organizationId_fkey"
     )]
     Organization,
+    #[sea_orm(
+        belongs_to = "super::contact_directory::Entity",
+        from = "Column::ContactDirectoryId",
+        to = "super::contact_directory::Column::Id",
+        on_delete = "SetNull",
+        fk_name = "Workspace_contactDirectoryId_fkey"
+    )]
+    ContactDirectory,
     #[sea_orm(has_many = "super::language::Entity")]
     Languages,
     #[sea_orm(has_many = "super::embedded_data::Entity")]
@@ -137,6 +147,12 @@ pub enum Relation {
 impl Related<super::organization::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Organization.def()
+    }
+}
+
+impl Related<super::contact_directory::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ContactDirectory.def()
     }
 }
 

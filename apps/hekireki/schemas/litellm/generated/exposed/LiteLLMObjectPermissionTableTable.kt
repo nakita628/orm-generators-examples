@@ -18,6 +18,8 @@ object LiteLLMObjectPermissionTableTable : IdTable<String>("\"LiteLLM_ObjectPerm
     val mcpToolsets = array("mcp_toolsets", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val searchTools = array("search_tools", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val mcpToolSearchEnabled = bool("mcp_tool_search_enabled").nullable()
+    val mcpToolSearchRanking = text("mcp_tool_search_ranking").nullable()
+    val mcpToolSearchEmbeddingModel = text("mcp_tool_search_embedding_model").nullable()
     val skills = array("skills", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val apps = array("apps", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     override val primaryKey = PrimaryKey(id, name = "\"LiteLLM_ObjectPermissionTable_pkey\"")

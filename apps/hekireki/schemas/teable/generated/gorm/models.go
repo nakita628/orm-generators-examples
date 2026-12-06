@@ -272,14 +272,16 @@ func (m *PinResource) BeforeCreate(tx *gorm.DB) error {
 }
 
 type Base struct {
-	ID               string              `gorm:"column:id;primaryKey" json:"id"`
-	SpaceID          string              `gorm:"column:space_id;index:base_space_id_idx;not null" json:"space_id"`
-	Name             *string             `gorm:"column:name" json:"name"`
-	Order            float64             `gorm:"column:order;index:base_order_idx;type:double precision;not null" json:"order"`
-	Icon             *string             `gorm:"column:icon" json:"icon"`
-	SchemaPass       *string             `gorm:"column:schema_pass" json:"schema_pass"`
-	V2Enabled        bool                `gorm:"column:v2_enabled;default:false;not null" json:"v2_enabled"`
-	ProvisionState   string              `gorm:"column:provision_state;default:'ready';not null" json:"provision_state"`
+	ID             string  `gorm:"column:id;primaryKey" json:"id"`
+	SpaceID        string  `gorm:"column:space_id;index:base_space_id_idx;not null" json:"space_id"`
+	Name           *string `gorm:"column:name" json:"name"`
+	Order          float64 `gorm:"column:order;index:base_order_idx;type:double precision;not null" json:"order"`
+	Icon           *string `gorm:"column:icon" json:"icon"`
+	SchemaPass     *string `gorm:"column:schema_pass" json:"schema_pass"`
+	V2Enabled      bool    `gorm:"column:v2_enabled;default:false;not null" json:"v2_enabled"`
+	ProvisionState string  `gorm:"column:provision_state;default:'ready';not null" json:"provision_state"`
+	// Where the project runs when not here: "next" is teable-next, which holds its data and code
+	Runtime          *string             `gorm:"column:runtime" json:"runtime"`
 	DeletedTime      *DateTime           `gorm:"column:deleted_time;type:timestamp(3)" json:"deleted_time"`
 	CreatedTime      DateTime            `gorm:"column:created_time;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"created_time"`
 	CreatedBy        string              `gorm:"column:created_by;not null" json:"created_by"`

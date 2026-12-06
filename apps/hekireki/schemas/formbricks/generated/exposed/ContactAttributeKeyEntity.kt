@@ -17,7 +17,8 @@ import java.time.temporal.ChronoUnit
  * @property name - Display name for the attribute
  * @property type - Whether this is a default or custom attribute
  * @property dataType - The data type of the attribute (string, number, date)
- * @property workspace - The workspace this attribute belongs to
+ * @property directory - The contact directory this attribute key belongs to
+ * @property workspace - The workspace the key was created from; never used for lookup or access
  */
 class ContactAttributeKeyEntity(
     id: EntityID<String>,
@@ -32,8 +33,10 @@ class ContactAttributeKeyEntity(
     var description by ContactAttributeKeyTable.description
     var type by ContactAttributeKeyTable.type
     var dataType by ContactAttributeKeyTable.dataType
-    var workspace by WorkspaceEntity referencedOn ContactAttributeKeyTable.workspaceId
+    var workspace by WorkspaceEntity optionalReferencedOn ContactAttributeKeyTable.workspaceId
     var workspaceId by ContactAttributeKeyTable.workspaceId
+    var directory by ContactDirectoryEntity optionalReferencedOn ContactAttributeKeyTable.directoryId
+    var directoryId by ContactAttributeKeyTable.directoryId
     val attributes by ContactAttributeEntity referrersOn ContactAttributeTable.attributeKeyId
     val attributeFilters by SurveyAttributeFilterEntity referrersOn SurveyAttributeFilterTable.attributeKeyId
 

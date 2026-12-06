@@ -22,6 +22,10 @@ public partial class PlunkContext : DbContext
 
     public virtual DbSet<User> Users { get; set; }
 
+    public virtual DbSet<MfaFactor> MfaFactors { get; set; }
+
+    public virtual DbSet<MfaRecoveryCode> MfaRecoveryCodes { get; set; }
+
     public virtual DbSet<Project> Projects { get; set; }
 
     public virtual DbSet<Membership> Memberships { get; set; }
@@ -62,6 +66,7 @@ public partial class PlunkContext : DbContext
     {
         npgsql.MapEnum<ProjectDisabledReason>("ProjectDisabledReason");
         npgsql.MapEnum<CardVerificationStatus>("CardVerificationStatus");
+        npgsql.MapEnum<MfaFactorType>("MfaFactorType");
         npgsql.MapEnum<AuthMethod>("AuthMethod");
         npgsql.MapEnum<Role>("Role");
         npgsql.MapEnum<TemplateType>("TemplateType");
@@ -81,6 +86,7 @@ public partial class PlunkContext : DbContext
     {
         dataSource.MapEnum<ProjectDisabledReason>("ProjectDisabledReason");
         dataSource.MapEnum<CardVerificationStatus>("CardVerificationStatus");
+        dataSource.MapEnum<MfaFactorType>("MfaFactorType");
         dataSource.MapEnum<AuthMethod>("AuthMethod");
         dataSource.MapEnum<Role>("Role");
         dataSource.MapEnum<TemplateType>("TemplateType");
@@ -108,6 +114,7 @@ public partial class PlunkContext : DbContext
     {
         modelBuilder.HasPostgresEnum<ProjectDisabledReason>(name: "ProjectDisabledReason");
         modelBuilder.HasPostgresEnum<CardVerificationStatus>(name: "CardVerificationStatus");
+        modelBuilder.HasPostgresEnum<MfaFactorType>(name: "MfaFactorType");
         modelBuilder.HasPostgresEnum<AuthMethod>(name: "AuthMethod");
         modelBuilder.HasPostgresEnum<Role>(name: "Role");
         modelBuilder.HasPostgresEnum<TemplateType>(name: "TemplateType");
@@ -155,6 +162,74 @@ public partial class PlunkContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("updatedAt");
+        });
+
+        modelBuilder.Entity<MfaFactor>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("mfa_factors_pkey");
+
+            entity.ToTable("mfa_factors");
+
+            entity.HasIndex(e => e.UserId, "mfa_factors_userId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<UuidV4StringGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.Type).HasColumnName("type");
+            entity.Property(e => e.Secret).HasColumnName("secret");
+            entity.Property(e => e.LastUsedStep).HasColumnName("lastUsedStep");
+            entity.Property(e => e.VerifiedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("verifiedAt");
+            entity.Property(e => e.LastUsedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("lastUsedAt");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+
+            entity.HasOne(d => d.User).WithMany(p => p.MfaFactors)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("mfa_factors_userId_fkey");
+        });
+
+        modelBuilder.Entity<MfaRecoveryCode>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("mfa_recovery_codes_pkey");
+
+            entity.ToTable("mfa_recovery_codes");
+
+            entity.HasIndex(e => e.CodeHash, "mfa_recovery_codes_codeHash_key").IsUnique();
+
+            entity.HasIndex(e => e.UserId, "mfa_recovery_codes_userId_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<UuidV4StringGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.CodeHash).HasColumnName("codeHash");
+            entity.Property(e => e.UsedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("usedAt");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+
+            entity.HasOne(d => d.User).WithMany(p => p.MfaRecoveryCodes)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("mfa_recovery_codes_userId_fkey");
         });
 
         modelBuilder.Entity<Project>(entity =>

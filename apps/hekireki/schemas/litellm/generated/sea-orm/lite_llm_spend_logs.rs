@@ -10,6 +10,8 @@ pub struct Model {
     #[sea_orm(column_type = "Text")]
     pub request_id: String,
     #[sea_orm(column_type = "Text")]
+    pub ai_tool: Option<String>,
+    #[sea_orm(column_type = "Text")]
     pub call_type: String,
     #[sea_orm(column_type = "Text", default_value = "")]
     pub api_key: String,

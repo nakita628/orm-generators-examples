@@ -35,6 +35,15 @@ object ProblemReportTable : IdTable<String>("\"ProblemReport\"") {
             onUpdate = ReferenceOption.CASCADE,
             fkName = "\"ProblemReport_reporterId_fkey\"",
         )
+    val resolvedAt = pgTimestamp("resolvedAt", 3).nullable()
+    val resolvedById =
+        optReference(
+            "resolvedById",
+            UserTable,
+            onDelete = ReferenceOption.SET_NULL,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "\"ProblemReport_resolvedById_fkey\"",
+        )
     val noteId =
         reference(
             "noteId",
@@ -49,5 +58,12 @@ object ProblemReportTable : IdTable<String>("\"ProblemReport\"") {
         index("\"ProblemReport_assetId_idx\"", false, assetId)
         index("\"ProblemReport_organizationId_idx\"", false, organizationId)
         index("\"ProblemReport_reporterId_idx\"", false, reporterId)
+        index("\"ProblemReport_resolvedById_idx\"", false, resolvedById)
+        index(
+            "\"ProblemReport_organizationId_createdAt_id_idx\"",
+            false,
+            functions =
+                listOf(indexExpression("\"organizationId\""), indexExpression("\"createdAt\" DESC"), indexExpression("\"id\" DESC")),
+        )
     }
 }

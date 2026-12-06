@@ -43,4 +43,14 @@ class User extends Model
     {
         return $this->hasMany(Membership::class, 'userId');
     }
+
+    public function mfaFactors(): HasMany
+    {
+        return $this->hasMany(MfaFactor::class, 'userId');
+    }
+
+    public function mfaRecoveryCodes(): HasMany
+    {
+        return $this->hasMany(MfaRecoveryCode::class, 'userId');
+    }
 }

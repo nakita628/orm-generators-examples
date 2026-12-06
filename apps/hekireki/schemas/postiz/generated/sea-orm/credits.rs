@@ -22,6 +22,10 @@ pub struct Model {
     pub updated_at: DateTime,
     #[sea_orm(column_type = "Text", default_value = "ai_images")]
     pub r#type: String,
+    #[sea_orm(column_name = "mediaId", column_type = "Text")]
+    pub media_id: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub source: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

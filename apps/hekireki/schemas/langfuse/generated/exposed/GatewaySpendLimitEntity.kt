@@ -19,6 +19,8 @@ class GatewaySpendLimitEntity(
     var apiKey by ApiKeyEntity optionalReferencedOn GatewaySpendLimitTable.apiKeyId
     var userId by GatewaySpendLimitTable.userId
     var user by UserEntity optionalReferencedOn GatewaySpendLimitTable.userId
+    var groupId by GatewaySpendLimitTable.groupId
+    var group by GroupEntity optionalReferencedOn GatewaySpendLimitTable.groupId
     var interval by GatewaySpendLimitTable.interval
     var limitUsd by GatewaySpendLimitTable.limitUsd
     var alertThresholds by GatewaySpendLimitTable.alertThresholds

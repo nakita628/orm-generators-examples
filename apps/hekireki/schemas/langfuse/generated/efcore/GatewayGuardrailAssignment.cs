@@ -26,5 +26,9 @@ public partial class GatewayGuardrailAssignment
 
     public virtual User? User { get; set; }
 
+    public string? GroupId { get; set; }
+
+    public virtual Group? Group { get; set; }
+
     public DateTime CreatedAt { get; set; }
 }

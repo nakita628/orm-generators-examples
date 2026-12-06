@@ -7,7 +7,8 @@ defmodule Formbricks.Segment do
   @property title - Display name of the segment
   @property filters - Rules defining the segment
   @property isPrivate - Whether the segment is private
-  @property workspace - The workspace this segment belongs to
+  @property directory - The contact directory this segment belongs to
+  @property workspace - The workspace the segment was created in; never used for lookup or access
   """
 
   use Ecto.Schema
@@ -24,6 +25,7 @@ defmodule Formbricks.Segment do
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           workspace: Formbricks.Workspace.t() | nil,
+          directory: Formbricks.ContactDirectory.t() | nil,
           surveys: [Formbricks.Survey.t()]
         }
 
@@ -35,7 +37,9 @@ defmodule Formbricks.Segment do
     # [SegmentFilter]
     field(:filters, Formbricks.PrismaJson, default: [])
     field(:workspace_id, :string, source: :workspaceId)
+    field(:directory_id, :string, source: :directoryId)
     belongs_to(:workspace, Formbricks.Workspace, foreign_key: :workspace_id, define_field: false, type: :string)
+    belongs_to(:directory, Formbricks.ContactDirectory, foreign_key: :directory_id, define_field: false, type: :string)
     has_many(:surveys, Formbricks.Survey, foreign_key: :segment_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end

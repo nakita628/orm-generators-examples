@@ -7,6 +7,7 @@ defmodule Rallly.PollInvite do
   @type t :: %__MODULE__{
           id: String.t(),
           email: String.t(),
+          name: String.t() | nil,
           token: String.t(),
           opened_at: DateTime.t() | nil,
           reminded_at: DateTime.t() | nil,
@@ -20,6 +21,8 @@ defmodule Rallly.PollInvite do
   schema "poll_invites" do
     field(:id, :string, primary_key: true)
     field(:email, :string)
+    # What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite
+    field(:name, :string)
     # Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access
     field(:token, :string)
     field(:opened_at, Rallly.PrismaDateTime)

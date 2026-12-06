@@ -32,6 +32,8 @@ class LiteLLMObjectPermissionTable extends Model
         'mcp_toolsets',
         'search_tools',
         'mcp_tool_search_enabled',
+        'mcp_tool_search_ranking',
+        'mcp_tool_search_embedding_model',
         'skills',
         'apps',
     ];

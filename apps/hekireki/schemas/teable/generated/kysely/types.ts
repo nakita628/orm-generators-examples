@@ -162,6 +162,8 @@ export interface Base {
   schema_pass: string | null
   v2_enabled: Generated<boolean>
   provision_state: Generated<ProvisionState>
+  /** Where the project runs when not here: "next" is teable-next, which holds its data and code */
+  runtime: string | null
   deleted_time: Timestamp | null
   created_time: Generated<Timestamp>
   created_by: string

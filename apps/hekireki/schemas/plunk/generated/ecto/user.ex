@@ -15,7 +15,9 @@ defmodule Plunk.User do
           terms_version: String.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
-          memberships: [Plunk.Membership.t()]
+          memberships: [Plunk.Membership.t()],
+          mfa_factors: [Plunk.MfaFactor.t()],
+          mfa_recovery_codes: [Plunk.MfaRecoveryCode.t()]
         }
 
   schema "users" do
@@ -26,6 +28,8 @@ defmodule Plunk.User do
     field(:terms_accepted_at, Plunk.PrismaDateTime, source: :termsAcceptedAt)
     field(:terms_version, :string, source: :termsVersion)
     has_many(:memberships, Plunk.Membership, foreign_key: :user_id)
+    has_many(:mfa_factors, Plunk.MfaFactor, foreign_key: :user_id)
+    has_many(:mfa_recovery_codes, Plunk.MfaRecoveryCode, foreign_key: :user_id)
     timestamps(inserted_at_source: :createdAt, updated_at_source: :updatedAt)
   end
 end

@@ -5,4 +5,5 @@ enum class SurveyName(
 ) {
     ORG_ONBOARDING("org_onboarding"),
     USER_ONBOARDING("user_onboarding"),
+    ORG_CANCELLATION("org_cancellation"),
 }

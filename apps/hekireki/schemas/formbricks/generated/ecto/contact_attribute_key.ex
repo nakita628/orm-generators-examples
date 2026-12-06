@@ -9,7 +9,8 @@ defmodule Formbricks.ContactAttributeKey do
   @property name - Display name for the attribute
   @property type - Whether this is a default or custom attribute
   @property dataType - The data type of the attribute (string, number, date)
-  @property workspace - The workspace this attribute belongs to
+  @property directory - The contact directory this attribute key belongs to
+  @property workspace - The workspace the key was created from; never used for lookup or access
   """
 
   use Ecto.Schema
@@ -28,6 +29,7 @@ defmodule Formbricks.ContactAttributeKey do
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           workspace: Formbricks.Workspace.t() | nil,
+          directory: Formbricks.ContactDirectory.t() | nil,
           attributes: [Formbricks.ContactAttribute.t()],
           attribute_filters: [Formbricks.SurveyAttributeFilter.t()]
         }
@@ -41,7 +43,9 @@ defmodule Formbricks.ContactAttributeKey do
     field(:type, Ecto.Enum, values: [:default, :custom], default: :custom)
     field(:data_type, Ecto.Enum, values: [:string, :number, :date], default: :string, source: :dataType)
     field(:workspace_id, :string, source: :workspaceId)
+    field(:directory_id, :string, source: :directoryId)
     belongs_to(:workspace, Formbricks.Workspace, foreign_key: :workspace_id, define_field: false, type: :string)
+    belongs_to(:directory, Formbricks.ContactDirectory, foreign_key: :directory_id, define_field: false, type: :string)
     has_many(:attributes, Formbricks.ContactAttribute, foreign_key: :attribute_key_id, references: :id)
     has_many(:attribute_filters, Formbricks.SurveyAttributeFilter, foreign_key: :attribute_key_id, references: :id)
     timestamps(inserted_at_source: :created_at)

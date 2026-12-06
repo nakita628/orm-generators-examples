@@ -403,6 +403,10 @@ CREATE UNIQUE INDEX "api_keys_secret_key" ON "api_keys"("secret");
 
 CREATE UNIQUE INDEX "workspace_documents_docId_key" ON "workspace_documents"("docId");
 
+CREATE INDEX "workspace_documents_workspaceId_idx" ON "workspace_documents"("workspaceId");
+
+CREATE INDEX "workspace_documents_docpath_idx" ON "workspace_documents"("docpath");
+
 CREATE UNIQUE INDEX "invites_code_key" ON "invites"("code");
 
 CREATE UNIQUE INDEX "system_settings_label_key" ON "system_settings"("label");
@@ -415,6 +419,8 @@ CREATE UNIQUE INDEX "password_reset_tokens_token_key" ON "password_reset_tokens"
 
 CREATE INDEX "password_reset_tokens_user_id_idx" ON "password_reset_tokens"("user_id");
 
+CREATE INDEX "document_vectors_docId_idx" ON "document_vectors"("docId");
+
 CREATE UNIQUE INDEX "workspaces_slug_key" ON "workspaces"("slug");
 
 CREATE UNIQUE INDEX "workspace_threads_slug_key" ON "workspace_threads"("slug");
@@ -425,11 +431,25 @@ CREATE INDEX "workspace_threads_user_id_idx" ON "workspace_threads"("user_id");
 
 CREATE INDEX "workspace_suggested_messages_workspaceId_idx" ON "workspace_suggested_messages"("workspaceId");
 
+CREATE INDEX "workspace_chats_workspaceId_thread_id_api_session_id_idx" ON "workspace_chats"("workspaceId", "thread_id", "api_session_id");
+
+CREATE INDEX "workspace_chats_user_id_createdAt_idx" ON "workspace_chats"("user_id", "createdAt");
+
+CREATE INDEX "workspace_chats_thread_id_idx" ON "workspace_chats"("thread_id");
+
 CREATE UNIQUE INDEX "workspace_agent_invocations_uuid_key" ON "workspace_agent_invocations"("uuid");
 
 CREATE INDEX "workspace_agent_invocations_uuid_idx" ON "workspace_agent_invocations"("uuid");
 
+CREATE INDEX "workspace_users_workspace_id_idx" ON "workspace_users"("workspace_id");
+
+CREATE INDEX "workspace_users_user_id_idx" ON "workspace_users"("user_id");
+
 CREATE UNIQUE INDEX "embed_configs_uuid_key" ON "embed_configs"("uuid");
+
+CREATE INDEX "embed_chats_embed_id_session_id_createdAt_idx" ON "embed_chats"("embed_id", "session_id", "createdAt");
+
+CREATE INDEX "embed_chats_embed_id_createdAt_idx" ON "embed_chats"("embed_id", "createdAt");
 
 CREATE INDEX "event_logs_event_idx" ON "event_logs"("event");
 
@@ -721,6 +741,11 @@ RETURNING
 | `createdAt`     | `DateTime` | NOT NULL                                      | `now()`           |             |
 | `lastUpdatedAt` | `DateTime` | NOT NULL                                      | `now()`           |             |
 
+#### Indexes
+
+- `@@index([workspaceId])`
+- `@@index([docpath])`
+
 #### References
 
 - `workspaceId` → [workspaces.id](#model-workspaces) (many-to-one)
@@ -747,6 +772,10 @@ CREATE TABLE "workspace_documents" (
 );
 
 CREATE UNIQUE INDEX "workspace_documents_docId_key" ON "workspace_documents"("docId");
+
+CREATE INDEX "workspace_documents_workspaceId_idx" ON "workspace_documents"("workspaceId");
+
+CREATE INDEX "workspace_documents_docpath_idx" ON "workspace_documents"("docpath");
 ```
 
 <details>
@@ -2451,6 +2480,10 @@ RETURNING
 | `createdAt`     | `DateTime` | NOT NULL    | `now()`           |             |
 | `lastUpdatedAt` | `DateTime` | NOT NULL    | `now()`           |             |
 
+#### Indexes
+
+- `@@index([docId])`
+
 #### Definition
 
 ```sql
@@ -2461,6 +2494,8 @@ CREATE TABLE "document_vectors" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastUpdatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX "document_vectors_docId_idx" ON "document_vectors"("docId");
 ```
 
 <details>
@@ -3732,6 +3767,12 @@ RETURNING
 | `feedbackScore`                        | `Boolean`  | NULL                            |                   |             |
 | `memoryProcessed` (`memory_processed`) | `Boolean`  | NULL                            |                   |             |
 
+#### Indexes
+
+- `@@index([workspaceId, thread_id, api_session_id])`
+- `@@index([user_id, createdAt])`
+- `@@index([thread_id])`
+
 #### References
 
 - `user_id` → [users.id](#model-users) (many-to-one, on delete Cascade, on update Cascade)
@@ -3754,6 +3795,12 @@ CREATE TABLE "workspace_chats" (
     "memory_processed" BOOLEAN,
     CONSTRAINT "workspace_chats_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
+
+CREATE INDEX "workspace_chats_workspaceId_thread_id_api_session_id_idx" ON "workspace_chats"("workspaceId", "thread_id", "api_session_id");
+
+CREATE INDEX "workspace_chats_user_id_createdAt_idx" ON "workspace_chats"("user_id", "createdAt");
+
+CREATE INDEX "workspace_chats_thread_id_idx" ON "workspace_chats"("thread_id");
 ```
 
 <details>
@@ -4322,6 +4369,11 @@ RETURNING
 | `createdAt`     | `DateTime` | NOT NULL                                      | `now()`           |             |
 | `lastUpdatedAt` | `DateTime` | NOT NULL                                      | `now()`           |             |
 
+#### Indexes
+
+- `@@index([workspace_id])`
+- `@@index([user_id])`
+
 #### References
 
 - `workspace_id` → [workspaces.id](#model-workspaces) (many-to-one, on delete Cascade, on update Cascade)
@@ -4339,6 +4391,10 @@ CREATE TABLE "workspace_users" (
     CONSTRAINT "workspace_users_workspace_id_fkey" FOREIGN KEY ("workspace_id") REFERENCES "workspaces" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "workspace_users_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
+
+CREATE INDEX "workspace_users_workspace_id_idx" ON "workspace_users"("workspace_id");
+
+CREATE INDEX "workspace_users_user_id_idx" ON "workspace_users"("user_id");
 ```
 
 <details>
@@ -5160,6 +5216,11 @@ RETURNING
 | `usersId`                | `Int`      | NULL → [users.id](#model-users)                     |                   |             |
 | `createdAt`              | `DateTime` | NOT NULL                                            | `now()`           |             |
 
+#### Indexes
+
+- `@@index([embed_id, session_id, createdAt])`
+- `@@index([embed_id, createdAt])`
+
 #### References
 
 - `embed_id` → [embed_configs.id](#model-embed_configs) (many-to-one, on delete Cascade)
@@ -5181,6 +5242,10 @@ CREATE TABLE "embed_chats" (
     CONSTRAINT "embed_chats_embed_id_fkey" FOREIGN KEY ("embed_id") REFERENCES "embed_configs" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "embed_chats_usersId_fkey" FOREIGN KEY ("usersId") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
+
+CREATE INDEX "embed_chats_embed_id_session_id_createdAt_idx" ON "embed_chats"("embed_id", "session_id", "createdAt");
+
+CREATE INDEX "embed_chats_embed_id_createdAt_idx" ON "embed_chats"("embed_id", "createdAt");
 ```
 
 <details>

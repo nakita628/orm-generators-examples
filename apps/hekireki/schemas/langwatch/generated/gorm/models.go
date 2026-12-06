@@ -247,11 +247,17 @@ type User struct {
 	// boolean rather than a state: the plugin flips it when a setup is
 	// confirmed and when it is turned off, and challenges every sign-in while
 	// it is true. The lifecycle - and the history - lives on MfaEnrollment.
-	TwoFactorEnabled              bool      `gorm:"column:twoFactorEnabled;default:false;not null" json:"twoFactorEnabled"`
-	CreatedAt                     DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt                     DateTime  `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
-	LastLoginAt                   *DateTime `gorm:"column:lastLoginAt;type:timestamp(3)" json:"lastLoginAt"`
-	DeactivatedAt                 *DateTime `gorm:"column:deactivatedAt;type:timestamp(3)" json:"deactivatedAt"`
+	TwoFactorEnabled bool      `gorm:"column:twoFactorEnabled;default:false;not null" json:"twoFactorEnabled"`
+	CreatedAt        DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt        DateTime  `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+	LastLoginAt      *DateTime `gorm:"column:lastLoginAt;type:timestamp(3)" json:"lastLoginAt"`
+	DeactivatedAt    *DateTime `gorm:"column:deactivatedAt;type:timestamp(3)" json:"deactivatedAt"`
+	// Who minted the account, as a ledger actor's string (`system:scim` for a directory push);
+	// NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).
+	CreatedBy *string `gorm:"column:createdBy" json:"createdBy"`
+	// Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209).
+	SuspensionHeldAt              *DateTime `gorm:"column:suspensionHeldAt;type:timestamp(3)" json:"suspensionHeldAt"`
+	SuspensionHeldBy              *string   `gorm:"column:suspensionHeldBy" json:"suspensionHeldBy"`
 	LastHomePath                  *string   `gorm:"column:lastHomePath" json:"lastHomePath"`
 	TracesExplorerTourDismissedAt *DateTime `gorm:"column:tracesExplorerTourDismissedAt;type:timestamp(3)" json:"tracesExplorerTourDismissedAt"`
 	// How Langy should reach this person's code when a task needs a change
@@ -2424,6 +2430,10 @@ type Project struct {
 	// When the legacy apiKey last authenticated a request, written at most once a
 	// minute per project and process. Spec: modules/api-key/specs/request-credential-type.feature
 	LegacyAPIKeyLastUsedAt *DateTime `gorm:"column:legacyApiKeyLastUsedAt;type:timestamp(3)" json:"legacyApiKeyLastUsedAt"`
+	// SHA-256 hex digest of a live legacy `apiKey`, the column the door looks the key up by; NULL
+	// for a revoked key and for a row an older release wrote. Spec:
+	// modules/project/specs/legacy-key-hash-lookup.feature
+	APIKeyHash *string `gorm:"column:apiKeyHash;index:Project_apiKeyHash_idx" json:"apiKeyHash"`
 	// Random per-project secret whose SHA-256 digest is this project's LangWatchQL
 	// SQL tenant capability in ClickHouse. Deliberately NOT the API key: the
 	// credential a caller authenticates with and the capability the database
@@ -3386,6 +3396,53 @@ func (InsightDailyScheduleProjection) TableName() string {
 	return "InsightDailyScheduleProjection"
 }
 
+// A daily insights schedule's last run that started, folded from its run events (modules/insight,
+// ADR-004): in flight until it settles, then the last run: its start and how it ended.
+type InsightRunInFlightProjection struct {
+	// The schedule id, which is also its aggregate id.
+	ID        string `gorm:"column:id;primaryKey" json:"id"`
+	ProjectID string `gorm:"column:projectId;not null" json:"projectId"`
+	// The last run that started, its Langy conversation and when. NULL until one started.
+	RunID          *string  `gorm:"column:runId" json:"runId"`
+	ConversationID *string  `gorm:"column:conversationId" json:"conversationId"`
+	StartedAt      *float64 `gorm:"column:startedAt;type:double precision" json:"startedAt"`
+	// The last run that settled, started or not, and how it ended. NULL until one did.
+	LastSettledRunID *string  `gorm:"column:lastSettledRunId" json:"lastSettledRunId"`
+	LastRunAt        *float64 `gorm:"column:lastRunAt;type:double precision" json:"lastRunAt"`
+	// filed | nothing | failed | skipped
+	LastRunOutcome *string `gorm:"column:lastRunOutcome" json:"lastRunOutcome"`
+	LastRunReason  *string `gorm:"column:lastRunReason" json:"lastRunReason"`
+	LastRunFiled   *int    `gorm:"column:lastRunFiled;size:32" json:"lastRunFiled"`
+	// How many insights the run found still true and renewed.
+	LastRunRenewed        *int    `gorm:"column:lastRunRenewed;size:32" json:"lastRunRenewed"`
+	LastRunConversationID *string `gorm:"column:lastRunConversationId" json:"lastRunConversationId"`
+	// The newest run the row took, started or settled: its id, its slot and when it started
+	// (NULL on a run that did not carry it). An older run's event leaves the row. NULL until one.
+	NewestRunID    *string  `gorm:"column:newestRunId" json:"newestRunId"`
+	NewestRunSlot  *float64 `gorm:"column:newestRunSlot;type:double precision" json:"newestRunSlot"`
+	NewestRunSince *float64 `gorm:"column:newestRunSince;type:double precision" json:"newestRunSince"`
+	// The last settled run's slot and when it started (NULL on a run that did not carry it). An
+	// outcome of a run older than it leaves the row. NULL until one settled.
+	LastSettledRunSlot  *float64 `gorm:"column:lastSettledRunSlot;type:double precision" json:"lastSettledRunSlot"`
+	LastSettledRunSince *float64 `gorm:"column:lastSettledRunSince;type:double precision" json:"lastSettledRunSince"`
+	// When the last settled run's turn started. NULL on a run that never started.
+	LastSettledRunStartedAt *float64 `gorm:"column:lastSettledRunStartedAt;type:double precision" json:"lastSettledRunStartedAt"`
+	// The run a newer run's start took the place of before it settled, and when its turn
+	// started, so its own outcome still reads its start. NULL until a start took one's place.
+	OvertakenRunID        *string  `gorm:"column:overtakenRunId" json:"overtakenRunId"`
+	OvertakenRunStartedAt *float64 `gorm:"column:overtakenRunStartedAt;type:double precision" json:"overtakenRunStartedAt"`
+	CreatedAt             float64  `gorm:"column:createdAt;type:double precision;not null" json:"createdAt"`
+	UpdatedAt             float64  `gorm:"column:updatedAt;type:double precision;not null" json:"updatedAt"`
+	OccurredAt            float64  `gorm:"column:occurredAt;type:double precision;not null" json:"occurredAt"`
+	AcceptedAt            float64  `gorm:"column:acceptedAt;type:double precision;not null" json:"acceptedAt"`
+	LastEventID           string   `gorm:"column:lastEventId;not null" json:"lastEventId"`
+	ProjectionVersion     string   `gorm:"column:projectionVersion;not null" json:"projectionVersion"`
+}
+
+func (InsightRunInFlightProjection) TableName() string {
+	return "InsightRunInFlightProjection"
+}
+
 type SavedView struct {
 	ID        string         `gorm:"column:id;primaryKey" json:"id"`
 	ProjectID string         `gorm:"column:projectId;index:SavedView_projectId_idx;index:SavedView_projectId_order_idx,priority:1;index:SavedView_projectId_kind_order_idx,priority:1;not null" json:"projectId"`
@@ -4007,6 +4064,8 @@ type ModelProvider struct {
 	DisabledAt                 *DateTime            `gorm:"column:disabledAt;type:timestamp(3)" json:"disabledAt"`
 	CreatedAt                  DateTime             `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt                  DateTime             `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+	LineageUserID              *string              `gorm:"column:lineageUserId" json:"lineageUserId"`
+	LineageAPIKeyID            *string              `gorm:"column:lineageApiKeyId" json:"lineageApiKeyId"`
 	OrganizationID             string               `gorm:"column:organizationId;uniqueIndex:ModelProvider_organizationId_routingHandle_key,priority:1;index:ModelProvider_organizationId_idx;not null" json:"organizationId"`
 	Scopes                     []ModelProviderScope `gorm:"foreignKey:ModelProviderID;constraint:ModelProviderScope_modelProviderId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
@@ -4946,6 +5005,57 @@ func (m *TraceEditOverlay) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (*TraceEditOverlay) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// The `trace_erasure` aggregate's Postgres projection (ADR-217): one GDPR erasure request, who
+// asked, for whom, which projects and how far each owner got, folded from the request's events.
+// It holds no trace content.
+type TraceErasureRequest struct {
+	ID                 string             `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID     string             `gorm:"column:organizationId;index:TraceErasureRequest_organizationId_requestedAt_idx,priority:1;not null" json:"organizationId"`
+	RequestedByUserID  string             `gorm:"column:requestedByUserId;not null" json:"requestedByUserId"`
+	Reference          *string            `gorm:"column:reference" json:"reference"`
+	SubjectKind        string             `gorm:"column:subjectKind;not null" json:"subjectKind"`
+	SubjectUserID      *string            `gorm:"column:subjectUserId" json:"subjectUserId"`
+	Source             string             `gorm:"column:source;not null" json:"source"`
+	ProjectIds         ScalarList[string] `gorm:"column:projectIds;type:text[]" json:"projectIds"`
+	TraceCount         int                `gorm:"column:traceCount;size:32;not null" json:"traceCount"`
+	ErasedTraceCount   int                `gorm:"column:erasedTraceCount;size:32;default:0;not null" json:"erasedTraceCount"`
+	Status             string             `gorm:"column:status;not null" json:"status"`
+	Progress           datatypes.JSON     `gorm:"column:progress;not null" json:"progress"`
+	Timeline           datatypes.JSON     `gorm:"column:timeline;not null" json:"timeline"`
+	RequestedAt        DateTime           `gorm:"column:requestedAt;index:TraceErasureRequest_organizationId_requestedAt_idx,priority:2;type:timestamp(3);not null" json:"requestedAt"`
+	ErasingStartedAt   *DateTime          `gorm:"column:erasingStartedAt;type:timestamp(3)" json:"erasingStartedAt"`
+	FinishedAt         *DateTime          `gorm:"column:finishedAt;type:timestamp(3)" json:"finishedAt"`
+	LastAppliedEventID string             `gorm:"column:lastAppliedEventId;not null" json:"lastAppliedEventId"`
+	LastAcceptedAt     int64              `gorm:"column:lastAcceptedAt;not null" json:"lastAcceptedAt"`
+	LastOccurredAt     int64              `gorm:"column:lastOccurredAt;not null" json:"lastOccurredAt"`
+	ProjectionVersion  string             `gorm:"column:projectionVersion;not null" json:"projectionVersion"`
+	CreatedAt          DateTime           `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt          DateTime           `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (TraceErasureRequest) TableName() string {
+	return "TraceErasureRequest"
+}
+
+func (m *TraceErasureRequest) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*TraceErasureRequest) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
@@ -6520,12 +6630,18 @@ type APIKey struct {
 	// The browser session that minted a docs session key (ADR-185), so signing
 	// out of that session revokes it. NULL for every other key. Unindexed:
 	// sign-out filters by the indexed `userId` first.
-	CreatedByBrowserSessionID *string       `gorm:"column:createdByBrowserSessionId" json:"createdByBrowserSessionId"`
-	CreatedAt                 DateTime      `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt                 DateTime      `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
-	User                      *User         `gorm:"belongsTo"`
-	Organization              *Organization `gorm:"belongsTo"`
-	RoleBindings              []RoleBinding `gorm:"foreignKey:APIKeyID;constraint:RoleBinding_apiKeyId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	CreatedByBrowserSessionID *string `gorm:"column:createdByBrowserSessionId" json:"createdByBrowserSessionId"`
+	// The person this key descends from, written once at creation: its owner, else the person of
+	// the key or session that created it. Resolution refuses the key while that person is out of
+	// standing (ADR-210). NULL on keys written before it and on keys nobody asked for.
+	LineageUserID *string `gorm:"column:lineageUserId" json:"lineageUserId"`
+	// The API key whose request created this one, else the CLI parent; never cascades (ADR-210).
+	LineageAPIKeyID *string       `gorm:"column:lineageApiKeyId" json:"lineageApiKeyId"`
+	CreatedAt       DateTime      `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt       DateTime      `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
+	User            *User         `gorm:"belongsTo"`
+	Organization    *Organization `gorm:"belongsTo"`
+	RoleBindings    []RoleBinding `gorm:"foreignKey:APIKeyID;constraint:RoleBinding_apiKeyId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 }
 
 func (APIKey) TableName() string {
@@ -6864,15 +6980,16 @@ func (NurturingTracedProject) TableName() string {
 }
 
 type BillingMeterCheckpoint struct {
-	ID                   string   `gorm:"column:id;primaryKey" json:"id"`
-	OrganizationID       string   `gorm:"column:organizationId;uniqueIndex:BillingMeterCheckpoint_organizationId_billingMonth_meter_key,priority:1;not null" json:"organizationId"`
-	BillingMonth         string   `gorm:"column:billingMonth;uniqueIndex:BillingMeterCheckpoint_organizationId_billingMonth_meter_key,priority:2;not null" json:"billingMonth"`
-	Meter                *string  `gorm:"column:meter;uniqueIndex:BillingMeterCheckpoint_organizationId_billingMonth_meter_key,priority:3;default:'langwatch_billable_events';not null" json:"meter"`
-	LastReportedTotal    int      `gorm:"column:lastReportedTotal;size:32;default:0;not null" json:"lastReportedTotal"`
-	PendingReportedTotal *int     `gorm:"column:pendingReportedTotal;size:32" json:"pendingReportedTotal"`
-	ConsecutiveFailures  int      `gorm:"column:consecutiveFailures;size:32;default:0;not null" json:"consecutiveFailures"`
-	LastCountedEventID   *string  `gorm:"column:lastCountedEventId" json:"lastCountedEventId"`
-	UpdatedAt            DateTime `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	ID                   string    `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID       string    `gorm:"column:organizationId;uniqueIndex:BillingMeterCheckpoint_organizationId_billingMonth_meter_key,priority:1;not null" json:"organizationId"`
+	BillingMonth         string    `gorm:"column:billingMonth;uniqueIndex:BillingMeterCheckpoint_organizationId_billingMonth_meter_key,priority:2;not null" json:"billingMonth"`
+	Meter                *string   `gorm:"column:meter;uniqueIndex:BillingMeterCheckpoint_organizationId_billingMonth_meter_key,priority:3;default:'langwatch_billable_events';not null" json:"meter"`
+	LastReportedTotal    int       `gorm:"column:lastReportedTotal;size:32;default:0;not null" json:"lastReportedTotal"`
+	PendingReportedTotal *int      `gorm:"column:pendingReportedTotal;size:32" json:"pendingReportedTotal"`
+	PendingSince         *DateTime `gorm:"column:pendingSince;type:timestamp(3)" json:"pendingSince"`
+	ConsecutiveFailures  int       `gorm:"column:consecutiveFailures;size:32;default:0;not null" json:"consecutiveFailures"`
+	LastCountedEventID   *string   `gorm:"column:lastCountedEventId" json:"lastCountedEventId"`
+	UpdatedAt            DateTime  `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
 }
 
 func (BillingMeterCheckpoint) TableName() string {
@@ -6931,6 +7048,8 @@ type VirtualKey struct {
 	LicenseInstanceID        *string               `gorm:"column:licenseInstanceId" json:"licenseInstanceId"`
 	LicenseExpiresAt         *DateTime             `gorm:"column:licenseExpiresAt;type:timestamp(3)" json:"licenseExpiresAt"`
 	LicenseID                *string               `gorm:"column:licenseId" json:"licenseId"`
+	LineageUserID            *string               `gorm:"column:lineageUserId" json:"lineageUserId"`
+	LineageAPIKeyID          *string               `gorm:"column:lineageApiKeyId" json:"lineageApiKeyId"`
 	PrincipalUser            *User                 `gorm:"foreignKey:PrincipalUserID;belongsTo"`
 	RoutingPolicy            *RoutingPolicy        `gorm:"belongsTo"`
 	Scopes                   []VirtualKeyScope     `gorm:"foreignKey:VirtualKeyID;constraint:VirtualKeyScope_virtualKeyId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -8407,7 +8526,7 @@ type GatewayRealtimeSession struct {
 	RequestedModel       *string        `gorm:"column:requestedModel" json:"requestedModel"`
 	VendorConversationID *string        `gorm:"column:vendorConversationId;uniqueIndex:GatewayRealtimeSession_vendor_vendorConversationId_key,priority:2" json:"vendorConversationId"`
 	Status               string         `gorm:"column:status;index:GatewayRealtimeSession_virtualKeyId_status_mintedAt_idx,priority:2;index:GatewayRealtimeSession_projectId_status_mintedAt_idx,priority:2;index:GatewayRealtimeSession_status_metering_mintedAt_idx,priority:1;default:'OPEN';not null" json:"status"`
-	MintedAt             DateTime       `gorm:"column:mintedAt;index:GatewayRealtimeSession_virtualKeyId_status_mintedAt_idx,priority:3;index:GatewayRealtimeSession_projectId_status_mintedAt_idx,priority:3;index:GatewayRealtimeSession_status_metering_mintedAt_idx,priority:3;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"mintedAt"`
+	MintedAt             DateTime       `gorm:"column:mintedAt;index:GatewayRealtimeSession_virtualKeyId_status_mintedAt_idx,priority:3;index:GatewayRealtimeSession_projectId_status_mintedAt_idx,priority:3;index:GatewayRealtimeSession_status_metering_mintedAt_idx,priority:3;index:GatewayRealtimeSession_erasurePending_mintedAt_idx,priority:2;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"mintedAt"`
 	ClosedAt             *DateTime      `gorm:"column:closedAt;type:timestamp(3)" json:"closedAt"`
 	CloseReason          *string        `gorm:"column:closeReason" json:"closeReason"`
 	TraceID              *string        `gorm:"column:traceId" json:"traceId"`
@@ -8420,6 +8539,7 @@ type GatewayRealtimeSession struct {
 	LastReportAt         *DateTime      `gorm:"column:lastReportAt;type:timestamp(3)" json:"lastReportAt"`
 	ReportedCostNanoUsd  int64          `gorm:"column:reportedCostNanoUsd;default:0;not null" json:"reportedCostNanoUsd"`
 	ReportCount          int            `gorm:"column:reportCount;size:32;default:0;not null" json:"reportCount"`
+	ErasurePending       bool           `gorm:"column:erasurePending;index:GatewayRealtimeSession_erasurePending_mintedAt_idx,priority:1;default:false;not null" json:"erasurePending"`
 	CreatedAt            DateTime       `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt            DateTime       `gorm:"column:updatedAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updatedAt"`
 }
@@ -9781,29 +9901,44 @@ type StaffAccessRequest struct {
 	CounterpartOrganizationID   *string `gorm:"column:counterpartOrganizationId" json:"counterpartOrganizationId"`
 	CounterpartOrganizationName *string `gorm:"column:counterpartOrganizationName" json:"counterpartOrganizationName"`
 	// What a copy target may create, fixed when asked; shown, signed and enforced as stored.
-	CopyGrant            ScalarList[string] `gorm:"column:copyGrant;type:text[]" json:"copyGrant"`
-	Reason               string             `gorm:"column:reason;not null" json:"reason"`
-	CodeChallenge        string             `gorm:"column:codeChallenge;not null" json:"codeChallenge"`
-	Machine              string             `gorm:"column:machine;not null" json:"machine"`
-	RequestIP            *string            `gorm:"column:requestIp" json:"requestIp"`
-	Status               string             `gorm:"column:status;index:StaffAccessRequest_status_accessExpiresAt_idx,priority:1;not null" json:"status"`
-	ExpiresAt            DateTime           `gorm:"column:expiresAt;type:timestamp(3);not null" json:"expiresAt"`
-	ApprovedAt           *DateTime          `gorm:"column:approvedAt;type:timestamp(3)" json:"approvedAt"`
-	SpendApproved        bool               `gorm:"column:spendApproved;default:false;not null" json:"spendApproved"`
-	ApprovalCredentialID *string            `gorm:"column:approvalCredentialId" json:"approvalCredentialId"`
-	ApprovalSignature    *string            `gorm:"column:approvalSignature" json:"approvalSignature"`
-	SignedHash           *string            `gorm:"column:signedHash" json:"signedHash"`
-	RedeemedAt           *DateTime          `gorm:"column:redeemedAt;type:timestamp(3)" json:"redeemedAt"`
-	PinnedIP             *string            `gorm:"column:pinnedIp" json:"pinnedIp"`
-	APIKeyID             *string            `gorm:"column:apiKeyId;uniqueIndex:StaffAccessRequest_apiKeyId_key" json:"apiKeyId"`
-	HashedOpsToken       *string            `gorm:"column:hashedOpsToken" json:"hashedOpsToken"`
-	OpsTokenLookupID     *string            `gorm:"column:opsTokenLookupId;uniqueIndex:StaffAccessRequest_opsTokenLookupId_key" json:"opsTokenLookupId"`
-	AccessExpiresAt      *DateTime          `gorm:"column:accessExpiresAt;index:StaffAccessRequest_status_accessExpiresAt_idx,priority:2;type:timestamp(3)" json:"accessExpiresAt"`
-	RevokedAt            *DateTime          `gorm:"column:revokedAt;type:timestamp(3)" json:"revokedAt"`
-	RevokedByUserID      *string            `gorm:"column:revokedByUserId" json:"revokedByUserId"`
-	RevokeCause          *string            `gorm:"column:revokeCause" json:"revokeCause"`
-	EndAuditedAt         *DateTime          `gorm:"column:endAuditedAt;type:timestamp(3)" json:"endAuditedAt"`
-	CreatedAt            DateTime           `gorm:"column:createdAt;index:StaffAccessRequest_requesterId_createdAt_idx,priority:2;index:StaffAccessRequest_createdAt_idx;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	CopyGrant ScalarList[string] `gorm:"column:copyGrant;type:text[]" json:"copyGrant"`
+	// The people an `account:suspend` request names; the passkey signs them (ADR-209).
+	SubjectUserIds ScalarList[string] `gorm:"column:subjectUserIds;type:text[]" json:"subjectUserIds"`
+	// The domains a `signup:ban-domain` request names; the passkey signs them (ADR-218).
+	BannedDomains ScalarList[string] `gorm:"column:bannedDomains;type:text[]" json:"bannedDomains"`
+	// The domains a `signup:allow-plus-domain` request names; the passkey signs them (ADR-221).
+	PlusAddressDomains ScalarList[string] `gorm:"column:plusAddressDomains;type:text[]" json:"plusAddressDomains"`
+	// `allow` or `remove`, only on a `signup:allow-plus-domain` request; signed (ADR-221).
+	PlusAddressChange *string `gorm:"column:plusAddressChange" json:"plusAddressChange"`
+	// How long an `ops:lease` lasts from its redeem; the passkey signs it (ADR-219).
+	LeaseMinutes *int `gorm:"column:leaseMinutes;size:32" json:"leaseMinutes"`
+	// The flag a `platform:feature-flag-rule` request sets, the value, and the organizations it
+	// names; the passkey signs all three (ADR-222).
+	FeatureFlagKey             *string            `gorm:"column:featureFlagKey" json:"featureFlagKey"`
+	FeatureFlagEnabled         *bool              `gorm:"column:featureFlagEnabled" json:"featureFlagEnabled"`
+	FeatureFlagOrganizationIds ScalarList[string] `gorm:"column:featureFlagOrganizationIds;type:text[]" json:"featureFlagOrganizationIds"`
+	Reason                     string             `gorm:"column:reason;not null" json:"reason"`
+	CodeChallenge              string             `gorm:"column:codeChallenge;not null" json:"codeChallenge"`
+	Machine                    string             `gorm:"column:machine;not null" json:"machine"`
+	RequestIP                  *string            `gorm:"column:requestIp" json:"requestIp"`
+	Status                     string             `gorm:"column:status;index:StaffAccessRequest_status_accessExpiresAt_idx,priority:1;not null" json:"status"`
+	ExpiresAt                  DateTime           `gorm:"column:expiresAt;type:timestamp(3);not null" json:"expiresAt"`
+	ApprovedAt                 *DateTime          `gorm:"column:approvedAt;type:timestamp(3)" json:"approvedAt"`
+	SpendApproved              bool               `gorm:"column:spendApproved;default:false;not null" json:"spendApproved"`
+	ApprovalCredentialID       *string            `gorm:"column:approvalCredentialId" json:"approvalCredentialId"`
+	ApprovalSignature          *string            `gorm:"column:approvalSignature" json:"approvalSignature"`
+	SignedHash                 *string            `gorm:"column:signedHash" json:"signedHash"`
+	RedeemedAt                 *DateTime          `gorm:"column:redeemedAt;type:timestamp(3)" json:"redeemedAt"`
+	PinnedIP                   *string            `gorm:"column:pinnedIp" json:"pinnedIp"`
+	APIKeyID                   *string            `gorm:"column:apiKeyId;uniqueIndex:StaffAccessRequest_apiKeyId_key" json:"apiKeyId"`
+	HashedOpsToken             *string            `gorm:"column:hashedOpsToken" json:"hashedOpsToken"`
+	OpsTokenLookupID           *string            `gorm:"column:opsTokenLookupId;uniqueIndex:StaffAccessRequest_opsTokenLookupId_key" json:"opsTokenLookupId"`
+	AccessExpiresAt            *DateTime          `gorm:"column:accessExpiresAt;index:StaffAccessRequest_status_accessExpiresAt_idx,priority:2;type:timestamp(3)" json:"accessExpiresAt"`
+	RevokedAt                  *DateTime          `gorm:"column:revokedAt;type:timestamp(3)" json:"revokedAt"`
+	RevokedByUserID            *string            `gorm:"column:revokedByUserId" json:"revokedByUserId"`
+	RevokeCause                *string            `gorm:"column:revokeCause" json:"revokeCause"`
+	EndAuditedAt               *DateTime          `gorm:"column:endAuditedAt;type:timestamp(3)" json:"endAuditedAt"`
+	CreatedAt                  DateTime           `gorm:"column:createdAt;index:StaffAccessRequest_requesterId_createdAt_idx,priority:2;index:StaffAccessRequest_createdAt_idx;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 }
 
 func (StaffAccessRequest) TableName() string {
@@ -10019,6 +10154,150 @@ func (m *StaffAccessCopyLedger) BeforeCreate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if m.CreatedAt.IsZero() {
 		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+// One suspension of one person (account-suspension module, ADR-209): what it changed, so a rerun
+// finishes it and an unsuspend gives back exactly what it took. At most one open row per person
+// (a partial unique index in the migration).
+type AccountSuspension struct {
+	ID     string `gorm:"column:id;primaryKey" json:"id"`
+	UserID string `gorm:"column:userId;index:AccountSuspension_userId_idx;not null" json:"userId"`
+	// suspending, active, failed (out of sweep retries), lifting or lifted.
+	Status string `gorm:"column:status;index:AccountSuspension_status_idx;not null" json:"status"`
+	Reason string `gorm:"column:reason;not null" json:"reason"`
+	// Who ran it: { kind: "operator" | "agent", operatorUserId, requesterId?, requestId? }.
+	Actor datatypes.JSON `gorm:"column:actor;not null" json:"actor"`
+	// The steps the last run could not finish; empty once every step is done.
+	FailedSteps ScalarList[string] `gorm:"column:failedSteps;type:text[]" json:"failedSteps"`
+	// Sweep reruns since the last operator run; at 5 the suspension is failed.
+	Retries int `gorm:"column:retries;size:32;default:0;not null" json:"retries"`
+	// When the last run ended, or a sweep claimed a rerun.
+	LastRunAt *DateTime `gorm:"column:lastRunAt;type:timestamp(3)" json:"lastRunAt"`
+	// What the runs changed, summed.
+	Counts datatypes.JSON `gorm:"column:counts;not null" json:"counts"`
+	// Organizations shared with another enabled member, left for a person.
+	NeedsHuman datatypes.JSON `gorm:"column:needsHuman;default:'[]';not null" json:"needsHuman"`
+	// Whether the account was already retired before the suspension, so a lift leaves it so.
+	WasDeactivated bool `gorm:"column:wasDeactivated;default:false;not null" json:"wasDeactivated"`
+	// Memberships this suspension disabled, written before each change; a lift re-enables these.
+	DisabledOrganizationIds ScalarList[string] `gorm:"column:disabledOrganizationIds;type:text[]" json:"disabledOrganizationIds"`
+	// Projects whose workflow runners this suspension stopped.
+	StoppedProjectIds ScalarList[string] `gorm:"column:stoppedProjectIds;type:text[]" json:"stoppedProjectIds"`
+	SuspendedAt       DateTime           `gorm:"column:suspendedAt;index:AccountSuspension_suspendedAt_idx;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"suspendedAt"`
+	UpdatedAt         DateTime           `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	LiftedAt          *DateTime          `gorm:"column:liftedAt;type:timestamp(3)" json:"liftedAt"`
+	LiftedByUserID    *string            `gorm:"column:liftedByUserId" json:"liftedByUserId"`
+	LiftReason        *string            `gorm:"column:liftReason" json:"liftReason"`
+	// The lift attempt that may finish the row; a newer attempt overtakes it (ADR-209).
+	LiftAttemptID *string `gorm:"column:liftAttemptId" json:"liftAttemptId"`
+}
+
+func (AccountSuspension) TableName() string {
+	return "AccountSuspension"
+}
+
+func (m *AccountSuspension) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.SuspendedAt.IsZero() {
+		m.SuspendedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*AccountSuspension) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// A sign-up email domain a platform operator banned (ADR-218): it and every subdomain are refused
+// at sign-up as a throwaway address. Platform-wide; owned by the organization module.
+type BannedEmailDomain struct {
+	ID string `gorm:"column:id;primaryKey" json:"id"`
+	// Lowercase, no leading `@` or dot, at least two labels.
+	Domain string  `gorm:"column:domain;uniqueIndex:BannedEmailDomain_domain_key;not null" json:"domain"`
+	Reason *string `gorm:"column:reason" json:"reason"`
+	// The operator who banned it, or who approved the agent that did.
+	BannedByID string `gorm:"column:bannedById;not null" json:"bannedById"`
+	// `ops` (the Ops screen) or `agent` (an approved staff access session).
+	Via *string `gorm:"column:via;default:'ops';not null" json:"via"`
+	// The staff access request an agent's ban ran under.
+	StaffAccessRequestID *string  `gorm:"column:staffAccessRequestId" json:"staffAccessRequestId"`
+	CreatedAt            DateTime `gorm:"column:createdAt;index:BannedEmailDomain_createdAt_idx;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+}
+
+func (BannedEmailDomain) TableName() string {
+	return "BannedEmailDomain"
+}
+
+func (m *BannedEmailDomain) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+// The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it.
+type PlusAddressDomain struct {
+	ID string `gorm:"column:id;primaryKey" json:"id"`
+	// Lowercase ASCII, no leading `@` or dot, at least two labels.
+	Domain string  `gorm:"column:domain;uniqueIndex:PlusAddressDomain_domain_key;not null" json:"domain"`
+	Reason *string `gorm:"column:reason" json:"reason"`
+	// The operator who allowed it, or who approved the agent that did; null for the seed.
+	AllowedByID *string `gorm:"column:allowedById" json:"allowedById"`
+	// `ops` (the Ops screen), `agent` (an approved staff access session) or `seed` (migration).
+	Via *string `gorm:"column:via;default:'ops';not null" json:"via"`
+	// The staff access request an agent's change ran under.
+	StaffAccessRequestID *string  `gorm:"column:staffAccessRequestId" json:"staffAccessRequestId"`
+	CreatedAt            DateTime `gorm:"column:createdAt;index:PlusAddressDomain_createdAt_idx;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+}
+
+func (PlusAddressDomain) TableName() string {
+	return "PlusAddressDomain"
+}
+
+func (m *PlusAddressDomain) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+// Strict batches routed to the PII redaction model, per UTC day, organization and outcome, owned
+// by data-privacy: "ok" or "held" when the model answered, else the reason it fell back to Presidio.
+type PiiRedactionDailyOutcome struct {
+	Day            Date     `gorm:"column:day;primaryKey;type:date" json:"day"`
+	OrganizationID string   `gorm:"column:organizationId;primaryKey" json:"organizationId"`
+	Outcome        string   `gorm:"column:outcome;primaryKey" json:"outcome"`
+	Batches        int      `gorm:"column:batches;size:32;default:0;not null" json:"batches"`
+	UpdatedAt      DateTime `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+}
+
+func (PiiRedactionDailyOutcome) TableName() string {
+	return "PiiRedactionDailyOutcome"
+}
+
+func (m *PiiRedactionDailyOutcome) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*PiiRedactionDailyOutcome) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
 	}
 	return nil
 }

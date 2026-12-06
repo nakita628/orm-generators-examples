@@ -20,6 +20,8 @@ class LiteLLMObjectPermissionTableEntity(
     var mcpToolsets by LiteLLMObjectPermissionTableTable.mcpToolsets
     var searchTools by LiteLLMObjectPermissionTableTable.searchTools
     var mcpToolSearchEnabled by LiteLLMObjectPermissionTableTable.mcpToolSearchEnabled
+    var mcpToolSearchRanking by LiteLLMObjectPermissionTableTable.mcpToolSearchRanking
+    var mcpToolSearchEmbeddingModel by LiteLLMObjectPermissionTableTable.mcpToolSearchEmbeddingModel
     var skills by LiteLLMObjectPermissionTableTable.skills
     var apps by LiteLLMObjectPermissionTableTable.apps
     val teams by LiteLLMTeamTableEntity optionalReferrersOn LiteLLMTeamTableTable.objectPermissionId

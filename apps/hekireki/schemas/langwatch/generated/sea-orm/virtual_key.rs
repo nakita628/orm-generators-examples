@@ -93,6 +93,10 @@ pub struct Model {
     pub license_expires_at: Option<DateTime>,
     #[sea_orm(column_name = "licenseId", column_type = "Text")]
     pub license_id: Option<String>,
+    #[sea_orm(column_name = "lineageUserId", column_type = "Text")]
+    pub lineage_user_id: Option<String>,
+    #[sea_orm(column_name = "lineageApiKeyId", column_type = "Text")]
+    pub lineage_api_key_id: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

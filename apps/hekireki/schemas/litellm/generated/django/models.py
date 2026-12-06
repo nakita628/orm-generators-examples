@@ -422,6 +422,7 @@ class LiteLLMAgentIdentity(models.Model):
     tenant_id = models.TextField()
     client_id = models.TextField()
     service_principal_id = models.TextField(null=True)
+    workload_principal_id = models.TextField(null=True)
     required_roles = ArrayField(models.TextField(), default=list)
     required_scopes = ArrayField(models.TextField(), default=lite_llm_agent_identity_required_scopes_default)
     revision = models.TextField(default=uuid4_str)
@@ -431,6 +432,7 @@ class LiteLLMAgentIdentity(models.Model):
         db_table = "LiteLLM_AgentIdentity"
         constraints = [
             models.UniqueConstraint(fields=["provider", "tenant_id", "client_id"], name="LiteLLM_AgentIdentity_provider_tenant_id_client_id_key"),
+            models.UniqueConstraint(fields=["provider", "tenant_id", "workload_principal_id"], name="LiteLLM_AgentIdentity_provider_tenant_workload_principal_key"),
             models.UniqueConstraint(fields=["issuer", "service_principal_id"], name="LiteLLM_AgentIdentity_issuer_service_principal_id_key"),
         ]
 
@@ -674,6 +676,8 @@ class LiteLLMObjectPermissionTable(models.Model):
     mcp_toolsets = ArrayField(models.TextField(), default=list)
     search_tools = ArrayField(models.TextField(), default=list)
     mcp_tool_search_enabled = models.BooleanField(null=True)
+    mcp_tool_search_ranking = models.TextField(null=True)
+    mcp_tool_search_embedding_model = models.TextField(null=True)
     skills = ArrayField(models.TextField(), default=list)
     apps = ArrayField(models.TextField(), default=list)
 
@@ -726,6 +730,7 @@ class LiteLLMMCPServerTable(models.Model):
     oauth_passthrough = models.BooleanField(default=False)
     dcr_bridge = models.BooleanField(null=True)
     per_server_oauth_discovery = models.BooleanField(default=False)
+    forward_client_meta = models.BooleanField(default=False)
     is_byok = models.BooleanField(default=False)
     byok_description = ArrayField(models.TextField(), default=list)
     byok_api_key_help_url = models.TextField(null=True)
@@ -1068,8 +1073,30 @@ class LiteLLMConfig(models.Model):
         db_table = "LiteLLM_Config"
 
 
+class LiteLLMBudgetScope(models.Model):
+    scope_id = models.TextField(primary_key=True, default=uuid4_str)
+    budget = models.ForeignKey("LiteLLMBudgetTable", on_delete=models.RESTRICT, related_name="scopes", db_index=False)
+    anchor_type = models.TextField()
+    anchor_id = models.TextField()
+    match = models.JSONField()
+    group_by = ArrayField(models.TextField(), default=list)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    created_by = models.TextField()
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    updated_by = models.TextField()
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "LiteLLM_BudgetScope"
+        indexes = [
+            models.Index(fields=["anchor_type", "anchor_id"]),
+            models.Index(fields=["budget"]),
+        ]
+
+
 class LiteLLMSpendLogs(models.Model):
     request_id = models.TextField(primary_key=True, default=None)
+    ai_tool = models.TextField(null=True)
     call_type = models.TextField()
     api_key = models.TextField(default="")
     spend = models.FloatField(default=0)
@@ -1268,6 +1295,18 @@ class LiteLLMDailyUserSpend(models.Model):
             models.Index(fields=["mcp_namespaced_tool_name"]),
             models.Index(fields=["endpoint"]),
         ]
+
+
+class LiteLLMProviderDailyBilledSpend(models.Model):
+    pk = models.CompositePrimaryKey("provider", "date")
+    provider = models.TextField()
+    date = models.TextField()
+    billed_spend = models.FloatField()
+    scope = models.TextField()
+    fetched_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+
+    class Meta:
+        db_table = "LiteLLM_ProviderDailyBilledSpend"
 
 
 class LiteLLMDailyGlobalSpend(models.Model):
@@ -1500,6 +1539,8 @@ class LiteLLMDailyAgentSpend(models.Model):
 class LiteLLMDailyTeamSpend(models.Model):
     id = models.TextField(primary_key=True, default=uuid4_str)
     team_id = models.TextField(null=True)
+    user_id = models.TextField(default="")
+    ai_tool = models.TextField(default="")
     date = models.TextField()
     api_key = models.TextField()
     model = models.TextField(null=True)
@@ -1532,7 +1573,7 @@ class LiteLLMDailyTeamSpend(models.Model):
     class Meta:
         db_table = "LiteLLM_DailyTeamSpend"
         constraints = [
-            models.UniqueConstraint(fields=["team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint"], name="LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_llm_provider_mcp_namespaced_tool_name_endpoint_key"),
+            models.UniqueConstraint(fields=["team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint", "user_id", "ai_tool"], name="LiteLLM_DailyTeamSpend_dimensions_key"),
         ]
         indexes = [
             models.Index(fields=["date"]),

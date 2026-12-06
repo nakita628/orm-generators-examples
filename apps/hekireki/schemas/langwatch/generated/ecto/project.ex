@@ -10,6 +10,7 @@ defmodule LangWatch.Project do
           slug: String.t(),
           api_key: String.t(),
           legacy_api_key_last_used_at: DateTime.t() | nil,
+          api_key_hash: String.t() | nil,
           lwql_key: String.t(),
           language: String.t(),
           framework: String.t(),
@@ -78,6 +79,10 @@ defmodule LangWatch.Project do
     # When the legacy apiKey last authenticated a request, written at most once a
     # minute per project and process. Spec: modules/api-key/specs/request-credential-type.feature
     field(:legacy_api_key_last_used_at, LangWatch.PrismaDateTime, source: :legacyApiKeyLastUsedAt)
+    # SHA-256 hex digest of a live legacy `apiKey`, the column the door looks the key up by; NULL
+    # for a revoked key and for a row an older release wrote. Spec:
+    # modules/project/specs/legacy-key-hash-lookup.feature
+    field(:api_key_hash, :string, source: :apiKeyHash)
     # Random per-project secret whose SHA-256 digest is this project's LangWatchQL
     # SQL tenant capability in ClickHouse. Deliberately NOT the API key: the
     # credential a caller authenticates with and the capability the database

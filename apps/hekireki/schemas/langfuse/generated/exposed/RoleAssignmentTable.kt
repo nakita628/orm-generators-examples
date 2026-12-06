@@ -43,6 +43,14 @@ object RoleAssignmentTable : IdTable<String>("role_assignments") {
             onUpdate = ReferenceOption.CASCADE,
             fkName = "role_assignments_api_key_id_fkey",
         )
+    val groupId =
+        optReference(
+            "group_id",
+            GroupTable,
+            onDelete = ReferenceOption.CASCADE,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "role_assignments_group_id_fkey",
+        )
     val roleId = text("role_id")
     val systemRole = pgEnum("system_role", "\"SystemRole\"", SystemRole.entries, SystemRole::dbName)
     val expiresAt = pgTimestamp("expires_at", 3).nullable()
@@ -57,6 +65,7 @@ object RoleAssignmentTable : IdTable<String>("role_assignments") {
         index("role_assignments_principal_id_idx", false, principalId)
         index("role_assignments_user_id_idx", false, userId)
         index("role_assignments_api_key_id_idx", false, apiKeyId)
+        index("role_assignments_group_id_idx", false, groupId)
         index("role_assignments_tags_idx", false, functions = listOf(indexExpression("\"tags\" array_ops")), indexType = "gin")
         uniqueIndex("role_assignments_owner_id_principal_id_role_id_key", ownerId, principalId, roleId)
     }

@@ -38,6 +38,8 @@ object ModelProviderTable : IdTable<String>("\"ModelProvider\"") {
     val disabledAt = pgTimestamp("disabledAt", 3).nullable()
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val updatedAt = pgTimestamp("updatedAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
+    val lineageUserId = text("lineageUserId").nullable()
+    val lineageApiKeyId = text("lineageApiKeyId").nullable()
     val organizationId = text("organizationId")
     override val primaryKey = PrimaryKey(id, name = "\"ModelProvider_pkey\"")
 

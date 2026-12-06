@@ -33,6 +33,8 @@ defmodule LangWatch.VirtualKey do
           license_instance_id: String.t() | nil,
           license_expires_at: DateTime.t() | nil,
           license_id: String.t() | nil,
+          lineage_user_id: String.t() | nil,
+          lineage_api_key_id: String.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           principal_user: LangWatch.User.t() | nil,
@@ -70,6 +72,8 @@ defmodule LangWatch.VirtualKey do
     field(:license_instance_id, :string, source: :licenseInstanceId)
     field(:license_expires_at, LangWatch.PrismaDateTime, source: :licenseExpiresAt)
     field(:license_id, :string, source: :licenseId)
+    field(:lineage_user_id, :string, source: :lineageUserId)
+    field(:lineage_api_key_id, :string, source: :lineageApiKeyId)
     field(:principal_user_id, :string, source: :principalUserId)
     field(:routing_policy_id, :string, source: :routingPolicyId)
     belongs_to(:principal_user, LangWatch.User, foreign_key: :principal_user_id, define_field: false, type: :string)

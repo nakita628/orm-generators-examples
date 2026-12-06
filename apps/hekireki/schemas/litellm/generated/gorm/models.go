@@ -38,6 +38,7 @@ type LiteLLMBudgetTable struct {
 	CreatedBy                    string                               `gorm:"column:created_by;not null" json:"created_by"`
 	UpdatedAt                    DateTime                             `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
 	UpdatedBy                    string                               `gorm:"column:updated_by;not null" json:"updated_by"`
+	Scopes                       []LiteLLMBudgetScope                 `gorm:"foreignKey:BudgetID;references:BudgetID;constraint:LiteLLM_BudgetScope_budget_id_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	Apps                         []LiteLLMAppTable                    `gorm:"foreignKey:BudgetID;references:BudgetID;constraint:LiteLLM_AppTable_budget_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	AppGroups                    []LiteLLMAppGroupTable               `gorm:"foreignKey:BudgetID;references:BudgetID;constraint:LiteLLM_AppGroupTable_budget_id_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	AppGroupOrgBudgets           []LiteLLMAppGroupCustomerOrgTable    `gorm:"foreignKey:BudgetID;references:BudgetID;constraint:LiteLLM_AppGroupCustomerOrgTable_budget_id_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
@@ -539,11 +540,12 @@ func (*LiteLLMAgentsTable) BeforeUpdate(tx *gorm.DB) error {
 type LiteLLMAgentIdentity struct {
 	AgentID             string              `gorm:"column:agent_id;primaryKey" json:"agent_id"`
 	Active              *bool               `gorm:"column:active;default:true;not null" json:"active"`
-	Provider            string              `gorm:"column:provider;uniqueIndex:LiteLLM_AgentIdentity_provider_tenant_id_client_id_key,priority:1;not null" json:"provider"`
+	Provider            string              `gorm:"column:provider;uniqueIndex:LiteLLM_AgentIdentity_provider_tenant_id_client_id_key,priority:1;uniqueIndex:LiteLLM_AgentIdentity_provider_tenant_workload_principal_key,priority:1;not null" json:"provider"`
 	Issuer              string              `gorm:"column:issuer;uniqueIndex:LiteLLM_AgentIdentity_issuer_service_principal_id_key,priority:1;not null" json:"issuer"`
-	TenantID            string              `gorm:"column:tenant_id;uniqueIndex:LiteLLM_AgentIdentity_provider_tenant_id_client_id_key,priority:2;not null" json:"tenant_id"`
+	TenantID            string              `gorm:"column:tenant_id;uniqueIndex:LiteLLM_AgentIdentity_provider_tenant_id_client_id_key,priority:2;uniqueIndex:LiteLLM_AgentIdentity_provider_tenant_workload_principal_key,priority:2;not null" json:"tenant_id"`
 	ClientID            string              `gorm:"column:client_id;uniqueIndex:LiteLLM_AgentIdentity_provider_tenant_id_client_id_key,priority:3;not null" json:"client_id"`
 	ServicePrincipalID  *string             `gorm:"column:service_principal_id;uniqueIndex:LiteLLM_AgentIdentity_issuer_service_principal_id_key,priority:2" json:"service_principal_id"`
+	WorkloadPrincipalID *string             `gorm:"column:workload_principal_id;uniqueIndex:LiteLLM_AgentIdentity_provider_tenant_workload_principal_key,priority:3" json:"workload_principal_id"`
 	RequiredRoles       ScalarList[string]  `gorm:"column:required_roles;type:text[]" json:"required_roles"`
 	RequiredScopes      ScalarList[string]  `gorm:"column:required_scopes;type:text[]" json:"required_scopes"`
 	Revision            string              `gorm:"column:revision;not null" json:"revision"`
@@ -937,27 +939,29 @@ func (*LiteLLMUserTable) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type LiteLLMObjectPermissionTable struct {
-	ObjectPermissionID   string                     `gorm:"column:object_permission_id;primaryKey" json:"object_permission_id"`
-	McpServers           ScalarList[string]         `gorm:"column:mcp_servers;type:text[]" json:"mcp_servers"`
-	McpAccessGroups      ScalarList[string]         `gorm:"column:mcp_access_groups;type:text[]" json:"mcp_access_groups"`
-	McpToolPermissions   datatypes.JSON             `gorm:"column:mcp_tool_permissions" json:"mcp_tool_permissions"`
-	VectorStores         ScalarList[string]         `gorm:"column:vector_stores;type:text[]" json:"vector_stores"`
-	Agents               ScalarList[string]         `gorm:"column:agents;type:text[]" json:"agents"`
-	AgentAccessGroups    ScalarList[string]         `gorm:"column:agent_access_groups;type:text[]" json:"agent_access_groups"`
-	Models               ScalarList[string]         `gorm:"column:models;type:text[]" json:"models"`
-	BlockedTools         ScalarList[string]         `gorm:"column:blocked_tools;type:text[]" json:"blocked_tools"`
-	McpToolsets          ScalarList[string]         `gorm:"column:mcp_toolsets;type:text[]" json:"mcp_toolsets"`
-	SearchTools          ScalarList[string]         `gorm:"column:search_tools;type:text[]" json:"search_tools"`
-	McpToolSearchEnabled *bool                      `gorm:"column:mcp_tool_search_enabled" json:"mcp_tool_search_enabled"`
-	Skills               ScalarList[string]         `gorm:"column:skills;type:text[]" json:"skills"`
-	Apps                 ScalarList[string]         `gorm:"column:apps;type:text[]" json:"apps"`
-	Teams                []LiteLLMTeamTable         `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_TeamTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	Projects             []LiteLLMProjectTable      `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_ProjectTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	VerificationTokens   []LiteLLMVerificationToken `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_VerificationToken_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	Organizations        []LiteLLMOrganizationTable `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_OrganizationTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	Users                []LiteLLMUserTable         `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_UserTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	EndUsers             []LiteLLMEndUserTable      `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_EndUserTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	AgentsTable          []LiteLLMAgentsTable       `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_AgentsTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	ObjectPermissionID          string                     `gorm:"column:object_permission_id;primaryKey" json:"object_permission_id"`
+	McpServers                  ScalarList[string]         `gorm:"column:mcp_servers;type:text[]" json:"mcp_servers"`
+	McpAccessGroups             ScalarList[string]         `gorm:"column:mcp_access_groups;type:text[]" json:"mcp_access_groups"`
+	McpToolPermissions          datatypes.JSON             `gorm:"column:mcp_tool_permissions" json:"mcp_tool_permissions"`
+	VectorStores                ScalarList[string]         `gorm:"column:vector_stores;type:text[]" json:"vector_stores"`
+	Agents                      ScalarList[string]         `gorm:"column:agents;type:text[]" json:"agents"`
+	AgentAccessGroups           ScalarList[string]         `gorm:"column:agent_access_groups;type:text[]" json:"agent_access_groups"`
+	Models                      ScalarList[string]         `gorm:"column:models;type:text[]" json:"models"`
+	BlockedTools                ScalarList[string]         `gorm:"column:blocked_tools;type:text[]" json:"blocked_tools"`
+	McpToolsets                 ScalarList[string]         `gorm:"column:mcp_toolsets;type:text[]" json:"mcp_toolsets"`
+	SearchTools                 ScalarList[string]         `gorm:"column:search_tools;type:text[]" json:"search_tools"`
+	McpToolSearchEnabled        *bool                      `gorm:"column:mcp_tool_search_enabled" json:"mcp_tool_search_enabled"`
+	McpToolSearchRanking        *string                    `gorm:"column:mcp_tool_search_ranking" json:"mcp_tool_search_ranking"`
+	McpToolSearchEmbeddingModel *string                    `gorm:"column:mcp_tool_search_embedding_model" json:"mcp_tool_search_embedding_model"`
+	Skills                      ScalarList[string]         `gorm:"column:skills;type:text[]" json:"skills"`
+	Apps                        ScalarList[string]         `gorm:"column:apps;type:text[]" json:"apps"`
+	Teams                       []LiteLLMTeamTable         `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_TeamTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	Projects                    []LiteLLMProjectTable      `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_ProjectTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	VerificationTokens          []LiteLLMVerificationToken `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_VerificationToken_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	Organizations               []LiteLLMOrganizationTable `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_OrganizationTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	Users                       []LiteLLMUserTable         `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_UserTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	EndUsers                    []LiteLLMEndUserTable      `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_EndUserTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	AgentsTable                 []LiteLLMAgentsTable       `gorm:"foreignKey:ObjectPermissionID;references:ObjectPermissionID;constraint:LiteLLM_AgentsTable_object_permission_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 }
 
 func (LiteLLMObjectPermissionTable) TableName() string {
@@ -1016,6 +1020,7 @@ type LiteLLMMCPServerTable struct {
 	OauthPassthrough          bool               `gorm:"column:oauth_passthrough;default:false;not null" json:"oauth_passthrough"`
 	DcrBridge                 *bool              `gorm:"column:dcr_bridge" json:"dcr_bridge"`
 	PerServerOauthDiscovery   bool               `gorm:"column:per_server_oauth_discovery;default:false;not null" json:"per_server_oauth_discovery"`
+	ForwardClientMeta         bool               `gorm:"column:forward_client_meta;default:false;not null" json:"forward_client_meta"`
 	IsByok                    bool               `gorm:"column:is_byok;default:false;not null" json:"is_byok"`
 	ByokDescription           ScalarList[string] `gorm:"column:byok_description;type:text[]" json:"byok_description"`
 	ByokAPIKeyHelpURL         *string            `gorm:"column:byok_api_key_help_url" json:"byok_api_key_help_url"`
@@ -1579,8 +1584,49 @@ func (LiteLLMConfig) TableName() string {
 	return "LiteLLM_Config"
 }
 
+type LiteLLMBudgetScope struct {
+	ScopeID    string              `gorm:"column:scope_id;primaryKey" json:"scope_id"`
+	BudgetID   string              `gorm:"column:budget_id;index:LiteLLM_BudgetScope_budget_id_idx;not null" json:"budget_id"`
+	AnchorType string              `gorm:"column:anchor_type;index:LiteLLM_BudgetScope_anchor_type_anchor_id_idx,priority:1;not null" json:"anchor_type"`
+	AnchorID   string              `gorm:"column:anchor_id;index:LiteLLM_BudgetScope_anchor_type_anchor_id_idx,priority:2;not null" json:"anchor_id"`
+	Match      datatypes.JSON      `gorm:"column:match;not null" json:"match"`
+	GroupBy    ScalarList[string]  `gorm:"column:group_by;type:text[]" json:"group_by"`
+	CreatedAt  DateTime            `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	CreatedBy  string              `gorm:"column:created_by;not null" json:"created_by"`
+	UpdatedAt  DateTime            `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	UpdatedBy  string              `gorm:"column:updated_by;not null" json:"updated_by"`
+	Budget     *LiteLLMBudgetTable `gorm:"foreignKey:BudgetID;references:BudgetID;belongsTo"`
+}
+
+func (LiteLLMBudgetScope) TableName() string {
+	return "LiteLLM_BudgetScope"
+}
+
+func (m *LiteLLMBudgetScope) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ScopeID == "" {
+		m.ScopeID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*LiteLLMBudgetScope) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
 type LiteLLMSpendLogs struct {
 	RequestID             string         `gorm:"column:request_id;primaryKey;index:LiteLLM_SpendLogs_startTime_request_id_idx,priority:2" json:"request_id"`
+	AiTool                *string        `gorm:"column:ai_tool" json:"ai_tool"`
 	CallType              string         `gorm:"column:call_type;not null" json:"call_type"`
 	APIKey                string         `gorm:"column:api_key;index:LiteLLM_SpendLogs_api_key_startTime_idx,priority:1;default:'';not null" json:"api_key"`
 	Spend                 float64        `gorm:"column:spend;type:double precision;default:0;not null" json:"spend"`
@@ -1867,6 +1913,26 @@ func (*LiteLLMDailyUserSpend) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type LiteLLMProviderDailyBilledSpend struct {
+	Provider    string   `gorm:"column:provider;primaryKey" json:"provider"`
+	Date        string   `gorm:"column:date;primaryKey" json:"date"`
+	BilledSpend float64  `gorm:"column:billed_spend;type:double precision;not null" json:"billed_spend"`
+	Scope       string   `gorm:"column:scope;not null" json:"scope"`
+	FetchedAt   DateTime `gorm:"column:fetched_at;type:timestamp(3);default:CURRENT_TIMESTAMP;not null" json:"fetched_at"`
+}
+
+func (LiteLLMProviderDailyBilledSpend) TableName() string {
+	return "LiteLLM_ProviderDailyBilledSpend"
+}
+
+func (m *LiteLLMProviderDailyBilledSpend) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.FetchedAt.IsZero() {
+		m.FetchedAt = DateTime{Time: now}
 	}
 	return nil
 }
@@ -2159,14 +2225,16 @@ func (*LiteLLMDailyAgentSpend) BeforeUpdate(tx *gorm.DB) error {
 
 type LiteLLMDailyTeamSpend struct {
 	ID                                 string   `gorm:"column:id;primaryKey" json:"id"`
-	TeamID                             *string  `gorm:"column:team_id;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:1;index:LiteLLM_DailyTeamSpend_team_id_date_idx,priority:1" json:"team_id"`
-	Date                               string   `gorm:"column:date;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:2;index:LiteLLM_DailyTeamSpend_date_idx;index:LiteLLM_DailyTeamSpend_team_id_date_idx,priority:2;not null" json:"date"`
-	APIKey                             string   `gorm:"column:api_key;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:3;index:LiteLLM_DailyTeamSpend_api_key_idx;not null" json:"api_key"`
-	Model                              *string  `gorm:"column:model;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:4;index:LiteLLM_DailyTeamSpend_model_idx" json:"model"`
+	TeamID                             *string  `gorm:"column:team_id;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:1;index:LiteLLM_DailyTeamSpend_team_id_date_idx,priority:1" json:"team_id"`
+	UserID                             string   `gorm:"column:user_id;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:8;default:'';not null" json:"user_id"`
+	AiTool                             string   `gorm:"column:ai_tool;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:9;default:'';not null" json:"ai_tool"`
+	Date                               string   `gorm:"column:date;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:2;index:LiteLLM_DailyTeamSpend_date_idx;index:LiteLLM_DailyTeamSpend_team_id_date_idx,priority:2;not null" json:"date"`
+	APIKey                             string   `gorm:"column:api_key;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:3;index:LiteLLM_DailyTeamSpend_api_key_idx;not null" json:"api_key"`
+	Model                              *string  `gorm:"column:model;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:4;index:LiteLLM_DailyTeamSpend_model_idx" json:"model"`
 	ModelGroup                         *string  `gorm:"column:model_group" json:"model_group"`
-	CustomLlmProvider                  *string  `gorm:"column:custom_llm_provider;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:5" json:"custom_llm_provider"`
-	McpNamespacedToolName              *string  `gorm:"column:mcp_namespaced_tool_name;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:6;index:LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx" json:"mcp_namespaced_tool_name"`
-	Endpoint                           *string  `gorm:"column:endpoint;uniqueIndex:LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key,priority:7;index:LiteLLM_DailyTeamSpend_endpoint_idx" json:"endpoint"`
+	CustomLlmProvider                  *string  `gorm:"column:custom_llm_provider;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:5" json:"custom_llm_provider"`
+	McpNamespacedToolName              *string  `gorm:"column:mcp_namespaced_tool_name;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:6;index:LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx" json:"mcp_namespaced_tool_name"`
+	Endpoint                           *string  `gorm:"column:endpoint;uniqueIndex:LiteLLM_DailyTeamSpend_dimensions_key,priority:7;index:LiteLLM_DailyTeamSpend_endpoint_idx" json:"endpoint"`
 	PromptTokens                       int64    `gorm:"column:prompt_tokens;default:0;not null" json:"prompt_tokens"`
 	CompletionTokens                   int64    `gorm:"column:completion_tokens;default:0;not null" json:"completion_tokens"`
 	CacheReadInputTokens               int64    `gorm:"column:cache_read_input_tokens;default:0;not null" json:"cache_read_input_tokens"`

@@ -35,6 +35,8 @@ class ModelProviderEntity(
     var disabledAt by ModelProviderTable.disabledAt
     var createdAt by ModelProviderTable.createdAt
     var updatedAt by ModelProviderTable.updatedAt
+    var lineageUserId by ModelProviderTable.lineageUserId
+    var lineageApiKeyId by ModelProviderTable.lineageApiKeyId
     var organizationId by ModelProviderTable.organizationId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {

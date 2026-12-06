@@ -445,6 +445,7 @@ class DeletionCleanupKind(models.TextChoices):
     storageFiles = "storageFiles"
     storageSurveyFolder = "storageSurveyFolder"
     hubResponseOutcome = "hubResponseOutcome"
+    hubTenant = "hubTenant"
 
 
 class AttachmentExportStatus(models.TextChoices):
@@ -453,6 +454,11 @@ class AttachmentExportStatus(models.TextChoices):
     completed = "completed"
     failed = "failed"
     expired = "expired"
+
+
+class ContactDirectoryMatchingKey(models.TextChoices):
+    email = "email"
+    userId = "userId"
 
 
 class DashboardViewerAccessJoin(models.TextChoices):
@@ -819,7 +825,8 @@ class ContactAttributeKey(models.Model):
     @property name - Display name for the attribute
     @property type - Whether this is a default or custom attribute
     @property dataType - The data type of the attribute (string, number, date)
-    @property workspace - The workspace this attribute belongs to
+    @property directory - The contact directory this attribute key belongs to
+    @property workspace - The workspace the key was created from; never used for lookup or access
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
@@ -831,13 +838,15 @@ class ContactAttributeKey(models.Model):
     description = models.TextField(null=True)
     type = models.TextField(choices=ContactAttributeType.choices, default=ContactAttributeType.custom)
     data_type = models.TextField(choices=ContactAttributeDataType.choices, db_column="dataType", default=ContactAttributeDataType.string)
-    workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="contact_attribute_keys", db_column="workspaceId", db_index=False)
+    workspace = models.ForeignKey("Workspace", on_delete=models.SET_NULL, related_name="contact_attribute_keys", db_column="workspaceId", null=True, db_index=False)
+    directory = models.ForeignKey("ContactDirectory", on_delete=models.CASCADE, related_name="attribute_keys", db_column="directoryId", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
         db_table = "ContactAttributeKey"
         constraints = [
             models.UniqueConstraint(fields=["key", "workspace"], name="ContactAttributeKey_key_workspaceId_key"),
+            models.UniqueConstraint(fields=["directory", "key"], name="ContactAttributeKey_directoryId_key_key"),
         ]
         indexes = [
             models.Index(fields=["workspace", "created_at"]),
@@ -846,10 +855,11 @@ class ContactAttributeKey(models.Model):
 
 class Contact(models.Model):
     """Represents a person or user who can receive and respond to surveys.
-    Contacts are workspace-specific and can have multiple attributes and responses.
+    Contacts belong to a contact directory and can have multiple attributes and responses.
 
     @property id - Unique identifier for the contact
-    @property workspace - The workspace this contact belongs to
+    @property directory - The contact directory this contact belongs to
+    @property workspace - The workspace the contact was created from; never used for lookup or access
     @property responses - Survey responses from this contact
     @property attributes - Custom attributes associated with this contact
     @property displays - Record of surveys shown to this contact
@@ -858,13 +868,15 @@ class Contact(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
-    workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="contacts", db_column="workspaceId", db_index=False)
+    workspace = models.ForeignKey("Workspace", on_delete=models.SET_NULL, related_name="contacts", db_column="workspaceId", null=True, db_index=False)
+    directory = models.ForeignKey("ContactDirectory", on_delete=models.CASCADE, related_name="contacts", db_column="directoryId", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
         db_table = "Contact"
         indexes = [
             models.Index(fields=["workspace"]),
+            models.Index(fields=["directory"]),
         ]
 
 
@@ -1408,12 +1420,16 @@ class Workspace(models.Model):
     """[CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
     submitting its source again through the current processor and authorization checks.
     """
+    contact_directory = models.ForeignKey("ContactDirectory", on_delete=models.SET_NULL, related_name="workspaces", db_column="contactDirectoryId", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
         db_table = "Workspace"
         constraints = [
             models.UniqueConstraint(fields=["organization", "name"], name="Workspace_organizationId_name_key"),
+        ]
+        indexes = [
+            models.Index(fields=["contact_directory"]),
         ]
 
 
@@ -2179,7 +2195,8 @@ class Segment(models.Model):
     @property title - Display name of the segment
     @property filters - Rules defining the segment
     @property isPrivate - Whether the segment is private
-    @property workspace - The workspace this segment belongs to
+    @property directory - The contact directory this segment belongs to
+    @property workspace - The workspace the segment was created in; never used for lookup or access
     """
 
     id = models.TextField(primary_key=True, default=cuid_str)
@@ -2190,13 +2207,15 @@ class Segment(models.Model):
     is_private = models.BooleanField(db_column="isPrivate", default=True)
     filters = models.JSONField(default=list)
     """[SegmentFilter]"""
-    workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="segments", db_column="workspaceId", db_index=False)
+    workspace = models.ForeignKey("Workspace", on_delete=models.SET_NULL, related_name="segments", db_column="workspaceId", null=True, db_index=False)
+    directory = models.ForeignKey("ContactDirectory", on_delete=models.CASCADE, related_name="segments", db_column="directoryId", null=True, db_index=False)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
         db_table = "Segment"
         constraints = [
             models.UniqueConstraint(fields=["workspace", "title"], name="Segment_workspaceId_title_key"),
+            models.UniqueConstraint(fields=["directory", "title"], name="Segment_directoryId_title_key"),
         ]
         indexes = [
             models.Index(fields=["workspace"]),
@@ -2620,10 +2639,14 @@ class DeletionCleanup(models.Model):
     kind = models.TextField(choices=DeletionCleanupKind.choices)
     organization_id = models.TextField(db_column="organizationId")
     """Scoping and logs. Not foreign keys: the rows they name are usually gone already."""
-    workspace_id = models.TextField(db_column="workspaceId")
-    survey_id = models.TextField(db_column="surveyId")
+    workspace_id = models.TextField(null=True, db_column="workspaceId")
+    """Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK)."""
+    survey_id = models.TextField(null=True, db_column="surveyId")
+    """Set for every kind but `hubTenant` (the table's CHECK)."""
     tenant_ids = ArrayField(models.TextField(), db_column="tenantIds", default=list)
-    """Hub kinds: the organisation's feedback directories, read inside the delete's transaction."""
+    """Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+    exactly one.
+    """
     response_ids = ArrayField(models.TextField(), db_column="responseIds", default=list)
     """`hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response."""
     file_keys = ArrayField(models.TextField(), db_column="fileKeys", default=list)
@@ -2792,6 +2815,35 @@ class FeedbackSourceFieldMapping(models.Model):
         db_table = "FeedbackSourceFieldMapping"
         constraints = [
             models.UniqueConstraint(fields=["workspace_id", "feedback_source_id", "source_field_id", "target_field_id"], name="FeedbackSourceFieldMapping_workspaceId_feedbackSourceId_sourceF"),
+        ]
+
+
+class ContactDirectory(models.Model):
+    """An organization-level home for contacts, their attribute keys and segments. Workspaces link to one
+    directory (or none); several workspaces can share one.
+
+    @property name - Required, unique per organization. The 6.3 migration names each directory after its
+    workspace.
+    @property matchingKey - How a contact is matched: email or userId. Chosen at creation, never changed.
+    @property isArchived - An archived directory has no workspaces and keeps its contacts out of view. Only
+    an explicit archive sets it; an active directory may have no workspaces (ADR 0064).
+    @property workspaces - Workspaces that use this directory. Removing or deleting the last one leaves the
+    directory active.
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    name = models.TextField()
+    matching_key = models.TextField(choices=ContactDirectoryMatchingKey.choices, db_column="matchingKey")
+    is_archived = models.BooleanField(db_column="isArchived", default=False)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="contact_directories", db_column="organizationId", db_index=False)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "ContactDirectory"
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "name"], name="ContactDirectory_organizationId_name_key"),
         ]
 
 

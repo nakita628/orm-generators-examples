@@ -10,7 +10,8 @@ class LiteLLMAgentIdentity < ApplicationRecord
   validates :provider, presence: true, uniqueness: { scope: %i[tenant_id client_id] }
   validates :issuer, presence: true,
                      uniqueness: { scope: :service_principal_id, conditions: -> { where.not(service_principal_id: nil) } }
-  validates :tenant_id, presence: true
+  validates :tenant_id, presence: true,
+                        uniqueness: { scope: %i[provider workload_principal_id], conditions: -> { where.not(workload_principal_id: nil) } }
   validates :client_id, presence: true
 
   belongs_to :agent, class_name: "LiteLLMAgentsTable", inverse_of: :identity

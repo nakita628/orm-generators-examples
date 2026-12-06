@@ -18,4 +18,6 @@ pub enum DeletionCleanupKind {
     Storagesurveyfolder,
     #[sea_orm(string_value = "hubResponseOutcome")]
     Hubresponseoutcome,
+    #[sea_orm(string_value = "hubTenant")]
+    Hubtenant,
 }

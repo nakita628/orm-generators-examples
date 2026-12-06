@@ -8,6 +8,8 @@ public partial class LiteLLMSpendLogs
 {
     public string RequestId { get; set; } = null!;
 
+    public string? AiTool { get; set; }
+
     public string CallType { get; set; } = null!;
 
     public string ApiKey { get; set; } = "";

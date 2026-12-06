@@ -144,6 +144,8 @@ pub enum Relation {
     TracingReadinessUpdated,
     #[sea_orm(has_many = "super::gateway_guardrail::Entity")]
     GatewayGuardrailsCreated,
+    #[sea_orm(has_many = "super::gateway_model_access_policy::Entity")]
+    GatewayModelAccessPoliciesCreated,
     #[sea_orm(has_many = "super::annotation_queue_assignment::Entity")]
     AnnotationQueueAssignment,
     #[sea_orm(has_many = "super::survey::Entity")]
@@ -192,6 +194,8 @@ pub enum Relation {
     GatewaySpendLimits,
     #[sea_orm(has_many = "super::gateway_guardrail_assignment::Entity")]
     GatewayGuardrailAssignments,
+    #[sea_orm(has_many = "super::gateway_model_access_policy_assignment::Entity")]
+    GatewayModelAccessPolicyAssignments,
 }
 
 impl Related<super::account::Entity> for Entity {
@@ -284,6 +288,12 @@ impl Related<super::gateway_guardrail::Entity> for Entity {
     }
 }
 
+impl Related<super::gateway_model_access_policy::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GatewayModelAccessPoliciesCreated.def()
+    }
+}
+
 impl Related<super::annotation_queue_assignment::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::AnnotationQueueAssignment.def()
@@ -365,6 +375,12 @@ impl Related<super::gateway_spend_limit::Entity> for Entity {
 impl Related<super::gateway_guardrail_assignment::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::GatewayGuardrailAssignments.def()
+    }
+}
+
+impl Related<super::gateway_model_access_policy_assignment::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GatewayModelAccessPolicyAssignments.def()
     }
 }
 

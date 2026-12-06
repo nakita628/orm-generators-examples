@@ -114,6 +114,7 @@ object RuntimeEnvironmentTable : IdTable<String>("\"RuntimeEnvironment\"") {
 
     init {
         index("\"RuntimeEnvironment_parentEnvironmentId_idx\"", false, parentEnvironmentId)
+        index("\"RuntimeEnvironment_parentEnvironmentId_branchName_idx\"", false, parentEnvironmentId, branchName)
         index("\"RuntimeEnvironment_projectId_idx\"", false, projectId)
         index("\"RuntimeEnvironment_organizationId_idx\"", false, organizationId)
         uniqueIndex("\"RuntimeEnvironment_projectId_slug_orgMemberId_key\"", projectId, slug, orgMemberId)

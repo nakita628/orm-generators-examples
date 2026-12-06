@@ -17,6 +17,8 @@ class CreditsEntity(
     var createdAt by CreditsTable.createdAt
     var updatedAt by CreditsTable.updatedAt
     var type by CreditsTable.type
+    var mediaId by CreditsTable.mediaId
+    var source by CreditsTable.source1
     var organization by OrganizationEntity referencedOn CreditsTable.organizationId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {

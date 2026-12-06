@@ -1,6 +1,6 @@
 // Ghostfolio: Ghostfolio wealth management: users, accounts, orders, symbol profiles and market data.
 //
-// Imported from https://github.com/ghostfolio/ghostfolio/blob/8f7a453305ec6a2bdf145acf03b52df7e266faa2/prisma/schema.prisma
+// Imported from https://github.com/ghostfolio/ghostfolio/blob/f4c25ec23cc0487bb5ebde26864ab5a2ca59e588/prisma/schema.prisma
 // (AGPL-3.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -85,19 +85,20 @@ generator Hekireki-Docs {
 }
 
 model Access {
-  alias         String?
-  createdAt     DateTime   @default(now())
-  expiresAt     DateTime
-  granteeUser   User?      @relation("accessGet", fields: [granteeUserId], onDelete: Cascade, references: [id])
-  granteeUserId String?
-  id            String     @id @default(uuid())
-  lastUsedAt    DateTime?
-  scopes        String[]   @default([])
-  settings      Json       @default("{}")
-  type          AccessType @default(PRIVATE)
-  updatedAt     DateTime   @updatedAt
-  userId        String
-  user          User       @relation("accessGive", fields: [userId], onDelete: Cascade, references: [id])
+  alias                 String?
+  createdAt             DateTime   @default(now())
+  expiresAt             DateTime
+  granteeUser           User?      @relation("accessGet", fields: [granteeUserId], onDelete: Cascade, references: [id])
+  granteeUserId         String?
+  id                    String     @id @default(uuid())
+  lastUsedAt            DateTime?
+  oauthRefreshTokenHash String?    @unique
+  scopes                String[]   @default([])
+  settings              Json       @default("{}")
+  type                  AccessType @default(PRIVATE)
+  updatedAt             DateTime   @updatedAt
+  userId                String
+  user                  User       @relation("accessGive", fields: [userId], onDelete: Cascade, references: [id])
 
   @@index([alias])
   @@index([granteeUserId])

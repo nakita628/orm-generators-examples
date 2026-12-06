@@ -5,7 +5,7 @@ using System;
 namespace Trigger.Models;
 
 /// <summary>
-/// The image of a machine from defineMachine() that a deployment built, and its microVM template
+/// A named machine's image built by a deployment, and its microVM template
 /// </summary>
 public partial class WorkerDeploymentMachine
 {
@@ -16,7 +16,7 @@ public partial class WorkerDeploymentMachine
     public string DeploymentId { get; set; } = null!;
 
     /// <summary>
-    /// The id given to defineMachine(), e.g. "coding-box"
+    /// The id given to machine(), e.g. "coding-box"
     /// </summary>
     public string MachineId { get; set; } = null!;
 

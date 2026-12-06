@@ -335,6 +335,7 @@ export interface OAuthClient {
   selfReportedName: string | null
   redirectUris: string[]
   dedupeKey: string | null
+  familyKey: string | null
   metadataExpiresAt: Timestamp | null
   lastUsedAt: Timestamp | null
   createdAt: Generated<Timestamp>
@@ -1755,11 +1756,11 @@ export interface WorkerDeployment {
   updatedAt: Timestamp
 }
 
-/** The image of a machine from defineMachine() that a deployment built, and its microVM template */
+/** A named machine's image built by a deployment, and its microVM template */
 export interface WorkerDeploymentMachine {
   id: string
   deploymentId: string
-  /** The id given to defineMachine(), e.g. "coding-box" */
+  /** The id given to machine(), e.g. "coding-box" */
   machineId: string
   /** Pinned by digest */
   imageReference: string

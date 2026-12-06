@@ -12,16 +12,18 @@ import (
 )
 
 type User struct {
-	ID              string       `gorm:"column:id;primaryKey" json:"id"`
-	Email           string       `gorm:"column:email;uniqueIndex:users_email_key;not null" json:"email"`
-	Password        *string      `gorm:"column:password" json:"password"`
-	Type            string       `gorm:"column:type;not null" json:"type"`
-	EmailVerified   bool         `gorm:"column:emailVerified;default:false;not null" json:"emailVerified"`
-	TermsAcceptedAt *DateTime    `gorm:"column:termsAcceptedAt;type:timestamp(3)" json:"termsAcceptedAt"`
-	TermsVersion    *string      `gorm:"column:termsVersion" json:"termsVersion"`
-	CreatedAt       DateTime     `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	UpdatedAt       DateTime     `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
-	Memberships     []Membership `gorm:"foreignKey:UserID;constraint:memberships_userId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	ID               string            `gorm:"column:id;primaryKey" json:"id"`
+	Email            string            `gorm:"column:email;uniqueIndex:users_email_key;not null" json:"email"`
+	Password         *string           `gorm:"column:password" json:"password"`
+	Type             string            `gorm:"column:type;not null" json:"type"`
+	EmailVerified    bool              `gorm:"column:emailVerified;default:false;not null" json:"emailVerified"`
+	TermsAcceptedAt  *DateTime         `gorm:"column:termsAcceptedAt;type:timestamp(3)" json:"termsAcceptedAt"`
+	TermsVersion     *string           `gorm:"column:termsVersion" json:"termsVersion"`
+	CreatedAt        DateTime          `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	UpdatedAt        DateTime          `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
+	Memberships      []Membership      `gorm:"foreignKey:UserID;constraint:memberships_userId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	MfaFactors       []MfaFactor       `gorm:"foreignKey:UserID;constraint:mfa_factors_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	MfaRecoveryCodes []MfaRecoveryCode `gorm:"foreignKey:UserID;constraint:mfa_recovery_codes_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (User) TableName() string {
@@ -46,6 +48,63 @@ func (*User) BeforeUpdate(tx *gorm.DB) error {
 	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
 	if !tx.Statement.Changed("UpdatedAt") {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// A second factor a user signs in with. Kept off the User row because UserService caches whole
+// users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
+// added later as another type with their own columns.
+type MfaFactor struct {
+	ID           string    `gorm:"column:id;primaryKey" json:"id"`
+	UserID       string    `gorm:"column:userId;index:mfa_factors_userId_idx;not null" json:"userId"`
+	Type         string    `gorm:"column:type;not null" json:"type"`
+	Secret       *string   `gorm:"column:secret" json:"secret"`
+	LastUsedStep *int      `gorm:"column:lastUsedStep;size:32" json:"lastUsedStep"`
+	VerifiedAt   *DateTime `gorm:"column:verifiedAt;type:timestamp(3)" json:"verifiedAt"`
+	LastUsedAt   *DateTime `gorm:"column:lastUsedAt;type:timestamp(3)" json:"lastUsedAt"`
+	CreatedAt    DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	User         *User     `gorm:"belongsTo"`
+}
+
+func (MfaFactor) TableName() string {
+	return "mfa_factors"
+}
+
+func (m *MfaFactor) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+// Single-use codes for signing in without the second factor. Stored as an HMAC keyed with
+// TWO_FACTOR_ENCRYPTION_KEY: the codes are random and high-entropy, so a fast keyed hash is safe
+// and lets a submitted code be found with one indexed lookup.
+type MfaRecoveryCode struct {
+	ID        string    `gorm:"column:id;primaryKey" json:"id"`
+	UserID    string    `gorm:"column:userId;index:mfa_recovery_codes_userId_idx;not null" json:"userId"`
+	CodeHash  string    `gorm:"column:codeHash;uniqueIndex:mfa_recovery_codes_codeHash_key;not null" json:"codeHash"`
+	UsedAt    *DateTime `gorm:"column:usedAt;type:timestamp(3)" json:"usedAt"`
+	CreatedAt DateTime  `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	User      *User     `gorm:"belongsTo"`
+}
+
+func (MfaRecoveryCode) TableName() string {
+	return "mfa_recovery_codes"
+}
+
+func (m *MfaRecoveryCode) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = uuid.NewString()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
 	}
 	return nil
 }

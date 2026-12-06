@@ -432,6 +432,8 @@ export const activityActionEnum = pgEnum('ActivityAction', [
   'ASSET_UNARCHIVED',
   'ASSET_DELETED',
   'ASSET_PROBLEM_REPORTED',
+  'ASSET_PROBLEM_RESOLVED',
+  'ASSET_PROBLEM_REOPENED',
   'CUSTODY_ASSIGNED',
   'CUSTODY_RELEASED',
   'BOOKING_CREATED',
@@ -1367,6 +1369,8 @@ export const problemReport = pgTable(
     assetId: text('assetId').notNull(),
     organizationId: text('organizationId').notNull(),
     reporterId: text('reporterId'),
+    resolvedAt: timestamp('resolvedAt', { precision: 3 }),
+    resolvedById: text('resolvedById'),
     noteId: text('noteId').notNull(),
   },
   (table) => [
@@ -1374,6 +1378,12 @@ export const problemReport = pgTable(
     index('ProblemReport_assetId_idx').on(table.assetId),
     index('ProblemReport_organizationId_idx').on(table.organizationId),
     index('ProblemReport_reporterId_idx').on(table.reporterId),
+    index('ProblemReport_resolvedById_idx').on(table.resolvedById),
+    index('ProblemReport_organizationId_createdAt_id_idx').on(
+      table.organizationId,
+      table.createdAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
     foreignKey({
       name: 'ProblemReport_assetId_fkey',
       columns: [table.assetId],
@@ -1391,6 +1401,13 @@ export const problemReport = pgTable(
     foreignKey({
       name: 'ProblemReport_reporterId_fkey',
       columns: [table.reporterId],
+      foreignColumns: [user.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'ProblemReport_resolvedById_fkey',
+      columns: [table.resolvedById],
       foreignColumns: [user.id],
     })
       .onDelete('set null')
@@ -3857,7 +3874,8 @@ export const relations = defineRelations(
       auditsCreated: r.many.auditSession(),
       assetImports: r.many.assetImport(),
       auditAssignments: r.many.auditAssignment(),
-      problemReports: r.many.problemReport(),
+      problemReports: r.many.problemReport({ alias: 'ProblemReportReporter' }),
+      resolvedProblemReports: r.many.problemReport({ alias: 'ProblemReportResolver' }),
       auditAssetsScanned: r.many.auditAsset(),
       auditScans: r.many.auditScan(),
       auditImagesUploaded: r.many.auditImage(),
@@ -4051,7 +4069,16 @@ export const relations = defineRelations(
         to: r.organization.id,
         optional: false,
       }),
-      reporter: r.one.user({ from: r.problemReport.reporterId, to: r.user.id }),
+      reporter: r.one.user({
+        from: r.problemReport.reporterId,
+        to: r.user.id,
+        alias: 'ProblemReportReporter',
+      }),
+      resolvedBy: r.one.user({
+        from: r.problemReport.resolvedById,
+        to: r.user.id,
+        alias: 'ProblemReportResolver',
+      }),
       note: r.one.note({ from: r.problemReport.noteId, to: r.note.id, optional: false }),
     },
     scan: {

@@ -281,6 +281,7 @@ export const deletionCleanupKindEnum = pgEnum('DeletionCleanupKind', [
   'storageFiles',
   'storageSurveyFolder',
   'hubResponseOutcome',
+  'hubTenant',
 ])
 
 export const attachmentExportStatusEnum = pgEnum('AttachmentExportStatus', [
@@ -289,6 +290,11 @@ export const attachmentExportStatusEnum = pgEnum('AttachmentExportStatus', [
   'completed',
   'failed',
   'expired',
+])
+
+export const contactDirectoryMatchingKeyEnum = pgEnum('ContactDirectoryMatchingKey', [
+  'email',
+  'userId',
 ])
 
 export const dashboardViewerAccessJoinEnum = pgEnum('DashboardViewerAccessJoin', ['all', 'any'])
@@ -814,7 +820,8 @@ export const contactAttribute = pgTable(
  * @property name - Display name for the attribute
  * @property type - Whether this is a default or custom attribute
  * @property dataType - The data type of the attribute (string, number, date)
- * @property workspace - The workspace this attribute belongs to
+ * @property directory - The contact directory this attribute key belongs to
+ * @property workspace - The workspace the key was created from; never used for lookup or access
  */
 export const contactAttributeKey = pgTable(
   'ContactAttributeKey',
@@ -833,15 +840,24 @@ export const contactAttributeKey = pgTable(
     description: text('description'),
     type: contactAttributeTypeEnum('type').notNull().default('custom'),
     dataType: contactAttributeDataTypeEnum('dataType').notNull().default('string'),
-    workspaceId: text('workspaceId').notNull(),
+    workspaceId: text('workspaceId'),
+    directoryId: text('directoryId'),
   },
   (table) => [
     index('ContactAttributeKey_workspaceId_created_at_idx').on(table.workspaceId, table.createdAt),
     uniqueIndex('ContactAttributeKey_key_workspaceId_key').on(table.key, table.workspaceId),
+    uniqueIndex('ContactAttributeKey_directoryId_key_key').on(table.directoryId, table.key),
     foreignKey({
       name: 'ContactAttributeKey_workspaceId_fkey',
       columns: [table.workspaceId],
       foreignColumns: [workspace.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'ContactAttributeKey_directoryId_fkey',
+      columns: [table.directoryId],
+      foreignColumns: [contactDirectory.id],
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
@@ -850,10 +866,11 @@ export const contactAttributeKey = pgTable(
 
 /**
  * Represents a person or user who can receive and respond to surveys.
- * Contacts are workspace-specific and can have multiple attributes and responses.
+ * Contacts belong to a contact directory and can have multiple attributes and responses.
  *
  * @property id - Unique identifier for the contact
- * @property workspace - The workspace this contact belongs to
+ * @property directory - The contact directory this contact belongs to
+ * @property workspace - The workspace the contact was created from; never used for lookup or access
  * @property responses - Survey responses from this contact
  * @property attributes - Custom attributes associated with this contact
  * @property displays - Record of surveys shown to this contact
@@ -869,14 +886,23 @@ export const contact = pgTable(
       .default(sql`CURRENT_TIMESTAMP`)
       .$defaultFn(utcNow),
     updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
-    workspaceId: text('workspaceId').notNull(),
+    workspaceId: text('workspaceId'),
+    directoryId: text('directoryId'),
   },
   (table) => [
     index('Contact_workspaceId_idx').on(table.workspaceId),
+    index('Contact_directoryId_idx').on(table.directoryId),
     foreignKey({
       name: 'Contact_workspaceId_fkey',
       columns: [table.workspaceId],
       foreignColumns: [workspace.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'Contact_directoryId_fkey',
+      columns: [table.directoryId],
+      foreignColumns: [contactDirectory.id],
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
@@ -1634,9 +1660,11 @@ export const workspace = pgTable(
      * submitting its source again through the current processor and authorization checks.
      */
     customCssPrevious: jsonb('customCssPrevious'),
+    contactDirectoryId: text('contactDirectoryId'),
   },
   (table) => [
     uniqueIndex('Workspace_legacyEnvironmentId_key').on(table.legacyEnvironmentId),
+    index('Workspace_contactDirectoryId_idx').on(table.contactDirectoryId),
     uniqueIndex('Workspace_organizationId_name_key').on(table.organizationId, table.name),
     foreignKey({
       name: 'Workspace_organizationId_fkey',
@@ -1644,6 +1672,13 @@ export const workspace = pgTable(
       foreignColumns: [organization.id],
     })
       .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'Workspace_contactDirectoryId_fkey',
+      columns: [table.contactDirectoryId],
+      foreignColumns: [contactDirectory.id],
+    })
+      .onDelete('set null')
       .onUpdate('cascade'),
   ],
 )
@@ -2731,7 +2766,8 @@ export const instanceSetup = pgTable('InstanceSetup', {
  * @property title - Display name of the segment
  * @property filters - Rules defining the segment
  * @property isPrivate - Whether the segment is private
- * @property workspace - The workspace this segment belongs to
+ * @property directory - The contact directory this segment belongs to
+ * @property workspace - The workspace the segment was created in; never used for lookup or access
  */
 export const segment = pgTable(
   'Segment',
@@ -2749,15 +2785,24 @@ export const segment = pgTable(
     isPrivate: boolean('isPrivate').notNull().default(true),
     /** [SegmentFilter] */
     filters: jsonb('filters').notNull().default([]),
-    workspaceId: text('workspaceId').notNull(),
+    workspaceId: text('workspaceId'),
+    directoryId: text('directoryId'),
   },
   (table) => [
     index('Segment_workspaceId_idx').on(table.workspaceId),
     uniqueIndex('Segment_workspaceId_title_key').on(table.workspaceId, table.title),
+    uniqueIndex('Segment_directoryId_title_key').on(table.directoryId, table.title),
     foreignKey({
       name: 'Segment_workspaceId_fkey',
       columns: [table.workspaceId],
       foreignColumns: [workspace.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'Segment_directoryId_fkey',
+      columns: [table.directoryId],
+      foreignColumns: [contactDirectory.id],
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
@@ -3399,9 +3444,14 @@ export const deletionCleanup = pgTable(
     kind: deletionCleanupKindEnum('kind').notNull(),
     /** Scoping and logs. Not foreign keys: the rows they name are usually gone already. */
     organizationId: text('organizationId').notNull(),
-    workspaceId: text('workspaceId').notNull(),
-    surveyId: text('surveyId').notNull(),
-    /** Hub kinds: the organisation's feedback directories, read inside the delete's transaction. */
+    /** Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK). */
+    workspaceId: text('workspaceId'),
+    /** Set for every kind but `hubTenant` (the table's CHECK). */
+    surveyId: text('surveyId'),
+    /**
+     * Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+     * exactly one.
+     */
     tenantIds: text('tenantIds').array().default([]),
     /** `hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response. */
     responseIds: text('responseIds').array().default([]),
@@ -3680,6 +3730,46 @@ export const feedbackSourceFieldMapping = pgTable(
       name: 'FeedbackSourceFieldMapping_feedbackSourceId_workspaceId_fkey',
       columns: [table.feedbackSourceId, table.workspaceId],
       foreignColumns: [feedbackSource.id, feedbackSource.workspaceId],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * An organization-level home for contacts, their attribute keys and segments. Workspaces link to one
+ * directory (or none); several workspaces can share one.
+ *
+ * @property name - Required, unique per organization. The 6.3 migration names each directory after its
+ * workspace.
+ * @property matchingKey - How a contact is matched: email or userId. Chosen at creation, never changed.
+ * @property isArchived - An archived directory has no workspaces and keeps its contacts out of view. Only
+ * an explicit archive sets it; an active directory may have no workspaces (ADR 0064).
+ * @property workspaces - Workspaces that use this directory. Removing or deleting the last one leaves the
+ * directory active.
+ */
+export const contactDirectory = pgTable(
+  'ContactDirectory',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
+    name: text('name').notNull(),
+    matchingKey: contactDirectoryMatchingKeyEnum('matchingKey').notNull(),
+    isArchived: boolean('isArchived').notNull().default(false),
+    organizationId: text('organizationId').notNull(),
+  },
+  (table) => [
+    uniqueIndex('ContactDirectory_organizationId_name_key').on(table.organizationId, table.name),
+    foreignKey({
+      name: 'ContactDirectory_organizationId_fkey',
+      columns: [table.organizationId],
+      foreignColumns: [organization.id],
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
@@ -4601,6 +4691,7 @@ export const relations = defineRelations(
     feedbackSource,
     feedbackSourceFormbricksMapping,
     feedbackSourceFieldMapping,
+    contactDirectory,
     feedbackDirectory,
     feedbackDirectoryViewerCondition,
     feedbackDirectoryWorkspace,
@@ -4695,20 +4786,17 @@ export const relations = defineRelations(
       }),
     },
     contactAttributeKey: {
-      workspace: r.one.workspace({
-        from: r.contactAttributeKey.workspaceId,
-        to: r.workspace.id,
-        optional: false,
+      workspace: r.one.workspace({ from: r.contactAttributeKey.workspaceId, to: r.workspace.id }),
+      directory: r.one.contactDirectory({
+        from: r.contactAttributeKey.directoryId,
+        to: r.contactDirectory.id,
       }),
       attributes: r.many.contactAttribute(),
       attributeFilters: r.many.surveyAttributeFilter(),
     },
     contact: {
-      workspace: r.one.workspace({
-        from: r.contact.workspaceId,
-        to: r.workspace.id,
-        optional: false,
-      }),
+      workspace: r.one.workspace({ from: r.contact.workspaceId, to: r.workspace.id }),
+      directory: r.one.contactDirectory({ from: r.contact.directoryId, to: r.contactDirectory.id }),
       responses: r.many.response(),
       attributes: r.many.contactAttribute(),
       displays: r.many.display(),
@@ -4836,6 +4924,10 @@ export const relations = defineRelations(
       embeddedFieldLabels: r.many.embeddedFieldLabel(),
       creatives: r.many.creative(),
       attachmentExports: r.many.attachmentExport(),
+      contactDirectory: r.one.contactDirectory({
+        from: r.workspace.contactDirectoryId,
+        to: r.contactDirectory.id,
+      }),
       surveys: r.many.survey(),
       contacts: r.many.contact(),
       actionClasses: r.many.actionClass(),
@@ -4861,6 +4953,7 @@ export const relations = defineRelations(
       teams: r.many.team(),
       apiKeys: r.many.apiKey(),
       feedbackDirectories: r.many.feedbackDirectory(),
+      contactDirectories: r.many.contactDirectory(),
       retentionPolicies: r.many.retentionPolicy(),
       retentionExemptions: r.many.retentionExemption(),
       retentionRuns: r.many.retentionRun(),
@@ -5077,11 +5170,8 @@ export const relations = defineRelations(
       attachmentExports: r.many.attachmentExport(),
     },
     segment: {
-      workspace: r.one.workspace({
-        from: r.segment.workspaceId,
-        to: r.workspace.id,
-        optional: false,
-      }),
+      workspace: r.one.workspace({ from: r.segment.workspaceId, to: r.workspace.id }),
+      directory: r.one.contactDirectory({ from: r.segment.directoryId, to: r.contactDirectory.id }),
       surveys: r.many.survey(),
     },
     language: {
@@ -5281,6 +5371,17 @@ export const relations = defineRelations(
         to: [r.feedbackSource.id, r.feedbackSource.workspaceId],
         optional: false,
       }),
+    },
+    contactDirectory: {
+      organization: r.one.organization({
+        from: r.contactDirectory.organizationId,
+        to: r.organization.id,
+        optional: false,
+      }),
+      workspaces: r.many.workspace(),
+      contacts: r.many.contact(),
+      attributeKeys: r.many.contactAttributeKey(),
+      segments: r.many.segment(),
     },
     feedbackDirectory: {
       organization: r.one.organization({

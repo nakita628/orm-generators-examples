@@ -1,3 +1,4 @@
+# runtime:: Where the project runs when not here: "next" is teable-next, which holds its data and code
 class Base < ApplicationRecord
   self.table_name = "base"
 

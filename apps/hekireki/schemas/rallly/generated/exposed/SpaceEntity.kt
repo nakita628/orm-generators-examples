@@ -24,6 +24,7 @@ class SpaceEntity(
     var shared by SpaceTable.shared
     var nonprofitDiscountGrantedAt by SpaceTable.nonprofitDiscountGrantedAt
     var apiPollQuotaOverride by SpaceTable.apiPollQuotaOverride
+    var selfManagedParticipantEmails by SpaceTable.selfManagedParticipantEmails
     var createdAt by SpaceTable.createdAt
     var updatedAt by SpaceTable.updatedAt
     var owner by UserEntity referencedOn SpaceTable.ownerId
@@ -38,6 +39,8 @@ class SpaceEntity(
     val nonprofitApplications by NonprofitApplicationEntity referrersOn NonprofitApplicationTable.spaceId
     val webhooks by SpaceWebhookEntity referrersOn SpaceWebhookTable.spaceId
     val usage by SpaceUsageEntity referrersOn SpaceUsageTable.spaceId
+    val contacts by ContactEntity referrersOn ContactTable.spaceId
+    val contactGroups by ContactGroupEntity referrersOn ContactGroupTable.spaceId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

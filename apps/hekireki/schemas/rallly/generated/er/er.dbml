@@ -170,6 +170,47 @@ Table nonprofit_applications {
   created_at DateTime [default: `now()`, not null]
 }
 
+Table contacts {
+  id String [pk]
+  space_id String [not null]
+  email String [not null]
+  name String
+  source String [not null, note: 'How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations']
+  created_by_id String [note: 'The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member\'s account is deleted so the contact outlives them']
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [not null]
+
+  indexes {
+    (space_id, email) [unique]
+  }
+
+  Note: '''A person outside the space that its members invite to polls. One row per
+address per space: the address book belongs to the space, not to the
+member who added the contact.'''
+}
+
+Table contact_groups {
+  id String [pk]
+  space_id String [not null]
+  name String [not null]
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [not null]
+
+  indexes {
+    (space_id, name) [unique]
+  }
+}
+
+Table contact_group_members {
+  group_id String [not null]
+  contact_id String [not null]
+  created_at DateTime [default: `now()`, not null]
+
+  indexes {
+    (group_id, contact_id) [pk]
+  }
+}
+
 Table queued_emails {
   id String [pk]
   kind String [not null, note: '''Which handler builds the email. A string rather than an enum so a new
@@ -443,6 +484,7 @@ Table poll_invites {
   id String [pk]
   poll_id String [not null]
   email String [not null]
+  name String [note: 'What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite']
   token String [unique, not null, note: 'Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access']
   opened_at DateTime
   reminded_at DateTime
@@ -558,6 +600,7 @@ Table spaces {
   shared Boolean [default: false, not null]
   nonprofit_discount_granted_at DateTime
   api_poll_quota_override Int
+  self_managed_participant_emails Boolean [default: false, not null]
   created_at DateTime [default: `now()`, not null]
   updated_at DateTime [not null]
 }
@@ -716,6 +759,16 @@ Ref payment_methods_user_id_fk: payment_methods.user_id > users.id [delete: casc
 Ref nonprofit_applications_space_id_fk: nonprofit_applications.space_id > spaces.id [delete: cascade]
 
 Ref nonprofit_applications_user_id_fk: nonprofit_applications.user_id > users.id [delete: cascade]
+
+Ref contacts_space_id_fk: contacts.space_id > spaces.id [delete: cascade]
+
+Ref contacts_created_by_id_fk: contacts.created_by_id > users.id [delete: set null]
+
+Ref contact_groups_space_id_fk: contact_groups.space_id > spaces.id [delete: cascade]
+
+Ref contact_group_members_group_id_fk: contact_group_members.group_id > contact_groups.id [delete: cascade]
+
+Ref contact_group_members_contact_id_fk: contact_group_members.contact_id > contacts.id [delete: cascade]
 
 Ref queued_emails_user_id_fk: queued_emails.user_id > users.id [delete: cascade]
 

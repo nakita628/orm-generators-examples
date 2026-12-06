@@ -473,6 +473,8 @@ class Credits(models.Model):
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     type = models.TextField(default="ai_images")
+    media_id = models.TextField(null=True, db_column="mediaId")
+    source = models.TextField(null=True)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -684,6 +686,7 @@ class Post(models.Model):
     parent_post = models.ForeignKey("self", on_delete=models.SET_NULL, related_name="children_post", db_column="parentPostId", null=True, db_index=False)
     release_id = models.TextField(null=True, db_column="releaseId")
     release_url = models.TextField(null=True, db_column="releaseURL")
+    published_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="publishedAt")
     automation_id = models.TextField(null=True, db_column="automationId")
     settings = models.TextField(null=True)
     image = models.TextField(null=True)

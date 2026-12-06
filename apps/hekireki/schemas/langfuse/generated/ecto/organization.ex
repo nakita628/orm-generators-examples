@@ -33,9 +33,12 @@ defmodule Langfuse.Organization do
           gateway_spend_limits: [Langfuse.GatewaySpendLimit.t()],
           gateway_guardrails: [Langfuse.GatewayGuardrail.t()],
           gateway_guardrail_assignments: [Langfuse.GatewayGuardrailAssignment.t()],
+          gateway_model_access_policies: [Langfuse.GatewayModelAccessPolicy.t()],
+          gateway_model_access_policy_assignments: [Langfuse.GatewayModelAccessPolicyAssignment.t()],
           organization_llm_api_keys: [Langfuse.LlmApiKeys.t()],
           models: [Langfuse.Model.t()],
-          role_assignments: [Langfuse.RoleAssignment.t()]
+          role_assignments: [Langfuse.RoleAssignment.t()],
+          groups: [Langfuse.Group.t()]
         }
 
   schema "organizations" do
@@ -65,9 +68,12 @@ defmodule Langfuse.Organization do
     has_many(:gateway_spend_limits, Langfuse.GatewaySpendLimit, foreign_key: :organization_id, references: :id)
     has_many(:gateway_guardrails, Langfuse.GatewayGuardrail, foreign_key: :organization_id, references: :id)
     has_many(:gateway_guardrail_assignments, Langfuse.GatewayGuardrailAssignment, foreign_key: :organization_id, references: :id)
+    has_many(:gateway_model_access_policies, Langfuse.GatewayModelAccessPolicy, foreign_key: :organization_id, references: :id)
+    has_many(:gateway_model_access_policy_assignments, Langfuse.GatewayModelAccessPolicyAssignment, foreign_key: :organization_id, references: :id)
     has_many(:organization_llm_api_keys, Langfuse.LlmApiKeys, foreign_key: :organization_id, references: :id)
     has_many(:models, Langfuse.Model, foreign_key: :organization_id, references: :id)
     has_many(:role_assignments, Langfuse.RoleAssignment, foreign_key: :org_id, references: :id)
+    has_many(:groups, Langfuse.Group, foreign_key: :org_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end
 end

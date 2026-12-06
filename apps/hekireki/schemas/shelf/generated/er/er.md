@@ -44,6 +44,7 @@ erDiagram
     Asset ||--o{ ProblemReport : "(id) - (assetId)"
     Organization ||--o{ ProblemReport : "(id) - (organizationId)"
     User |o--o{ ProblemReport : "(id) - (reporterId)"
+    User |o--o{ ProblemReport : "(id) - (resolvedById)"
     Note ||--o| ProblemReport : "(id) - (noteId)"
     User |o--o{ Scan : "(id) - (userId)"
     Qr |o--o{ Scan : "(id) - (qrId)"
@@ -400,6 +401,8 @@ erDiagram
         string assetId FK
         string organizationId FK
         string reporterId FK
+        datetime resolvedAt
+        string resolvedById FK
         string noteId FK, UK
     }
     Scan {

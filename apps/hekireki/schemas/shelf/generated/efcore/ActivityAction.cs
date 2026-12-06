@@ -63,6 +63,12 @@ public enum ActivityAction
     [PgName("ASSET_PROBLEM_REPORTED")]
     AssetProblemReported,
 
+    [PgName("ASSET_PROBLEM_RESOLVED")]
+    AssetProblemResolved,
+
+    [PgName("ASSET_PROBLEM_REOPENED")]
+    AssetProblemReopened,
+
     [PgName("CUSTODY_ASSIGNED")]
     CustodyAssigned,
 

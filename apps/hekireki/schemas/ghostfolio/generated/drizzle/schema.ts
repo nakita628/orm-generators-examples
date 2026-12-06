@@ -95,6 +95,7 @@ export const access = pgTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
     lastUsedAt: timestamp('lastUsedAt', { precision: 3 }),
+    oauthRefreshTokenHash: text('oauthRefreshTokenHash'),
     scopes: text('scopes').array().default([]),
     settings: jsonb('settings').notNull().default({}),
     type: accessTypeEnum('type').notNull().default('PRIVATE'),
@@ -102,6 +103,7 @@ export const access = pgTable(
     userId: text('userId').notNull(),
   },
   (table) => [
+    uniqueIndex('Access_oauthRefreshTokenHash_key').on(table.oauthRefreshTokenHash),
     index('Access_alias_idx').on(table.alias),
     index('Access_granteeUserId_idx').on(table.granteeUserId),
     index('Access_userId_idx').on(table.userId),

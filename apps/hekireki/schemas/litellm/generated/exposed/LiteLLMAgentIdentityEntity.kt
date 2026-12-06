@@ -16,6 +16,7 @@ class LiteLLMAgentIdentityEntity(
     var tenantId by LiteLLMAgentIdentityTable.tenantId
     var clientId by LiteLLMAgentIdentityTable.clientId
     var servicePrincipalId by LiteLLMAgentIdentityTable.servicePrincipalId
+    var workloadPrincipalId by LiteLLMAgentIdentityTable.workloadPrincipalId
     var requiredRoles by LiteLLMAgentIdentityTable.requiredRoles
     var requiredScopes by LiteLLMAgentIdentityTable.requiredScopes
     var revision by LiteLLMAgentIdentityTable.revision

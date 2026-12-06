@@ -42,6 +42,8 @@ export const cardVerificationStatusEnum = pgEnum('CardVerificationStatus', [
   'FAILED',
 ])
 
+export const mfaFactorTypeEnum = pgEnum('MfaFactorType', ['TOTP'])
+
 export const authMethodEnum = pgEnum('AuthMethod', ['PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH'])
 
 export const roleEnum = pgEnum('Role', ['OWNER', 'ADMIN', 'MEMBER'])
@@ -143,6 +145,72 @@ export const users = pgTable(
     updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
   },
   (table) => [uniqueIndex('users_email_key').on(table.email)],
+)
+
+/**
+ * A second factor a user signs in with. Kept off the User row because UserService caches whole
+ * users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
+ * added later as another type with their own columns.
+ */
+export const mfaFactors = pgTable(
+  'mfa_factors',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text('userId').notNull(),
+    type: mfaFactorTypeEnum('type').notNull(),
+    secret: text('secret'),
+    lastUsedStep: integer('lastUsedStep'),
+    verifiedAt: timestamp('verifiedAt', { precision: 3 }),
+    lastUsedAt: timestamp('lastUsedAt', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    index('mfa_factors_userId_idx').on(table.userId),
+    foreignKey({
+      name: 'mfa_factors_userId_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * Single-use codes for signing in without the second factor. Stored as an HMAC keyed with
+ * TWO_FACTOR_ENCRYPTION_KEY: the codes are random and high-entropy, so a fast keyed hash is safe
+ * and lets a submitted code be found with one indexed lookup.
+ */
+export const mfaRecoveryCodes = pgTable(
+  'mfa_recovery_codes',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text('userId').notNull(),
+    codeHash: text('codeHash').notNull(),
+    usedAt: timestamp('usedAt', { precision: 3 }),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    uniqueIndex('mfa_recovery_codes_codeHash_key').on(table.codeHash),
+    index('mfa_recovery_codes_userId_idx').on(table.userId),
+    foreignKey({
+      name: 'mfa_recovery_codes_userId_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
 )
 
 export const projects = pgTable(
@@ -992,6 +1060,8 @@ export const apiRequests = pgTable(
 export const relations = defineRelations(
   {
     users,
+    mfaFactors,
+    mfaRecoveryCodes,
     projects,
     memberships,
     domains,
@@ -1012,7 +1082,17 @@ export const relations = defineRelations(
     apiRequests,
   },
   (r) => ({
-    users: { memberships: r.many.memberships() },
+    users: {
+      memberships: r.many.memberships(),
+      mfaFactors: r.many.mfaFactors(),
+      mfaRecoveryCodes: r.many.mfaRecoveryCodes(),
+    },
+    mfaFactors: {
+      user: r.one.users({ from: r.mfaFactors.userId, to: r.users.id, optional: false }),
+    },
+    mfaRecoveryCodes: {
+      user: r.one.users({ from: r.mfaRecoveryCodes.userId, to: r.users.id, optional: false }),
+    },
     projects: {
       members: r.many.memberships(),
       contacts: r.many.contacts(),

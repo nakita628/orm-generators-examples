@@ -289,6 +289,7 @@ type OAuthClient struct {
 	SelfReportedName     *string               `gorm:"column:selfReportedName" json:"selfReportedName"`
 	RedirectUris         ScalarList[string]    `gorm:"column:redirectUris;type:text[]" json:"redirectUris"`
 	DedupeKey            *string               `gorm:"column:dedupeKey;uniqueIndex:OAuthClient_dedupeKey_key" json:"dedupeKey"`
+	FamilyKey            *string               `gorm:"column:familyKey" json:"familyKey"`
 	MetadataExpiresAt    *DateTime             `gorm:"column:metadataExpiresAt;type:timestamp(3)" json:"metadataExpiresAt"`
 	LastUsedAt           *DateTime             `gorm:"column:lastUsedAt;index:OAuthClient_kind_lastUsedAt_idx,priority:2;type:timestamp(3)" json:"lastUsedAt"`
 	CreatedAt            DateTime              `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
@@ -716,8 +717,8 @@ type RuntimeEnvironment struct {
 	// If true, this environment has branches and is treated differently in the dashboard/API
 	// NB: this flag is NOT used for Development branches, instead (type, parentEnvironmentId) = (DEVELOPMENT, NULL) is used
 	IsBranchableEnvironment bool    `gorm:"column:isBranchableEnvironment;default:false;not null" json:"isBranchableEnvironment"`
-	BranchName              *string `gorm:"column:branchName" json:"branchName"`
-	ParentEnvironmentID     *string `gorm:"column:parentEnvironmentId;index:RuntimeEnvironment_parentEnvironmentId_idx" json:"parentEnvironmentId"`
+	BranchName              *string `gorm:"column:branchName;index:RuntimeEnvironment_parentEnvironmentId_branchName_idx,priority:2" json:"branchName"`
+	ParentEnvironmentID     *string `gorm:"column:parentEnvironmentId;index:RuntimeEnvironment_parentEnvironmentId_idx;index:RuntimeEnvironment_parentEnvironmentId_branchName_idx,priority:1" json:"parentEnvironmentId"`
 	// Only configured on the PREVIEW root. Null disables automatic archiving.
 	PreviewAutoArchiveAfterDays        *int               `gorm:"column:previewAutoArchiveAfterDays;size:32" json:"previewAutoArchiveAfterDays"`
 	PreviewAutoArchiveExcludedBranches ScalarList[string] `gorm:"column:previewAutoArchiveExcludedBranches;type:text[]" json:"previewAutoArchiveExcludedBranches"`
@@ -3240,11 +3241,11 @@ func (*WorkerDeployment) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
-// The image of a machine from defineMachine() that a deployment built, and its microVM template
+// A named machine's image built by a deployment, and its microVM template
 type WorkerDeploymentMachine struct {
 	ID           string `gorm:"column:id;primaryKey" json:"id"`
 	DeploymentID string `gorm:"column:deploymentId;uniqueIndex:WorkerDeploymentMachine_deploymentId_machineId_key,priority:1;not null" json:"deploymentId"`
-	// The id given to defineMachine(), e.g. "coding-box"
+	// The id given to machine(), e.g. "coding-box"
 	MachineID string `gorm:"column:machineId;uniqueIndex:WorkerDeploymentMachine_deploymentId_machineId_key,priority:2;not null" json:"machineId"`
 	// Pinned by digest
 	ImageReference string `gorm:"column:imageReference;not null" json:"imageReference"`

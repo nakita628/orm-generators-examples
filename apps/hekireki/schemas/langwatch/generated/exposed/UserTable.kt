@@ -28,6 +28,16 @@ object UserTable : IdTable<String>("\"User\"") {
     val updatedAt = pgTimestamp("updatedAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val lastLoginAt = pgTimestamp("lastLoginAt", 3).nullable()
     val deactivatedAt = pgTimestamp("deactivatedAt", 3).nullable()
+
+    /**
+     * Who minted the account, as a ledger actor's string (`system:scim` for a directory push);
+     * NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).
+     */
+    val createdBy = text("createdBy").nullable()
+
+    /** Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209). */
+    val suspensionHeldAt = pgTimestamp("suspensionHeldAt", 3).nullable()
+    val suspensionHeldBy = text("suspensionHeldBy").nullable()
     val lastHomePath = text("lastHomePath").nullable()
     val tracesExplorerTourDismissedAt = pgTimestamp("tracesExplorerTourDismissedAt", 3).nullable()
 

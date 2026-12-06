@@ -34,6 +34,41 @@ pub struct Model {
         column_type = "Array(RcOrArc::new(ColumnType::Text))"
     )]
     pub copy_grant: Vec<String>,
+    /// The people an `account:suspend` request names; the passkey signs them (ADR-209).
+    #[sea_orm(
+        column_name = "subjectUserIds",
+        column_type = "Array(RcOrArc::new(ColumnType::Text))"
+    )]
+    pub subject_user_ids: Vec<String>,
+    /// The domains a `signup:ban-domain` request names; the passkey signs them (ADR-218).
+    #[sea_orm(
+        column_name = "bannedDomains",
+        column_type = "Array(RcOrArc::new(ColumnType::Text))"
+    )]
+    pub banned_domains: Vec<String>,
+    /// The domains a `signup:allow-plus-domain` request names; the passkey signs them (ADR-221).
+    #[sea_orm(
+        column_name = "plusAddressDomains",
+        column_type = "Array(RcOrArc::new(ColumnType::Text))"
+    )]
+    pub plus_address_domains: Vec<String>,
+    /// `allow` or `remove`, only on a `signup:allow-plus-domain` request; signed (ADR-221).
+    #[sea_orm(column_name = "plusAddressChange", column_type = "Text")]
+    pub plus_address_change: Option<String>,
+    /// How long an `ops:lease` lasts from its redeem; the passkey signs it (ADR-219).
+    #[sea_orm(column_name = "leaseMinutes")]
+    pub lease_minutes: Option<i32>,
+    /// The flag a `platform:feature-flag-rule` request sets, the value, and the organizations it
+    /// names; the passkey signs all three (ADR-222).
+    #[sea_orm(column_name = "featureFlagKey", column_type = "Text")]
+    pub feature_flag_key: Option<String>,
+    #[sea_orm(column_name = "featureFlagEnabled")]
+    pub feature_flag_enabled: Option<bool>,
+    #[sea_orm(
+        column_name = "featureFlagOrganizationIds",
+        column_type = "Array(RcOrArc::new(ColumnType::Text))"
+    )]
+    pub feature_flag_organization_ids: Vec<String>,
     #[sea_orm(column_type = "Text")]
     pub reason: String,
     #[sea_orm(column_name = "codeChallenge", column_type = "Text")]

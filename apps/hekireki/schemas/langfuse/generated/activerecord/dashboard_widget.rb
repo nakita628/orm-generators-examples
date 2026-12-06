@@ -3,6 +3,7 @@ class DashboardWidget < ApplicationRecord
 
   attribute :id, default: -> { Cuid.generate }
   attribute :min_version, default: 1
+  attribute :revision, default: 0
 
   enum :view, { traces: "TRACES", observations: "OBSERVATIONS", scores_numeric: "SCORES_NUMERIC", scores_categorical: "SCORES_CATEGORICAL", scores_boolean: "SCORES_BOOLEAN", billable_units: "BILLABLE_UNITS" },
        validate: true

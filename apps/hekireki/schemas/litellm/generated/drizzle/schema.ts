@@ -634,6 +634,7 @@ export const liteLLMAgentIdentity = pgTable(
     tenant_id: text('tenant_id').notNull(),
     client_id: text('client_id').notNull(),
     service_principal_id: text('service_principal_id'),
+    workload_principal_id: text('workload_principal_id'),
     required_roles: text('required_roles').array().default([]),
     required_scopes: text('required_scopes').array().default(['user_impersonation']),
     revision: text('revision')
@@ -646,6 +647,11 @@ export const liteLLMAgentIdentity = pgTable(
       table.provider,
       table.tenant_id,
       table.client_id,
+    ),
+    uniqueIndex('LiteLLM_AgentIdentity_provider_tenant_workload_principal_key').on(
+      table.provider,
+      table.tenant_id,
+      table.workload_principal_id,
     ),
     uniqueIndex('LiteLLM_AgentIdentity_issuer_service_principal_id_key').on(
       table.issuer,
@@ -1043,6 +1049,8 @@ export const liteLLMObjectPermissionTable = pgTable('LiteLLM_ObjectPermissionTab
   mcp_toolsets: text('mcp_toolsets').array().default([]),
   search_tools: text('search_tools').array().default([]),
   mcp_tool_search_enabled: boolean('mcp_tool_search_enabled'),
+  mcp_tool_search_ranking: text('mcp_tool_search_ranking'),
+  mcp_tool_search_embedding_model: text('mcp_tool_search_embedding_model'),
   skills: text('skills').array().default([]),
   apps: text('apps').array().default([]),
 })
@@ -1101,6 +1109,7 @@ export const liteLLMMCPServerTable = pgTable(
     oauth_passthrough: boolean('oauth_passthrough').notNull().default(false),
     dcr_bridge: boolean('dcr_bridge'),
     per_server_oauth_discovery: boolean('per_server_oauth_discovery').notNull().default(false),
+    forward_client_meta: boolean('forward_client_meta').notNull().default(false),
     is_byok: boolean('is_byok').notNull().default(false),
     byok_description: text('byok_description').array().default([]),
     byok_api_key_help_url: text('byok_api_key_help_url'),
@@ -1593,10 +1602,47 @@ export const liteLLMConfig = pgTable('LiteLLM_Config', {
     .default(sql`0`),
 })
 
+export const liteLLMBudgetScope = pgTable(
+  'LiteLLM_BudgetScope',
+  {
+    scope_id: text('scope_id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    budget_id: text('budget_id').notNull(),
+    anchor_type: text('anchor_type').notNull(),
+    anchor_id: text('anchor_id').notNull(),
+    match: jsonb('match').notNull(),
+    group_by: text('group_by').array().default([]),
+    created_at: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    created_by: text('created_by').notNull(),
+    updated_at: timestamp('updated_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+    updated_by: text('updated_by').notNull(),
+  },
+  (table) => [
+    index('LiteLLM_BudgetScope_anchor_type_anchor_id_idx').on(table.anchor_type, table.anchor_id),
+    index('LiteLLM_BudgetScope_budget_id_idx').on(table.budget_id),
+    foreignKey({
+      name: 'LiteLLM_BudgetScope_budget_id_fkey',
+      columns: [table.budget_id],
+      foreignColumns: [liteLLMBudgetTable.budget_id],
+    })
+      .onDelete('restrict')
+      .onUpdate('cascade'),
+  ],
+)
+
 export const liteLLMSpendLogs = pgTable(
   'LiteLLM_SpendLogs',
   {
     request_id: text('request_id').primaryKey(),
+    ai_tool: text('ai_tool'),
     call_type: text('call_type').notNull(),
     api_key: text('api_key').notNull().default(''),
     spend: doublePrecision('spend').notNull().default(0),
@@ -1904,6 +1950,26 @@ export const liteLLMDailyUserSpend = pgTable(
       table.mcp_namespaced_tool_name,
       table.endpoint,
     ),
+  ],
+)
+
+export const liteLLMProviderDailyBilledSpend = pgTable(
+  'LiteLLM_ProviderDailyBilledSpend',
+  {
+    provider: text('provider').notNull(),
+    date: text('date').notNull(),
+    billed_spend: doublePrecision('billed_spend').notNull(),
+    scope: text('scope').notNull(),
+    fetched_at: timestamp('fetched_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    primaryKey({
+      name: 'LiteLLM_ProviderDailyBilledSpend_pkey',
+      columns: [table.provider, table.date],
+    }),
   ],
 )
 
@@ -2336,6 +2402,8 @@ export const liteLLMDailyTeamSpend = pgTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
     team_id: text('team_id'),
+    user_id: text('user_id').notNull().default(''),
+    ai_tool: text('ai_tool').notNull().default(''),
     date: text('date').notNull(),
     api_key: text('api_key').notNull(),
     model: text('model'),
@@ -2400,7 +2468,7 @@ export const liteLLMDailyTeamSpend = pgTable(
     index('LiteLLM_DailyTeamSpend_model_idx').on(table.model),
     index('LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx').on(table.mcp_namespaced_tool_name),
     index('LiteLLM_DailyTeamSpend_endpoint_idx').on(table.endpoint),
-    uniqueIndex('LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key').on(
+    uniqueIndex('LiteLLM_DailyTeamSpend_dimensions_key').on(
       table.team_id,
       table.date,
       table.api_key,
@@ -2408,6 +2476,8 @@ export const liteLLMDailyTeamSpend = pgTable(
       table.custom_llm_provider,
       table.mcp_namespaced_tool_name,
       table.endpoint,
+      table.user_id,
+      table.ai_tool,
     ),
   ],
 )
@@ -4257,6 +4327,7 @@ export const relations = defineRelations(
     liteLLMModelAccessGroupBudgetTable,
     liteLLMTagTable,
     liteLLMConfig,
+    liteLLMBudgetScope,
     liteLLMSpendLogs,
     liteLLMBudgetWindowSpend,
     liteLLMErrorLogs,
@@ -4266,6 +4337,7 @@ export const relations = defineRelations(
     liteLLMInvitationLink,
     liteLLMAuditLog,
     liteLLMDailyUserSpend,
+    liteLLMProviderDailyBilledSpend,
     liteLLMDailyGlobalSpend,
     liteLLMDailyOrganizationSpend,
     liteLLMDailyCustomerMemberSpend,
@@ -4343,6 +4415,7 @@ export const relations = defineRelations(
   },
   (r) => ({
     liteLLMBudgetTable: {
+      scopes: r.many.liteLLMBudgetScope(),
       apps: r.many.liteLLMAppTable({ alias: 'AppBudget' }),
       app_groups: r.many.liteLLMAppGroupTable(),
       app_group_org_budgets: r.many.liteLLMAppGroupCustomerOrgTable(),
@@ -4687,6 +4760,13 @@ export const relations = defineRelations(
       litellm_budget_table: r.one.liteLLMBudgetTable({
         from: r.liteLLMTagTable.budget_id,
         to: r.liteLLMBudgetTable.budget_id,
+      }),
+    },
+    liteLLMBudgetScope: {
+      budget: r.one.liteLLMBudgetTable({
+        from: r.liteLLMBudgetScope.budget_id,
+        to: r.liteLLMBudgetTable.budget_id,
+        optional: false,
       }),
     },
     liteLLMTeamMembership: {

@@ -64,6 +64,8 @@ class User < ApplicationRecord
   has_many :asset_imports, foreign_key: "createdById", inverse_of: :created_by, dependent: :destroy
   has_many :audit_assignments, foreign_key: "userId", inverse_of: :user, dependent: :destroy
   has_many :problem_reports, foreign_key: "reporterId", inverse_of: :reporter, dependent: :nullify
+  has_many :resolved_problem_reports, class_name: "ProblemReport", foreign_key: "resolvedById", inverse_of: :resolved_by,
+                                      dependent: :nullify
   has_many :audit_assets_scanned, class_name: "AuditAsset", foreign_key: "scannedById", inverse_of: :scanned_by,
                                   dependent: :nullify
   has_many :audit_scans, foreign_key: "scannedById", inverse_of: :scanned_by, dependent: :nullify

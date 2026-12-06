@@ -65,9 +65,18 @@ object WorkspaceTable : IdTable<String>("\"Workspace\"") {
      * submitting its source again through the current processor and authorization checks.
      */
     val customCssPrevious = jsonb<String>("customCssPrevious", { it }, { it }).nullable()
+    val contactDirectoryId =
+        optReference(
+            "contactDirectoryId",
+            ContactDirectoryTable,
+            onDelete = ReferenceOption.SET_NULL,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "\"Workspace_contactDirectoryId_fkey\"",
+        )
     override val primaryKey = PrimaryKey(id, name = "\"Workspace_pkey\"")
 
     init {
+        index("\"Workspace_contactDirectoryId_idx\"", false, contactDirectoryId)
         uniqueIndex("\"Workspace_organizationId_name_key\"", organizationId, name)
     }
 }

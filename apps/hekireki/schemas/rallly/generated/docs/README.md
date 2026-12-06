@@ -104,6 +104,37 @@ CREATE TABLE "nonprofit_applications" (
     CONSTRAINT "nonprofit_applications_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "contacts" (
+    "id" TEXT NOT NULL,
+    "space_id" TEXT NOT NULL,
+    "email" CITEXT NOT NULL,
+    "name" TEXT,
+    "source" TEXT NOT NULL,
+    "created_by_id" TEXT,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "contacts_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "contact_groups" (
+    "id" TEXT NOT NULL,
+    "space_id" TEXT NOT NULL,
+    "name" CITEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "contact_groups_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "contact_group_members" (
+    "group_id" TEXT NOT NULL,
+    "contact_id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "contact_group_members_pkey" PRIMARY KEY ("group_id","contact_id")
+);
+
 CREATE TABLE "queued_emails" (
     "id" TEXT NOT NULL,
     "kind" TEXT NOT NULL,
@@ -376,6 +407,7 @@ CREATE TABLE "poll_invites" (
     "id" TEXT NOT NULL,
     "poll_id" TEXT NOT NULL,
     "email" CITEXT NOT NULL,
+    "name" TEXT,
     "token" TEXT NOT NULL,
     "opened_at" TIMESTAMP(3),
     "reminded_at" TIMESTAMP(3),
@@ -497,6 +529,7 @@ CREATE TABLE "spaces" (
     "shared" BOOLEAN NOT NULL DEFAULT false,
     "nonprofit_discount_granted_at" TIMESTAMP(3),
     "api_poll_quota_override" INTEGER,
+    "self_managed_participant_emails" BOOLEAN NOT NULL DEFAULT false,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
@@ -655,6 +688,14 @@ CREATE INDEX "subscriptions_user_id_idx" ON "subscriptions"("user_id");
 CREATE INDEX "subscriptions_space_id_idx" ON "subscriptions"("space_id");
 
 CREATE INDEX "nonprofit_applications_space_id_created_at_idx" ON "nonprofit_applications"("space_id", "created_at");
+
+CREATE INDEX "contacts_created_by_id_idx" ON "contacts"("created_by_id");
+
+CREATE UNIQUE INDEX "contacts_space_id_email_key" ON "contacts"("space_id", "email");
+
+CREATE UNIQUE INDEX "contact_groups_space_id_name_key" ON "contact_groups"("space_id", "name");
+
+CREATE INDEX "contact_group_members_contact_id_idx" ON "contact_group_members"("contact_id");
 
 CREATE INDEX "queued_emails_status_created_at_idx" ON "queued_emails"("status", "created_at");
 
@@ -818,6 +859,16 @@ ALTER TABLE "nonprofit_applications" ADD CONSTRAINT "nonprofit_applications_spac
 
 ALTER TABLE "nonprofit_applications" ADD CONSTRAINT "nonprofit_applications_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "contacts" ADD CONSTRAINT "contacts_space_id_fkey" FOREIGN KEY ("space_id") REFERENCES "spaces"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "contacts" ADD CONSTRAINT "contacts_created_by_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "contact_groups" ADD CONSTRAINT "contact_groups_space_id_fkey" FOREIGN KEY ("space_id") REFERENCES "spaces"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "contact_group_members" ADD CONSTRAINT "contact_group_members_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "contact_groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "contact_group_members" ADD CONSTRAINT "contact_group_members_contact_id_fkey" FOREIGN KEY ("contact_id") REFERENCES "contacts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "queued_emails" ADD CONSTRAINT "queued_emails_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "event_types" ADD CONSTRAINT "event_types_space_id_fkey" FOREIGN KEY ("space_id") REFERENCES "spaces"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -921,46 +972,49 @@ ALTER TABLE "sessions" ADD CONSTRAINT "sessions_impersonated_by_fkey" FOREIGN KE
 
 ## Contents
 
-| Model                                                             | Table                           | Description                                                                                                                                            |
-| ----------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Subscription](#model-Subscription)                               | `subscriptions`                 |                                                                                                                                                        |
-| [PaymentMethod](#model-PaymentMethod)                             | `payment_methods`               |                                                                                                                                                        |
-| [NonprofitApplication](#model-NonprofitApplication)               | `nonprofit_applications`        |                                                                                                                                                        |
-| [QueuedEmail](#model-QueuedEmail)                                 | `queued_emails`                 | An email waiting to be sent by the queue, one row per recipient. The email is built when it is sent, from the row its subject points at.               |
-| [EventType](#model-EventType)                                     | `event_types`                   |                                                                                                                                                        |
-| [ScheduledEvent](#model-ScheduledEvent)                           | `scheduled_events`              |                                                                                                                                                        |
-| [RescheduledEventDate](#model-RescheduledEventDate)               | `rescheduled_event_dates`       |                                                                                                                                                        |
-| [ScheduledEventInvite](#model-ScheduledEventInvite)               | `scheduled_event_invites`       |                                                                                                                                                        |
-| [InstanceSettings](#model-InstanceSettings)                       | `instance_settings`             |                                                                                                                                                        |
-| [Credential](#model-Credential)                                   | `credentials`                   |                                                                                                                                                        |
-| [CalendarConnection](#model-CalendarConnection)                   | `calendar_connections`          |                                                                                                                                                        |
-| [ProviderCalendar](#model-ProviderCalendar)                       | `provider_calendars`            |                                                                                                                                                        |
-| [ConferencingConnection](#model-ConferencingConnection)           | `conferencing_connections`      |                                                                                                                                                        |
-| [License](#model-License)                                         | `licenses`                      |                                                                                                                                                        |
-| [LicenseValidation](#model-LicenseValidation)                     | `license_validations`           |                                                                                                                                                        |
-| [InstanceLicense](#model-InstanceLicense)                         | `instance_licenses`             |                                                                                                                                                        |
-| [UserNotificationPreferences](#model-UserNotificationPreferences) | `user_notification_preferences` |                                                                                                                                                        |
-| [Poll](#model-Poll)                                               | `polls`                         |                                                                                                                                                        |
-| [Participant](#model-Participant)                                 | `participants`                  |                                                                                                                                                        |
-| [PollInvite](#model-PollInvite)                                   | `poll_invites`                  |                                                                                                                                                        |
-| [PollActivity](#model-PollActivity)                               | `poll_activities`               |                                                                                                                                                        |
-| [Option](#model-Option)                                           | `options`                       |                                                                                                                                                        |
-| [Vote](#model-Vote)                                               | `votes`                         |                                                                                                                                                        |
-| [Comment](#model-Comment)                                         | `comments`                      |                                                                                                                                                        |
-| [RegisteredInstance](#model-RegisteredInstance)                   | `registered_instances`          |                                                                                                                                                        |
-| [Sheet](#model-Sheet)                                             | `sheets`                        |                                                                                                                                                        |
-| [SheetSlot](#model-SheetSlot)                                     | `sheet_slots`                   |                                                                                                                                                        |
-| [SpaceUsage](#model-SpaceUsage)                                   | `space_usage`                   | Monthly counters for metered actions charged to a space, independent of the records they produce, so deleting a poll does not give back what it spent. |
-| [Space](#model-Space)                                             | `spaces`                        |                                                                                                                                                        |
-| [SpaceMember](#model-SpaceMember)                                 | `space_members`                 |                                                                                                                                                        |
-| [SpaceMemberInvite](#model-SpaceMemberInvite)                     | `space_member_invites`          |                                                                                                                                                        |
-| [SpaceApiKey](#model-SpaceApiKey)                                 | `space_api_keys`                |                                                                                                                                                        |
-| [SpaceWebhook](#model-SpaceWebhook)                               | `space_webhooks`                |                                                                                                                                                        |
-| [WebhookDelivery](#model-WebhookDelivery)                         | `webhook_deliveries`            |                                                                                                                                                        |
-| [Account](#model-Account)                                         | `accounts`                      |                                                                                                                                                        |
-| [User](#model-User)                                               | `users`                         |                                                                                                                                                        |
-| [Session](#model-Session)                                         | `sessions`                      |                                                                                                                                                        |
-| [Verification](#model-Verification)                               | `verifications`                 |                                                                                                                                                        |
+| Model                                                             | Table                           | Description                                                                                                                                                                 |
+| ----------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Subscription](#model-Subscription)                               | `subscriptions`                 |                                                                                                                                                                             |
+| [PaymentMethod](#model-PaymentMethod)                             | `payment_methods`               |                                                                                                                                                                             |
+| [NonprofitApplication](#model-NonprofitApplication)               | `nonprofit_applications`        |                                                                                                                                                                             |
+| [Contact](#model-Contact)                                         | `contacts`                      | A person outside the space that its members invite to polls. One row per address per space: the address book belongs to the space, not to the member who added the contact. |
+| [ContactGroup](#model-ContactGroup)                               | `contact_groups`                |                                                                                                                                                                             |
+| [ContactGroupMember](#model-ContactGroupMember)                   | `contact_group_members`         |                                                                                                                                                                             |
+| [QueuedEmail](#model-QueuedEmail)                                 | `queued_emails`                 | An email waiting to be sent by the queue, one row per recipient. The email is built when it is sent, from the row its subject points at.                                    |
+| [EventType](#model-EventType)                                     | `event_types`                   |                                                                                                                                                                             |
+| [ScheduledEvent](#model-ScheduledEvent)                           | `scheduled_events`              |                                                                                                                                                                             |
+| [RescheduledEventDate](#model-RescheduledEventDate)               | `rescheduled_event_dates`       |                                                                                                                                                                             |
+| [ScheduledEventInvite](#model-ScheduledEventInvite)               | `scheduled_event_invites`       |                                                                                                                                                                             |
+| [InstanceSettings](#model-InstanceSettings)                       | `instance_settings`             |                                                                                                                                                                             |
+| [Credential](#model-Credential)                                   | `credentials`                   |                                                                                                                                                                             |
+| [CalendarConnection](#model-CalendarConnection)                   | `calendar_connections`          |                                                                                                                                                                             |
+| [ProviderCalendar](#model-ProviderCalendar)                       | `provider_calendars`            |                                                                                                                                                                             |
+| [ConferencingConnection](#model-ConferencingConnection)           | `conferencing_connections`      |                                                                                                                                                                             |
+| [License](#model-License)                                         | `licenses`                      |                                                                                                                                                                             |
+| [LicenseValidation](#model-LicenseValidation)                     | `license_validations`           |                                                                                                                                                                             |
+| [InstanceLicense](#model-InstanceLicense)                         | `instance_licenses`             |                                                                                                                                                                             |
+| [UserNotificationPreferences](#model-UserNotificationPreferences) | `user_notification_preferences` |                                                                                                                                                                             |
+| [Poll](#model-Poll)                                               | `polls`                         |                                                                                                                                                                             |
+| [Participant](#model-Participant)                                 | `participants`                  |                                                                                                                                                                             |
+| [PollInvite](#model-PollInvite)                                   | `poll_invites`                  |                                                                                                                                                                             |
+| [PollActivity](#model-PollActivity)                               | `poll_activities`               |                                                                                                                                                                             |
+| [Option](#model-Option)                                           | `options`                       |                                                                                                                                                                             |
+| [Vote](#model-Vote)                                               | `votes`                         |                                                                                                                                                                             |
+| [Comment](#model-Comment)                                         | `comments`                      |                                                                                                                                                                             |
+| [RegisteredInstance](#model-RegisteredInstance)                   | `registered_instances`          |                                                                                                                                                                             |
+| [Sheet](#model-Sheet)                                             | `sheets`                        |                                                                                                                                                                             |
+| [SheetSlot](#model-SheetSlot)                                     | `sheet_slots`                   |                                                                                                                                                                             |
+| [SpaceUsage](#model-SpaceUsage)                                   | `space_usage`                   | Monthly counters for metered actions charged to a space, independent of the records they produce, so deleting a poll does not give back what it spent.                      |
+| [Space](#model-Space)                                             | `spaces`                        |                                                                                                                                                                             |
+| [SpaceMember](#model-SpaceMember)                                 | `space_members`                 |                                                                                                                                                                             |
+| [SpaceMemberInvite](#model-SpaceMemberInvite)                     | `space_member_invites`          |                                                                                                                                                                             |
+| [SpaceApiKey](#model-SpaceApiKey)                                 | `space_api_keys`                |                                                                                                                                                                             |
+| [SpaceWebhook](#model-SpaceWebhook)                               | `space_webhooks`                |                                                                                                                                                                             |
+| [WebhookDelivery](#model-WebhookDelivery)                         | `webhook_deliveries`            |                                                                                                                                                                             |
+| [Account](#model-Account)                                         | `accounts`                      |                                                                                                                                                                             |
+| [User](#model-User)                                               | `users`                         |                                                                                                                                                                             |
+| [Session](#model-Session)                                         | `sessions`                      |                                                                                                                                                                             |
+| [Verification](#model-Verification)                               | `verifications`                 |                                                                                                                                                                             |
 
 | Enum                                                           | Name in the database            | Description |
 | -------------------------------------------------------------- | ------------------------------- | ----------- |
@@ -1224,6 +1278,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -1849,6 +1904,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -2036,6 +2092,825 @@ RETURNING
   "public"."nonprofit_applications"."model",
   "public"."nonprofit_applications"."created_at"
 -- params: ["example"]
+```
+
+</details>
+
+<a id="model-Contact"></a>
+
+### Contact
+
+Table `contacts`. A person outside the space that its members invite to polls. One row per
+address per space: the address book belongs to the space, not to the
+member who added the contact.
+
+![Contact and the models it relates to](tables/Contact.svg)
+
+| Field                           | Type                  | Constraints                         | Default      | Description                                                                                                                                                          |
+| ------------------------------- | --------------------- | ----------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                            | `String`              | PK NOT NULL                         | `cuid(1)`    |                                                                                                                                                                      |
+| `spaceId` (`space_id`)          | `String`              | NOT NULL → [Space.id](#model-Space) |              |                                                                                                                                                                      |
+| `email`                         | `String` `@db.Citext` | NOT NULL                            |              |                                                                                                                                                                      |
+| `name`                          | `String`              | NULL                                |              |                                                                                                                                                                      |
+| `source`                        | `String`              | NOT NULL                            |              | How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations |
+| `createdById` (`created_by_id`) | `String`              | NULL → [User.id](#model-User)       |              | The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them  |
+| `createdAt` (`created_at`)      | `DateTime`            | NOT NULL                            | `now()`      |                                                                                                                                                                      |
+| `updatedAt` (`updated_at`)      | `DateTime`            | NOT NULL                            | `@updatedAt` |                                                                                                                                                                      |
+
+#### Indexes
+
+- `@@index([createdById])`
+- `@@unique([spaceId, email])`
+
+#### References
+
+- `spaceId` → [Space.id](#model-Space) (many-to-one, on delete Cascade)
+- `createdById` → [User.id](#model-User) (many-to-one, on delete SetNull)
+
+#### Referenced by
+
+- `id` ← [ContactGroupMember.contactId](#model-ContactGroupMember) (one-to-many, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "contacts" (
+    "id" TEXT NOT NULL,
+    "space_id" TEXT NOT NULL,
+    "email" CITEXT NOT NULL,
+    "name" TEXT,
+    "source" TEXT NOT NULL,
+    "created_by_id" TEXT,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "contacts_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "contacts_created_by_id_idx" ON "contacts"("created_by_id");
+
+CREATE UNIQUE INDEX "contacts_space_id_email_key" ON "contacts"("space_id", "email");
+
+ALTER TABLE "contacts" ADD CONSTRAINT "contacts_space_id_fkey" FOREIGN KEY ("space_id") REFERENCES "spaces"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "contacts" ADD CONSTRAINT "contacts_created_by_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.contact.findMany();
+```
+
+```sql
+SELECT
+  "public"."contacts"."id",
+  "public"."contacts"."space_id",
+  "public"."contacts"."email",
+  "public"."contacts"."name",
+  "public"."contacts"."source",
+  "public"."contacts"."created_by_id",
+  "public"."contacts"."created_at",
+  "public"."contacts"."updated_at"
+FROM
+  "public"."contacts"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.contact.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."contacts"."id"
+    FROM
+      "public"."contacts"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.contact.findMany({ include: { space: true, createdBy: true, groups: true } });
+```
+
+```sql
+SELECT
+  "public"."contacts"."id",
+  "public"."contacts"."space_id",
+  "public"."contacts"."email",
+  "public"."contacts"."name",
+  "public"."contacts"."source",
+  "public"."contacts"."created_by_id",
+  "public"."contacts"."created_at",
+  "public"."contacts"."updated_at"
+FROM
+  "public"."contacts"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."spaces"."id",
+  "public"."spaces"."name",
+  "public"."spaces"."image",
+  "public"."spaces"."owner_id",
+  "public"."spaces"."tier"::text,
+  "public"."spaces"."space_type"::text,
+  "public"."spaces"."industry",
+  "public"."spaces"."primary_color",
+  "public"."spaces"."show_branding",
+  "public"."spaces"."hide_attribution",
+  "public"."spaces"."shared",
+  "public"."spaces"."nonprofit_discount_granted_at",
+  "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
+  "public"."spaces"."created_at",
+  "public"."spaces"."updated_at"
+FROM
+  "public"."spaces"
+WHERE
+  "public"."spaces"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<spaceId of the rows above>","0"]
+
+SELECT
+  "public"."users"."id",
+  "public"."users"."name",
+  "public"."users"."email",
+  "public"."users"."email_verified",
+  "public"."users"."image",
+  "public"."users"."time_zone",
+  "public"."users"."week_start",
+  "public"."users"."time_format"::text,
+  "public"."users"."locale",
+  "public"."users"."created_at",
+  "public"."users"."updated_at",
+  "public"."users"."customer_id",
+  "public"."users"."banned",
+  "public"."users"."banned_at",
+  "public"."users"."ban_reason",
+  "public"."users"."ban_expires",
+  "public"."users"."role"::text,
+  "public"."users"."last_login_method",
+  "public"."users"."anonymous",
+  "public"."users"."last_seen_at",
+  "public"."users"."deleted_at",
+  "public"."users"."job_title",
+  "public"."users"."review_requested_at",
+  "public"."users"."default_destination_calendar_id"
+FROM
+  "public"."users"
+WHERE
+  "public"."users"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<createdById of the rows above>","0"]
+
+SELECT
+  "public"."contact_group_members"."group_id",
+  "public"."contact_group_members"."contact_id",
+  "public"."contact_group_members"."created_at"
+FROM
+  "public"."contact_group_members"
+WHERE
+  "public"."contact_group_members"."contact_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.contact.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."contacts"."id",
+  "public"."contacts"."space_id",
+  "public"."contacts"."email",
+  "public"."contacts"."name",
+  "public"."contacts"."source",
+  "public"."contacts"."created_by_id",
+  "public"."contacts"."created_at",
+  "public"."contacts"."updated_at"
+FROM
+  "public"."contacts"
+WHERE
+  (
+    "public"."contacts"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.contact.create({ data: { spaceId: "example", email: "example", source: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."contacts" (
+    "id",
+    "space_id",
+    "email",
+    "source",
+    "created_at",
+    "updated_at"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6)
+RETURNING
+  "public"."contacts"."id",
+  "public"."contacts"."space_id",
+  "public"."contacts"."email",
+  "public"."contacts"."name",
+  "public"."contacts"."source",
+  "public"."contacts"."created_by_id",
+  "public"."contacts"."created_at",
+  "public"."contacts"."updated_at"
+-- params: ["<cuid(1)>","example","example","example","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.contact.update({ where: { id: "example" }, data: { email: "example" } });
+```
+
+```sql
+UPDATE "public"."contacts"
+SET
+  "email" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."contacts"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."contacts"."id",
+  "public"."contacts"."space_id",
+  "public"."contacts"."email",
+  "public"."contacts"."name",
+  "public"."contacts"."source",
+  "public"."contacts"."created_by_id",
+  "public"."contacts"."created_at",
+  "public"."contacts"."updated_at"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.contact.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."contacts"
+WHERE
+  (
+    "public"."contacts"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."contacts"."id",
+  "public"."contacts"."space_id",
+  "public"."contacts"."email",
+  "public"."contacts"."name",
+  "public"."contacts"."source",
+  "public"."contacts"."created_by_id",
+  "public"."contacts"."created_at",
+  "public"."contacts"."updated_at"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-ContactGroup"></a>
+
+### ContactGroup
+
+Table `contact_groups`.
+
+![ContactGroup and the models it relates to](tables/ContactGroup.svg)
+
+| Field                      | Type                  | Constraints                         | Default      | Description |
+| -------------------------- | --------------------- | ----------------------------------- | ------------ | ----------- |
+| `id`                       | `String`              | PK NOT NULL                         | `cuid(1)`    |             |
+| `spaceId` (`space_id`)     | `String`              | NOT NULL → [Space.id](#model-Space) |              |             |
+| `name`                     | `String` `@db.Citext` | NOT NULL                            |              |             |
+| `createdAt` (`created_at`) | `DateTime`            | NOT NULL                            | `now()`      |             |
+| `updatedAt` (`updated_at`) | `DateTime`            | NOT NULL                            | `@updatedAt` |             |
+
+#### Indexes
+
+- `@@unique([spaceId, name])`
+
+#### References
+
+- `spaceId` → [Space.id](#model-Space) (many-to-one, on delete Cascade)
+
+#### Referenced by
+
+- `id` ← [ContactGroupMember.groupId](#model-ContactGroupMember) (one-to-many, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "contact_groups" (
+    "id" TEXT NOT NULL,
+    "space_id" TEXT NOT NULL,
+    "name" CITEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "contact_groups_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "contact_groups_space_id_name_key" ON "contact_groups"("space_id", "name");
+
+ALTER TABLE "contact_groups" ADD CONSTRAINT "contact_groups_space_id_fkey" FOREIGN KEY ("space_id") REFERENCES "spaces"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.contactGroup.findMany();
+```
+
+```sql
+SELECT
+  "public"."contact_groups"."id",
+  "public"."contact_groups"."space_id",
+  "public"."contact_groups"."name",
+  "public"."contact_groups"."created_at",
+  "public"."contact_groups"."updated_at"
+FROM
+  "public"."contact_groups"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.contactGroup.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."contact_groups"."id"
+    FROM
+      "public"."contact_groups"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.contactGroup.findMany({ include: { space: true, members: true } });
+```
+
+```sql
+SELECT
+  "public"."contact_groups"."id",
+  "public"."contact_groups"."space_id",
+  "public"."contact_groups"."name",
+  "public"."contact_groups"."created_at",
+  "public"."contact_groups"."updated_at"
+FROM
+  "public"."contact_groups"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."spaces"."id",
+  "public"."spaces"."name",
+  "public"."spaces"."image",
+  "public"."spaces"."owner_id",
+  "public"."spaces"."tier"::text,
+  "public"."spaces"."space_type"::text,
+  "public"."spaces"."industry",
+  "public"."spaces"."primary_color",
+  "public"."spaces"."show_branding",
+  "public"."spaces"."hide_attribution",
+  "public"."spaces"."shared",
+  "public"."spaces"."nonprofit_discount_granted_at",
+  "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
+  "public"."spaces"."created_at",
+  "public"."spaces"."updated_at"
+FROM
+  "public"."spaces"
+WHERE
+  "public"."spaces"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<spaceId of the rows above>","0"]
+
+SELECT
+  "public"."contact_group_members"."group_id",
+  "public"."contact_group_members"."contact_id",
+  "public"."contact_group_members"."created_at"
+FROM
+  "public"."contact_group_members"
+WHERE
+  "public"."contact_group_members"."group_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.contactGroup.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."contact_groups"."id",
+  "public"."contact_groups"."space_id",
+  "public"."contact_groups"."name",
+  "public"."contact_groups"."created_at",
+  "public"."contact_groups"."updated_at"
+FROM
+  "public"."contact_groups"
+WHERE
+  (
+    "public"."contact_groups"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.contactGroup.create({ data: { spaceId: "example", name: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."contact_groups" (
+    "id",
+    "space_id",
+    "name",
+    "created_at",
+    "updated_at"
+  )
+VALUES
+  ($1, $2, $3, $4, $5)
+RETURNING
+  "public"."contact_groups"."id",
+  "public"."contact_groups"."space_id",
+  "public"."contact_groups"."name",
+  "public"."contact_groups"."created_at",
+  "public"."contact_groups"."updated_at"
+-- params: ["<cuid(1)>","example","example","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.contactGroup.update({ where: { id: "example" }, data: { name: "example" } });
+```
+
+```sql
+UPDATE "public"."contact_groups"
+SET
+  "name" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."contact_groups"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."contact_groups"."id",
+  "public"."contact_groups"."space_id",
+  "public"."contact_groups"."name",
+  "public"."contact_groups"."created_at",
+  "public"."contact_groups"."updated_at"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.contactGroup.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."contact_groups"
+WHERE
+  (
+    "public"."contact_groups"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."contact_groups"."id",
+  "public"."contact_groups"."space_id",
+  "public"."contact_groups"."name",
+  "public"."contact_groups"."created_at",
+  "public"."contact_groups"."updated_at"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-ContactGroupMember"></a>
+
+### ContactGroupMember
+
+Table `contact_group_members`.
+
+![ContactGroupMember and the models it relates to](tables/ContactGroupMember.svg)
+
+| Field                      | Type       | Constraints                                          | Default | Description |
+| -------------------------- | ---------- | ---------------------------------------------------- | ------- | ----------- |
+| `groupId` (`group_id`)     | `String`   | PK NOT NULL → [ContactGroup.id](#model-ContactGroup) |         |             |
+| `contactId` (`contact_id`) | `String`   | PK NOT NULL → [Contact.id](#model-Contact)           |         |             |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                             | `now()` |             |
+
+#### Indexes
+
+- `@@id([groupId, contactId])`
+- `@@index([contactId])`
+
+#### References
+
+- `groupId` → [ContactGroup.id](#model-ContactGroup) (many-to-one, on delete Cascade)
+- `contactId` → [Contact.id](#model-Contact) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "contact_group_members" (
+    "group_id" TEXT NOT NULL,
+    "contact_id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "contact_group_members_pkey" PRIMARY KEY ("group_id","contact_id")
+);
+
+CREATE INDEX "contact_group_members_contact_id_idx" ON "contact_group_members"("contact_id");
+
+ALTER TABLE "contact_group_members" ADD CONSTRAINT "contact_group_members_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "contact_groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "contact_group_members" ADD CONSTRAINT "contact_group_members_contact_id_fkey" FOREIGN KEY ("contact_id") REFERENCES "contacts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.contactGroupMember.findMany();
+```
+
+```sql
+SELECT
+  "public"."contact_group_members"."group_id",
+  "public"."contact_group_members"."contact_id",
+  "public"."contact_group_members"."created_at"
+FROM
+  "public"."contact_group_members"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.contactGroupMember.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."contact_group_members"."group_id",
+      "public"."contact_group_members"."contact_id"
+    FROM
+      "public"."contact_group_members"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.contactGroupMember.findMany({ include: { group: true, contact: true } });
+```
+
+```sql
+SELECT
+  "public"."contact_group_members"."group_id",
+  "public"."contact_group_members"."contact_id",
+  "public"."contact_group_members"."created_at"
+FROM
+  "public"."contact_group_members"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."contact_groups"."id",
+  "public"."contact_groups"."space_id",
+  "public"."contact_groups"."name",
+  "public"."contact_groups"."created_at",
+  "public"."contact_groups"."updated_at"
+FROM
+  "public"."contact_groups"
+WHERE
+  "public"."contact_groups"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<groupId of the rows above>","0"]
+
+SELECT
+  "public"."contacts"."id",
+  "public"."contacts"."space_id",
+  "public"."contacts"."email",
+  "public"."contacts"."name",
+  "public"."contacts"."source",
+  "public"."contacts"."created_by_id",
+  "public"."contacts"."created_at",
+  "public"."contacts"."updated_at"
+FROM
+  "public"."contacts"
+WHERE
+  "public"."contacts"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<contactId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.contactGroupMember.findUnique({
+  where: { groupId_contactId: { groupId: "example", contactId: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."contact_group_members"."group_id",
+  "public"."contact_group_members"."contact_id",
+  "public"."contact_group_members"."created_at"
+FROM
+  "public"."contact_group_members"
+WHERE
+  (
+    (
+      "public"."contact_group_members"."group_id" = $1
+      AND "public"."contact_group_members"."contact_id" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.contactGroupMember.create({ data: { groupId: "example", contactId: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."contact_group_members" ("group_id", "contact_id", "created_at")
+VALUES
+  ($1, $2, $3)
+RETURNING
+  "public"."contact_group_members"."group_id",
+  "public"."contact_group_members"."contact_id",
+  "public"."contact_group_members"."created_at"
+-- params: ["example","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.contactGroupMember.update({
+  where: { groupId_contactId: { groupId: "example", contactId: "example" } },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."contact_group_members"
+SET
+  "created_at" = $1
+WHERE
+  (
+    (
+      "public"."contact_group_members"."group_id" = $2
+      AND "public"."contact_group_members"."contact_id" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."contact_group_members"."group_id",
+  "public"."contact_group_members"."contact_id",
+  "public"."contact_group_members"."created_at"
+-- params: ["2026-01-01T00:00:00.000Z","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.contactGroupMember.delete({
+  where: { groupId_contactId: { groupId: "example", contactId: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."contact_group_members"
+WHERE
+  (
+    (
+      "public"."contact_group_members"."group_id" = $1
+      AND "public"."contact_group_members"."contact_id" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."contact_group_members"."group_id",
+  "public"."contact_group_members"."contact_id",
+  "public"."contact_group_members"."created_at"
+-- params: ["example","example"]
 ```
 
 </details>
@@ -2543,6 +3418,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -3027,6 +3903,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -6926,6 +7803,7 @@ SELECT
   "public"."poll_invites"."id",
   "public"."poll_invites"."poll_id",
   "public"."poll_invites"."email",
+  "public"."poll_invites"."name",
   "public"."poll_invites"."token",
   "public"."poll_invites"."opened_at",
   "public"."poll_invites"."reminded_at",
@@ -6973,6 +7851,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -7357,6 +8236,7 @@ SELECT
   "public"."poll_invites"."id",
   "public"."poll_invites"."poll_id",
   "public"."poll_invites"."email",
+  "public"."poll_invites"."name",
   "public"."poll_invites"."token",
   "public"."poll_invites"."opened_at",
   "public"."poll_invites"."reminded_at",
@@ -7579,6 +8459,7 @@ Table `poll_invites`.
 | `id`                               | `String`              | PK NOT NULL                                        | `cuid(1)`    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `pollId` (`poll_id`)               | `String`              | NOT NULL → [Poll.id](#model-Poll)                  |              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `email`                            | `String` `@db.Citext` | NOT NULL                                           |              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `name`                             | `String`              | NULL                                               |              | What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite                                                                                                                                                                                                                                                                                                                                                     |
 | `token`                            | `String`              | UNIQUE NOT NULL                                    |              | Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access                                                                                                                                                                                                                                                          |
 | `openedAt` (`opened_at`)           | `DateTime`            | NULL                                               |              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `remindedAt` (`reminded_at`)       | `DateTime`            | NULL                                               |              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -7603,6 +8484,7 @@ CREATE TABLE "poll_invites" (
     "id" TEXT NOT NULL,
     "poll_id" TEXT NOT NULL,
     "email" CITEXT NOT NULL,
+    "name" TEXT,
     "token" TEXT NOT NULL,
     "opened_at" TIMESTAMP(3),
     "reminded_at" TIMESTAMP(3),
@@ -7639,6 +8521,7 @@ SELECT
   "public"."poll_invites"."id",
   "public"."poll_invites"."poll_id",
   "public"."poll_invites"."email",
+  "public"."poll_invites"."name",
   "public"."poll_invites"."token",
   "public"."poll_invites"."opened_at",
   "public"."poll_invites"."reminded_at",
@@ -7689,6 +8572,7 @@ SELECT
   "public"."poll_invites"."id",
   "public"."poll_invites"."poll_id",
   "public"."poll_invites"."email",
+  "public"."poll_invites"."name",
   "public"."poll_invites"."token",
   "public"."poll_invites"."opened_at",
   "public"."poll_invites"."reminded_at",
@@ -7769,6 +8653,7 @@ SELECT
   "public"."poll_invites"."id",
   "public"."poll_invites"."poll_id",
   "public"."poll_invites"."email",
+  "public"."poll_invites"."name",
   "public"."poll_invites"."token",
   "public"."poll_invites"."opened_at",
   "public"."poll_invites"."reminded_at",
@@ -7812,6 +8697,7 @@ RETURNING
   "public"."poll_invites"."id",
   "public"."poll_invites"."poll_id",
   "public"."poll_invites"."email",
+  "public"."poll_invites"."name",
   "public"."poll_invites"."token",
   "public"."poll_invites"."opened_at",
   "public"."poll_invites"."reminded_at",
@@ -7842,6 +8728,7 @@ RETURNING
   "public"."poll_invites"."id",
   "public"."poll_invites"."poll_id",
   "public"."poll_invites"."email",
+  "public"."poll_invites"."name",
   "public"."poll_invites"."token",
   "public"."poll_invites"."opened_at",
   "public"."poll_invites"."reminded_at",
@@ -7869,6 +8756,7 @@ RETURNING
   "public"."poll_invites"."id",
   "public"."poll_invites"."poll_id",
   "public"."poll_invites"."email",
+  "public"."poll_invites"."name",
   "public"."poll_invites"."token",
   "public"."poll_invites"."opened_at",
   "public"."poll_invites"."reminded_at",
@@ -9402,6 +10290,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -10037,6 +10926,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -10211,23 +11101,24 @@ Table `spaces`.
 
 ![Space and the models it relates to](tables/Space.svg)
 
-| Field                                                          | Type                           | Constraints                       | Default      | Description |
-| -------------------------------------------------------------- | ------------------------------ | --------------------------------- | ------------ | ----------- |
-| `id`                                                           | `String`                       | PK NOT NULL                       | `uuid(4)`    |             |
-| `name`                                                         | `String`                       | NOT NULL                          |              |             |
-| `image`                                                        | `String`                       | NULL                              |              |             |
-| `ownerId` (`owner_id`)                                         | `String`                       | NOT NULL → [User.id](#model-User) |              |             |
-| `tier`                                                         | [`SpaceTier`](#enum-SpaceTier) | NOT NULL                          | `hobby`      |             |
-| `spaceType` (`space_type`)                                     | [`SpaceType`](#enum-SpaceType) | NULL                              |              |             |
-| `industry`                                                     | `String`                       | NULL                              |              |             |
-| `primaryColor` (`primary_color`)                               | `String`                       | NULL                              |              |             |
-| `showBranding` (`show_branding`)                               | `Boolean`                      | NOT NULL                          | `false`      |             |
-| `hideAttribution` (`hide_attribution`)                         | `Boolean`                      | NOT NULL                          | `false`      |             |
-| `shared`                                                       | `Boolean`                      | NOT NULL                          | `false`      |             |
-| `nonprofitDiscountGrantedAt` (`nonprofit_discount_granted_at`) | `DateTime`                     | NULL                              |              |             |
-| `apiPollQuotaOverride` (`api_poll_quota_override`)             | `Int`                          | NULL                              |              |             |
-| `createdAt` (`created_at`)                                     | `DateTime`                     | NOT NULL                          | `now()`      |             |
-| `updatedAt` (`updated_at`)                                     | `DateTime`                     | NOT NULL                          | `@updatedAt` |             |
+| Field                                                              | Type                           | Constraints                       | Default      | Description |
+| ------------------------------------------------------------------ | ------------------------------ | --------------------------------- | ------------ | ----------- |
+| `id`                                                               | `String`                       | PK NOT NULL                       | `uuid(4)`    |             |
+| `name`                                                             | `String`                       | NOT NULL                          |              |             |
+| `image`                                                            | `String`                       | NULL                              |              |             |
+| `ownerId` (`owner_id`)                                             | `String`                       | NOT NULL → [User.id](#model-User) |              |             |
+| `tier`                                                             | [`SpaceTier`](#enum-SpaceTier) | NOT NULL                          | `hobby`      |             |
+| `spaceType` (`space_type`)                                         | [`SpaceType`](#enum-SpaceType) | NULL                              |              |             |
+| `industry`                                                         | `String`                       | NULL                              |              |             |
+| `primaryColor` (`primary_color`)                                   | `String`                       | NULL                              |              |             |
+| `showBranding` (`show_branding`)                                   | `Boolean`                      | NOT NULL                          | `false`      |             |
+| `hideAttribution` (`hide_attribution`)                             | `Boolean`                      | NOT NULL                          | `false`      |             |
+| `shared`                                                           | `Boolean`                      | NOT NULL                          | `false`      |             |
+| `nonprofitDiscountGrantedAt` (`nonprofit_discount_granted_at`)     | `DateTime`                     | NULL                              |              |             |
+| `apiPollQuotaOverride` (`api_poll_quota_override`)                 | `Int`                          | NULL                              |              |             |
+| `selfManagedParticipantEmails` (`self_managed_participant_emails`) | `Boolean`                      | NOT NULL                          | `false`      |             |
+| `createdAt` (`created_at`)                                         | `DateTime`                     | NOT NULL                          | `now()`      |             |
+| `updatedAt` (`updated_at`)                                         | `DateTime`                     | NOT NULL                          | `@updatedAt` |             |
 
 #### Indexes
 
@@ -10241,6 +11132,8 @@ Table `spaces`.
 
 - `id` ← [Subscription.spaceId](#model-Subscription) (one-to-many, on delete Cascade)
 - `id` ← [NonprofitApplication.spaceId](#model-NonprofitApplication) (one-to-many, on delete Cascade)
+- `id` ← [Contact.spaceId](#model-Contact) (one-to-many, on delete Cascade)
+- `id` ← [ContactGroup.spaceId](#model-ContactGroup) (one-to-many, on delete Cascade)
 - `id` ← [EventType.spaceId](#model-EventType) (one-to-many, on delete Cascade)
 - `id` ← [ScheduledEvent.spaceId](#model-ScheduledEvent) (one-to-many, on delete Cascade)
 - `id` ← [Poll.spaceId](#model-Poll) (one-to-many, on delete SetNull)
@@ -10268,6 +11161,7 @@ CREATE TABLE "spaces" (
     "shared" BOOLEAN NOT NULL DEFAULT false,
     "nonprofit_discount_granted_at" TIMESTAMP(3),
     "api_poll_quota_override" INTEGER,
+    "self_managed_participant_emails" BOOLEAN NOT NULL DEFAULT false,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
@@ -10303,6 +11197,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -10354,6 +11249,8 @@ await prisma.space.findMany({
     nonprofitApplications: true,
     webhooks: true,
     usage: true,
+    contacts: true,
+    contactGroups: true,
   },
 });
 ```
@@ -10373,6 +11270,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -10658,6 +11556,37 @@ WHERE
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."contacts"."id",
+  "public"."contacts"."space_id",
+  "public"."contacts"."email",
+  "public"."contacts"."name",
+  "public"."contacts"."source",
+  "public"."contacts"."created_by_id",
+  "public"."contacts"."created_at",
+  "public"."contacts"."updated_at"
+FROM
+  "public"."contacts"
+WHERE
+  "public"."contacts"."space_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."contact_groups"."id",
+  "public"."contact_groups"."space_id",
+  "public"."contact_groups"."name",
+  "public"."contact_groups"."created_at",
+  "public"."contact_groups"."updated_at"
+FROM
+  "public"."contact_groups"
+WHERE
+  "public"."contact_groups"."space_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -10681,6 +11610,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -10713,6 +11643,7 @@ INSERT INTO
     "show_branding",
     "hide_attribution",
     "shared",
+    "self_managed_participant_emails",
     "created_at",
     "updated_at"
   )
@@ -10726,7 +11657,8 @@ VALUES
     $6,
     $7,
     $8,
-    $9
+    $9,
+    $10
   )
 RETURNING
   "public"."spaces"."id",
@@ -10742,9 +11674,10 @@ RETURNING
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
--- params: ["<uuid(4)>","example","example","hobby",false,false,false,"<now()>","<now()>"]
+-- params: ["<uuid(4)>","example","example","hobby",false,false,false,false,"<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -10777,6 +11710,7 @@ RETURNING
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
@@ -10809,6 +11743,7 @@ RETURNING
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 -- params: ["example"]
@@ -10955,6 +11890,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -11291,6 +12227,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -11577,6 +12514,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -11875,6 +12813,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM
@@ -12742,6 +13681,7 @@ Table `users`.
 - `id` ← [Subscription.userId](#model-Subscription) (one-to-many, on delete Cascade)
 - `id` ← [PaymentMethod.userId](#model-PaymentMethod) (one-to-many, on delete Cascade)
 - `id` ← [NonprofitApplication.userId](#model-NonprofitApplication) (one-to-many, on delete Cascade)
+- `id` ← [Contact.createdById](#model-Contact) (one-to-many, on delete SetNull)
 - `id` ← [QueuedEmail.userId](#model-QueuedEmail) (one-to-many, on delete Cascade)
 - `id` ← [EventType.hostId](#model-EventType) (one-to-many, on delete Cascade)
 - `id` ← [ScheduledEvent.userId](#model-ScheduledEvent) (one-to-many, on delete Cascade)
@@ -12882,6 +13822,7 @@ await prisma.user.findMany({
     participants: true,
     paymentMethods: true,
     spaceMemberInvites: true,
+    createdContacts: true,
     nonprofitApplications: true,
     subscriptions: true,
     spaces: true,
@@ -13094,6 +14035,23 @@ OFFSET
 -- params: ["<id of the rows above>","0"]
 
 SELECT
+  "public"."contacts"."id",
+  "public"."contacts"."space_id",
+  "public"."contacts"."email",
+  "public"."contacts"."name",
+  "public"."contacts"."source",
+  "public"."contacts"."created_by_id",
+  "public"."contacts"."created_at",
+  "public"."contacts"."updated_at"
+FROM
+  "public"."contacts"
+WHERE
+  "public"."contacts"."created_by_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
   "public"."nonprofit_applications"."id",
   "public"."nonprofit_applications"."space_id",
   "public"."nonprofit_applications"."user_id",
@@ -13158,6 +14116,7 @@ SELECT
   "public"."spaces"."shared",
   "public"."spaces"."nonprofit_discount_granted_at",
   "public"."spaces"."api_poll_quota_override",
+  "public"."spaces"."self_managed_participant_emails",
   "public"."spaces"."created_at",
   "public"."spaces"."updated_at"
 FROM

@@ -11,6 +11,7 @@ defmodule LiteLLM.LiteLLMAgentIdentity do
           tenant_id: String.t(),
           client_id: String.t(),
           service_principal_id: String.t() | nil,
+          workload_principal_id: String.t() | nil,
           required_roles: [String.t()],
           required_scopes: [String.t()],
           revision: String.t(),
@@ -25,6 +26,7 @@ defmodule LiteLLM.LiteLLMAgentIdentity do
     field(:tenant_id, :string)
     field(:client_id, :string)
     field(:service_principal_id, :string)
+    field(:workload_principal_id, :string)
     field(:required_roles, {:array, :string})
     field(:required_scopes, {:array, :string})
     field(:revision, :string, autogenerate: {Ecto.UUID, :generate, []})

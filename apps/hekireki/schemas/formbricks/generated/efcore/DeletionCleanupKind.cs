@@ -20,4 +20,7 @@ public enum DeletionCleanupKind
 
     [PgName("hubResponseOutcome")]
     HubResponseOutcome,
+
+    [PgName("hubTenant")]
+    HubTenant,
 }

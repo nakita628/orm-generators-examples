@@ -54,6 +54,8 @@ public partial class GatewayRealtimeSession
 
     public int ReportCount { get; set; } = 0;
 
+    public bool ErasurePending { get; set; } = false;
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

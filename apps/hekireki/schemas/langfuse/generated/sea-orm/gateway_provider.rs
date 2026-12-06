@@ -22,4 +22,6 @@ pub enum GatewayProvider {
     GoogleAiStudio,
     #[sea_orm(string_value = "vertex")]
     Vertex,
+    #[sea_orm(string_value = "alibaba_cloud")]
+    AlibabaCloud,
 }

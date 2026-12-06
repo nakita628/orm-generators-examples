@@ -60,6 +60,7 @@ class LiteLLMMCPServerTable extends Model
         'oauth_passthrough',
         'dcr_bridge',
         'per_server_oauth_discovery',
+        'forward_client_meta',
         'is_byok',
         'byok_description',
         'byok_api_key_help_url',
@@ -91,6 +92,7 @@ class LiteLLMMCPServerTable extends Model
         'delegate_auth_to_upstream' => false,
         'oauth_passthrough' => false,
         'per_server_oauth_discovery' => false,
+        'forward_client_meta' => false,
         'is_byok' => false,
         'approval_status' => 'active',
     ];
@@ -115,6 +117,7 @@ class LiteLLMMCPServerTable extends Model
         'oauth_passthrough' => 'boolean',
         'dcr_bridge' => 'boolean',
         'per_server_oauth_discovery' => 'boolean',
+        'forward_client_meta' => 'boolean',
         'is_byok' => 'boolean',
         'byok_description' => AsPrismaList::class,
         'timeout' => 'float',

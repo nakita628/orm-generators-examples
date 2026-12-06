@@ -236,6 +236,7 @@ CREATE TABLE "OAuthClient" (
     "selfReportedName" TEXT,
     "redirectUris" TEXT[],
     "dedupeKey" TEXT,
+    "familyKey" TEXT,
     "metadataExpiresAt" TIMESTAMP(3),
     "lastUsedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -2076,6 +2077,8 @@ CREATE UNIQUE INDEX "RuntimeEnvironment_pkApiKey_key" ON "RuntimeEnvironment"("p
 
 CREATE INDEX "RuntimeEnvironment_parentEnvironmentId_idx" ON "RuntimeEnvironment"("parentEnvironmentId");
 
+CREATE INDEX "RuntimeEnvironment_parentEnvironmentId_branchName_idx" ON "RuntimeEnvironment"("parentEnvironmentId", "branchName");
+
 CREATE INDEX "RuntimeEnvironment_projectId_idx" ON "RuntimeEnvironment"("projectId");
 
 CREATE INDEX "RuntimeEnvironment_organizationId_idx" ON "RuntimeEnvironment"("organizationId");
@@ -2966,7 +2969,7 @@ ALTER TABLE "_completedWaitpoints" ADD CONSTRAINT "_completedWaitpoints_B_fkey" 
 | [Checkpoint](#model-Checkpoint)                                           | `Checkpoint`                      |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [CheckpointRestoreEvent](#model-CheckpointRestoreEvent)                   | `CheckpointRestoreEvent`          |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [WorkerDeployment](#model-WorkerDeployment)                               | `WorkerDeployment`                |                                                                                                                                                                                                                                                                                                                                                                                              |
-| [WorkerDeploymentMachine](#model-WorkerDeploymentMachine)                 | `WorkerDeploymentMachine`         | The image of a machine from defineMachine() that a deployment built, and its microVM template                                                                                                                                                                                                                                                                                                |
+| [WorkerDeploymentMachine](#model-WorkerDeploymentMachine)                 | `WorkerDeploymentMachine`         | A named machine's image built by a deployment, and its microVM template                                                                                                                                                                                                                                                                                                                      |
 | [WorkerDeploymentPromotion](#model-WorkerDeploymentPromotion)             | `WorkerDeploymentPromotion`       |                                                                                                                                                                                                                                                                                                                                                                                              |
 | [TaskSchedule](#model-TaskSchedule)                                       | `TaskSchedule`                    | Schedules can be attached to tasks to trigger them on a schedule                                                                                                                                                                                                                                                                                                                             |
 | [TaskScheduleInstance](#model-TaskScheduleInstance)                       | `TaskScheduleInstance`            | An instance links a schedule with an environment                                                                                                                                                                                                                                                                                                                                             |
@@ -4653,6 +4656,7 @@ SELECT
   "public"."OAuthClient"."selfReportedName",
   "public"."OAuthClient"."redirectUris",
   "public"."OAuthClient"."dedupeKey",
+  "public"."OAuthClient"."familyKey",
   "public"."OAuthClient"."metadataExpiresAt",
   "public"."OAuthClient"."lastUsedAt",
   "public"."OAuthClient"."createdAt",
@@ -5037,6 +5041,7 @@ SELECT
   "public"."OAuthClient"."selfReportedName",
   "public"."OAuthClient"."redirectUris",
   "public"."OAuthClient"."dedupeKey",
+  "public"."OAuthClient"."familyKey",
   "public"."OAuthClient"."metadataExpiresAt",
   "public"."OAuthClient"."lastUsedAt",
   "public"."OAuthClient"."createdAt",
@@ -5238,6 +5243,7 @@ RETURNING
 | `selfReportedName`  | `String`                                   | NULL            |              |             |
 | `redirectUris`      | `String[]`                                 | NOT NULL        |              |             |
 | `dedupeKey`         | `String`                                   | UNIQUE NULL     |              |             |
+| `familyKey`         | `String`                                   | NULL            |              |             |
 | `metadataExpiresAt` | `DateTime`                                 | NULL            |              |             |
 | `lastUsedAt`        | `DateTime`                                 | NULL            |              |             |
 | `createdAt`         | `DateTime`                                 | NOT NULL        | `now()`      |             |
@@ -5266,6 +5272,7 @@ CREATE TABLE "OAuthClient" (
     "selfReportedName" TEXT,
     "redirectUris" TEXT[],
     "dedupeKey" TEXT,
+    "familyKey" TEXT,
     "metadataExpiresAt" TIMESTAMP(3),
     "lastUsedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -5300,6 +5307,7 @@ SELECT
   "public"."OAuthClient"."selfReportedName",
   "public"."OAuthClient"."redirectUris",
   "public"."OAuthClient"."dedupeKey",
+  "public"."OAuthClient"."familyKey",
   "public"."OAuthClient"."metadataExpiresAt",
   "public"."OAuthClient"."lastUsedAt",
   "public"."OAuthClient"."createdAt",
@@ -5359,6 +5367,7 @@ SELECT
   "public"."OAuthClient"."selfReportedName",
   "public"."OAuthClient"."redirectUris",
   "public"."OAuthClient"."dedupeKey",
+  "public"."OAuthClient"."familyKey",
   "public"."OAuthClient"."metadataExpiresAt",
   "public"."OAuthClient"."lastUsedAt",
   "public"."OAuthClient"."createdAt",
@@ -5472,6 +5481,7 @@ SELECT
   "public"."OAuthClient"."selfReportedName",
   "public"."OAuthClient"."redirectUris",
   "public"."OAuthClient"."dedupeKey",
+  "public"."OAuthClient"."familyKey",
   "public"."OAuthClient"."metadataExpiresAt",
   "public"."OAuthClient"."lastUsedAt",
   "public"."OAuthClient"."createdAt",
@@ -5526,6 +5536,7 @@ RETURNING
   "public"."OAuthClient"."selfReportedName",
   "public"."OAuthClient"."redirectUris",
   "public"."OAuthClient"."dedupeKey",
+  "public"."OAuthClient"."familyKey",
   "public"."OAuthClient"."metadataExpiresAt",
   "public"."OAuthClient"."lastUsedAt",
   "public"."OAuthClient"."createdAt",
@@ -5558,6 +5569,7 @@ RETURNING
   "public"."OAuthClient"."selfReportedName",
   "public"."OAuthClient"."redirectUris",
   "public"."OAuthClient"."dedupeKey",
+  "public"."OAuthClient"."familyKey",
   "public"."OAuthClient"."metadataExpiresAt",
   "public"."OAuthClient"."lastUsedAt",
   "public"."OAuthClient"."createdAt",
@@ -5587,6 +5599,7 @@ RETURNING
   "public"."OAuthClient"."selfReportedName",
   "public"."OAuthClient"."redirectUris",
   "public"."OAuthClient"."dedupeKey",
+  "public"."OAuthClient"."familyKey",
   "public"."OAuthClient"."metadataExpiresAt",
   "public"."OAuthClient"."lastUsedAt",
   "public"."OAuthClient"."createdAt",
@@ -5771,6 +5784,7 @@ SELECT
   "public"."OAuthClient"."selfReportedName",
   "public"."OAuthClient"."redirectUris",
   "public"."OAuthClient"."dedupeKey",
+  "public"."OAuthClient"."familyKey",
   "public"."OAuthClient"."metadataExpiresAt",
   "public"."OAuthClient"."lastUsedAt",
   "public"."OAuthClient"."createdAt",
@@ -8048,6 +8062,7 @@ SELECT
   "public"."OAuthClient"."selfReportedName",
   "public"."OAuthClient"."redirectUris",
   "public"."OAuthClient"."dedupeKey",
+  "public"."OAuthClient"."familyKey",
   "public"."OAuthClient"."metadataExpiresAt",
   "public"."OAuthClient"."lastUsedAt",
   "public"."OAuthClient"."createdAt",
@@ -8995,6 +9010,7 @@ RETURNING
 #### Indexes
 
 - `@@index([parentEnvironmentId])`
+- `@@index([parentEnvironmentId, branchName])`
 - `@@index([projectId])`
 - `@@index([organizationId])`
 - `@@unique([projectId, slug, orgMemberId])`
@@ -9088,6 +9104,8 @@ CREATE UNIQUE INDEX "RuntimeEnvironment_apiKey_key" ON "RuntimeEnvironment"("api
 CREATE UNIQUE INDEX "RuntimeEnvironment_pkApiKey_key" ON "RuntimeEnvironment"("pkApiKey");
 
 CREATE INDEX "RuntimeEnvironment_parentEnvironmentId_idx" ON "RuntimeEnvironment"("parentEnvironmentId");
+
+CREATE INDEX "RuntimeEnvironment_parentEnvironmentId_branchName_idx" ON "RuntimeEnvironment"("parentEnvironmentId", "branchName");
 
 CREATE INDEX "RuntimeEnvironment_projectId_idx" ON "RuntimeEnvironment"("projectId");
 
@@ -33100,7 +33118,7 @@ RETURNING
 
 ### WorkerDeploymentMachine
 
-The image of a machine from defineMachine() that a deployment built, and its microVM template
+A named machine's image built by a deployment, and its microVM template
 
 ![WorkerDeploymentMachine and the models it relates to](tables/WorkerDeploymentMachine.svg)
 
@@ -33108,7 +33126,7 @@ The image of a machine from defineMachine() that a deployment built, and its mic
 | ---------------- | ---------- | --------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------- |
 | `id`             | `String`   | PK NOT NULL                                               | `cuid(1)`    |                                                                                     |
 | `deploymentId`   | `String`   | NOT NULL → [WorkerDeployment.id](#model-WorkerDeployment) |              |                                                                                     |
-| `machineId`      | `String`   | NOT NULL                                                  |              | The id given to defineMachine(), e.g. "coding-box"                                  |
+| `machineId`      | `String`   | NOT NULL                                                  |              | The id given to machine(), e.g. "coding-box"                                        |
 | `imageReference` | `String`   | NOT NULL                                                  |              | Pinned by digest                                                                    |
 | `templateKey`    | `String`   | NULL                                                      |              | Key of the microVM template prebuilt from this image, set when the builder succeeds |
 | `createdAt`      | `DateTime` | NOT NULL                                                  | `now()`      |                                                                                     |

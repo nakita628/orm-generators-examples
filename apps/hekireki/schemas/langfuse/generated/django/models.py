@@ -210,6 +210,7 @@ class GatewayProvider(models.TextChoices):
     AZURE = "azure"
     GOOGLE_AI_STUDIO = "google_ai_studio"
     VERTEX = "vertex"
+    ALIBABA_CLOUD = "alibaba_cloud"
 
 
 class GatewayConnectionStatus(models.TextChoices):
@@ -221,6 +222,8 @@ class GatewayConnectionStatus(models.TextChoices):
 class GatewaySpendLimitScope(models.TextChoices):
     API_KEY = "API_KEY"
     USER = "USER"
+    GROUP = "GROUP"
+    GROUP_MEMBER_DEFAULT = "GROUP_MEMBER_DEFAULT"
     API_KEY_DEFAULT = "API_KEY_DEFAULT"
     USER_DEFAULT = "USER_DEFAULT"
     ORGANIZATION = "ORGANIZATION"
@@ -265,11 +268,24 @@ class GatewayGuardrailAssignmentScope(models.TextChoices):
     ORGANIZATION = "ORGANIZATION"
     API_KEY = "API_KEY"
     USER = "USER"
+    GROUP = "GROUP"
+
+
+class GatewayModelAccessAssignmentScope(models.TextChoices):
+    ORGANIZATION = "ORGANIZATION"
+    GROUP = "GROUP"
+    USER = "USER"
+    API_KEY = "API_KEY"
 
 
 class InAppAgentConversationVisibilityScope(models.TextChoices):
     PERSONAL = "PERSONAL"
     PROJECT = "PROJECT"
+
+
+class GroupSource(models.TextChoices):
+    SCIM = "SCIM"
+    MANUAL = "MANUAL"
 
 
 class Role(models.TextChoices):
@@ -503,6 +519,12 @@ class MonitorStatus(models.TextChoices):
 class SurveyName(models.TextChoices):
     ORG_ONBOARDING = "org_onboarding"
     USER_ONBOARDING = "user_onboarding"
+    ORG_CANCELLATION = "org_cancellation"
+
+
+class EncryptionKeyStatus(models.TextChoices):
+    ACTIVE = "ACTIVE"
+    DECRYPT_ONLY = "DECRYPT_ONLY"
 
 
 class Account(models.Model):
@@ -657,6 +679,7 @@ class RoleAssignment(models.Model):
     principal_id = models.TextField()
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="role_assignments", null=True, db_index=False)
     api_key = models.ForeignKey("ApiKey", on_delete=models.CASCADE, related_name="role_assignments", null=True, db_index=False)
+    group = models.ForeignKey("Group", on_delete=models.CASCADE, related_name="role_assignments", null=True, db_index=False)
     role_id = models.TextField()
     system_role = models.TextField(choices=SystemRole.choices)
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
@@ -676,6 +699,7 @@ class RoleAssignment(models.Model):
             models.Index(fields=["principal_id"]),
             models.Index(fields=["user"]),
             models.Index(fields=["api_key"]),
+            models.Index(fields=["group"]),
             GinIndex(fields=["tags"], name="role_assignments_tags_idx", opclasses=["array_ops"]),
         ]
 
@@ -738,6 +762,7 @@ class GatewaySpendLimit(models.Model):
     scope = models.TextField(choices=GatewaySpendLimitScope.choices)
     api_key = models.ForeignKey("ApiKey", on_delete=models.CASCADE, related_name="gateway_spend_limits", null=True, db_index=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="gateway_spend_limits", null=True, db_index=False)
+    group = models.ForeignKey("Group", on_delete=models.CASCADE, related_name="gateway_spend_limits", null=True, db_index=False)
     interval = models.TextField(choices=GatewaySpendLimitInterval.choices)
     limit_usd = models.DecimalField(max_digits=65, decimal_places=30)
     alert_thresholds = ArrayField(models.IntegerField(), default=gateway_spend_limit_alert_thresholds_default)
@@ -752,10 +777,12 @@ class GatewaySpendLimit(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["api_key", "interval"], name="gateway_spend_limits_api_key_id_interval_key"),
             models.UniqueConstraint(fields=["organization", "user", "interval"], name="gateway_spend_limits_organization_id_user_id_interval_key"),
+            models.UniqueConstraint(fields=["organization", "group", "scope"], name="gateway_spend_limits_organization_id_group_id_scope_key"),
         ]
         indexes = [
             models.Index(fields=["organization"]),
             models.Index(fields=["user"]),
+            models.Index(fields=["group"]),
         ]
 
 
@@ -808,6 +835,7 @@ class GatewayGuardrailAssignment(models.Model):
     scope = models.TextField(choices=GatewayGuardrailAssignmentScope.choices)
     api_key = models.ForeignKey("ApiKey", on_delete=models.CASCADE, related_name="gateway_guardrail_assignments", null=True, db_index=False)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="gateway_guardrail_assignments", null=True, db_index=False)
+    group = models.ForeignKey("Group", on_delete=models.CASCADE, related_name="gateway_guardrail_assignments", null=True, db_index=False)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
 
     class Meta:
@@ -816,6 +844,45 @@ class GatewayGuardrailAssignment(models.Model):
             models.Index(fields=["organization", "scope"]),
             models.Index(fields=["api_key"]),
             models.Index(fields=["user", "organization"]),
+            models.Index(fields=["group", "organization"]),
+        ]
+
+
+class GatewayModelAccessPolicy(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="gateway_model_access_policies", db_index=False)
+    name = models.TextField()
+    allowed_models = models.JSONField(default=list)
+    only_priced_models = models.BooleanField(default=False)
+    created_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="gateway_model_access_policies_created", db_column="created_by", null=True, db_index=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "gateway_model_access_policies"
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "name"], name="gateway_model_access_policies_organization_id_name_key"),
+        ]
+        indexes = [
+            models.Index(fields=["organization"]),
+        ]
+
+
+class GatewayModelAccessPolicyAssignment(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    policy = models.ForeignKey("GatewayModelAccessPolicy", on_delete=models.CASCADE, related_name="assignments", db_index=False)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="gateway_model_access_policy_assignments", db_index=False)
+    scope = models.TextField(choices=GatewayModelAccessAssignmentScope.choices)
+    api_key = models.ForeignKey("ApiKey", on_delete=models.CASCADE, related_name="gateway_model_access_policy_assignments", null=True, db_index=False)
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="gateway_model_access_policy_assignments", null=True, db_index=False)
+    group = models.ForeignKey("Group", on_delete=models.CASCADE, related_name="gateway_model_access_policy_assignments", null=True, db_index=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+
+    class Meta:
+        db_table = "gateway_model_access_policy_assignments"
+        indexes = [
+            models.Index(fields=["organization", "policy"]),
         ]
 
 
@@ -963,6 +1030,39 @@ class OrganizationMembership(models.Model):
         ]
         indexes = [
             models.Index(fields=["user"]),
+        ]
+
+
+class Group(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="groups", db_column="org_id", db_index=False)
+    display_name = models.TextField()
+    external_id = models.TextField(null=True)
+    source = models.TextField(choices=GroupSource.choices)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "groups"
+        indexes = [
+            models.Index(fields=["organization", "display_name"]),
+        ]
+
+
+class GroupMembership(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    group = models.ForeignKey("Group", on_delete=models.CASCADE, related_name="members", db_index=False)
+    organization_membership = models.ForeignKey("OrganizationMembership", on_delete=models.CASCADE, related_name="group_memberships", db_column="org_membership_id", db_index=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+
+    class Meta:
+        db_table = "group_memberships"
+        constraints = [
+            models.UniqueConstraint(fields=["group", "organization_membership"], name="group_memberships_group_id_org_membership_id_key"),
+        ]
+        indexes = [
+            models.Index(fields=["organization_membership"]),
         ]
 
 
@@ -2125,6 +2225,8 @@ class DashboardWidget(models.Model):
     chart_type = models.TextField(choices=DashboardWidgetChartType.choices)
     chart_config = models.JSONField()
     min_version = models.IntegerField(default=1)
+    definition = models.JSONField(null=True)
+    revision = models.IntegerField(default=0)
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -2418,3 +2520,18 @@ class TopicClusteringRun(models.Model):
             models.Index(fields=["project", "rule_id", "facet_id", "status"]),
             models.Index(fields=["project", "batch_action_id"]),
         ]
+
+
+class EncryptionKey(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    version = models.IntegerField(unique=True)
+    wrapped_key = models.BinaryField()
+    provider = models.TextField()
+    kek_ref = models.TextField()
+    status = models.TextField(choices=EncryptionKeyStatus.choices, default=EncryptionKeyStatus.ACTIVE)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "encryption_keys"

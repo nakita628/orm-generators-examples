@@ -32,6 +32,7 @@ object GatewayRealtimeSessionTable : IdTable<String>("\"GatewayRealtimeSession\"
     val lastReportAt = pgTimestamp("lastReportAt", 3).nullable()
     val reportedCostNanoUsd = long("reportedCostNanoUsd").default(0L)
     val reportCount = integer("reportCount").default(0)
+    val erasurePending = bool("erasurePending").default(false)
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val updatedAt = pgTimestamp("updatedAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     override val primaryKey = PrimaryKey(id, name = "\"GatewayRealtimeSession_pkey\"")
@@ -40,6 +41,7 @@ object GatewayRealtimeSessionTable : IdTable<String>("\"GatewayRealtimeSession\"
         index("\"GatewayRealtimeSession_virtualKeyId_status_mintedAt_idx\"", false, virtualKeyId, status, mintedAt)
         index("\"GatewayRealtimeSession_projectId_status_mintedAt_idx\"", false, projectId, status, mintedAt)
         index("\"GatewayRealtimeSession_status_metering_mintedAt_idx\"", false, status, metering, mintedAt)
+        index("\"GatewayRealtimeSession_erasurePending_mintedAt_idx\"", false, erasurePending, mintedAt)
         uniqueIndex("\"GatewayRealtimeSession_vendor_vendorConversationId_key\"", vendor, vendorConversationId)
     }
 }

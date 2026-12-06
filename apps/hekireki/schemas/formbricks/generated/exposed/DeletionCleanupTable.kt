@@ -20,10 +20,17 @@ object DeletionCleanupTable : IdTable<String>("\"DeletionCleanup\"") {
 
     /** Scoping and logs. Not foreign keys: the rows they name are usually gone already. */
     val organizationId = text("organizationId")
-    val workspaceId = text("workspaceId")
-    val surveyId = text("surveyId")
 
-    /** Hub kinds: the organisation's feedback directories, read inside the delete's transaction. */
+    /** Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK). */
+    val workspaceId = text("workspaceId").nullable()
+
+    /** Set for every kind but `hubTenant` (the table's CHECK). */
+    val surveyId = text("surveyId").nullable()
+
+    /**
+     * Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+     * exactly one.
+     */
     val tenantIds = array("tenantIds", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
 
     /** `hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response. */

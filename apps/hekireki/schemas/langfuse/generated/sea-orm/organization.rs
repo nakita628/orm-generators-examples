@@ -73,12 +73,18 @@ pub enum Relation {
     GatewayGuardrails,
     #[sea_orm(has_many = "super::gateway_guardrail_assignment::Entity")]
     GatewayGuardrailAssignments,
+    #[sea_orm(has_many = "super::gateway_model_access_policy::Entity")]
+    GatewayModelAccessPolicies,
+    #[sea_orm(has_many = "super::gateway_model_access_policy_assignment::Entity")]
+    GatewayModelAccessPolicyAssignments,
     #[sea_orm(has_many = "super::llm_api_keys::Entity")]
     OrganizationLlmApiKeys,
     #[sea_orm(has_many = "super::model::Entity")]
     Models,
     #[sea_orm(has_many = "super::role_assignment::Entity")]
     RoleAssignments,
+    #[sea_orm(has_many = "super::group::Entity")]
+    Groups,
     #[sea_orm(has_one = "super::gateway_config::Entity")]
     GatewayConfig,
 }
@@ -149,6 +155,18 @@ impl Related<super::gateway_guardrail_assignment::Entity> for Entity {
     }
 }
 
+impl Related<super::gateway_model_access_policy::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GatewayModelAccessPolicies.def()
+    }
+}
+
+impl Related<super::gateway_model_access_policy_assignment::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GatewayModelAccessPolicyAssignments.def()
+    }
+}
+
 impl Related<super::llm_api_keys::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::OrganizationLlmApiKeys.def()
@@ -164,6 +182,12 @@ impl Related<super::model::Entity> for Entity {
 impl Related<super::role_assignment::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::RoleAssignments.def()
+    }
+}
+
+impl Related<super::group::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Groups.def()
     }
 }
 

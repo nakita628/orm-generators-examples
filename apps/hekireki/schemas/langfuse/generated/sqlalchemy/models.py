@@ -129,6 +129,7 @@ class User(Base):
     tracing_readiness_created: Mapped[list["TracingReadinessSettings"]] = relationship(foreign_keys="TracingReadinessSettings.created_by", back_populates="created_by_user")
     tracing_readiness_updated: Mapped[list["TracingReadinessSettings"]] = relationship(foreign_keys="TracingReadinessSettings.updated_by", back_populates="updated_by_user")
     gateway_guardrails_created: Mapped[list["GatewayGuardrail"]] = relationship(back_populates="created_by_user")
+    gateway_model_access_policies_created: Mapped[list["GatewayModelAccessPolicy"]] = relationship(back_populates="created_by_user")
     annotation_queue_assignment: Mapped[list["AnnotationQueueAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     surveys: Mapped[list["Survey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     comment_reactions: Mapped[list["CommentReaction"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
@@ -145,6 +146,7 @@ class User(Base):
     gateway_spend_limits_owned: Mapped[list["GatewaySpendLimit"]] = relationship(foreign_keys="GatewaySpendLimit.owner_user_id", back_populates="owner_user")
     gateway_spend_limits: Mapped[list["GatewaySpendLimit"]] = relationship(foreign_keys="GatewaySpendLimit.user_id", cascade="all, delete", passive_deletes=True, back_populates="user")
     gateway_guardrail_assignments: Mapped[list["GatewayGuardrailAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+    gateway_model_access_policy_assignments: Mapped[list["GatewayModelAccessPolicyAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
 
 class VerificationToken(Base):
     __tablename__ = "verification_tokens"
@@ -191,9 +193,12 @@ class Organization(Base):
     gateway_spend_limits: Mapped[list["GatewaySpendLimit"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     gateway_guardrails: Mapped[list["GatewayGuardrail"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     gateway_guardrail_assignments: Mapped[list["GatewayGuardrailAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
+    gateway_model_access_policies: Mapped[list["GatewayModelAccessPolicy"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
+    gateway_model_access_policy_assignments: Mapped[list["GatewayModelAccessPolicyAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     organization_llm_api_keys: Mapped[list["LlmApiKeys"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     models: Mapped[list["Model"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     role_assignments: Mapped[list["RoleAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
+    groups: Mapped[list["Group"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     gateway_config: Mapped[Optional["GatewayConfig"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
 
 class Project(Base):
@@ -319,6 +324,7 @@ class ApiKey(Base):
     api_keys_created: Mapped[list["ApiKey"]] = relationship(back_populates="created_by_api_key")
     gateway_spend_limits: Mapped[list["GatewaySpendLimit"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="api_key")
     gateway_guardrail_assignments: Mapped[list["GatewayGuardrailAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="api_key")
+    gateway_model_access_policy_assignments: Mapped[list["GatewayModelAccessPolicyAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="api_key")
     role_assignments: Mapped[list["RoleAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="api_key")
     gateway_association: Mapped[Optional["GatewayApiKeyAssociation"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="api_key")
 
@@ -332,6 +338,7 @@ class RoleAssignment(Base):
     principal_id: Mapped[str]
     user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="role_assignments_user_id_fkey"))
     api_key_id: Mapped[Optional[str]] = mapped_column(ForeignKey("api_keys.id", ondelete="CASCADE", onupdate="CASCADE", name="role_assignments_api_key_id_fkey"))
+    group_id: Mapped[Optional[str]] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE", onupdate="CASCADE", name="role_assignments_group_id_fkey"))
     role_id: Mapped[str]
     system_role: Mapped[str] = mapped_column(Enum("OWNER", "ADMIN", "MEMBER", "VIEWER", "NONE", "LEGACY_PROJECT_API_KEY", "LEGACY_ORGANIZATION_API_KEY", "SCORES_INGEST", "INGEST", "AI_GATEWAY", "AI_GATEWAY_INFERENCE", "APPLICATION", name="SystemRole"))
     expires_at: Mapped[Optional[datetime]]
@@ -345,6 +352,7 @@ class RoleAssignment(Base):
         Index("role_assignments_principal_id_idx", "principal_id"),
         Index("role_assignments_user_id_idx", "user_id"),
         Index("role_assignments_api_key_id_idx", "api_key_id"),
+        Index("role_assignments_group_id_idx", "group_id"),
         Index("role_assignments_tags_idx", "tags", postgresql_using="gin", postgresql_ops={"tags": "array_ops"}),
         Index("role_assignments_owner_id_principal_id_role_id_key", "owner_id", "principal_id", "role_id", unique=True),
     )
@@ -353,6 +361,7 @@ class RoleAssignment(Base):
     organization: Mapped["Organization"] = relationship(back_populates="role_assignments")
     user: Mapped[Optional["User"]] = relationship(back_populates="role_assignments")
     api_key: Mapped[Optional["ApiKey"]] = relationship(back_populates="role_assignments")
+    group: Mapped[Optional["Group"]] = relationship(back_populates="role_assignments")
 
 class GatewayConfig(Base):
     __tablename__ = "gateway_configs"
@@ -372,7 +381,7 @@ class GatewayAiConnection(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_ai_connections_organization_id_fkey"))
     name: Mapped[str]
-    provider: Mapped[str] = mapped_column(Enum("openai", "anthropic", "bedrock", "openrouter", "xai", "vercel", "azure", "google_ai_studio", "vertex", name="GatewayProvider"))
+    provider: Mapped[str] = mapped_column(Enum("openai", "anthropic", "bedrock", "openrouter", "xai", "vercel", "azure", "google_ai_studio", "vertex", "alibaba_cloud", name="GatewayProvider"))
     encrypted_credential: Mapped[str] = mapped_column("encrypted_credentials")
     display_secret: Mapped[str] = mapped_column("display_secret_key")
     created_by_id: Mapped[Optional[str]]
@@ -409,9 +418,10 @@ class GatewaySpendLimit(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_spend_limits_organization_id_fkey"))
-    scope: Mapped[str] = mapped_column(Enum("API_KEY", "USER", "API_KEY_DEFAULT", "USER_DEFAULT", "ORGANIZATION", name="GatewaySpendLimitScope"))
+    scope: Mapped[str] = mapped_column(Enum("API_KEY", "USER", "GROUP", "GROUP_MEMBER_DEFAULT", "API_KEY_DEFAULT", "USER_DEFAULT", "ORGANIZATION", name="GatewaySpendLimitScope"))
     api_key_id: Mapped[Optional[str]] = mapped_column(ForeignKey("api_keys.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_spend_limits_api_key_id_fkey"))
     user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_spend_limits_user_id_fkey"))
+    group_id: Mapped[Optional[str]] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_spend_limits_group_id_fkey"))
     interval: Mapped[str] = mapped_column(Enum("DAILY", "WEEKLY", "MONTHLY", "TOTAL", name="GatewaySpendLimitInterval"))
     limit_usd: Mapped[DecimalType]
     alert_thresholds: Mapped[list[int]] = mapped_column(ARRAY(Integer), nullable=True, default=lambda: [100], server_default=text("ARRAY[100]"))
@@ -423,13 +433,16 @@ class GatewaySpendLimit(Base):
     __table_args__ = (
         Index("gateway_spend_limits_organization_id_idx", "organization_id"),
         Index("gateway_spend_limits_user_id_idx", "user_id"),
+        Index("gateway_spend_limits_group_id_idx", "group_id"),
         Index("gateway_spend_limits_api_key_id_interval_key", "api_key_id", "interval", unique=True),
         Index("gateway_spend_limits_organization_id_user_id_interval_key", "organization_id", "user_id", "interval", unique=True),
+        Index("gateway_spend_limits_organization_id_group_id_scope_key", "organization_id", "group_id", "scope", unique=True),
     )
 
     organization: Mapped["Organization"] = relationship(back_populates="gateway_spend_limits")
     api_key: Mapped[Optional["ApiKey"]] = relationship(back_populates="gateway_spend_limits")
     user: Mapped[Optional["User"]] = relationship(foreign_keys=[user_id], back_populates="gateway_spend_limits")
+    group: Mapped[Optional["Group"]] = relationship(back_populates="gateway_spend_limits")
     owner_user: Mapped[Optional["User"]] = relationship(foreign_keys=[owner_user_id], back_populates="gateway_spend_limits_owned")
     alerts: Mapped[list["GatewaySpendLimitAlert"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="spend_limit")
 
@@ -484,21 +497,67 @@ class GatewayGuardrailAssignment(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     guardrail_id: Mapped[str] = mapped_column(ForeignKey("gateway_guardrails.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_guardrail_assignments_guardrail_id_fkey"))
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_guardrail_assignments_organization_id_fkey"))
-    scope: Mapped[str] = mapped_column(Enum("ORGANIZATION", "API_KEY", "USER", name="GatewayGuardrailAssignmentScope"))
+    scope: Mapped[str] = mapped_column(Enum("ORGANIZATION", "API_KEY", "USER", "GROUP", name="GatewayGuardrailAssignmentScope"))
     api_key_id: Mapped[Optional[str]] = mapped_column(ForeignKey("api_keys.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_guardrail_assignments_api_key_id_fkey"))
     user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_guardrail_assignments_user_id_fkey"))
+    group_id: Mapped[Optional[str]] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_guardrail_assignments_group_id_fkey"))
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
     __table_args__ = (
         Index("gateway_guardrail_assignments_organization_id_scope_idx", "organization_id", "scope"),
         Index("gateway_guardrail_assignments_api_key_id_idx", "api_key_id"),
         Index("gateway_guardrail_assignments_user_id_organization_id_idx", "user_id", "organization_id"),
+        Index("gateway_guardrail_assignments_group_id_organization_id_idx", "group_id", "organization_id"),
     )
 
     guardrail: Mapped["GatewayGuardrail"] = relationship(back_populates="assignments")
     organization: Mapped["Organization"] = relationship(back_populates="gateway_guardrail_assignments")
     api_key: Mapped[Optional["ApiKey"]] = relationship(back_populates="gateway_guardrail_assignments")
     user: Mapped[Optional["User"]] = relationship(back_populates="gateway_guardrail_assignments")
+    group: Mapped[Optional["Group"]] = relationship(back_populates="gateway_guardrail_assignments")
+
+class GatewayModelAccessPolicy(Base):
+    __tablename__ = "gateway_model_access_policies"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_model_access_policies_organization_id_fkey"))
+    name: Mapped[str]
+    allowed_models: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: [], server_default=text("'[]'"))
+    only_priced_models: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    created_by: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="gateway_model_access_policies_created_by_fkey"))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("gateway_model_access_policies_organization_id_idx", "organization_id"),
+        Index("gateway_model_access_policies_organization_id_name_key", "organization_id", "name", unique=True),
+    )
+
+    organization: Mapped["Organization"] = relationship(back_populates="gateway_model_access_policies")
+    created_by_user: Mapped[Optional["User"]] = relationship(back_populates="gateway_model_access_policies_created")
+    assignments: Mapped[list["GatewayModelAccessPolicyAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="policy")
+
+class GatewayModelAccessPolicyAssignment(Base):
+    __tablename__ = "gateway_model_access_policy_assignments"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    policy_id: Mapped[str] = mapped_column(ForeignKey("gateway_model_access_policies.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_model_access_policy_assignments_policy_id_fkey"))
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_model_access_policy_assignments_organization_id_fkey"))
+    scope: Mapped[str] = mapped_column(Enum("ORGANIZATION", "GROUP", "USER", "API_KEY", name="GatewayModelAccessAssignmentScope"))
+    api_key_id: Mapped[Optional[str]] = mapped_column(ForeignKey("api_keys.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_model_access_policy_assignments_api_key_id_fkey"))
+    user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_model_access_policy_assignments_user_id_fkey"))
+    group_id: Mapped[Optional[str]] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE", onupdate="CASCADE", name="gateway_model_access_policy_assignments_group_id_fkey"))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("gateway_model_access_policy_assignments_org_policy_idx", "organization_id", "policy_id"),
+    )
+
+    policy: Mapped["GatewayModelAccessPolicy"] = relationship(back_populates="assignments")
+    organization: Mapped["Organization"] = relationship(back_populates="gateway_model_access_policy_assignments")
+    api_key: Mapped[Optional["ApiKey"]] = relationship(back_populates="gateway_model_access_policy_assignments")
+    user: Mapped[Optional["User"]] = relationship(back_populates="gateway_model_access_policy_assignments")
+    group: Mapped[Optional["Group"]] = relationship(back_populates="gateway_model_access_policy_assignments")
 
 class InAppAgentConversation(Base):
     __tablename__ = "in_app_agent_conversations"
@@ -665,6 +724,45 @@ class OrganizationMembership(Base):
     organization: Mapped["Organization"] = relationship(back_populates="organization_memberships")
     user: Mapped["User"] = relationship(back_populates="organization_memberships")
     project_memberships: Mapped[list["ProjectMembership"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization_membership")
+    group_memberships: Mapped[list["GroupMembership"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization_membership")
+
+class Group(Base):
+    __tablename__ = "groups"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE", onupdate="CASCADE", name="groups_org_id_fkey"))
+    display_name: Mapped[str]
+    external_id: Mapped[Optional[str]]
+    source: Mapped[str] = mapped_column(Enum("SCIM", "MANUAL", name="GroupSource"))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("groups_org_id_display_name_idx", "org_id", "display_name"),
+    )
+
+    organization: Mapped["Organization"] = relationship(back_populates="groups")
+    members: Mapped[list["GroupMembership"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="group")
+    role_assignments: Mapped[list["RoleAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="group")
+    gateway_spend_limits: Mapped[list["GatewaySpendLimit"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="group")
+    gateway_guardrail_assignments: Mapped[list["GatewayGuardrailAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="group")
+    gateway_model_access_policy_assignments: Mapped[list["GatewayModelAccessPolicyAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="group")
+
+class GroupMembership(Base):
+    __tablename__ = "group_memberships"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    group_id: Mapped[str] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE", onupdate="CASCADE", name="group_memberships_group_id_fkey"))
+    org_membership_id: Mapped[str] = mapped_column(ForeignKey("organization_memberships.id", ondelete="CASCADE", onupdate="CASCADE", name="group_memberships_org_membership_id_fkey"))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("group_memberships_org_membership_id_idx", "org_membership_id"),
+        Index("group_memberships_group_id_org_membership_id_key", "group_id", "org_membership_id", unique=True),
+    )
+
+    group: Mapped["Group"] = relationship(back_populates="members")
+    organization_membership: Mapped["OrganizationMembership"] = relationship(back_populates="group_memberships")
 
 class ProjectMembership(Base):
     __tablename__ = "project_memberships"
@@ -1830,6 +1928,8 @@ class DashboardWidget(Base):
     chart_type: Mapped[str] = mapped_column(Enum("LINE_TIME_SERIES", "AREA_TIME_SERIES", "BAR_TIME_SERIES", "HORIZONTAL_BAR", "VERTICAL_BAR", "PIE", "NUMBER", "HISTOGRAM", "PIVOT_TABLE", name="DashboardWidgetChartType"))
     chart_config: Mapped[dict[str, Any]] = mapped_column(JSONB)
     min_version: Mapped[int] = mapped_column(default=1, server_default=text("1"))
+    definition: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    revision: Mapped[int] = mapped_column(default=0, server_default=text("0"))
 
     created_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by], back_populates="dashboard_widgets_created")
     updated_by_user: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by], back_populates="dashboard_widgets_updated")
@@ -2097,7 +2197,7 @@ class Survey(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
-    survey_name: Mapped[str] = mapped_column(Enum("org_onboarding", "user_onboarding", name="SurveyName"))
+    survey_name: Mapped[str] = mapped_column(Enum("org_onboarding", "user_onboarding", "org_cancellation", name="SurveyName"))
     response: Mapped[dict[str, Any]] = mapped_column(JSONB)
     user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="surveys_user_id_fkey"))
     user_email: Mapped[Optional[str]]
@@ -2149,3 +2249,19 @@ class TopicClusteringRun(Base):
 
     project: Mapped["Project"] = relationship(back_populates="topic_clustering_runs")
     facet: Mapped["EvaluatorVersion"] = relationship(back_populates="topic_clustering_runs")
+
+class EncryptionKey(Base):
+    __tablename__ = "encryption_keys"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+    version: Mapped[int]
+    wrapped_key: Mapped[bytes]
+    provider: Mapped[str]
+    kek_ref: Mapped[str]
+    status: Mapped[str] = mapped_column(Enum("ACTIVE", "DECRYPT_ONLY", name="EncryptionKeyStatus"), default="ACTIVE", server_default=text("'ACTIVE'"))
+
+    __table_args__ = (
+        Index("encryption_keys_version_key", "version", unique=True),
+    )

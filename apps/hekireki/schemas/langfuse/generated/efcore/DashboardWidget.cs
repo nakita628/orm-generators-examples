@@ -41,4 +41,8 @@ public partial class DashboardWidget
     public string ChartConfig { get; set; } = null!;
 
     public int MinVersion { get; set; } = 1;
+
+    public string? Definition { get; set; }
+
+    public int Revision { get; set; } = 0;
 }

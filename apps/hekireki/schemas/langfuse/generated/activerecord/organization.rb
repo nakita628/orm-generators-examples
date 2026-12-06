@@ -22,7 +22,10 @@ class Organization < ApplicationRecord
   has_many :gateway_spend_limits, dependent: :destroy
   has_many :gateway_guardrails, dependent: :destroy
   has_many :gateway_guardrail_assignments, dependent: :destroy
+  has_many :gateway_model_access_policies, dependent: :destroy
+  has_many :gateway_model_access_policy_assignments, dependent: :destroy
   has_many :organization_llm_api_keys, class_name: "LlmApiKeys", inverse_of: :organization, dependent: :destroy
   has_many :models, dependent: :destroy
   has_many :role_assignments, foreign_key: "org_id", inverse_of: :organization, dependent: :destroy
+  has_many :groups, foreign_key: "org_id", inverse_of: :organization, dependent: :destroy
 end

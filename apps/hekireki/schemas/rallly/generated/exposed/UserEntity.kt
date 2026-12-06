@@ -42,6 +42,7 @@ class UserEntity(
     val participants by ParticipantEntity optionalReferrersOn ParticipantTable.userId
     val paymentMethods by PaymentMethodEntity referrersOn PaymentMethodTable.userId
     val spaceMemberInvites by SpaceMemberInviteEntity referrersOn SpaceMemberInviteTable.inviterId
+    val createdContacts by ContactEntity optionalReferrersOn ContactTable.createdById
     val nonprofitApplications by NonprofitApplicationEntity referrersOn NonprofitApplicationTable.userId
     val subscriptions by SubscriptionEntity referrersOn SubscriptionTable.userId
     val spaces by SpaceEntity referrersOn SpaceTable.ownerId

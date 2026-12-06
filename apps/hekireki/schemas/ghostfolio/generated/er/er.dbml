@@ -91,6 +91,7 @@ Table Access {
   granteeUserId String
   id String [pk]
   lastUsedAt DateTime
+  oauthRefreshTokenHash String [unique]
   scopes String[] [not null]
   settings Json [default: '{}', not null]
   type AccessType [default: 'PRIVATE', not null]

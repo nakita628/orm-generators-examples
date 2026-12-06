@@ -82,6 +82,16 @@ object ApiKeyTable : IdTable<String>("\"ApiKey\"") {
      * sign-out filters by the indexed `userId` first.
      */
     val createdByBrowserSessionId = text("createdByBrowserSessionId").nullable()
+
+    /**
+     * The person this key descends from, written once at creation: its owner, else the person of
+     * the key or session that created it. Resolution refuses the key while that person is out of
+     * standing (ADR-210). NULL on keys written before it and on keys nobody asked for.
+     */
+    val lineageUserId = text("lineageUserId").nullable()
+
+    /** The API key whose request created this one, else the CLI parent; never cascades (ADR-210). */
+    val lineageApiKeyId = text("lineageApiKeyId").nullable()
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val updatedAt = pgTimestamp("updatedAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     override val primaryKey = PrimaryKey(id, name = "\"ApiKey_pkey\"")

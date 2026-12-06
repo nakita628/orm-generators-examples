@@ -98,6 +98,64 @@ class NonprofitApplication(Base):
     space: Mapped["Space"] = relationship(back_populates="nonprofit_applications")
     user: Mapped["User"] = relationship(back_populates="nonprofit_applications")
 
+class Contact(Base):
+    """A person outside the space that its members invite to polls. One row per
+    address per space: the address book belongs to the space, not to the
+    member who added the contact.
+    """
+
+    __tablename__ = "contacts"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    space_id: Mapped[str] = mapped_column(ForeignKey("spaces.id", ondelete="CASCADE", onupdate="CASCADE", name="contacts_space_id_fkey"))
+    email: Mapped[str] = mapped_column(CITEXT)
+    name: Mapped[Optional[str]]
+    source: Mapped[str]
+    """How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations"""
+    created_by_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="contacts_created_by_id_fkey"))
+    """The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them"""
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("contacts_created_by_id_idx", "created_by_id"),
+        Index("contacts_space_id_email_key", "space_id", "email", unique=True),
+    )
+
+    space: Mapped["Space"] = relationship(back_populates="contacts")
+    created_by: Mapped[Optional["User"]] = relationship(back_populates="created_contacts")
+    groups: Mapped[list["ContactGroupMember"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="contact")
+
+class ContactGroup(Base):
+    __tablename__ = "contact_groups"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    space_id: Mapped[str] = mapped_column(ForeignKey("spaces.id", ondelete="CASCADE", onupdate="CASCADE", name="contact_groups_space_id_fkey"))
+    name: Mapped[str] = mapped_column(CITEXT)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("contact_groups_space_id_name_key", "space_id", "name", unique=True),
+    )
+
+    space: Mapped["Space"] = relationship(back_populates="contact_groups")
+    members: Mapped[list["ContactGroupMember"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="group")
+
+class ContactGroupMember(Base):
+    __tablename__ = "contact_group_members"
+
+    group_id: Mapped[str] = mapped_column(ForeignKey("contact_groups.id", ondelete="CASCADE", onupdate="CASCADE", name="contact_group_members_group_id_fkey"), primary_key=True)
+    contact_id: Mapped[str] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE", onupdate="CASCADE", name="contact_group_members_contact_id_fkey"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("contact_group_members_contact_id_idx", "contact_id"),
+    )
+
+    group: Mapped["ContactGroup"] = relationship(back_populates="members")
+    contact: Mapped["Contact"] = relationship(back_populates="groups")
+
 class QueuedEmail(Base):
     """An email waiting to be sent by the queue, one row per recipient. The
     email is built when it is sent, from the row its subject points at.
@@ -522,6 +580,8 @@ class PollInvite(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     poll_id: Mapped[str] = mapped_column(ForeignKey("polls.id", ondelete="CASCADE", onupdate="CASCADE", name="poll_invites_poll_id_fkey"))
     email: Mapped[str] = mapped_column(CITEXT)
+    name: Mapped[Optional[str]]
+    """What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite"""
     token: Mapped[str]
     """Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access"""
     opened_at: Mapped[Optional[datetime]]
@@ -713,6 +773,7 @@ class Space(Base):
     shared: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     nonprofit_discount_granted_at: Mapped[Optional[datetime]]
     api_poll_quota_override: Mapped[Optional[int]]
+    self_managed_participant_emails: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -732,6 +793,8 @@ class Space(Base):
     nonprofit_applications: Mapped[list["NonprofitApplication"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="space")
     webhooks: Mapped[list["SpaceWebhook"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="space")
     usage: Mapped[list["SpaceUsage"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="space")
+    contacts: Mapped[list["Contact"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="space")
+    contact_groups: Mapped[list["ContactGroup"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="space")
 
 class SpaceMember(Base):
     __tablename__ = "space_members"
@@ -914,6 +977,7 @@ class User(Base):
     participants: Mapped[list["Participant"]] = relationship(back_populates="user")
     payment_methods: Mapped[list["PaymentMethod"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     space_member_invites: Mapped[list["SpaceMemberInvite"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="invited_by")
+    created_contacts: Mapped[list["Contact"]] = relationship(back_populates="created_by")
     nonprofit_applications: Mapped[list["NonprofitApplication"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     subscriptions: Mapped[list["Subscription"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
     spaces: Mapped[list["Space"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="owner")

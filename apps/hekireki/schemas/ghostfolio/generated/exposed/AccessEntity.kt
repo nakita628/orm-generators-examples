@@ -18,6 +18,7 @@ class AccessEntity(
     var granteeUser by UserEntity optionalReferencedOn AccessTable.granteeUserId
     var granteeUserId by AccessTable.granteeUserId
     var lastUsedAt by AccessTable.lastUsedAt
+    var oauthRefreshTokenHash by AccessTable.oauthRefreshTokenHash
     var scopes by AccessTable.scopes
     var settings by AccessTable.settings
     var type by AccessTable.type

@@ -18,6 +18,13 @@ object ProjectTable : IdTable<String>("\"Project\"") {
     val legacyApiKeyLastUsedAt = pgTimestamp("legacyApiKeyLastUsedAt", 3).nullable()
 
     /**
+     * SHA-256 hex digest of a live legacy `apiKey`, the column the door looks the key up by; NULL
+     * for a revoked key and for a row an older release wrote. Spec:
+     * modules/project/specs/legacy-key-hash-lookup.feature
+     */
+    val apiKeyHash = text("apiKeyHash").nullable()
+
+    /**
      * Random per-project secret whose SHA-256 digest is this project's LangWatchQL
      * SQL tenant capability in ClickHouse. Deliberately NOT the API key: the
      * credential a caller authenticates with and the capability the database
@@ -128,5 +135,6 @@ object ProjectTable : IdTable<String>("\"Project\"") {
         index("\"Project_ownerUserId_idx\"", false, ownerUserId)
         index("\"Project_teamId_kind_idx\"", false, teamId, kind)
         index("\"Project_departmentId_idx\"", false, departmentId)
+        index("\"Project_apiKeyHash_idx\"", false, apiKeyHash)
     }
 }

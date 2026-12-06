@@ -23,6 +23,9 @@ pub struct Model {
     pub v2_enabled: bool,
     #[sea_orm(default_value = "ready")]
     pub provision_state: ProvisionState,
+    /// Where the project runs when not here: "next" is teable-next, which holds its data and code
+    #[sea_orm(column_type = "Text")]
+    pub runtime: Option<String>,
     #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
     pub deleted_time: Option<DateTime>,
     #[sea_orm(

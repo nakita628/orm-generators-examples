@@ -32,4 +32,7 @@ public enum GatewayProvider
 
     [PgName("vertex")]
     Vertex,
+
+    [PgName("alibaba_cloud")]
+    AlibabaCloud,
 }

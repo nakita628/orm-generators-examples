@@ -34,6 +34,14 @@ object GatewaySpendLimitTable : IdTable<String>("gateway_spend_limits") {
             onUpdate = ReferenceOption.CASCADE,
             fkName = "gateway_spend_limits_user_id_fkey",
         )
+    val groupId =
+        optReference(
+            "group_id",
+            GroupTable,
+            onDelete = ReferenceOption.CASCADE,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "gateway_spend_limits_group_id_fkey",
+        )
     val interval = pgEnum("interval", "\"GatewaySpendLimitInterval\"", GatewaySpendLimitInterval.entries, GatewaySpendLimitInterval::dbName)
     val limitUsd = decimal("limit_usd", 65, 30)
     val alertThresholds = array("alert_thresholds", IntegerColumnType()).nullable().databaseDefault("'{\"100\"}'") { listOf(100) }
@@ -53,7 +61,9 @@ object GatewaySpendLimitTable : IdTable<String>("gateway_spend_limits") {
     init {
         index("gateway_spend_limits_organization_id_idx", false, organizationId)
         index("gateway_spend_limits_user_id_idx", false, userId)
+        index("gateway_spend_limits_group_id_idx", false, groupId)
         uniqueIndex("gateway_spend_limits_api_key_id_interval_key", apiKeyId, interval)
         uniqueIndex("gateway_spend_limits_organization_id_user_id_interval_key", organizationId, userId, interval)
+        uniqueIndex("gateway_spend_limits_organization_id_group_id_scope_key", organizationId, groupId, scope)
     }
 }

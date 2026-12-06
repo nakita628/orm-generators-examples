@@ -18,6 +18,9 @@ object PollInviteTable : IdTable<String>("poll_invites") {
         )
     val email = pgCitext("email")
 
+    /** What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite */
+    val name = text("name").nullable()
+
     /** Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access */
     val token = text("token").uniqueIndex("poll_invites_token_key")
     val openedAt = pgTimestamp("opened_at", 3).nullable()

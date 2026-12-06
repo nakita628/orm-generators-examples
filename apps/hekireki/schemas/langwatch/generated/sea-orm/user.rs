@@ -51,6 +51,18 @@ pub struct Model {
         column_type = "custom(\"timestamp(3)\")"
     )]
     pub deactivated_at: Option<DateTime>,
+    /// Who minted the account, as a ledger actor's string (`system:scim` for a directory push);
+    /// NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).
+    #[sea_orm(column_name = "createdBy", column_type = "Text")]
+    pub created_by: Option<String>,
+    /// Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209).
+    #[sea_orm(
+        column_name = "suspensionHeldAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub suspension_held_at: Option<DateTime>,
+    #[sea_orm(column_name = "suspensionHeldBy", column_type = "Text")]
+    pub suspension_held_by: Option<String>,
     #[sea_orm(column_name = "lastHomePath", column_type = "Text")]
     pub last_home_path: Option<String>,
     #[sea_orm(

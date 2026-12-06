@@ -12,6 +12,8 @@ CREATE TYPE "ProjectDisabledReason" AS ENUM ('PAYMENT_FAILED', 'EMAIL_REPUTATION
 
 CREATE TYPE "CardVerificationStatus" AS ENUM ('PENDING', 'VERIFIED', 'REQUIRES_ACTION', 'FAILED');
 
+CREATE TYPE "MfaFactorType" AS ENUM ('TOTP');
+
 CREATE TYPE "AuthMethod" AS ENUM ('PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH');
 
 CREATE TYPE "Role" AS ENUM ('OWNER', 'ADMIN', 'MEMBER');
@@ -50,6 +52,29 @@ CREATE TABLE "users" (
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "users_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "mfa_factors" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "type" "MfaFactorType" NOT NULL,
+    "secret" TEXT,
+    "lastUsedStep" INTEGER,
+    "verifiedAt" TIMESTAMP(3),
+    "lastUsedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "mfa_factors_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "mfa_recovery_codes" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "codeHash" TEXT NOT NULL,
+    "usedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "mfa_recovery_codes_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "projects" (
@@ -366,6 +391,12 @@ CREATE TABLE "api_requests" (
 
 CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 
+CREATE INDEX "mfa_factors_userId_idx" ON "mfa_factors"("userId");
+
+CREATE UNIQUE INDEX "mfa_recovery_codes_codeHash_key" ON "mfa_recovery_codes"("codeHash");
+
+CREATE INDEX "mfa_recovery_codes_userId_idx" ON "mfa_recovery_codes"("userId");
+
 CREATE UNIQUE INDEX "projects_public_key" ON "projects"("public");
 
 CREATE UNIQUE INDEX "projects_secret_key" ON "projects"("secret");
@@ -516,6 +547,10 @@ CREATE INDEX "api_requests_createdAt_idx" ON "api_requests"("createdAt" DESC);
 
 CREATE INDEX "api_requests_projectId_statusCode_createdAt_idx" ON "api_requests"("projectId", "statusCode", "createdAt" DESC);
 
+ALTER TABLE "mfa_factors" ADD CONSTRAINT "mfa_factors_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "mfa_recovery_codes" ADD CONSTRAINT "mfa_recovery_codes_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -592,6 +627,8 @@ ALTER TABLE "api_requests" ADD CONSTRAINT "api_requests_projectId_fkey" FOREIGN 
 | Model                                                 | Table                      | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [User](#model-User)                                   | `users`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [MfaFactor](#model-MfaFactor)                         | `mfa_factors`              | A second factor a user signs in with. Kept off the User row because UserService caches whole users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be added later as another type with their own columns.                                                                                                                                                                                                                                                                                                |
+| [MfaRecoveryCode](#model-MfaRecoveryCode)             | `mfa_recovery_codes`       | Single-use codes for signing in without the second factor. Stored as an HMAC keyed with TWO_FACTOR_ENCRYPTION_KEY: the codes are random and high-entropy, so a fast keyed hash is safe and lets a submitted code be found with one indexed lookup.                                                                                                                                                                                                                                                                                           |
 | [Project](#model-Project)                             | `projects`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [Membership](#model-Membership)                       | `memberships`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [Domain](#model-Domain)                               | `domains`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -615,6 +652,7 @@ ALTER TABLE "api_requests" ADD CONSTRAINT "api_requests_projectId_fkey" FOREIGN 
 | -------------------------------------------------------- | ------------------------- | ----------- |
 | [ProjectDisabledReason](#enum-ProjectDisabledReason)     | `ProjectDisabledReason`   |             |
 | [CardVerificationStatus](#enum-CardVerificationStatus)   | `CardVerificationStatus`  |             |
+| [MfaFactorType](#enum-MfaFactorType)                     | `MfaFactorType`           |             |
 | [AuthMethod](#enum-AuthMethod)                           | `AuthMethod`              |             |
 | [Role](#enum-Role)                                       | `Role`                    |             |
 | [TemplateType](#enum-TemplateType)                       | `TemplateType`            |             |
@@ -653,6 +691,8 @@ Table `users`.
 
 #### Referenced by
 
+- `id` ← [MfaFactor.userId](#model-MfaFactor) (one-to-many, on delete Cascade)
+- `id` ← [MfaRecoveryCode.userId](#model-MfaRecoveryCode) (one-to-many, on delete Cascade)
 - `id` ← [Membership.userId](#model-Membership) (one-to-many)
 
 #### Definition
@@ -730,7 +770,9 @@ FROM
 **findMany**: Every row with its relations
 
 ```ts
-await prisma.user.findMany({ include: { memberships: true } });
+await prisma.user.findMany({
+  include: { memberships: true, mfaFactors: true, mfaRecoveryCodes: true },
+});
 ```
 
 ```sql
@@ -762,6 +804,37 @@ FROM
   "public"."memberships"
 WHERE
   "public"."memberships"."userId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."mfa_factors"."id",
+  "public"."mfa_factors"."userId",
+  "public"."mfa_factors"."type"::text,
+  "public"."mfa_factors"."secret",
+  "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."verifiedAt",
+  "public"."mfa_factors"."lastUsedAt",
+  "public"."mfa_factors"."createdAt"
+FROM
+  "public"."mfa_factors"
+WHERE
+  "public"."mfa_factors"."userId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."mfa_recovery_codes"."id",
+  "public"."mfa_recovery_codes"."userId",
+  "public"."mfa_recovery_codes"."codeHash",
+  "public"."mfa_recovery_codes"."usedAt",
+  "public"."mfa_recovery_codes"."createdAt"
+FROM
+  "public"."mfa_recovery_codes"
+WHERE
+  "public"."mfa_recovery_codes"."userId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -888,6 +961,491 @@ RETURNING
   "public"."users"."termsVersion",
   "public"."users"."createdAt",
   "public"."users"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-MfaFactor"></a>
+
+### MfaFactor
+
+Table `mfa_factors`. A second factor a user signs in with. Kept off the User row because UserService caches whole
+users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
+added later as another type with their own columns.
+
+![MfaFactor and the models it relates to](tables/MfaFactor.svg)
+
+| Field          | Type                                   | Constraints                       | Default   | Description |
+| -------------- | -------------------------------------- | --------------------------------- | --------- | ----------- |
+| `id`           | `String`                               | PK NOT NULL                       | `uuid(4)` |             |
+| `userId`       | `String`                               | NOT NULL → [User.id](#model-User) |           |             |
+| `type`         | [`MfaFactorType`](#enum-MfaFactorType) | NOT NULL                          |           |             |
+| `secret`       | `String`                               | NULL                              |           |             |
+| `lastUsedStep` | `Int`                                  | NULL                              |           |             |
+| `verifiedAt`   | `DateTime`                             | NULL                              |           |             |
+| `lastUsedAt`   | `DateTime`                             | NULL                              |           |             |
+| `createdAt`    | `DateTime`                             | NOT NULL                          | `now()`   |             |
+
+#### Indexes
+
+- `@@index([userId])`
+
+#### References
+
+- `userId` → [User.id](#model-User) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "mfa_factors" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "type" "MfaFactorType" NOT NULL,
+    "secret" TEXT,
+    "lastUsedStep" INTEGER,
+    "verifiedAt" TIMESTAMP(3),
+    "lastUsedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "mfa_factors_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "mfa_factors_userId_idx" ON "mfa_factors"("userId");
+
+ALTER TABLE "mfa_factors" ADD CONSTRAINT "mfa_factors_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.mfaFactor.findMany();
+```
+
+```sql
+SELECT
+  "public"."mfa_factors"."id",
+  "public"."mfa_factors"."userId",
+  "public"."mfa_factors"."type"::text,
+  "public"."mfa_factors"."secret",
+  "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."verifiedAt",
+  "public"."mfa_factors"."lastUsedAt",
+  "public"."mfa_factors"."createdAt"
+FROM
+  "public"."mfa_factors"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.mfaFactor.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."mfa_factors"."id"
+    FROM
+      "public"."mfa_factors"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.mfaFactor.findMany({ include: { user: true } });
+```
+
+```sql
+SELECT
+  "public"."mfa_factors"."id",
+  "public"."mfa_factors"."userId",
+  "public"."mfa_factors"."type"::text,
+  "public"."mfa_factors"."secret",
+  "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."verifiedAt",
+  "public"."mfa_factors"."lastUsedAt",
+  "public"."mfa_factors"."createdAt"
+FROM
+  "public"."mfa_factors"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."users"."id",
+  "public"."users"."email",
+  "public"."users"."password",
+  "public"."users"."type"::text,
+  "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
+  "public"."users"."createdAt",
+  "public"."users"."updatedAt"
+FROM
+  "public"."users"
+WHERE
+  "public"."users"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<userId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.mfaFactor.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."mfa_factors"."id",
+  "public"."mfa_factors"."userId",
+  "public"."mfa_factors"."type"::text,
+  "public"."mfa_factors"."secret",
+  "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."verifiedAt",
+  "public"."mfa_factors"."lastUsedAt",
+  "public"."mfa_factors"."createdAt"
+FROM
+  "public"."mfa_factors"
+WHERE
+  (
+    "public"."mfa_factors"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.mfaFactor.create({ data: { userId: "example", type: "TOTP" } });
+```
+
+```sql
+INSERT INTO
+  "public"."mfa_factors" ("id", "userId", "type", "createdAt")
+VALUES
+  (
+    $1,
+    $2,
+    CAST($3::text AS "public"."MfaFactorType"),
+    $4
+  )
+RETURNING
+  "public"."mfa_factors"."id",
+  "public"."mfa_factors"."userId",
+  "public"."mfa_factors"."type"::text,
+  "public"."mfa_factors"."secret",
+  "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."verifiedAt",
+  "public"."mfa_factors"."lastUsedAt",
+  "public"."mfa_factors"."createdAt"
+-- params: ["<uuid(4)>","example","TOTP","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.mfaFactor.update({ where: { id: "example" }, data: { type: "TOTP" } });
+```
+
+```sql
+UPDATE "public"."mfa_factors"
+SET
+  "type" = CAST($1::text AS "public"."MfaFactorType")
+WHERE
+  (
+    "public"."mfa_factors"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."mfa_factors"."id",
+  "public"."mfa_factors"."userId",
+  "public"."mfa_factors"."type"::text,
+  "public"."mfa_factors"."secret",
+  "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."verifiedAt",
+  "public"."mfa_factors"."lastUsedAt",
+  "public"."mfa_factors"."createdAt"
+-- params: ["TOTP","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.mfaFactor.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."mfa_factors"
+WHERE
+  (
+    "public"."mfa_factors"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."mfa_factors"."id",
+  "public"."mfa_factors"."userId",
+  "public"."mfa_factors"."type"::text,
+  "public"."mfa_factors"."secret",
+  "public"."mfa_factors"."lastUsedStep",
+  "public"."mfa_factors"."verifiedAt",
+  "public"."mfa_factors"."lastUsedAt",
+  "public"."mfa_factors"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-MfaRecoveryCode"></a>
+
+### MfaRecoveryCode
+
+Table `mfa_recovery_codes`. Single-use codes for signing in without the second factor. Stored as an HMAC keyed with
+TWO_FACTOR_ENCRYPTION_KEY: the codes are random and high-entropy, so a fast keyed hash is safe
+and lets a submitted code be found with one indexed lookup.
+
+![MfaRecoveryCode and the models it relates to](tables/MfaRecoveryCode.svg)
+
+| Field       | Type       | Constraints                       | Default   | Description |
+| ----------- | ---------- | --------------------------------- | --------- | ----------- |
+| `id`        | `String`   | PK NOT NULL                       | `uuid(4)` |             |
+| `userId`    | `String`   | NOT NULL → [User.id](#model-User) |           |             |
+| `codeHash`  | `String`   | UNIQUE NOT NULL                   |           |             |
+| `usedAt`    | `DateTime` | NULL                              |           |             |
+| `createdAt` | `DateTime` | NOT NULL                          | `now()`   |             |
+
+#### Indexes
+
+- `@@index([userId])`
+
+#### References
+
+- `userId` → [User.id](#model-User) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "mfa_recovery_codes" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "codeHash" TEXT NOT NULL,
+    "usedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "mfa_recovery_codes_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "mfa_recovery_codes_codeHash_key" ON "mfa_recovery_codes"("codeHash");
+
+CREATE INDEX "mfa_recovery_codes_userId_idx" ON "mfa_recovery_codes"("userId");
+
+ALTER TABLE "mfa_recovery_codes" ADD CONSTRAINT "mfa_recovery_codes_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.mfaRecoveryCode.findMany();
+```
+
+```sql
+SELECT
+  "public"."mfa_recovery_codes"."id",
+  "public"."mfa_recovery_codes"."userId",
+  "public"."mfa_recovery_codes"."codeHash",
+  "public"."mfa_recovery_codes"."usedAt",
+  "public"."mfa_recovery_codes"."createdAt"
+FROM
+  "public"."mfa_recovery_codes"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.mfaRecoveryCode.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."mfa_recovery_codes"."id"
+    FROM
+      "public"."mfa_recovery_codes"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.mfaRecoveryCode.findMany({ include: { user: true } });
+```
+
+```sql
+SELECT
+  "public"."mfa_recovery_codes"."id",
+  "public"."mfa_recovery_codes"."userId",
+  "public"."mfa_recovery_codes"."codeHash",
+  "public"."mfa_recovery_codes"."usedAt",
+  "public"."mfa_recovery_codes"."createdAt"
+FROM
+  "public"."mfa_recovery_codes"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."users"."id",
+  "public"."users"."email",
+  "public"."users"."password",
+  "public"."users"."type"::text,
+  "public"."users"."emailVerified",
+  "public"."users"."termsAcceptedAt",
+  "public"."users"."termsVersion",
+  "public"."users"."createdAt",
+  "public"."users"."updatedAt"
+FROM
+  "public"."users"
+WHERE
+  "public"."users"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<userId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.mfaRecoveryCode.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."mfa_recovery_codes"."id",
+  "public"."mfa_recovery_codes"."userId",
+  "public"."mfa_recovery_codes"."codeHash",
+  "public"."mfa_recovery_codes"."usedAt",
+  "public"."mfa_recovery_codes"."createdAt"
+FROM
+  "public"."mfa_recovery_codes"
+WHERE
+  (
+    "public"."mfa_recovery_codes"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.mfaRecoveryCode.create({ data: { userId: "example", codeHash: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."mfa_recovery_codes" ("id", "userId", "codeHash", "createdAt")
+VALUES
+  ($1, $2, $3, $4)
+RETURNING
+  "public"."mfa_recovery_codes"."id",
+  "public"."mfa_recovery_codes"."userId",
+  "public"."mfa_recovery_codes"."codeHash",
+  "public"."mfa_recovery_codes"."usedAt",
+  "public"."mfa_recovery_codes"."createdAt"
+-- params: ["<uuid(4)>","example","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.mfaRecoveryCode.update({ where: { id: "example" }, data: { codeHash: "example" } });
+```
+
+```sql
+UPDATE "public"."mfa_recovery_codes"
+SET
+  "codeHash" = $1
+WHERE
+  (
+    "public"."mfa_recovery_codes"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."mfa_recovery_codes"."id",
+  "public"."mfa_recovery_codes"."userId",
+  "public"."mfa_recovery_codes"."codeHash",
+  "public"."mfa_recovery_codes"."usedAt",
+  "public"."mfa_recovery_codes"."createdAt"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.mfaRecoveryCode.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."mfa_recovery_codes"
+WHERE
+  (
+    "public"."mfa_recovery_codes"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."mfa_recovery_codes"."id",
+  "public"."mfa_recovery_codes"."userId",
+  "public"."mfa_recovery_codes"."codeHash",
+  "public"."mfa_recovery_codes"."usedAt",
+  "public"."mfa_recovery_codes"."createdAt"
 -- params: ["example"]
 ```
 
@@ -7997,6 +8555,18 @@ CREATE TYPE "ProjectDisabledReason" AS ENUM ('PAYMENT_FAILED', 'EMAIL_REPUTATION
 
 ```sql
 CREATE TYPE "CardVerificationStatus" AS ENUM ('PENDING', 'VERIFIED', 'REQUIRES_ACTION', 'FAILED');
+```
+
+<a id="enum-MfaFactorType"></a>
+
+### MfaFactorType
+
+- `TOTP`
+
+#### Definition
+
+```sql
+CREATE TYPE "MfaFactorType" AS ENUM ('TOTP');
 ```
 
 <a id="enum-AuthMethod"></a>

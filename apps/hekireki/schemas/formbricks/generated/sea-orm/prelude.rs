@@ -9,6 +9,7 @@ pub use super::chart::Entity as Chart;
 pub use super::contact::Entity as Contact;
 pub use super::contact_attribute::Entity as ContactAttribute;
 pub use super::contact_attribute_key::Entity as ContactAttributeKey;
+pub use super::contact_directory::Entity as ContactDirectory;
 pub use super::creative::Entity as Creative;
 pub use super::creative_daily_page_stat::Entity as CreativeDailyPageStat;
 pub use super::creative_daily_stat::Entity as CreativeDailyStat;

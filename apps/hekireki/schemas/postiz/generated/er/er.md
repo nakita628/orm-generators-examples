@@ -227,6 +227,8 @@ erDiagram
         datetime createdAt
         datetime updatedAt
         string type
+        string mediaId
+        string source
     }
     Clipping {
         string id PK
@@ -350,6 +352,7 @@ erDiagram
         string parentPostId FK
         string releaseId
         string releaseURL
+        datetime publishedAt
         string automationId
         string settings
         string image

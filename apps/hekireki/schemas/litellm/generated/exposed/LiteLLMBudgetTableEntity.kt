@@ -12,6 +12,7 @@ class LiteLLMBudgetTableEntity(
 ) : Entity<String>(id) {
     companion object : EntityClass<String, LiteLLMBudgetTableEntity>(LiteLLMBudgetTableTable)
 
+    val scopes by LiteLLMBudgetScopeEntity referrersOn LiteLLMBudgetScopeTable.budgetId
     var rolloverMaxBudget by LiteLLMBudgetTableTable.rolloverMaxBudget
     val apps by LiteLLMAppTableEntity optionalReferrersOn LiteLLMAppTableTable.budgetId
     val appGroups by LiteLLMAppGroupTableEntity optionalReferrersOn LiteLLMAppGroupTableTable.budgetId

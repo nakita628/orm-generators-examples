@@ -14,4 +14,7 @@ public enum GatewayGuardrailAssignmentScope
 
     [PgName("USER")]
     User,
+
+    [PgName("GROUP")]
+    Group,
 }

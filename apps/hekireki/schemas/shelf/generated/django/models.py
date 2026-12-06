@@ -620,6 +620,8 @@ class ActivityAction(models.TextChoices):
     ASSET_UNARCHIVED = "ASSET_UNARCHIVED"
     ASSET_DELETED = "ASSET_DELETED"
     ASSET_PROBLEM_REPORTED = "ASSET_PROBLEM_REPORTED"
+    ASSET_PROBLEM_RESOLVED = "ASSET_PROBLEM_RESOLVED"
+    ASSET_PROBLEM_REOPENED = "ASSET_PROBLEM_REOPENED"
     CUSTODY_ASSIGNED = "CUSTODY_ASSIGNED"
     CUSTODY_RELEASED = "CUSTODY_RELEASED"
     BOOKING_CREATED = "BOOKING_CREATED"
@@ -1188,6 +1190,8 @@ class ProblemReport(models.Model):
     asset = models.ForeignKey("Asset", on_delete=models.CASCADE, related_name="problem_reports", db_column="assetId", db_index=False)
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="problem_reports", db_column="organizationId", db_index=False)
     reporter = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="problem_reports", db_column="reporterId", null=True, db_index=False)
+    resolved_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="resolvedAt")
+    resolved_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="resolved_problem_reports", db_column="resolvedById", null=True, db_index=False)
     note = models.OneToOneField("Note", on_delete=models.CASCADE, related_name="problem_report", db_column="noteId")
     objects = AutoNowQuerySet.as_manager()
 
@@ -1197,6 +1201,8 @@ class ProblemReport(models.Model):
             models.Index(fields=["asset"]),
             models.Index(fields=["organization"]),
             models.Index(fields=["reporter"]),
+            models.Index(fields=["resolved_by"]),
+            models.Index(fields=["organization", "-created_at", "-id"]),
         ]
 
 

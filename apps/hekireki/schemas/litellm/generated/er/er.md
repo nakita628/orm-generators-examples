@@ -50,6 +50,7 @@ erDiagram
     LiteLLM_ObjectPermissionTable |o--o{ LiteLLM_EndUserTable : "(object_permission_id) - (object_permission_id)"
     LiteLLM_BudgetTable |o--o{ LiteLLM_ModelAccessGroupBudgetTable : "(budget_id) - (budget_id)"
     LiteLLM_BudgetTable |o--o{ LiteLLM_TagTable : "(budget_id) - (budget_id)"
+    LiteLLM_BudgetTable ||--o{ LiteLLM_BudgetScope : "(budget_id) - (budget_id)"
     LiteLLM_BudgetTable |o--o{ LiteLLM_TeamMembership : "(budget_id) - (budget_id)"
     LiteLLM_UserTable ||--o{ LiteLLM_OrganizationMembership : "(user_id) - (user_id)"
     LiteLLM_OrganizationTable ||--o{ LiteLLM_OrganizationMembership : "(organization_id) - (organization_id)"
@@ -255,6 +256,7 @@ erDiagram
         string tenant_id UK
         string client_id UK
         string service_principal_id UK
+        string workload_principal_id UK
         string[] required_roles
         string[] required_scopes
         string revision
@@ -437,6 +439,8 @@ erDiagram
         string[] mcp_toolsets
         string[] search_tools
         boolean mcp_tool_search_enabled
+        string mcp_tool_search_ranking
+        string mcp_tool_search_embedding_model
         string[] skills
         string[] apps
     }
@@ -485,6 +489,7 @@ erDiagram
         boolean oauth_passthrough
         boolean dcr_bridge
         boolean per_server_oauth_discovery
+        boolean forward_client_meta
         boolean is_byok
         string[] byok_description
         string byok_api_key_help_url
@@ -710,8 +715,21 @@ erDiagram
         datetime last_run_at
         bigint reload_revision
     }
+    LiteLLM_BudgetScope {
+        string scope_id PK
+        string budget_id FK
+        string anchor_type
+        string anchor_id
+        json match
+        string[] group_by
+        datetime created_at
+        string created_by
+        datetime updated_at
+        string updated_by
+    }
     LiteLLM_SpendLogs {
         string request_id PK
+        string ai_tool
         string call_type
         string api_key
         float spend
@@ -845,6 +863,13 @@ erDiagram
         bigint timed_requests
         datetime created_at
         datetime updated_at
+    }
+    LiteLLM_ProviderDailyBilledSpend {
+        string provider PK
+        string date PK
+        float billed_spend
+        string scope
+        datetime fetched_at
     }
     LiteLLM_DailyGlobalSpend {
         string id PK
@@ -1003,6 +1028,8 @@ erDiagram
     LiteLLM_DailyTeamSpend {
         string id PK
         string team_id UK
+        string user_id UK
+        string ai_tool UK
         string date UK
         string api_key UK
         string model UK

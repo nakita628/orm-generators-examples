@@ -6,7 +6,7 @@ import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-/** The image of a machine from defineMachine() that a deployment built, and its microVM template */
+/** A named machine's image built by a deployment, and its microVM template */
 object WorkerDeploymentMachineTable : IdTable<String>("\"WorkerDeploymentMachine\"") {
     override val id = text("id").clientDefault { CUID.randomCUID1().toString() }.entityId()
     val deploymentId =
@@ -18,7 +18,7 @@ object WorkerDeploymentMachineTable : IdTable<String>("\"WorkerDeploymentMachine
             fkName = "\"WorkerDeploymentMachine_deploymentId_fkey\"",
         )
 
-    /** The id given to defineMachine(), e.g. "coding-box" */
+    /** The id given to machine(), e.g. "coding-box" */
     val machineId = text("machineId")
 
     /** Pinned by digest */

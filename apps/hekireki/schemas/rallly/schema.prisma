@@ -1,9 +1,9 @@
 // Rallly: Rallly scheduling polls: users, spaces, polls, options, participants and votes.
 //
-// Imported from https://github.com/lukevella/rallly/tree/48f15a240892ef66b82c63d18be09152e7d935e7/packages/database/prisma/
+// Imported from https://github.com/lukevella/rallly/tree/72f6d1702d3c9d4ac88f5a68e77ae1d11fc612cd/packages/database/prisma/
 // (AGPL-3.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
-// The project keeps its schema in 15 files (prismaSchemaFolder), joined here in name order.
+// The project keeps its schema in 16 files (prismaSchemaFolder), joined here in name order.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
 
 // ---- models/billing.prisma
@@ -106,6 +106,61 @@ model NonprofitApplication {
 
   @@index([spaceId, createdAt])
   @@map("nonprofit_applications")
+}
+
+// ---- models/contact.prisma
+
+/// A person outside the space that its members invite to polls. One row per
+/// address per space: the address book belongs to the space, not to the
+/// member who added the contact.
+model Contact {
+  id          String  @id @default(cuid())
+  spaceId     String  @map("space_id")
+  email       String  @db.Citext
+  name        String?
+  /// How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations
+  source      String
+  /// The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them
+  createdById String? @map("created_by_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  space     Space                @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  createdBy User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  groups    ContactGroupMember[]
+
+  @@unique([spaceId, email])
+  @@index([createdById])
+  @@map("contacts")
+}
+
+model ContactGroup {
+  id      String @id @default(cuid())
+  spaceId String @map("space_id")
+  name    String @db.Citext
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  space   Space                @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  members ContactGroupMember[]
+
+  @@unique([spaceId, name])
+  @@map("contact_groups")
+}
+
+model ContactGroupMember {
+  groupId   String   @map("group_id")
+  contactId String   @map("contact_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  group   ContactGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  contact Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, contactId])
+  @@index([contactId])
+  @@map("contact_group_members")
 }
 
 // ---- models/email-queue.prisma
@@ -600,6 +655,8 @@ model PollInvite {
   id     String @id @default(cuid())
   pollId String @map("poll_id")
   email  String @db.Citext
+  /// What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite
+  name   String?
   /// Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access
   token  String @unique
 
@@ -789,19 +846,19 @@ model SpaceUsage {
 // ---- models/space.prisma
 
 model Space {
-  id                         String     @id @default(uuid())
-  name                       String
-  image                      String?
-  ownerId                    String     @map("owner_id")
-  tier                       SpaceTier  @default(hobby)
-  spaceType                  SpaceType? @map("space_type")
+  id                           String     @id @default(uuid())
+  name                         String
+  image                        String?
+  ownerId                      String     @map("owner_id")
+  tier                         SpaceTier  @default(hobby)
+  spaceType                    SpaceType? @map("space_type")
   // Self-declared sector, optional. Stored as a string rather than an enum
   // because the taxonomy is expected to change; validation lives in
   // features/space/schema.ts.
-  industry                   String?
-  primaryColor               String?    @map("primary_color")
-  showBranding               Boolean    @default(false) @map("show_branding")
-  hideAttribution            Boolean    @default(false) @map("hide_attribution")
+  industry                     String?
+  primaryColor                 String?    @map("primary_color")
+  showBranding                 Boolean    @default(false) @map("show_branding")
+  hideAttribution              Boolean    @default(false) @map("hide_attribution")
   // The Team collaboration setting (Settings -> Collaboration).
   // Whether members share everything they create (everyone sees
   // everything) or work independently (everyone, admins included, only
@@ -810,15 +867,21 @@ model Space {
   // kept existing multi-member spaces shared to preserve their behavior.
   // When the org layer lands, shared
   // spaces map to teams and unshared spaces to organizations.
-  shared                     Boolean    @default(false)
+  shared                       Boolean    @default(false)
   // Set by hand when support grants the nonprofit discount; checkout applies
   // the coupon from this. An existing subscription gets it in Stripe.
-  nonprofitDiscountGrantedAt DateTime?  @map("nonprofit_discount_granted_at")
+  nonprofitDiscountGrantedAt   DateTime?  @map("nonprofit_discount_granted_at")
   // Set by hand by support; raises the monthly API poll limit above the
   // included amount. Never lowers it and never adds to a purchased add-on.
-  apiPollQuotaOverride       Int?       @map("api_poll_quota_override")
-  createdAt                  DateTime   @default(now()) @map("created_at")
-  updatedAt                  DateTime   @updatedAt @map("updated_at")
+  apiPollQuotaOverride         Int?       @map("api_poll_quota_override")
+  // Set by hand by support for integrators who send their own participant
+  // emails. When on, Rallly emails no participant or invitee of this space's
+  // polls: no invites, response confirmations, edit links, booked event
+  // invites, RSVP confirmations or cancellations. Emails to the host and
+  // members are unaffected.
+  selfManagedParticipantEmails Boolean    @default(false) @map("self_managed_participant_emails")
+  createdAt                    DateTime   @default(now()) @map("created_at")
+  updatedAt                    DateTime   @updatedAt @map("updated_at")
 
   owner           User             @relation("UserSpaces", fields: [ownerId], references: [id], onDelete: Cascade)
   polls           Poll[]
@@ -838,6 +901,9 @@ model Space {
   webhooks SpaceWebhook[]
 
   usage SpaceUsage[]
+
+  contacts      Contact[]
+  contactGroups ContactGroup[]
 
   @@index([ownerId])
   @@map("spaces")
@@ -1061,6 +1127,7 @@ model User {
   participants            Participant[]
   paymentMethods          PaymentMethod[]
   spaceMemberInvites      SpaceMemberInvite[]
+  createdContacts         Contact[]
   nonprofitApplications   NonprofitApplication[]
 
   subscriptions Subscription[] @relation("UserToSubscription")

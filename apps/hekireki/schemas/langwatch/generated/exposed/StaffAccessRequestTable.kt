@@ -23,6 +23,30 @@ object StaffAccessRequestTable : IdTable<String>("\"StaffAccessRequest\"") {
 
     /** What a copy target may create, fixed when asked; shown, signed and enforced as stored. */
     val copyGrant = array("copyGrant", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
+
+    /** The people an `account:suspend` request names; the passkey signs them (ADR-209). */
+    val subjectUserIds = array("subjectUserIds", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
+
+    /** The domains a `signup:ban-domain` request names; the passkey signs them (ADR-218). */
+    val bannedDomains = array("bannedDomains", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
+
+    /** The domains a `signup:allow-plus-domain` request names; the passkey signs them (ADR-221). */
+    val plusAddressDomains = array("plusAddressDomains", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
+
+    /** `allow` or `remove`, only on a `signup:allow-plus-domain` request; signed (ADR-221). */
+    val plusAddressChange = text("plusAddressChange").nullable()
+
+    /** How long an `ops:lease` lasts from its redeem; the passkey signs it (ADR-219). */
+    val leaseMinutes = integer("leaseMinutes").nullable()
+
+    /**
+     * The flag a `platform:feature-flag-rule` request sets, the value, and the organizations it
+     * names; the passkey signs all three (ADR-222).
+     */
+    val featureFlagKey = text("featureFlagKey").nullable()
+    val featureFlagEnabled = bool("featureFlagEnabled").nullable()
+    val featureFlagOrganizationIds =
+        array("featureFlagOrganizationIds", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val reason = text("reason")
     val codeChallenge = text("codeChallenge")
     val machine = text("machine")

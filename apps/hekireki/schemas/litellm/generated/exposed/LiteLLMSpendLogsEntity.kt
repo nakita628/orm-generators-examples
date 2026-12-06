@@ -12,6 +12,7 @@ class LiteLLMSpendLogsEntity(
 ) : Entity<String>(id) {
     companion object : EntityClass<String, LiteLLMSpendLogsEntity>(LiteLLMSpendLogsTable)
 
+    var aiTool by LiteLLMSpendLogsTable.aiTool
     var callType by LiteLLMSpendLogsTable.callType
     var apiKey by LiteLLMSpendLogsTable.apiKey
     var spend by LiteLLMSpendLogsTable.spend

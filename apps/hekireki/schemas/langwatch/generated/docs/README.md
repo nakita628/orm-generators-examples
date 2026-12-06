@@ -212,6 +212,9 @@ CREATE TABLE "User" (
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastLoginAt" TIMESTAMP(3),
     "deactivatedAt" TIMESTAMP(3),
+    "createdBy" TEXT,
+    "suspensionHeldAt" TIMESTAMP(3),
+    "suspensionHeldBy" TEXT,
     "lastHomePath" TEXT,
     "tracesExplorerTourDismissedAt" TIMESTAMP(3),
     "langyCodeAccessPreference" TEXT,
@@ -948,6 +951,7 @@ CREATE TABLE "Project" (
     "slug" TEXT NOT NULL,
     "apiKey" TEXT NOT NULL,
     "legacyApiKeyLastUsedAt" TIMESTAMP(3),
+    "apiKeyHash" TEXT,
     "lwqlKey" TEXT NOT NULL DEFAULT (gen_random_uuid())::text,
     "teamId" TEXT NOT NULL,
     "language" TEXT NOT NULL,
@@ -1318,6 +1322,37 @@ CREATE TABLE "InsightDailyScheduleProjection" (
     CONSTRAINT "InsightDailyScheduleProjection_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "InsightRunInFlightProjection" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "runId" TEXT,
+    "conversationId" TEXT,
+    "startedAt" DOUBLE PRECISION,
+    "lastSettledRunId" TEXT,
+    "lastRunAt" DOUBLE PRECISION,
+    "lastRunOutcome" TEXT,
+    "lastRunReason" TEXT,
+    "lastRunFiled" INTEGER,
+    "lastRunRenewed" INTEGER,
+    "lastRunConversationId" TEXT,
+    "newestRunId" TEXT,
+    "newestRunSlot" DOUBLE PRECISION,
+    "newestRunSince" DOUBLE PRECISION,
+    "lastSettledRunSlot" DOUBLE PRECISION,
+    "lastSettledRunSince" DOUBLE PRECISION,
+    "lastSettledRunStartedAt" DOUBLE PRECISION,
+    "overtakenRunId" TEXT,
+    "overtakenRunStartedAt" DOUBLE PRECISION,
+    "createdAt" DOUBLE PRECISION NOT NULL,
+    "updatedAt" DOUBLE PRECISION NOT NULL,
+    "occurredAt" DOUBLE PRECISION NOT NULL,
+    "acceptedAt" DOUBLE PRECISION NOT NULL,
+    "lastEventId" TEXT NOT NULL,
+    "projectionVersion" TEXT NOT NULL,
+
+    CONSTRAINT "InsightRunInFlightProjection_pkey" PRIMARY KEY ("id")
+);
+
 CREATE TABLE "SavedView" (
     "id" TEXT NOT NULL,
     "projectId" TEXT NOT NULL,
@@ -1567,6 +1602,8 @@ CREATE TABLE "ModelProvider" (
     "disabledAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lineageUserId" TEXT,
+    "lineageApiKeyId" TEXT,
     "organizationId" TEXT NOT NULL,
 
     CONSTRAINT "ModelProvider_pkey" PRIMARY KEY ("id")
@@ -1929,6 +1966,33 @@ CREATE TABLE "TraceEditOverlay" (
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "TraceEditOverlay_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "TraceErasureRequest" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "requestedByUserId" TEXT NOT NULL,
+    "reference" TEXT,
+    "subjectKind" TEXT NOT NULL,
+    "subjectUserId" TEXT,
+    "source" TEXT NOT NULL,
+    "projectIds" TEXT[],
+    "traceCount" INTEGER NOT NULL,
+    "erasedTraceCount" INTEGER NOT NULL DEFAULT 0,
+    "status" TEXT NOT NULL,
+    "progress" JSONB NOT NULL,
+    "timeline" JSONB NOT NULL,
+    "requestedAt" TIMESTAMP(3) NOT NULL,
+    "erasingStartedAt" TIMESTAMP(3),
+    "finishedAt" TIMESTAMP(3),
+    "lastAppliedEventId" TEXT NOT NULL,
+    "lastAcceptedAt" BIGINT NOT NULL,
+    "lastOccurredAt" BIGINT NOT NULL,
+    "projectionVersion" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "TraceErasureRequest_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "TraceIngestSourceBilling" (
@@ -2628,6 +2692,8 @@ CREATE TABLE "ApiKey" (
     "createdByDeviceLabel" TEXT,
     "isSystemManaged" BOOLEAN NOT NULL DEFAULT false,
     "createdByBrowserSessionId" TEXT,
+    "lineageUserId" TEXT,
+    "lineageApiKeyId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -2812,6 +2878,7 @@ CREATE TABLE "BillingMeterCheckpoint" (
     "meter" TEXT NOT NULL DEFAULT 'langwatch_billable_events',
     "lastReportedTotal" INTEGER NOT NULL DEFAULT 0,
     "pendingReportedTotal" INTEGER,
+    "pendingSince" TIMESTAMP(3),
     "consecutiveFailures" INTEGER NOT NULL DEFAULT 0,
     "lastCountedEventId" TEXT,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -2852,6 +2919,8 @@ CREATE TABLE "VirtualKey" (
     "licenseInstanceId" TEXT,
     "licenseExpiresAt" TIMESTAMP(3),
     "licenseId" TEXT,
+    "lineageUserId" TEXT,
+    "lineageApiKeyId" TEXT,
 
     CONSTRAINT "VirtualKey_pkey" PRIMARY KEY ("id")
 );
@@ -3433,6 +3502,7 @@ CREATE TABLE "GatewayRealtimeSession" (
     "lastReportAt" TIMESTAMP(3),
     "reportedCostNanoUsd" BIGINT NOT NULL DEFAULT 0,
     "reportCount" INTEGER NOT NULL DEFAULT 0,
+    "erasurePending" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -3951,6 +4021,14 @@ CREATE TABLE "StaffAccessRequest" (
     "counterpartOrganizationId" TEXT,
     "counterpartOrganizationName" TEXT,
     "copyGrant" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "subjectUserIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "bannedDomains" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "plusAddressDomains" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "plusAddressChange" TEXT,
+    "leaseMinutes" INTEGER,
+    "featureFlagKey" TEXT,
+    "featureFlagEnabled" BOOLEAN,
+    "featureFlagOrganizationIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "reason" TEXT NOT NULL,
     "codeChallenge" TEXT NOT NULL,
     "machine" TEXT NOT NULL,
@@ -4083,6 +4161,64 @@ CREATE TABLE "StaffAccessCopyLedger" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "StaffAccessCopyLedger_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "AccountSuspension" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "status" TEXT NOT NULL,
+    "reason" TEXT NOT NULL,
+    "actor" JSONB NOT NULL,
+    "failedSteps" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "retries" INTEGER NOT NULL DEFAULT 0,
+    "lastRunAt" TIMESTAMP(3),
+    "counts" JSONB NOT NULL,
+    "needsHuman" JSONB NOT NULL DEFAULT '[]',
+    "wasDeactivated" BOOLEAN NOT NULL DEFAULT false,
+    "disabledOrganizationIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "stoppedProjectIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "suspendedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "liftedAt" TIMESTAMP(3),
+    "liftedByUserId" TEXT,
+    "liftReason" TEXT,
+    "liftAttemptId" TEXT,
+
+    CONSTRAINT "AccountSuspension_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "BannedEmailDomain" (
+    "id" TEXT NOT NULL,
+    "domain" TEXT NOT NULL,
+    "reason" TEXT,
+    "bannedById" TEXT NOT NULL,
+    "via" TEXT NOT NULL DEFAULT 'ops',
+    "staffAccessRequestId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "BannedEmailDomain_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "PlusAddressDomain" (
+    "id" TEXT NOT NULL,
+    "domain" TEXT NOT NULL,
+    "reason" TEXT,
+    "allowedById" TEXT,
+    "via" TEXT NOT NULL DEFAULT 'ops',
+    "staffAccessRequestId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "PlusAddressDomain_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "PiiRedactionDailyOutcome" (
+    "day" DATE NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "outcome" TEXT NOT NULL,
+    "batches" INTEGER NOT NULL DEFAULT 0,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PiiRedactionDailyOutcome_pkey" PRIMARY KEY ("day","organizationId","outcome")
 );
 
 CREATE INDEX "Account_userId_idx" ON "Account"("userId");
@@ -4314,6 +4450,8 @@ CREATE INDEX "Project_ownerUserId_idx" ON "Project"("ownerUserId");
 CREATE INDEX "Project_teamId_kind_idx" ON "Project"("teamId", "kind");
 
 CREATE INDEX "Project_departmentId_idx" ON "Project"("departmentId");
+
+CREATE INDEX "Project_apiKeyHash_idx" ON "Project"("apiKeyHash");
 
 CREATE INDEX "Department_organizationId_idx" ON "Department"("organizationId");
 
@@ -4604,6 +4742,8 @@ CREATE UNIQUE INDEX "PinnedTrace_projectId_traceId_key" ON "PinnedTrace"("projec
 CREATE INDEX "TraceEditOverlay_projectId_idx" ON "TraceEditOverlay"("projectId");
 
 CREATE UNIQUE INDEX "TraceEditOverlay_projectId_traceId_key" ON "TraceEditOverlay"("projectId", "traceId");
+
+CREATE INDEX "TraceErasureRequest_organizationId_requestedAt_idx" ON "TraceErasureRequest"("organizationId", "requestedAt");
 
 CREATE INDEX "RetentionPolicy_organizationId_idx" ON "RetentionPolicy"("organizationId");
 
@@ -5025,6 +5165,8 @@ CREATE INDEX "GatewayRealtimeSession_projectId_status_mintedAt_idx" ON "GatewayR
 
 CREATE INDEX "GatewayRealtimeSession_status_metering_mintedAt_idx" ON "GatewayRealtimeSession"("status", "metering", "mintedAt");
 
+CREATE INDEX "GatewayRealtimeSession_erasurePending_mintedAt_idx" ON "GatewayRealtimeSession"("erasurePending", "mintedAt");
+
 CREATE UNIQUE INDEX "GatewayRealtimeSession_vendor_vendorConversationId_key" ON "GatewayRealtimeSession"("vendor", "vendorConversationId");
 
 CREATE INDEX "GatewayRealtimeSessionReport_projectId_idx" ON "GatewayRealtimeSessionReport"("projectId");
@@ -5160,6 +5302,20 @@ CREATE INDEX "DigestSend_userId_idx" ON "DigestSend"("userId");
 CREATE INDEX "StaffAccessCopyLedger_pair_idx" ON "StaffAccessCopyLedger"("sourceOrganizationId", "targetOrganizationId");
 
 CREATE UNIQUE INDEX "StaffAccessCopyLedger_targetOrganizationId_kind_sourceId_key" ON "StaffAccessCopyLedger"("targetOrganizationId", "kind", "sourceId");
+
+CREATE INDEX "AccountSuspension_userId_idx" ON "AccountSuspension"("userId");
+
+CREATE INDEX "AccountSuspension_suspendedAt_idx" ON "AccountSuspension"("suspendedAt");
+
+CREATE INDEX "AccountSuspension_status_idx" ON "AccountSuspension"("status");
+
+CREATE UNIQUE INDEX "BannedEmailDomain_domain_key" ON "BannedEmailDomain"("domain");
+
+CREATE INDEX "BannedEmailDomain_createdAt_idx" ON "BannedEmailDomain"("createdAt");
+
+CREATE UNIQUE INDEX "PlusAddressDomain_domain_key" ON "PlusAddressDomain"("domain");
+
+CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt");
 ```
 
 </details>
@@ -5237,6 +5393,7 @@ CREATE UNIQUE INDEX "StaffAccessCopyLedger_targetOrganizationId_kind_sourceId_ke
 | [InsightProjection](#model-InsightProjection)                                     | `InsightProjection`                   | One insight in its owner's inbox in a project, folded from its `insight` aggregate (modules/insight). A read model: rebuildable by replaying the event log. Epochs in milliseconds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | [InsightReaderProjection](#model-InsightReaderProjection)                         | `InsightReaderProjection`             | One reader's own state on one insight (seen, done, kept), folded from the same stream. An insight has one reader today, its owner; a later forward may add more.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | [InsightDailyScheduleProjection](#model-InsightDailyScheduleProjection)           | `InsightDailyScheduleProjection`      | One person's daily insights run on one board in a project, folded from its `insight_daily_schedule` aggregate (modules/insight). A read model: rebuildable by replaying the event log. Epochs in milliseconds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [InsightRunInFlightProjection](#model-InsightRunInFlightProjection)               | `InsightRunInFlightProjection`        | A daily insights schedule's last run that started, folded from its run events (modules/insight, ADR-004): in flight until it settles, then the last run: its start and how it ended.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | [SavedView](#model-SavedView)                                                     | `SavedView`                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [CustomGraph](#model-CustomGraph)                                                 | `CustomGraph`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [BatchEvaluation](#model-BatchEvaluation)                                         | `BatchEvaluation`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -5273,6 +5430,7 @@ CREATE UNIQUE INDEX "StaffAccessCopyLedger_targetOrganizationId_kind_sourceId_ke
 | [ShareLink](#model-ShareLink)                                                     | `ShareLink`                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [PinnedTrace](#model-PinnedTrace)                                                 | `PinnedTrace`                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [TraceEditOverlay](#model-TraceEditOverlay)                                       | `TraceEditOverlay`                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [TraceErasureRequest](#model-TraceErasureRequest)                                 | `TraceErasureRequest`                 | The `trace_erasure` aggregate's Postgres projection (ADR-217): one GDPR erasure request, who asked, for whom, which projects and how far each owner got, folded from the request's events. It holds no trace content.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | [TraceIngestSourceBilling](#model-TraceIngestSourceBilling)                       | `TraceIngestSourceBilling`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [TracePlanLimitRefusal](#model-TracePlanLimitRefusal)                             | `TracePlanLimitRefusal`               | Ingestion batches refused for the plan limit, one row per project and UTC day, owned by trace.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [RetentionPolicy](#model-RetentionPolicy)                                         | `RetentionPolicy`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -5411,6 +5569,10 @@ CREATE UNIQUE INDEX "StaffAccessCopyLedger_targetOrganizationId_kind_sourceId_ke
 | [DigestSend](#model-DigestSend)                                                   | `DigestSend`                          | One person's digest for one organisation for one ISO week, accepted by our own mailer. The id is `{userId}:{organizationId}:{isoWeek}`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [DigestSettings](#model-DigestSettings)                                           | `DigestSettings`                      | The digest's one settings row. `armed` is the weekly send's master switch; it starts off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [StaffAccessCopyLedger](#model-StaffAccessCopyLedger)                             | `StaffAccessCopyLedger`               | The organization copy ledger (staff-access module ADR-002): which source object a copy made which target object from, so a rerun into the same organization adds only what is new.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| [AccountSuspension](#model-AccountSuspension)                                     | `AccountSuspension`                   | One suspension of one person (account-suspension module, ADR-209): what it changed, so a rerun finishes it and an unsuspend gives back exactly what it took. At most one open row per person (a partial unique index in the migration).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [BannedEmailDomain](#model-BannedEmailDomain)                                     | `BannedEmailDomain`                   | A sign-up email domain a platform operator banned (ADR-218): it and every subdomain are refused at sign-up as a throwaway address. Platform-wide; owned by the organization module.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [PlusAddressDomain](#model-PlusAddressDomain)                                     | `PlusAddressDomain`                   | The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [PiiRedactionDailyOutcome](#model-PiiRedactionDailyOutcome)                       | `PiiRedactionDailyOutcome`            | Strict batches routed to the PII redaction model, per UTC day, organization and outcome, owned by data-privacy: "ok" or "held" when the model answered, else the reason it fell back to Presidio.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 | Enum                                                                           | Name in the database                 | Description                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -5653,6 +5815,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -5991,6 +6156,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -6332,6 +6500,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -6735,6 +6906,9 @@ RETURNING
 | `updatedAt`                     | `DateTime`          | NOT NULL    | `now()` `@updatedAt` |                                                                                                                                                                                                                                                                                                                                              |
 | `lastLoginAt`                   | `DateTime`          | NULL        |                      |                                                                                                                                                                                                                                                                                                                                              |
 | `deactivatedAt`                 | `DateTime`          | NULL        |                      |                                                                                                                                                                                                                                                                                                                                              |
+| `createdBy`                     | `String`            | NULL        |                      | Who minted the account, as a ledger actor's string (`system:scim` for a directory push); NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).                                                                                                                                                           |
+| `suspensionHeldAt`              | `DateTime`          | NULL        |                      | Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209).                                                                                                                                                                                                                                             |
+| `suspensionHeldBy`              | `String`            | NULL        |                      |                                                                                                                                                                                                                                                                                                                                              |
 | `lastHomePath`                  | `String`            | NULL        |                      |                                                                                                                                                                                                                                                                                                                                              |
 | `tracesExplorerTourDismissedAt` | `DateTime`          | NULL        |                      |                                                                                                                                                                                                                                                                                                                                              |
 | `langyCodeAccessPreference`     | `String`            | NULL        |                      | How Langy should reach this person's code when a task needs a change (ADR-129). "github" means they chose the pull request path and asked to be remembered; NULL means ask. A shared local folder is never stored here, because a folder has to be shared again each time. Spec: specs/langy/langy-code-access.feature                       |
@@ -6806,6 +6980,9 @@ CREATE TABLE "User" (
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastLoginAt" TIMESTAMP(3),
     "deactivatedAt" TIMESTAMP(3),
+    "createdBy" TEXT,
+    "suspensionHeldAt" TIMESTAMP(3),
+    "suspensionHeldBy" TEXT,
     "lastHomePath" TEXT,
     "tracesExplorerTourDismissedAt" TIMESTAMP(3),
     "langyCodeAccessPreference" TEXT,
@@ -6845,6 +7022,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -6951,6 +7131,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -7538,6 +7721,8 @@ SELECT
   "public"."ApiKey"."createdByDeviceLabel",
   "public"."ApiKey"."isSystemManaged",
   "public"."ApiKey"."createdByBrowserSessionId",
+  "public"."ApiKey"."lineageUserId",
+  "public"."ApiKey"."lineageApiKeyId",
   "public"."ApiKey"."createdAt",
   "public"."ApiKey"."updatedAt"
 FROM
@@ -7612,7 +7797,9 @@ SELECT
   "public"."VirtualKey"."licenseTokenHash",
   "public"."VirtualKey"."licenseInstanceId",
   "public"."VirtualKey"."licenseExpiresAt",
-  "public"."VirtualKey"."licenseId"
+  "public"."VirtualKey"."licenseId",
+  "public"."VirtualKey"."lineageUserId",
+  "public"."VirtualKey"."lineageApiKeyId"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -7646,6 +7833,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -7895,6 +8083,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -7952,6 +8143,9 @@ RETURNING
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -8011,6 +8205,9 @@ RETURNING
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -8049,6 +8246,9 @@ RETURNING
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -10304,6 +10504,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -10886,6 +11089,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -14659,6 +14865,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -15014,6 +15223,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -16520,6 +16732,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -16568,6 +16781,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -17514,6 +17730,8 @@ SELECT
   "public"."ApiKey"."createdByDeviceLabel",
   "public"."ApiKey"."isSystemManaged",
   "public"."ApiKey"."createdByBrowserSessionId",
+  "public"."ApiKey"."lineageUserId",
+  "public"."ApiKey"."lineageApiKeyId",
   "public"."ApiKey"."createdAt",
   "public"."ApiKey"."updatedAt"
 FROM
@@ -21867,6 +22085,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -22164,6 +22385,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -23876,6 +24100,7 @@ RETURNING
 | `slug`                         | `String`                    | UNIQUE NOT NULL                   |                                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `apiKey`                       | `String`                    | UNIQUE NOT NULL                   |                                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `legacyApiKeyLastUsedAt`       | `DateTime`                  | NULL                              |                                            | When the legacy apiKey last authenticated a request, written at most once a minute per project and process. Spec: modules/api-key/specs/request-credential-type.feature                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `apiKeyHash`                   | `String`                    | NULL                              |                                            | SHA-256 hex digest of a live legacy `apiKey`, the column the door looks the key up by; NULL for a revoked key and for a row an older release wrote. Spec: modules/project/specs/legacy-key-hash-lookup.feature                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `lwqlKey`                      | `String`                    | UNIQUE NOT NULL                   | `dbgenerated("(gen_random_uuid())::text")` | Random per-project secret whose SHA-256 digest is this project's LangWatchQL SQL tenant capability in ClickHouse. Deliberately NOT the API key: the credential a caller authenticates with and the capability the database resolves a tenant from stay decoupled, so rotating one never invalidates the other, and a leak of the ClickHouse key map's input discloses nothing a caller could authenticate with. Generated by the database on insert.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `teamId`                       | `String`                    | NOT NULL → [Team.id](#model-Team) |                                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `language`                     | `String`                    | NOT NULL                          |                                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -23909,6 +24134,7 @@ RETURNING
 - `@@index([ownerUserId])`
 - `@@index([teamId, kind])`
 - `@@index([departmentId])`
+- `@@index([apiKeyHash])`
 
 #### References
 
@@ -23960,6 +24186,7 @@ CREATE TABLE "Project" (
     "slug" TEXT NOT NULL,
     "apiKey" TEXT NOT NULL,
     "legacyApiKeyLastUsedAt" TIMESTAMP(3),
+    "apiKeyHash" TEXT,
     "lwqlKey" TEXT NOT NULL DEFAULT (gen_random_uuid())::text,
     "teamId" TEXT NOT NULL,
     "language" TEXT NOT NULL,
@@ -24004,6 +24231,8 @@ CREATE INDEX "Project_ownerUserId_idx" ON "Project"("ownerUserId");
 CREATE INDEX "Project_teamId_kind_idx" ON "Project"("teamId", "kind");
 
 CREATE INDEX "Project_departmentId_idx" ON "Project"("departmentId");
+
+CREATE INDEX "Project_apiKeyHash_idx" ON "Project"("apiKeyHash");
 ```
 
 <details>
@@ -24022,6 +24251,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -24130,6 +24360,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -24907,6 +25138,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -24936,6 +25170,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -25035,6 +25270,7 @@ RETURNING
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -25103,6 +25339,7 @@ RETURNING
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -25150,6 +25387,7 @@ RETURNING
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -26597,6 +26835,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -26992,6 +27233,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -27433,6 +27675,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -27786,6 +28029,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -28228,6 +28472,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -28677,6 +28922,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -29510,6 +29756,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -31910,6 +32157,366 @@ RETURNING
 
 </details>
 
+<a id="model-InsightRunInFlightProjection"></a>
+
+### InsightRunInFlightProjection
+
+A daily insights schedule's last run that started, folded from its run events (modules/insight,
+ADR-004): in flight until it settles, then the last run: its start and how it ended.
+
+| Field                     | Type     | Constraints | Default | Description                                                                                                                                                                       |
+| ------------------------- | -------- | ----------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                      | `String` | PK NOT NULL |         | The schedule id, which is also its aggregate id.                                                                                                                                  |
+| `projectId`               | `String` | NOT NULL    |         |                                                                                                                                                                                   |
+| `runId`                   | `String` | NULL        |         | The last run that started, its Langy conversation and when. NULL until one started.                                                                                               |
+| `conversationId`          | `String` | NULL        |         |                                                                                                                                                                                   |
+| `startedAt`               | `Float`  | NULL        |         |                                                                                                                                                                                   |
+| `lastSettledRunId`        | `String` | NULL        |         | The last run that settled, started or not, and how it ended. NULL until one did.                                                                                                  |
+| `lastRunAt`               | `Float`  | NULL        |         |                                                                                                                                                                                   |
+| `lastRunOutcome`          | `String` | NULL        |         | filed \| nothing \| failed \| skipped                                                                                                                                             |
+| `lastRunReason`           | `String` | NULL        |         |                                                                                                                                                                                   |
+| `lastRunFiled`            | `Int`    | NULL        |         |                                                                                                                                                                                   |
+| `lastRunRenewed`          | `Int`    | NULL        |         | How many insights the run found still true and renewed.                                                                                                                           |
+| `lastRunConversationId`   | `String` | NULL        |         |                                                                                                                                                                                   |
+| `newestRunId`             | `String` | NULL        |         | The newest run the row took, started or settled: its id, its slot and when it started (NULL on a run that did not carry it). An older run's event leaves the row. NULL until one. |
+| `newestRunSlot`           | `Float`  | NULL        |         |                                                                                                                                                                                   |
+| `newestRunSince`          | `Float`  | NULL        |         |                                                                                                                                                                                   |
+| `lastSettledRunSlot`      | `Float`  | NULL        |         | The last settled run's slot and when it started (NULL on a run that did not carry it). An outcome of a run older than it leaves the row. NULL until one settled.                  |
+| `lastSettledRunSince`     | `Float`  | NULL        |         |                                                                                                                                                                                   |
+| `lastSettledRunStartedAt` | `Float`  | NULL        |         | When the last settled run's turn started. NULL on a run that never started.                                                                                                       |
+| `overtakenRunId`          | `String` | NULL        |         | The run a newer run's start took the place of before it settled, and when its turn started, so its own outcome still reads its start. NULL until a start took one's place.        |
+| `overtakenRunStartedAt`   | `Float`  | NULL        |         |                                                                                                                                                                                   |
+| `createdAt`               | `Float`  | NOT NULL    |         |                                                                                                                                                                                   |
+| `updatedAt`               | `Float`  | NOT NULL    |         |                                                                                                                                                                                   |
+| `occurredAt`              | `Float`  | NOT NULL    |         |                                                                                                                                                                                   |
+| `acceptedAt`              | `Float`  | NOT NULL    |         |                                                                                                                                                                                   |
+| `lastEventId`             | `String` | NOT NULL    |         |                                                                                                                                                                                   |
+| `projectionVersion`       | `String` | NOT NULL    |         |                                                                                                                                                                                   |
+
+#### Definition
+
+```sql
+CREATE TABLE "InsightRunInFlightProjection" (
+    "id" TEXT NOT NULL,
+    "projectId" TEXT NOT NULL,
+    "runId" TEXT,
+    "conversationId" TEXT,
+    "startedAt" DOUBLE PRECISION,
+    "lastSettledRunId" TEXT,
+    "lastRunAt" DOUBLE PRECISION,
+    "lastRunOutcome" TEXT,
+    "lastRunReason" TEXT,
+    "lastRunFiled" INTEGER,
+    "lastRunRenewed" INTEGER,
+    "lastRunConversationId" TEXT,
+    "newestRunId" TEXT,
+    "newestRunSlot" DOUBLE PRECISION,
+    "newestRunSince" DOUBLE PRECISION,
+    "lastSettledRunSlot" DOUBLE PRECISION,
+    "lastSettledRunSince" DOUBLE PRECISION,
+    "lastSettledRunStartedAt" DOUBLE PRECISION,
+    "overtakenRunId" TEXT,
+    "overtakenRunStartedAt" DOUBLE PRECISION,
+    "createdAt" DOUBLE PRECISION NOT NULL,
+    "updatedAt" DOUBLE PRECISION NOT NULL,
+    "occurredAt" DOUBLE PRECISION NOT NULL,
+    "acceptedAt" DOUBLE PRECISION NOT NULL,
+    "lastEventId" TEXT NOT NULL,
+    "projectionVersion" TEXT NOT NULL,
+
+    CONSTRAINT "InsightRunInFlightProjection_pkey" PRIMARY KEY ("id")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.insightRunInFlightProjection.findMany();
+```
+
+```sql
+SELECT
+  "public"."InsightRunInFlightProjection"."id",
+  "public"."InsightRunInFlightProjection"."projectId",
+  "public"."InsightRunInFlightProjection"."runId",
+  "public"."InsightRunInFlightProjection"."conversationId",
+  "public"."InsightRunInFlightProjection"."startedAt",
+  "public"."InsightRunInFlightProjection"."lastSettledRunId",
+  "public"."InsightRunInFlightProjection"."lastRunAt",
+  "public"."InsightRunInFlightProjection"."lastRunOutcome",
+  "public"."InsightRunInFlightProjection"."lastRunReason",
+  "public"."InsightRunInFlightProjection"."lastRunFiled",
+  "public"."InsightRunInFlightProjection"."lastRunRenewed",
+  "public"."InsightRunInFlightProjection"."lastRunConversationId",
+  "public"."InsightRunInFlightProjection"."newestRunId",
+  "public"."InsightRunInFlightProjection"."newestRunSlot",
+  "public"."InsightRunInFlightProjection"."newestRunSince",
+  "public"."InsightRunInFlightProjection"."lastSettledRunSlot",
+  "public"."InsightRunInFlightProjection"."lastSettledRunSince",
+  "public"."InsightRunInFlightProjection"."lastSettledRunStartedAt",
+  "public"."InsightRunInFlightProjection"."overtakenRunId",
+  "public"."InsightRunInFlightProjection"."overtakenRunStartedAt",
+  "public"."InsightRunInFlightProjection"."createdAt",
+  "public"."InsightRunInFlightProjection"."updatedAt",
+  "public"."InsightRunInFlightProjection"."occurredAt",
+  "public"."InsightRunInFlightProjection"."acceptedAt",
+  "public"."InsightRunInFlightProjection"."lastEventId",
+  "public"."InsightRunInFlightProjection"."projectionVersion"
+FROM
+  "public"."InsightRunInFlightProjection"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.insightRunInFlightProjection.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."InsightRunInFlightProjection"."id"
+    FROM
+      "public"."InsightRunInFlightProjection"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.insightRunInFlightProjection.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."InsightRunInFlightProjection"."id",
+  "public"."InsightRunInFlightProjection"."projectId",
+  "public"."InsightRunInFlightProjection"."runId",
+  "public"."InsightRunInFlightProjection"."conversationId",
+  "public"."InsightRunInFlightProjection"."startedAt",
+  "public"."InsightRunInFlightProjection"."lastSettledRunId",
+  "public"."InsightRunInFlightProjection"."lastRunAt",
+  "public"."InsightRunInFlightProjection"."lastRunOutcome",
+  "public"."InsightRunInFlightProjection"."lastRunReason",
+  "public"."InsightRunInFlightProjection"."lastRunFiled",
+  "public"."InsightRunInFlightProjection"."lastRunRenewed",
+  "public"."InsightRunInFlightProjection"."lastRunConversationId",
+  "public"."InsightRunInFlightProjection"."newestRunId",
+  "public"."InsightRunInFlightProjection"."newestRunSlot",
+  "public"."InsightRunInFlightProjection"."newestRunSince",
+  "public"."InsightRunInFlightProjection"."lastSettledRunSlot",
+  "public"."InsightRunInFlightProjection"."lastSettledRunSince",
+  "public"."InsightRunInFlightProjection"."lastSettledRunStartedAt",
+  "public"."InsightRunInFlightProjection"."overtakenRunId",
+  "public"."InsightRunInFlightProjection"."overtakenRunStartedAt",
+  "public"."InsightRunInFlightProjection"."createdAt",
+  "public"."InsightRunInFlightProjection"."updatedAt",
+  "public"."InsightRunInFlightProjection"."occurredAt",
+  "public"."InsightRunInFlightProjection"."acceptedAt",
+  "public"."InsightRunInFlightProjection"."lastEventId",
+  "public"."InsightRunInFlightProjection"."projectionVersion"
+FROM
+  "public"."InsightRunInFlightProjection"
+WHERE
+  (
+    "public"."InsightRunInFlightProjection"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.insightRunInFlightProjection.create({
+  data: {
+    id: "example",
+    projectId: "example",
+    createdAt: 1.5,
+    updatedAt: 1.5,
+    occurredAt: 1.5,
+    acceptedAt: 1.5,
+    lastEventId: "example",
+    projectionVersion: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."InsightRunInFlightProjection" (
+    "id",
+    "projectId",
+    "createdAt",
+    "updatedAt",
+    "occurredAt",
+    "acceptedAt",
+    "lastEventId",
+    "projectionVersion"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING
+  "public"."InsightRunInFlightProjection"."id",
+  "public"."InsightRunInFlightProjection"."projectId",
+  "public"."InsightRunInFlightProjection"."runId",
+  "public"."InsightRunInFlightProjection"."conversationId",
+  "public"."InsightRunInFlightProjection"."startedAt",
+  "public"."InsightRunInFlightProjection"."lastSettledRunId",
+  "public"."InsightRunInFlightProjection"."lastRunAt",
+  "public"."InsightRunInFlightProjection"."lastRunOutcome",
+  "public"."InsightRunInFlightProjection"."lastRunReason",
+  "public"."InsightRunInFlightProjection"."lastRunFiled",
+  "public"."InsightRunInFlightProjection"."lastRunRenewed",
+  "public"."InsightRunInFlightProjection"."lastRunConversationId",
+  "public"."InsightRunInFlightProjection"."newestRunId",
+  "public"."InsightRunInFlightProjection"."newestRunSlot",
+  "public"."InsightRunInFlightProjection"."newestRunSince",
+  "public"."InsightRunInFlightProjection"."lastSettledRunSlot",
+  "public"."InsightRunInFlightProjection"."lastSettledRunSince",
+  "public"."InsightRunInFlightProjection"."lastSettledRunStartedAt",
+  "public"."InsightRunInFlightProjection"."overtakenRunId",
+  "public"."InsightRunInFlightProjection"."overtakenRunStartedAt",
+  "public"."InsightRunInFlightProjection"."createdAt",
+  "public"."InsightRunInFlightProjection"."updatedAt",
+  "public"."InsightRunInFlightProjection"."occurredAt",
+  "public"."InsightRunInFlightProjection"."acceptedAt",
+  "public"."InsightRunInFlightProjection"."lastEventId",
+  "public"."InsightRunInFlightProjection"."projectionVersion"
+-- params: ["example","example","1.5","1.5","1.5","1.5","example","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.insightRunInFlightProjection.update({
+  where: { id: "example" },
+  data: { projectId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."InsightRunInFlightProjection"."id"
+FROM
+  "public"."InsightRunInFlightProjection"
+WHERE
+  (
+    "public"."InsightRunInFlightProjection"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."InsightRunInFlightProjection"
+SET
+  "projectId" = $1
+WHERE
+  (
+    "public"."InsightRunInFlightProjection"."id" IN ($2)
+    AND (
+      "public"."InsightRunInFlightProjection"."id" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."InsightRunInFlightProjection"."id",
+  "public"."InsightRunInFlightProjection"."projectId",
+  "public"."InsightRunInFlightProjection"."runId",
+  "public"."InsightRunInFlightProjection"."conversationId",
+  "public"."InsightRunInFlightProjection"."startedAt",
+  "public"."InsightRunInFlightProjection"."lastSettledRunId",
+  "public"."InsightRunInFlightProjection"."lastRunAt",
+  "public"."InsightRunInFlightProjection"."lastRunOutcome",
+  "public"."InsightRunInFlightProjection"."lastRunReason",
+  "public"."InsightRunInFlightProjection"."lastRunFiled",
+  "public"."InsightRunInFlightProjection"."lastRunRenewed",
+  "public"."InsightRunInFlightProjection"."lastRunConversationId",
+  "public"."InsightRunInFlightProjection"."newestRunId",
+  "public"."InsightRunInFlightProjection"."newestRunSlot",
+  "public"."InsightRunInFlightProjection"."newestRunSince",
+  "public"."InsightRunInFlightProjection"."lastSettledRunSlot",
+  "public"."InsightRunInFlightProjection"."lastSettledRunSince",
+  "public"."InsightRunInFlightProjection"."lastSettledRunStartedAt",
+  "public"."InsightRunInFlightProjection"."overtakenRunId",
+  "public"."InsightRunInFlightProjection"."overtakenRunStartedAt",
+  "public"."InsightRunInFlightProjection"."createdAt",
+  "public"."InsightRunInFlightProjection"."updatedAt",
+  "public"."InsightRunInFlightProjection"."occurredAt",
+  "public"."InsightRunInFlightProjection"."acceptedAt",
+  "public"."InsightRunInFlightProjection"."lastEventId",
+  "public"."InsightRunInFlightProjection"."projectionVersion"
+-- params: ["example","<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.insightRunInFlightProjection.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."InsightRunInFlightProjection"
+WHERE
+  (
+    "public"."InsightRunInFlightProjection"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."InsightRunInFlightProjection"."id",
+  "public"."InsightRunInFlightProjection"."projectId",
+  "public"."InsightRunInFlightProjection"."runId",
+  "public"."InsightRunInFlightProjection"."conversationId",
+  "public"."InsightRunInFlightProjection"."startedAt",
+  "public"."InsightRunInFlightProjection"."lastSettledRunId",
+  "public"."InsightRunInFlightProjection"."lastRunAt",
+  "public"."InsightRunInFlightProjection"."lastRunOutcome",
+  "public"."InsightRunInFlightProjection"."lastRunReason",
+  "public"."InsightRunInFlightProjection"."lastRunFiled",
+  "public"."InsightRunInFlightProjection"."lastRunRenewed",
+  "public"."InsightRunInFlightProjection"."lastRunConversationId",
+  "public"."InsightRunInFlightProjection"."newestRunId",
+  "public"."InsightRunInFlightProjection"."newestRunSlot",
+  "public"."InsightRunInFlightProjection"."newestRunSince",
+  "public"."InsightRunInFlightProjection"."lastSettledRunSlot",
+  "public"."InsightRunInFlightProjection"."lastSettledRunSince",
+  "public"."InsightRunInFlightProjection"."lastSettledRunStartedAt",
+  "public"."InsightRunInFlightProjection"."overtakenRunId",
+  "public"."InsightRunInFlightProjection"."overtakenRunStartedAt",
+  "public"."InsightRunInFlightProjection"."createdAt",
+  "public"."InsightRunInFlightProjection"."updatedAt",
+  "public"."InsightRunInFlightProjection"."occurredAt",
+  "public"."InsightRunInFlightProjection"."acceptedAt",
+  "public"."InsightRunInFlightProjection"."lastEventId",
+  "public"."InsightRunInFlightProjection"."projectionVersion"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-SavedView"></a>
 
 ### SavedView
@@ -32057,6 +32664,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -32105,6 +32713,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -32427,6 +33038,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -32976,6 +33588,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -33443,6 +34056,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -35206,6 +35820,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -35603,6 +36218,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -36367,6 +36983,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -36415,6 +37032,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -36619,6 +37239,8 @@ RETURNING
 | `disabledAt`                 | `DateTime`                                                             | NULL        |                      |             |
 | `createdAt`                  | `DateTime`                                                             | NOT NULL    | `now()`              |             |
 | `updatedAt`                  | `DateTime`                                                             | NOT NULL    | `now()` `@updatedAt` |             |
+| `lineageUserId`              | `String`                                                               | NULL        |                      |             |
+| `lineageApiKeyId`            | `String`                                                               | NULL        |                      |             |
 | `organizationId`             | `String`                                                               | NOT NULL    |                      |             |
 
 #### Indexes
@@ -36660,6 +37282,8 @@ CREATE TABLE "ModelProvider" (
     "disabledAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lineageUserId" TEXT,
+    "lineageApiKeyId" TEXT,
     "organizationId" TEXT NOT NULL,
 
     CONSTRAINT "ModelProvider_pkey" PRIMARY KEY ("id")
@@ -36709,6 +37333,8 @@ SELECT
   "public"."ModelProvider"."disabledAt",
   "public"."ModelProvider"."createdAt",
   "public"."ModelProvider"."updatedAt",
+  "public"."ModelProvider"."lineageUserId",
+  "public"."ModelProvider"."lineageApiKeyId",
   "public"."ModelProvider"."organizationId"
 FROM
   "public"."ModelProvider"
@@ -36774,6 +37400,8 @@ SELECT
   "public"."ModelProvider"."disabledAt",
   "public"."ModelProvider"."createdAt",
   "public"."ModelProvider"."updatedAt",
+  "public"."ModelProvider"."lineageUserId",
+  "public"."ModelProvider"."lineageApiKeyId",
   "public"."ModelProvider"."organizationId"
 FROM
   "public"."ModelProvider"
@@ -36830,6 +37458,8 @@ SELECT
   "public"."ModelProvider"."disabledAt",
   "public"."ModelProvider"."createdAt",
   "public"."ModelProvider"."updatedAt",
+  "public"."ModelProvider"."lineageUserId",
+  "public"."ModelProvider"."lineageApiKeyId",
   "public"."ModelProvider"."organizationId"
 FROM
   "public"."ModelProvider"
@@ -36907,6 +37537,8 @@ RETURNING
   "public"."ModelProvider"."disabledAt",
   "public"."ModelProvider"."createdAt",
   "public"."ModelProvider"."updatedAt",
+  "public"."ModelProvider"."lineageUserId",
+  "public"."ModelProvider"."lineageApiKeyId",
   "public"."ModelProvider"."organizationId"
 -- params: ["<nanoid()>","example","example",true,"MANUAL","UNKNOWN","<now()>","<now()>","example"]
 ```
@@ -36970,6 +37602,8 @@ RETURNING
   "public"."ModelProvider"."disabledAt",
   "public"."ModelProvider"."createdAt",
   "public"."ModelProvider"."updatedAt",
+  "public"."ModelProvider"."lineageUserId",
+  "public"."ModelProvider"."lineageApiKeyId",
   "public"."ModelProvider"."organizationId"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
 ```
@@ -37012,6 +37646,8 @@ RETURNING
   "public"."ModelProvider"."disabledAt",
   "public"."ModelProvider"."createdAt",
   "public"."ModelProvider"."updatedAt",
+  "public"."ModelProvider"."lineageUserId",
+  "public"."ModelProvider"."lineageApiKeyId",
   "public"."ModelProvider"."organizationId"
 -- params: ["example"]
 
@@ -37178,6 +37814,8 @@ SELECT
   "public"."ModelProvider"."disabledAt",
   "public"."ModelProvider"."createdAt",
   "public"."ModelProvider"."updatedAt",
+  "public"."ModelProvider"."lineageUserId",
+  "public"."ModelProvider"."lineageApiKeyId",
   "public"."ModelProvider"."organizationId"
 FROM
   "public"."ModelProvider"
@@ -40981,6 +41619,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -41029,6 +41668,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -41059,6 +41701,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -41388,6 +42033,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -42022,6 +42668,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -42318,6 +42965,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -42664,6 +43312,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -43038,6 +43687,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -43553,6 +44205,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -43583,6 +44238,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -43604,6 +44262,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -43932,6 +44591,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -43980,6 +44640,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -44289,6 +44952,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -44337,6 +45001,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -44618,6 +45285,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -44666,6 +45334,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -44696,6 +45367,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -44842,6 +45516,382 @@ RETURNING
   "public"."TraceEditOverlay"."updatedById",
   "public"."TraceEditOverlay"."createdAt",
   "public"."TraceEditOverlay"."updatedAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-TraceErasureRequest"></a>
+
+### TraceErasureRequest
+
+The `trace_erasure` aggregate's Postgres projection (ADR-217): one GDPR erasure request, who
+asked, for whom, which projects and how far each owner got, folded from the request's events.
+It holds no trace content.
+
+| Field                | Type       | Constraints | Default              | Description |
+| -------------------- | ---------- | ----------- | -------------------- | ----------- |
+| `id`                 | `String`   | PK NOT NULL |                      |             |
+| `organizationId`     | `String`   | NOT NULL    |                      |             |
+| `requestedByUserId`  | `String`   | NOT NULL    |                      |             |
+| `reference`          | `String`   | NULL        |                      |             |
+| `subjectKind`        | `String`   | NOT NULL    |                      |             |
+| `subjectUserId`      | `String`   | NULL        |                      |             |
+| `source`             | `String`   | NOT NULL    |                      |             |
+| `projectIds`         | `String[]` | NOT NULL    |                      |             |
+| `traceCount`         | `Int`      | NOT NULL    |                      |             |
+| `erasedTraceCount`   | `Int`      | NOT NULL    | `0`                  |             |
+| `status`             | `String`   | NOT NULL    |                      |             |
+| `progress`           | `Json`     | NOT NULL    |                      |             |
+| `timeline`           | `Json`     | NOT NULL    |                      |             |
+| `requestedAt`        | `DateTime` | NOT NULL    |                      |             |
+| `erasingStartedAt`   | `DateTime` | NULL        |                      |             |
+| `finishedAt`         | `DateTime` | NULL        |                      |             |
+| `lastAppliedEventId` | `String`   | NOT NULL    |                      |             |
+| `lastAcceptedAt`     | `BigInt`   | NOT NULL    |                      |             |
+| `lastOccurredAt`     | `BigInt`   | NOT NULL    |                      |             |
+| `projectionVersion`  | `String`   | NOT NULL    |                      |             |
+| `createdAt`          | `DateTime` | NOT NULL    | `now()`              |             |
+| `updatedAt`          | `DateTime` | NOT NULL    | `now()` `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([organizationId, requestedAt])`
+
+#### Definition
+
+```sql
+CREATE TABLE "TraceErasureRequest" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "requestedByUserId" TEXT NOT NULL,
+    "reference" TEXT,
+    "subjectKind" TEXT NOT NULL,
+    "subjectUserId" TEXT,
+    "source" TEXT NOT NULL,
+    "projectIds" TEXT[],
+    "traceCount" INTEGER NOT NULL,
+    "erasedTraceCount" INTEGER NOT NULL DEFAULT 0,
+    "status" TEXT NOT NULL,
+    "progress" JSONB NOT NULL,
+    "timeline" JSONB NOT NULL,
+    "requestedAt" TIMESTAMP(3) NOT NULL,
+    "erasingStartedAt" TIMESTAMP(3),
+    "finishedAt" TIMESTAMP(3),
+    "lastAppliedEventId" TEXT NOT NULL,
+    "lastAcceptedAt" BIGINT NOT NULL,
+    "lastOccurredAt" BIGINT NOT NULL,
+    "projectionVersion" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "TraceErasureRequest_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "TraceErasureRequest_organizationId_requestedAt_idx" ON "TraceErasureRequest"("organizationId", "requestedAt");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.traceErasureRequest.findMany();
+```
+
+```sql
+SELECT
+  "public"."TraceErasureRequest"."id",
+  "public"."TraceErasureRequest"."organizationId",
+  "public"."TraceErasureRequest"."requestedByUserId",
+  "public"."TraceErasureRequest"."reference",
+  "public"."TraceErasureRequest"."subjectKind",
+  "public"."TraceErasureRequest"."subjectUserId",
+  "public"."TraceErasureRequest"."source",
+  "public"."TraceErasureRequest"."projectIds",
+  "public"."TraceErasureRequest"."traceCount",
+  "public"."TraceErasureRequest"."erasedTraceCount",
+  "public"."TraceErasureRequest"."status",
+  "public"."TraceErasureRequest"."progress",
+  "public"."TraceErasureRequest"."timeline",
+  "public"."TraceErasureRequest"."requestedAt",
+  "public"."TraceErasureRequest"."erasingStartedAt",
+  "public"."TraceErasureRequest"."finishedAt",
+  "public"."TraceErasureRequest"."lastAppliedEventId",
+  "public"."TraceErasureRequest"."lastAcceptedAt",
+  "public"."TraceErasureRequest"."lastOccurredAt",
+  "public"."TraceErasureRequest"."projectionVersion",
+  "public"."TraceErasureRequest"."createdAt",
+  "public"."TraceErasureRequest"."updatedAt"
+FROM
+  "public"."TraceErasureRequest"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.traceErasureRequest.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."TraceErasureRequest"."id"
+    FROM
+      "public"."TraceErasureRequest"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.traceErasureRequest.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."TraceErasureRequest"."id",
+  "public"."TraceErasureRequest"."organizationId",
+  "public"."TraceErasureRequest"."requestedByUserId",
+  "public"."TraceErasureRequest"."reference",
+  "public"."TraceErasureRequest"."subjectKind",
+  "public"."TraceErasureRequest"."subjectUserId",
+  "public"."TraceErasureRequest"."source",
+  "public"."TraceErasureRequest"."projectIds",
+  "public"."TraceErasureRequest"."traceCount",
+  "public"."TraceErasureRequest"."erasedTraceCount",
+  "public"."TraceErasureRequest"."status",
+  "public"."TraceErasureRequest"."progress",
+  "public"."TraceErasureRequest"."timeline",
+  "public"."TraceErasureRequest"."requestedAt",
+  "public"."TraceErasureRequest"."erasingStartedAt",
+  "public"."TraceErasureRequest"."finishedAt",
+  "public"."TraceErasureRequest"."lastAppliedEventId",
+  "public"."TraceErasureRequest"."lastAcceptedAt",
+  "public"."TraceErasureRequest"."lastOccurredAt",
+  "public"."TraceErasureRequest"."projectionVersion",
+  "public"."TraceErasureRequest"."createdAt",
+  "public"."TraceErasureRequest"."updatedAt"
+FROM
+  "public"."TraceErasureRequest"
+WHERE
+  (
+    "public"."TraceErasureRequest"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.traceErasureRequest.create({
+  data: {
+    id: "example",
+    organizationId: "example",
+    requestedByUserId: "example",
+    subjectKind: "example",
+    source: "example",
+    projectIds: ["example"],
+    traceCount: 1,
+    status: "example",
+    progress: {},
+    timeline: {},
+    requestedAt: new Date("2026-01-01T00:00:00.000Z"),
+    lastAppliedEventId: "example",
+    lastAcceptedAt: 1n,
+    lastOccurredAt: 1n,
+    projectionVersion: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."TraceErasureRequest" (
+    "id",
+    "organizationId",
+    "requestedByUserId",
+    "subjectKind",
+    "source",
+    "projectIds",
+    "traceCount",
+    "erasedTraceCount",
+    "status",
+    "progress",
+    "timeline",
+    "requestedAt",
+    "lastAppliedEventId",
+    "lastAcceptedAt",
+    "lastOccurredAt",
+    "projectionVersion",
+    "createdAt",
+    "updatedAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13,
+    $14,
+    $15,
+    $16,
+    $17,
+    $18
+  )
+RETURNING
+  "public"."TraceErasureRequest"."id",
+  "public"."TraceErasureRequest"."organizationId",
+  "public"."TraceErasureRequest"."requestedByUserId",
+  "public"."TraceErasureRequest"."reference",
+  "public"."TraceErasureRequest"."subjectKind",
+  "public"."TraceErasureRequest"."subjectUserId",
+  "public"."TraceErasureRequest"."source",
+  "public"."TraceErasureRequest"."projectIds",
+  "public"."TraceErasureRequest"."traceCount",
+  "public"."TraceErasureRequest"."erasedTraceCount",
+  "public"."TraceErasureRequest"."status",
+  "public"."TraceErasureRequest"."progress",
+  "public"."TraceErasureRequest"."timeline",
+  "public"."TraceErasureRequest"."requestedAt",
+  "public"."TraceErasureRequest"."erasingStartedAt",
+  "public"."TraceErasureRequest"."finishedAt",
+  "public"."TraceErasureRequest"."lastAppliedEventId",
+  "public"."TraceErasureRequest"."lastAcceptedAt",
+  "public"."TraceErasureRequest"."lastOccurredAt",
+  "public"."TraceErasureRequest"."projectionVersion",
+  "public"."TraceErasureRequest"."createdAt",
+  "public"."TraceErasureRequest"."updatedAt"
+-- params: ["example","example","example","example","example",["example"],"1","0","example","{}","{}","2026-01-01T00:00:00.000Z","example","1","1","example","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.traceErasureRequest.update({
+  where: { id: "example" },
+  data: { organizationId: "example" },
+});
+```
+
+```sql
+SELECT
+  "public"."TraceErasureRequest"."id"
+FROM
+  "public"."TraceErasureRequest"
+WHERE
+  (
+    "public"."TraceErasureRequest"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."TraceErasureRequest"
+SET
+  "organizationId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."TraceErasureRequest"."id" IN ($3)
+    AND (
+      "public"."TraceErasureRequest"."id" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."TraceErasureRequest"."id",
+  "public"."TraceErasureRequest"."organizationId",
+  "public"."TraceErasureRequest"."requestedByUserId",
+  "public"."TraceErasureRequest"."reference",
+  "public"."TraceErasureRequest"."subjectKind",
+  "public"."TraceErasureRequest"."subjectUserId",
+  "public"."TraceErasureRequest"."source",
+  "public"."TraceErasureRequest"."projectIds",
+  "public"."TraceErasureRequest"."traceCount",
+  "public"."TraceErasureRequest"."erasedTraceCount",
+  "public"."TraceErasureRequest"."status",
+  "public"."TraceErasureRequest"."progress",
+  "public"."TraceErasureRequest"."timeline",
+  "public"."TraceErasureRequest"."requestedAt",
+  "public"."TraceErasureRequest"."erasingStartedAt",
+  "public"."TraceErasureRequest"."finishedAt",
+  "public"."TraceErasureRequest"."lastAppliedEventId",
+  "public"."TraceErasureRequest"."lastAcceptedAt",
+  "public"."TraceErasureRequest"."lastOccurredAt",
+  "public"."TraceErasureRequest"."projectionVersion",
+  "public"."TraceErasureRequest"."createdAt",
+  "public"."TraceErasureRequest"."updatedAt"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.traceErasureRequest.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."TraceErasureRequest"
+WHERE
+  (
+    "public"."TraceErasureRequest"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."TraceErasureRequest"."id",
+  "public"."TraceErasureRequest"."organizationId",
+  "public"."TraceErasureRequest"."requestedByUserId",
+  "public"."TraceErasureRequest"."reference",
+  "public"."TraceErasureRequest"."subjectKind",
+  "public"."TraceErasureRequest"."subjectUserId",
+  "public"."TraceErasureRequest"."source",
+  "public"."TraceErasureRequest"."projectIds",
+  "public"."TraceErasureRequest"."traceCount",
+  "public"."TraceErasureRequest"."erasedTraceCount",
+  "public"."TraceErasureRequest"."status",
+  "public"."TraceErasureRequest"."progress",
+  "public"."TraceErasureRequest"."timeline",
+  "public"."TraceErasureRequest"."requestedAt",
+  "public"."TraceErasureRequest"."erasingStartedAt",
+  "public"."TraceErasureRequest"."finishedAt",
+  "public"."TraceErasureRequest"."lastAppliedEventId",
+  "public"."TraceErasureRequest"."lastAcceptedAt",
+  "public"."TraceErasureRequest"."lastOccurredAt",
+  "public"."TraceErasureRequest"."projectionVersion",
+  "public"."TraceErasureRequest"."createdAt",
+  "public"."TraceErasureRequest"."updatedAt"
 -- params: ["example"]
 ```
 
@@ -47159,6 +48209,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -47267,6 +48318,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -47859,6 +48913,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -47880,6 +48937,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -48728,6 +49786,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -49241,6 +50300,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -49676,6 +50738,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -49706,6 +50771,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -50088,6 +51156,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -50118,6 +51189,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -50412,6 +51486,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -51181,6 +52256,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -51526,6 +52602,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -52519,6 +53596,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -53610,6 +54688,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -53708,6 +54787,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -54463,6 +55545,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -56597,6 +57680,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -57868,6 +58954,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -57921,6 +59010,8 @@ SELECT
   "public"."ApiKey"."createdByDeviceLabel",
   "public"."ApiKey"."isSystemManaged",
   "public"."ApiKey"."createdByBrowserSessionId",
+  "public"."ApiKey"."lineageUserId",
+  "public"."ApiKey"."lineageApiKeyId",
   "public"."ApiKey"."createdAt",
   "public"."ApiKey"."updatedAt"
 FROM
@@ -58956,6 +60047,8 @@ RETURNING
 | `createdByDeviceLabel`      | `String`   | NULL                                              |                      | Human label of the CLI device session that minted this ingestion key (e.g. "Rogerio's MacBook Pro"), snapshotted at mint time from the device flow's `client_info`. Denormalized so the org-wide API-keys settings page can show which device a key came from without resolving another user's Redis-stored sessions. NULL for non-ingestion keys and for keys minted by a CLI old enough to predate device metadata.                                                                                                                                                                       |
 | `isSystemManaged`           | `Boolean`  | NOT NULL                                          | `false`              | True for a key LangWatch minted for itself (a run, the gateway's trace export, a Langy session). Hides it from listings, refuses customer edits and revokes, and lets an ownerless run key act as the system. Never set by a customer create; rows before the column stay false.                                                                                                                                                                                                                                                                                                            |
 | `createdByBrowserSessionId` | `String`   | NULL                                              |                      | The browser session that minted a docs session key (ADR-185), so signing out of that session revokes it. NULL for every other key. Unindexed: sign-out filters by the indexed `userId` first.                                                                                                                                                                                                                                                                                                                                                                                               |
+| `lineageUserId`             | `String`   | NULL                                              |                      | The person this key descends from, written once at creation: its owner, else the person of the key or session that created it. Resolution refuses the key while that person is out of standing (ADR-210). NULL on keys written before it and on keys nobody asked for.                                                                                                                                                                                                                                                                                                                      |
+| `lineageApiKeyId`           | `String`   | NULL                                              |                      | The API key whose request created this one, else the CLI parent; never cascades (ADR-210).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `createdAt`                 | `DateTime` | NOT NULL                                          | `now()`              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `updatedAt`                 | `DateTime` | NOT NULL                                          | `now()` `@updatedAt` |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
@@ -58999,6 +60092,8 @@ CREATE TABLE "ApiKey" (
     "createdByDeviceLabel" TEXT,
     "isSystemManaged" BOOLEAN NOT NULL DEFAULT false,
     "createdByBrowserSessionId" TEXT,
+    "lineageUserId" TEXT,
+    "lineageApiKeyId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -59048,6 +60143,8 @@ SELECT
   "public"."ApiKey"."createdByDeviceLabel",
   "public"."ApiKey"."isSystemManaged",
   "public"."ApiKey"."createdByBrowserSessionId",
+  "public"."ApiKey"."lineageUserId",
+  "public"."ApiKey"."lineageApiKeyId",
   "public"."ApiKey"."createdAt",
   "public"."ApiKey"."updatedAt"
 FROM
@@ -59109,6 +60206,8 @@ SELECT
   "public"."ApiKey"."createdByDeviceLabel",
   "public"."ApiKey"."isSystemManaged",
   "public"."ApiKey"."createdByBrowserSessionId",
+  "public"."ApiKey"."lineageUserId",
+  "public"."ApiKey"."lineageApiKeyId",
   "public"."ApiKey"."createdAt",
   "public"."ApiKey"."updatedAt"
 FROM
@@ -59134,6 +60233,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -59261,6 +60363,8 @@ SELECT
   "public"."ApiKey"."createdByDeviceLabel",
   "public"."ApiKey"."isSystemManaged",
   "public"."ApiKey"."createdByBrowserSessionId",
+  "public"."ApiKey"."lineageUserId",
+  "public"."ApiKey"."lineageApiKeyId",
   "public"."ApiKey"."createdAt",
   "public"."ApiKey"."updatedAt"
 FROM
@@ -59325,6 +60429,8 @@ RETURNING
   "public"."ApiKey"."createdByDeviceLabel",
   "public"."ApiKey"."isSystemManaged",
   "public"."ApiKey"."createdByBrowserSessionId",
+  "public"."ApiKey"."lineageUserId",
+  "public"."ApiKey"."lineageApiKeyId",
   "public"."ApiKey"."createdAt",
   "public"."ApiKey"."updatedAt"
 -- params: ["<nanoid()>","example","example","example","all","example",false,"<now()>","<now()>"]
@@ -59384,6 +60490,8 @@ RETURNING
   "public"."ApiKey"."createdByDeviceLabel",
   "public"."ApiKey"."isSystemManaged",
   "public"."ApiKey"."createdByBrowserSessionId",
+  "public"."ApiKey"."lineageUserId",
+  "public"."ApiKey"."lineageApiKeyId",
   "public"."ApiKey"."createdAt",
   "public"."ApiKey"."updatedAt"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
@@ -59422,6 +60530,8 @@ RETURNING
   "public"."ApiKey"."createdByDeviceLabel",
   "public"."ApiKey"."isSystemManaged",
   "public"."ApiKey"."createdByBrowserSessionId",
+  "public"."ApiKey"."lineageUserId",
+  "public"."ApiKey"."lineageApiKeyId",
   "public"."ApiKey"."createdAt",
   "public"."ApiKey"."updatedAt"
 -- params: ["example"]
@@ -62835,6 +63945,7 @@ RETURNING
 | `meter`                | `String`   | NOT NULL    | `"langwatch_billable_events"` |             |
 | `lastReportedTotal`    | `Int`      | NOT NULL    | `0`                           |             |
 | `pendingReportedTotal` | `Int`      | NULL        |                               |             |
+| `pendingSince`         | `DateTime` | NULL        |                               |             |
 | `consecutiveFailures`  | `Int`      | NOT NULL    | `0`                           |             |
 | `lastCountedEventId`   | `String`   | NULL        |                               |             |
 | `updatedAt`            | `DateTime` | NOT NULL    | `@updatedAt`                  |             |
@@ -62853,6 +63964,7 @@ CREATE TABLE "BillingMeterCheckpoint" (
     "meter" TEXT NOT NULL DEFAULT 'langwatch_billable_events',
     "lastReportedTotal" INTEGER NOT NULL DEFAULT 0,
     "pendingReportedTotal" INTEGER,
+    "pendingSince" TIMESTAMP(3),
     "consecutiveFailures" INTEGER NOT NULL DEFAULT 0,
     "lastCountedEventId" TEXT,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -62880,6 +63992,7 @@ SELECT
   "public"."BillingMeterCheckpoint"."meter",
   "public"."BillingMeterCheckpoint"."lastReportedTotal",
   "public"."BillingMeterCheckpoint"."pendingReportedTotal",
+  "public"."BillingMeterCheckpoint"."pendingSince",
   "public"."BillingMeterCheckpoint"."consecutiveFailures",
   "public"."BillingMeterCheckpoint"."lastCountedEventId",
   "public"."BillingMeterCheckpoint"."updatedAt"
@@ -62929,6 +64042,7 @@ SELECT
   "public"."BillingMeterCheckpoint"."meter",
   "public"."BillingMeterCheckpoint"."lastReportedTotal",
   "public"."BillingMeterCheckpoint"."pendingReportedTotal",
+  "public"."BillingMeterCheckpoint"."pendingSince",
   "public"."BillingMeterCheckpoint"."consecutiveFailures",
   "public"."BillingMeterCheckpoint"."lastCountedEventId",
   "public"."BillingMeterCheckpoint"."updatedAt"
@@ -62974,6 +64088,7 @@ RETURNING
   "public"."BillingMeterCheckpoint"."meter",
   "public"."BillingMeterCheckpoint"."lastReportedTotal",
   "public"."BillingMeterCheckpoint"."pendingReportedTotal",
+  "public"."BillingMeterCheckpoint"."pendingSince",
   "public"."BillingMeterCheckpoint"."consecutiveFailures",
   "public"."BillingMeterCheckpoint"."lastCountedEventId",
   "public"."BillingMeterCheckpoint"."updatedAt"
@@ -63024,6 +64139,7 @@ RETURNING
   "public"."BillingMeterCheckpoint"."meter",
   "public"."BillingMeterCheckpoint"."lastReportedTotal",
   "public"."BillingMeterCheckpoint"."pendingReportedTotal",
+  "public"."BillingMeterCheckpoint"."pendingSince",
   "public"."BillingMeterCheckpoint"."consecutiveFailures",
   "public"."BillingMeterCheckpoint"."lastCountedEventId",
   "public"."BillingMeterCheckpoint"."updatedAt"
@@ -63050,6 +64166,7 @@ RETURNING
   "public"."BillingMeterCheckpoint"."meter",
   "public"."BillingMeterCheckpoint"."lastReportedTotal",
   "public"."BillingMeterCheckpoint"."pendingReportedTotal",
+  "public"."BillingMeterCheckpoint"."pendingSince",
   "public"."BillingMeterCheckpoint"."consecutiveFailures",
   "public"."BillingMeterCheckpoint"."lastCountedEventId",
   "public"."BillingMeterCheckpoint"."updatedAt"
@@ -63098,6 +64215,8 @@ RETURNING
 | `licenseInstanceId`        | `String`                                               | NULL                                            |                      |             |
 | `licenseExpiresAt`         | `DateTime`                                             | NULL                                            |                      |             |
 | `licenseId`                | `String`                                               | NULL                                            |                      |             |
+| `lineageUserId`            | `String`                                               | NULL                                            |                      |             |
+| `lineageApiKeyId`          | `String`                                               | NULL                                            |                      |             |
 
 #### Indexes
 
@@ -63157,6 +64276,8 @@ CREATE TABLE "VirtualKey" (
     "licenseInstanceId" TEXT,
     "licenseExpiresAt" TIMESTAMP(3),
     "licenseId" TEXT,
+    "lineageUserId" TEXT,
+    "lineageApiKeyId" TEXT,
 
     CONSTRAINT "VirtualKey_pkey" PRIMARY KEY ("id")
 );
@@ -63224,7 +64345,9 @@ SELECT
   "public"."VirtualKey"."licenseTokenHash",
   "public"."VirtualKey"."licenseInstanceId",
   "public"."VirtualKey"."licenseExpiresAt",
-  "public"."VirtualKey"."licenseId"
+  "public"."VirtualKey"."licenseId",
+  "public"."VirtualKey"."lineageUserId",
+  "public"."VirtualKey"."lineageApiKeyId"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -63298,7 +64421,9 @@ SELECT
   "public"."VirtualKey"."licenseTokenHash",
   "public"."VirtualKey"."licenseInstanceId",
   "public"."VirtualKey"."licenseExpiresAt",
-  "public"."VirtualKey"."licenseId"
+  "public"."VirtualKey"."licenseId",
+  "public"."VirtualKey"."lineageUserId",
+  "public"."VirtualKey"."lineageApiKeyId"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -63322,6 +64447,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -63437,7 +64565,9 @@ SELECT
   "public"."VirtualKey"."licenseTokenHash",
   "public"."VirtualKey"."licenseInstanceId",
   "public"."VirtualKey"."licenseExpiresAt",
-  "public"."VirtualKey"."licenseId"
+  "public"."VirtualKey"."licenseId",
+  "public"."VirtualKey"."lineageUserId",
+  "public"."VirtualKey"."lineageApiKeyId"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -63535,7 +64665,9 @@ RETURNING
   "public"."VirtualKey"."licenseTokenHash",
   "public"."VirtualKey"."licenseInstanceId",
   "public"."VirtualKey"."licenseExpiresAt",
-  "public"."VirtualKey"."licenseId"
+  "public"."VirtualKey"."licenseId",
+  "public"."VirtualKey"."lineageUserId",
+  "public"."VirtualKey"."lineageApiKeyId"
 -- params: ["<nanoid()>","example","example","ACTIVE","USER","{}","example","example","{}","0","<now()>","<now()>","example","NONE",[]]
 ```
 
@@ -63605,7 +64737,9 @@ RETURNING
   "public"."VirtualKey"."licenseTokenHash",
   "public"."VirtualKey"."licenseInstanceId",
   "public"."VirtualKey"."licenseExpiresAt",
-  "public"."VirtualKey"."licenseId"
+  "public"."VirtualKey"."licenseId",
+  "public"."VirtualKey"."lineageUserId",
+  "public"."VirtualKey"."lineageApiKeyId"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
 ```
 
@@ -63654,7 +64788,9 @@ RETURNING
   "public"."VirtualKey"."licenseTokenHash",
   "public"."VirtualKey"."licenseInstanceId",
   "public"."VirtualKey"."licenseExpiresAt",
-  "public"."VirtualKey"."licenseId"
+  "public"."VirtualKey"."licenseId",
+  "public"."VirtualKey"."lineageUserId",
+  "public"."VirtualKey"."lineageApiKeyId"
 -- params: ["example"]
 
 SELECT
@@ -63849,7 +64985,9 @@ SELECT
   "public"."VirtualKey"."licenseTokenHash",
   "public"."VirtualKey"."licenseInstanceId",
   "public"."VirtualKey"."licenseExpiresAt",
-  "public"."VirtualKey"."licenseId"
+  "public"."VirtualKey"."licenseId",
+  "public"."VirtualKey"."lineageUserId",
+  "public"."VirtualKey"."lineageApiKeyId"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -64222,6 +65360,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -64252,6 +65393,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -64299,7 +65443,9 @@ SELECT
   "public"."VirtualKey"."licenseTokenHash",
   "public"."VirtualKey"."licenseInstanceId",
   "public"."VirtualKey"."licenseExpiresAt",
-  "public"."VirtualKey"."licenseId"
+  "public"."VirtualKey"."licenseId",
+  "public"."VirtualKey"."lineageUserId",
+  "public"."VirtualKey"."lineageApiKeyId"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -64943,6 +66089,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -65013,6 +66160,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -65043,6 +66193,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -65530,6 +66683,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -66011,6 +67167,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -68971,6 +70130,9 @@ SELECT
   "public"."User"."updatedAt",
   "public"."User"."lastLoginAt",
   "public"."User"."deactivatedAt",
+  "public"."User"."createdBy",
+  "public"."User"."suspensionHeldAt",
+  "public"."User"."suspensionHeldBy",
   "public"."User"."lastHomePath",
   "public"."User"."tracesExplorerTourDismissedAt",
   "public"."User"."langyCodeAccessPreference",
@@ -69815,7 +70977,9 @@ SELECT
   "public"."VirtualKey"."licenseTokenHash",
   "public"."VirtualKey"."licenseInstanceId",
   "public"."VirtualKey"."licenseExpiresAt",
-  "public"."VirtualKey"."licenseId"
+  "public"."VirtualKey"."licenseId",
+  "public"."VirtualKey"."lineageUserId",
+  "public"."VirtualKey"."lineageApiKeyId"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -70218,6 +71382,7 @@ SELECT
   "public"."Project"."slug",
   "public"."Project"."apiKey",
   "public"."Project"."legacyApiKeyLastUsedAt",
+  "public"."Project"."apiKeyHash",
   "public"."Project"."lwqlKey",
   "public"."Project"."teamId",
   "public"."Project"."language",
@@ -74525,6 +75690,7 @@ RETURNING
 | `lastReportAt`         | `DateTime`                                                           | NULL        |                      |             |
 | `reportedCostNanoUsd`  | `BigInt`                                                             | NOT NULL    | `"0"`                |             |
 | `reportCount`          | `Int`                                                                | NOT NULL    | `0`                  |             |
+| `erasurePending`       | `Boolean`                                                            | NOT NULL    | `false`              |             |
 | `createdAt`            | `DateTime`                                                           | NOT NULL    | `now()`              |             |
 | `updatedAt`            | `DateTime`                                                           | NOT NULL    | `now()` `@updatedAt` |             |
 
@@ -74533,6 +75699,7 @@ RETURNING
 - `@@index([virtualKeyId, status, mintedAt])`
 - `@@index([projectId, status, mintedAt])`
 - `@@index([status, metering, mintedAt])`
+- `@@index([erasurePending, mintedAt])`
 - `@@unique([vendor, vendorConversationId])`
 
 #### Definition
@@ -74563,6 +75730,7 @@ CREATE TABLE "GatewayRealtimeSession" (
     "lastReportAt" TIMESTAMP(3),
     "reportedCostNanoUsd" BIGINT NOT NULL DEFAULT 0,
     "reportCount" INTEGER NOT NULL DEFAULT 0,
+    "erasurePending" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -74574,6 +75742,8 @@ CREATE INDEX "GatewayRealtimeSession_virtualKeyId_status_mintedAt_idx" ON "Gatew
 CREATE INDEX "GatewayRealtimeSession_projectId_status_mintedAt_idx" ON "GatewayRealtimeSession"("projectId", "status", "mintedAt");
 
 CREATE INDEX "GatewayRealtimeSession_status_metering_mintedAt_idx" ON "GatewayRealtimeSession"("status", "metering", "mintedAt");
+
+CREATE INDEX "GatewayRealtimeSession_erasurePending_mintedAt_idx" ON "GatewayRealtimeSession"("erasurePending", "mintedAt");
 
 CREATE UNIQUE INDEX "GatewayRealtimeSession_vendor_vendorConversationId_key" ON "GatewayRealtimeSession"("vendor", "vendorConversationId");
 ```
@@ -74613,6 +75783,7 @@ SELECT
   "public"."GatewayRealtimeSession"."lastReportAt",
   "public"."GatewayRealtimeSession"."reportedCostNanoUsd",
   "public"."GatewayRealtimeSession"."reportCount",
+  "public"."GatewayRealtimeSession"."erasurePending",
   "public"."GatewayRealtimeSession"."createdAt",
   "public"."GatewayRealtimeSession"."updatedAt"
 FROM
@@ -74679,6 +75850,7 @@ SELECT
   "public"."GatewayRealtimeSession"."lastReportAt",
   "public"."GatewayRealtimeSession"."reportedCostNanoUsd",
   "public"."GatewayRealtimeSession"."reportCount",
+  "public"."GatewayRealtimeSession"."erasurePending",
   "public"."GatewayRealtimeSession"."createdAt",
   "public"."GatewayRealtimeSession"."updatedAt"
 FROM
@@ -74725,6 +75897,7 @@ INSERT INTO
     "mintedAt",
     "reportedCostNanoUsd",
     "reportCount",
+    "erasurePending",
     "createdAt",
     "updatedAt"
   )
@@ -74744,7 +75917,8 @@ VALUES
     $10,
     $11,
     $12,
-    $13
+    $13,
+    $14
   )
 RETURNING
   "public"."GatewayRealtimeSession"."id",
@@ -74771,9 +75945,10 @@ RETURNING
   "public"."GatewayRealtimeSession"."lastReportAt",
   "public"."GatewayRealtimeSession"."reportedCostNanoUsd",
   "public"."GatewayRealtimeSession"."reportCount",
+  "public"."GatewayRealtimeSession"."erasurePending",
   "public"."GatewayRealtimeSession"."createdAt",
   "public"."GatewayRealtimeSession"."updatedAt"
--- params: ["example","example","example","example","example","example","example","OPEN","<now()>","0","0","<now()>","<now()>"]
+-- params: ["example","example","example","example","example","example","example","OPEN","<now()>","0","0",false,"<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -74838,6 +76013,7 @@ RETURNING
   "public"."GatewayRealtimeSession"."lastReportAt",
   "public"."GatewayRealtimeSession"."reportedCostNanoUsd",
   "public"."GatewayRealtimeSession"."reportCount",
+  "public"."GatewayRealtimeSession"."erasurePending",
   "public"."GatewayRealtimeSession"."createdAt",
   "public"."GatewayRealtimeSession"."updatedAt"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
@@ -74881,6 +76057,7 @@ RETURNING
   "public"."GatewayRealtimeSession"."lastReportAt",
   "public"."GatewayRealtimeSession"."reportedCostNanoUsd",
   "public"."GatewayRealtimeSession"."reportCount",
+  "public"."GatewayRealtimeSession"."erasurePending",
   "public"."GatewayRealtimeSession"."createdAt",
   "public"."GatewayRealtimeSession"."updatedAt"
 -- params: ["example"]
@@ -83893,40 +85070,48 @@ RETURNING
 
 One staff access request and, once redeemed, the one-hour session it became.
 
-| Field                         | Type       | Constraints | Default | Description                                                                               |
-| ----------------------------- | ---------- | ----------- | ------- | ----------------------------------------------------------------------------------------- |
-| `id`                          | `String`   | PK NOT NULL |         |                                                                                           |
-| `requesterId`                 | `String`   | NOT NULL    |         |                                                                                           |
-| `ownerUserId`                 | `String`   | NOT NULL    |         |                                                                                           |
-| `scopes`                      | `String[]` | NOT NULL    |         |                                                                                           |
-| `functions`                   | `String[]` | NOT NULL    | `[]`    | The ops functions the approval named; the passkey signed this list.                       |
-| `organizationId`              | `String`   | NULL        |         |                                                                                           |
-| `organizationName`            | `String`   | NULL        |         |                                                                                           |
-| `counterpartOrganizationId`   | `String`   | NULL        |         | A copy side's other organization, signed with the approval (staff-access module ADR-002). |
-| `counterpartOrganizationName` | `String`   | NULL        |         |                                                                                           |
-| `copyGrant`                   | `String[]` | NOT NULL    | `[]`    | What a copy target may create, fixed when asked; shown, signed and enforced as stored.    |
-| `reason`                      | `String`   | NOT NULL    |         |                                                                                           |
-| `codeChallenge`               | `String`   | NOT NULL    |         |                                                                                           |
-| `machine`                     | `String`   | NOT NULL    |         |                                                                                           |
-| `requestIp`                   | `String`   | NULL        |         |                                                                                           |
-| `status`                      | `String`   | NOT NULL    |         |                                                                                           |
-| `expiresAt`                   | `DateTime` | NOT NULL    |         |                                                                                           |
-| `approvedAt`                  | `DateTime` | NULL        |         |                                                                                           |
-| `spendApproved`               | `Boolean`  | NOT NULL    | `false` |                                                                                           |
-| `approvalCredentialId`        | `String`   | NULL        |         |                                                                                           |
-| `approvalSignature`           | `String`   | NULL        |         |                                                                                           |
-| `signedHash`                  | `String`   | NULL        |         |                                                                                           |
-| `redeemedAt`                  | `DateTime` | NULL        |         |                                                                                           |
-| `pinnedIp`                    | `String`   | NULL        |         |                                                                                           |
-| `apiKeyId`                    | `String`   | UNIQUE NULL |         |                                                                                           |
-| `hashedOpsToken`              | `String`   | NULL        |         |                                                                                           |
-| `opsTokenLookupId`            | `String`   | UNIQUE NULL |         |                                                                                           |
-| `accessExpiresAt`             | `DateTime` | NULL        |         |                                                                                           |
-| `revokedAt`                   | `DateTime` | NULL        |         |                                                                                           |
-| `revokedByUserId`             | `String`   | NULL        |         |                                                                                           |
-| `revokeCause`                 | `String`   | NULL        |         |                                                                                           |
-| `endAuditedAt`                | `DateTime` | NULL        |         |                                                                                           |
-| `createdAt`                   | `DateTime` | NOT NULL    | `now()` |                                                                                           |
+| Field                         | Type       | Constraints | Default | Description                                                                                                                             |
+| ----------------------------- | ---------- | ----------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                          | `String`   | PK NOT NULL |         |                                                                                                                                         |
+| `requesterId`                 | `String`   | NOT NULL    |         |                                                                                                                                         |
+| `ownerUserId`                 | `String`   | NOT NULL    |         |                                                                                                                                         |
+| `scopes`                      | `String[]` | NOT NULL    |         |                                                                                                                                         |
+| `functions`                   | `String[]` | NOT NULL    | `[]`    | The ops functions the approval named; the passkey signed this list.                                                                     |
+| `organizationId`              | `String`   | NULL        |         |                                                                                                                                         |
+| `organizationName`            | `String`   | NULL        |         |                                                                                                                                         |
+| `counterpartOrganizationId`   | `String`   | NULL        |         | A copy side's other organization, signed with the approval (staff-access module ADR-002).                                               |
+| `counterpartOrganizationName` | `String`   | NULL        |         |                                                                                                                                         |
+| `copyGrant`                   | `String[]` | NOT NULL    | `[]`    | What a copy target may create, fixed when asked; shown, signed and enforced as stored.                                                  |
+| `subjectUserIds`              | `String[]` | NOT NULL    | `[]`    | The people an `account:suspend` request names; the passkey signs them (ADR-209).                                                        |
+| `bannedDomains`               | `String[]` | NOT NULL    | `[]`    | The domains a `signup:ban-domain` request names; the passkey signs them (ADR-218).                                                      |
+| `plusAddressDomains`          | `String[]` | NOT NULL    | `[]`    | The domains a `signup:allow-plus-domain` request names; the passkey signs them (ADR-221).                                               |
+| `plusAddressChange`           | `String`   | NULL        |         | `allow` or `remove`, only on a `signup:allow-plus-domain` request; signed (ADR-221).                                                    |
+| `leaseMinutes`                | `Int`      | NULL        |         | How long an `ops:lease` lasts from its redeem; the passkey signs it (ADR-219).                                                          |
+| `featureFlagKey`              | `String`   | NULL        |         | The flag a `platform:feature-flag-rule` request sets, the value, and the organizations it names; the passkey signs all three (ADR-222). |
+| `featureFlagEnabled`          | `Boolean`  | NULL        |         |                                                                                                                                         |
+| `featureFlagOrganizationIds`  | `String[]` | NOT NULL    | `[]`    |                                                                                                                                         |
+| `reason`                      | `String`   | NOT NULL    |         |                                                                                                                                         |
+| `codeChallenge`               | `String`   | NOT NULL    |         |                                                                                                                                         |
+| `machine`                     | `String`   | NOT NULL    |         |                                                                                                                                         |
+| `requestIp`                   | `String`   | NULL        |         |                                                                                                                                         |
+| `status`                      | `String`   | NOT NULL    |         |                                                                                                                                         |
+| `expiresAt`                   | `DateTime` | NOT NULL    |         |                                                                                                                                         |
+| `approvedAt`                  | `DateTime` | NULL        |         |                                                                                                                                         |
+| `spendApproved`               | `Boolean`  | NOT NULL    | `false` |                                                                                                                                         |
+| `approvalCredentialId`        | `String`   | NULL        |         |                                                                                                                                         |
+| `approvalSignature`           | `String`   | NULL        |         |                                                                                                                                         |
+| `signedHash`                  | `String`   | NULL        |         |                                                                                                                                         |
+| `redeemedAt`                  | `DateTime` | NULL        |         |                                                                                                                                         |
+| `pinnedIp`                    | `String`   | NULL        |         |                                                                                                                                         |
+| `apiKeyId`                    | `String`   | UNIQUE NULL |         |                                                                                                                                         |
+| `hashedOpsToken`              | `String`   | NULL        |         |                                                                                                                                         |
+| `opsTokenLookupId`            | `String`   | UNIQUE NULL |         |                                                                                                                                         |
+| `accessExpiresAt`             | `DateTime` | NULL        |         |                                                                                                                                         |
+| `revokedAt`                   | `DateTime` | NULL        |         |                                                                                                                                         |
+| `revokedByUserId`             | `String`   | NULL        |         |                                                                                                                                         |
+| `revokeCause`                 | `String`   | NULL        |         |                                                                                                                                         |
+| `endAuditedAt`                | `DateTime` | NULL        |         |                                                                                                                                         |
+| `createdAt`                   | `DateTime` | NOT NULL    | `now()` |                                                                                                                                         |
 
 #### Indexes
 
@@ -83948,6 +85133,14 @@ CREATE TABLE "StaffAccessRequest" (
     "counterpartOrganizationId" TEXT,
     "counterpartOrganizationName" TEXT,
     "copyGrant" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "subjectUserIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "bannedDomains" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "plusAddressDomains" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "plusAddressChange" TEXT,
+    "leaseMinutes" INTEGER,
+    "featureFlagKey" TEXT,
+    "featureFlagEnabled" BOOLEAN,
+    "featureFlagOrganizationIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "reason" TEXT NOT NULL,
     "codeChallenge" TEXT NOT NULL,
     "machine" TEXT NOT NULL,
@@ -84006,6 +85199,14 @@ SELECT
   "public"."StaffAccessRequest"."counterpartOrganizationId",
   "public"."StaffAccessRequest"."counterpartOrganizationName",
   "public"."StaffAccessRequest"."copyGrant",
+  "public"."StaffAccessRequest"."subjectUserIds",
+  "public"."StaffAccessRequest"."bannedDomains",
+  "public"."StaffAccessRequest"."plusAddressDomains",
+  "public"."StaffAccessRequest"."plusAddressChange",
+  "public"."StaffAccessRequest"."leaseMinutes",
+  "public"."StaffAccessRequest"."featureFlagKey",
+  "public"."StaffAccessRequest"."featureFlagEnabled",
+  "public"."StaffAccessRequest"."featureFlagOrganizationIds",
   "public"."StaffAccessRequest"."reason",
   "public"."StaffAccessRequest"."codeChallenge",
   "public"."StaffAccessRequest"."machine",
@@ -84078,6 +85279,14 @@ SELECT
   "public"."StaffAccessRequest"."counterpartOrganizationId",
   "public"."StaffAccessRequest"."counterpartOrganizationName",
   "public"."StaffAccessRequest"."copyGrant",
+  "public"."StaffAccessRequest"."subjectUserIds",
+  "public"."StaffAccessRequest"."bannedDomains",
+  "public"."StaffAccessRequest"."plusAddressDomains",
+  "public"."StaffAccessRequest"."plusAddressChange",
+  "public"."StaffAccessRequest"."leaseMinutes",
+  "public"."StaffAccessRequest"."featureFlagKey",
+  "public"."StaffAccessRequest"."featureFlagEnabled",
+  "public"."StaffAccessRequest"."featureFlagOrganizationIds",
   "public"."StaffAccessRequest"."reason",
   "public"."StaffAccessRequest"."codeChallenge",
   "public"."StaffAccessRequest"."machine",
@@ -84141,6 +85350,10 @@ INSERT INTO
     "scopes",
     "functions",
     "copyGrant",
+    "subjectUserIds",
+    "bannedDomains",
+    "plusAddressDomains",
+    "featureFlagOrganizationIds",
     "reason",
     "codeChallenge",
     "machine",
@@ -84163,7 +85376,11 @@ VALUES
     $10,
     $11,
     $12,
-    $13
+    $13,
+    $14,
+    $15,
+    $16,
+    $17
   )
 RETURNING
   "public"."StaffAccessRequest"."id",
@@ -84176,6 +85393,14 @@ RETURNING
   "public"."StaffAccessRequest"."counterpartOrganizationId",
   "public"."StaffAccessRequest"."counterpartOrganizationName",
   "public"."StaffAccessRequest"."copyGrant",
+  "public"."StaffAccessRequest"."subjectUserIds",
+  "public"."StaffAccessRequest"."bannedDomains",
+  "public"."StaffAccessRequest"."plusAddressDomains",
+  "public"."StaffAccessRequest"."plusAddressChange",
+  "public"."StaffAccessRequest"."leaseMinutes",
+  "public"."StaffAccessRequest"."featureFlagKey",
+  "public"."StaffAccessRequest"."featureFlagEnabled",
+  "public"."StaffAccessRequest"."featureFlagOrganizationIds",
   "public"."StaffAccessRequest"."reason",
   "public"."StaffAccessRequest"."codeChallenge",
   "public"."StaffAccessRequest"."machine",
@@ -84198,7 +85423,7 @@ RETURNING
   "public"."StaffAccessRequest"."revokeCause",
   "public"."StaffAccessRequest"."endAuditedAt",
   "public"."StaffAccessRequest"."createdAt"
--- params: ["example","example","example",["example"],[],[],"example","example","example","example","2026-01-01T00:00:00.000Z",false,"<now()>"]
+-- params: ["example","example","example",["example"],[],[],[],[],[],[],"example","example","example","example","2026-01-01T00:00:00.000Z",false,"<now()>"]
 ```
 
 **update**: Update a row
@@ -84248,6 +85473,14 @@ RETURNING
   "public"."StaffAccessRequest"."counterpartOrganizationId",
   "public"."StaffAccessRequest"."counterpartOrganizationName",
   "public"."StaffAccessRequest"."copyGrant",
+  "public"."StaffAccessRequest"."subjectUserIds",
+  "public"."StaffAccessRequest"."bannedDomains",
+  "public"."StaffAccessRequest"."plusAddressDomains",
+  "public"."StaffAccessRequest"."plusAddressChange",
+  "public"."StaffAccessRequest"."leaseMinutes",
+  "public"."StaffAccessRequest"."featureFlagKey",
+  "public"."StaffAccessRequest"."featureFlagEnabled",
+  "public"."StaffAccessRequest"."featureFlagOrganizationIds",
   "public"."StaffAccessRequest"."reason",
   "public"."StaffAccessRequest"."codeChallenge",
   "public"."StaffAccessRequest"."machine",
@@ -84297,6 +85530,14 @@ RETURNING
   "public"."StaffAccessRequest"."counterpartOrganizationId",
   "public"."StaffAccessRequest"."counterpartOrganizationName",
   "public"."StaffAccessRequest"."copyGrant",
+  "public"."StaffAccessRequest"."subjectUserIds",
+  "public"."StaffAccessRequest"."bannedDomains",
+  "public"."StaffAccessRequest"."plusAddressDomains",
+  "public"."StaffAccessRequest"."plusAddressChange",
+  "public"."StaffAccessRequest"."leaseMinutes",
+  "public"."StaffAccessRequest"."featureFlagKey",
+  "public"."StaffAccessRequest"."featureFlagEnabled",
+  "public"."StaffAccessRequest"."featureFlagOrganizationIds",
   "public"."StaffAccessRequest"."reason",
   "public"."StaffAccessRequest"."codeChallenge",
   "public"."StaffAccessRequest"."machine",
@@ -86190,6 +87431,1028 @@ RETURNING
   "public"."StaffAccessCopyLedger"."incomplete",
   "public"."StaffAccessCopyLedger"."createdAt"
 -- params: ["example"]
+```
+
+</details>
+
+<a id="model-AccountSuspension"></a>
+
+### AccountSuspension
+
+One suspension of one person (account-suspension module, ADR-209): what it changed, so a rerun
+finishes it and an unsuspend gives back exactly what it took. At most one open row per person
+(a partial unique index in the migration).
+
+| Field                     | Type       | Constraints | Default      | Description                                                                                |
+| ------------------------- | ---------- | ----------- | ------------ | ------------------------------------------------------------------------------------------ |
+| `id`                      | `String`   | PK NOT NULL |              |                                                                                            |
+| `userId`                  | `String`   | NOT NULL    |              |                                                                                            |
+| `status`                  | `String`   | NOT NULL    |              | suspending, active, failed (out of sweep retries), lifting or lifted.                      |
+| `reason`                  | `String`   | NOT NULL    |              |                                                                                            |
+| `actor`                   | `Json`     | NOT NULL    |              | Who ran it: { kind: "operator" \| "agent", operatorUserId, requesterId?, requestId? }.     |
+| `failedSteps`             | `String[]` | NOT NULL    | `[]`         | The steps the last run could not finish; empty once every step is done.                    |
+| `retries`                 | `Int`      | NOT NULL    | `0`          | Sweep reruns since the last operator run; at 5 the suspension is failed.                   |
+| `lastRunAt`               | `DateTime` | NULL        |              | When the last run ended, or a sweep claimed a rerun.                                       |
+| `counts`                  | `Json`     | NOT NULL    |              | What the runs changed, summed.                                                             |
+| `needsHuman`              | `Json`     | NOT NULL    | `"[]"`       | Organizations shared with another enabled member, left for a person.                       |
+| `wasDeactivated`          | `Boolean`  | NOT NULL    | `false`      | Whether the account was already retired before the suspension, so a lift leaves it so.     |
+| `disabledOrganizationIds` | `String[]` | NOT NULL    | `[]`         | Memberships this suspension disabled, written before each change; a lift re-enables these. |
+| `stoppedProjectIds`       | `String[]` | NOT NULL    | `[]`         | Projects whose workflow runners this suspension stopped.                                   |
+| `suspendedAt`             | `DateTime` | NOT NULL    | `now()`      |                                                                                            |
+| `updatedAt`               | `DateTime` | NOT NULL    | `@updatedAt` |                                                                                            |
+| `liftedAt`                | `DateTime` | NULL        |              |                                                                                            |
+| `liftedByUserId`          | `String`   | NULL        |              |                                                                                            |
+| `liftReason`              | `String`   | NULL        |              |                                                                                            |
+| `liftAttemptId`           | `String`   | NULL        |              | The lift attempt that may finish the row; a newer attempt overtakes it (ADR-209).          |
+
+#### Indexes
+
+- `@@index([userId])`
+- `@@index([suspendedAt])`
+- `@@index([status])`
+
+#### Definition
+
+```sql
+CREATE TABLE "AccountSuspension" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "status" TEXT NOT NULL,
+    "reason" TEXT NOT NULL,
+    "actor" JSONB NOT NULL,
+    "failedSteps" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "retries" INTEGER NOT NULL DEFAULT 0,
+    "lastRunAt" TIMESTAMP(3),
+    "counts" JSONB NOT NULL,
+    "needsHuman" JSONB NOT NULL DEFAULT '[]',
+    "wasDeactivated" BOOLEAN NOT NULL DEFAULT false,
+    "disabledOrganizationIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "stoppedProjectIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "suspendedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "liftedAt" TIMESTAMP(3),
+    "liftedByUserId" TEXT,
+    "liftReason" TEXT,
+    "liftAttemptId" TEXT,
+
+    CONSTRAINT "AccountSuspension_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "AccountSuspension_userId_idx" ON "AccountSuspension"("userId");
+
+CREATE INDEX "AccountSuspension_suspendedAt_idx" ON "AccountSuspension"("suspendedAt");
+
+CREATE INDEX "AccountSuspension_status_idx" ON "AccountSuspension"("status");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.accountSuspension.findMany();
+```
+
+```sql
+SELECT
+  "public"."AccountSuspension"."id",
+  "public"."AccountSuspension"."userId",
+  "public"."AccountSuspension"."status",
+  "public"."AccountSuspension"."reason",
+  "public"."AccountSuspension"."actor",
+  "public"."AccountSuspension"."failedSteps",
+  "public"."AccountSuspension"."retries",
+  "public"."AccountSuspension"."lastRunAt",
+  "public"."AccountSuspension"."counts",
+  "public"."AccountSuspension"."needsHuman",
+  "public"."AccountSuspension"."wasDeactivated",
+  "public"."AccountSuspension"."disabledOrganizationIds",
+  "public"."AccountSuspension"."stoppedProjectIds",
+  "public"."AccountSuspension"."suspendedAt",
+  "public"."AccountSuspension"."updatedAt",
+  "public"."AccountSuspension"."liftedAt",
+  "public"."AccountSuspension"."liftedByUserId",
+  "public"."AccountSuspension"."liftReason",
+  "public"."AccountSuspension"."liftAttemptId"
+FROM
+  "public"."AccountSuspension"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.accountSuspension.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."AccountSuspension"."id"
+    FROM
+      "public"."AccountSuspension"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.accountSuspension.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."AccountSuspension"."id",
+  "public"."AccountSuspension"."userId",
+  "public"."AccountSuspension"."status",
+  "public"."AccountSuspension"."reason",
+  "public"."AccountSuspension"."actor",
+  "public"."AccountSuspension"."failedSteps",
+  "public"."AccountSuspension"."retries",
+  "public"."AccountSuspension"."lastRunAt",
+  "public"."AccountSuspension"."counts",
+  "public"."AccountSuspension"."needsHuman",
+  "public"."AccountSuspension"."wasDeactivated",
+  "public"."AccountSuspension"."disabledOrganizationIds",
+  "public"."AccountSuspension"."stoppedProjectIds",
+  "public"."AccountSuspension"."suspendedAt",
+  "public"."AccountSuspension"."updatedAt",
+  "public"."AccountSuspension"."liftedAt",
+  "public"."AccountSuspension"."liftedByUserId",
+  "public"."AccountSuspension"."liftReason",
+  "public"."AccountSuspension"."liftAttemptId"
+FROM
+  "public"."AccountSuspension"
+WHERE
+  (
+    "public"."AccountSuspension"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.accountSuspension.create({
+  data: {
+    id: "example",
+    userId: "example",
+    status: "example",
+    reason: "example",
+    actor: {},
+    counts: {},
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."AccountSuspension" (
+    "id",
+    "userId",
+    "status",
+    "reason",
+    "actor",
+    "failedSteps",
+    "retries",
+    "counts",
+    "needsHuman",
+    "wasDeactivated",
+    "disabledOrganizationIds",
+    "stoppedProjectIds",
+    "suspendedAt",
+    "updatedAt"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13,
+    $14
+  )
+RETURNING
+  "public"."AccountSuspension"."id",
+  "public"."AccountSuspension"."userId",
+  "public"."AccountSuspension"."status",
+  "public"."AccountSuspension"."reason",
+  "public"."AccountSuspension"."actor",
+  "public"."AccountSuspension"."failedSteps",
+  "public"."AccountSuspension"."retries",
+  "public"."AccountSuspension"."lastRunAt",
+  "public"."AccountSuspension"."counts",
+  "public"."AccountSuspension"."needsHuman",
+  "public"."AccountSuspension"."wasDeactivated",
+  "public"."AccountSuspension"."disabledOrganizationIds",
+  "public"."AccountSuspension"."stoppedProjectIds",
+  "public"."AccountSuspension"."suspendedAt",
+  "public"."AccountSuspension"."updatedAt",
+  "public"."AccountSuspension"."liftedAt",
+  "public"."AccountSuspension"."liftedByUserId",
+  "public"."AccountSuspension"."liftReason",
+  "public"."AccountSuspension"."liftAttemptId"
+-- params: ["example","example","example","example","{}",[],"0","{}","[]",false,[],[],"<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.accountSuspension.update({ where: { id: "example" }, data: { userId: "example" } });
+```
+
+```sql
+SELECT
+  "public"."AccountSuspension"."id"
+FROM
+  "public"."AccountSuspension"
+WHERE
+  (
+    "public"."AccountSuspension"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."AccountSuspension"
+SET
+  "userId" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    "public"."AccountSuspension"."id" IN ($3)
+    AND (
+      "public"."AccountSuspension"."id" = $4
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."AccountSuspension"."id",
+  "public"."AccountSuspension"."userId",
+  "public"."AccountSuspension"."status",
+  "public"."AccountSuspension"."reason",
+  "public"."AccountSuspension"."actor",
+  "public"."AccountSuspension"."failedSteps",
+  "public"."AccountSuspension"."retries",
+  "public"."AccountSuspension"."lastRunAt",
+  "public"."AccountSuspension"."counts",
+  "public"."AccountSuspension"."needsHuman",
+  "public"."AccountSuspension"."wasDeactivated",
+  "public"."AccountSuspension"."disabledOrganizationIds",
+  "public"."AccountSuspension"."stoppedProjectIds",
+  "public"."AccountSuspension"."suspendedAt",
+  "public"."AccountSuspension"."updatedAt",
+  "public"."AccountSuspension"."liftedAt",
+  "public"."AccountSuspension"."liftedByUserId",
+  "public"."AccountSuspension"."liftReason",
+  "public"."AccountSuspension"."liftAttemptId"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.accountSuspension.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."AccountSuspension"
+WHERE
+  (
+    "public"."AccountSuspension"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."AccountSuspension"."id",
+  "public"."AccountSuspension"."userId",
+  "public"."AccountSuspension"."status",
+  "public"."AccountSuspension"."reason",
+  "public"."AccountSuspension"."actor",
+  "public"."AccountSuspension"."failedSteps",
+  "public"."AccountSuspension"."retries",
+  "public"."AccountSuspension"."lastRunAt",
+  "public"."AccountSuspension"."counts",
+  "public"."AccountSuspension"."needsHuman",
+  "public"."AccountSuspension"."wasDeactivated",
+  "public"."AccountSuspension"."disabledOrganizationIds",
+  "public"."AccountSuspension"."stoppedProjectIds",
+  "public"."AccountSuspension"."suspendedAt",
+  "public"."AccountSuspension"."updatedAt",
+  "public"."AccountSuspension"."liftedAt",
+  "public"."AccountSuspension"."liftedByUserId",
+  "public"."AccountSuspension"."liftReason",
+  "public"."AccountSuspension"."liftAttemptId"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-BannedEmailDomain"></a>
+
+### BannedEmailDomain
+
+A sign-up email domain a platform operator banned (ADR-218): it and every subdomain are refused
+at sign-up as a throwaway address. Platform-wide; owned by the organization module.
+
+| Field                  | Type       | Constraints     | Default | Description                                                           |
+| ---------------------- | ---------- | --------------- | ------- | --------------------------------------------------------------------- |
+| `id`                   | `String`   | PK NOT NULL     |         |                                                                       |
+| `domain`               | `String`   | UNIQUE NOT NULL |         | Lowercase, no leading `@` or dot, at least two labels.                |
+| `reason`               | `String`   | NULL            |         |                                                                       |
+| `bannedById`           | `String`   | NOT NULL        |         | The operator who banned it, or who approved the agent that did.       |
+| `via`                  | `String`   | NOT NULL        | `"ops"` | `ops` (the Ops screen) or `agent` (an approved staff access session). |
+| `staffAccessRequestId` | `String`   | NULL            |         | The staff access request an agent's ban ran under.                    |
+| `createdAt`            | `DateTime` | NOT NULL        | `now()` |                                                                       |
+
+#### Indexes
+
+- `@@index([createdAt])`
+
+#### Definition
+
+```sql
+CREATE TABLE "BannedEmailDomain" (
+    "id" TEXT NOT NULL,
+    "domain" TEXT NOT NULL,
+    "reason" TEXT,
+    "bannedById" TEXT NOT NULL,
+    "via" TEXT NOT NULL DEFAULT 'ops',
+    "staffAccessRequestId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "BannedEmailDomain_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "BannedEmailDomain_domain_key" ON "BannedEmailDomain"("domain");
+
+CREATE INDEX "BannedEmailDomain_createdAt_idx" ON "BannedEmailDomain"("createdAt");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.bannedEmailDomain.findMany();
+```
+
+```sql
+SELECT
+  "public"."BannedEmailDomain"."id",
+  "public"."BannedEmailDomain"."domain",
+  "public"."BannedEmailDomain"."reason",
+  "public"."BannedEmailDomain"."bannedById",
+  "public"."BannedEmailDomain"."via",
+  "public"."BannedEmailDomain"."staffAccessRequestId",
+  "public"."BannedEmailDomain"."createdAt"
+FROM
+  "public"."BannedEmailDomain"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.bannedEmailDomain.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."BannedEmailDomain"."id"
+    FROM
+      "public"."BannedEmailDomain"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.bannedEmailDomain.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."BannedEmailDomain"."id",
+  "public"."BannedEmailDomain"."domain",
+  "public"."BannedEmailDomain"."reason",
+  "public"."BannedEmailDomain"."bannedById",
+  "public"."BannedEmailDomain"."via",
+  "public"."BannedEmailDomain"."staffAccessRequestId",
+  "public"."BannedEmailDomain"."createdAt"
+FROM
+  "public"."BannedEmailDomain"
+WHERE
+  (
+    "public"."BannedEmailDomain"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.bannedEmailDomain.create({
+  data: { id: "example", domain: "example", bannedById: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."BannedEmailDomain" ("id", "domain", "bannedById", "via", "createdAt")
+VALUES
+  ($1, $2, $3, $4, $5)
+RETURNING
+  "public"."BannedEmailDomain"."id",
+  "public"."BannedEmailDomain"."domain",
+  "public"."BannedEmailDomain"."reason",
+  "public"."BannedEmailDomain"."bannedById",
+  "public"."BannedEmailDomain"."via",
+  "public"."BannedEmailDomain"."staffAccessRequestId",
+  "public"."BannedEmailDomain"."createdAt"
+-- params: ["example","example","example","ops","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.bannedEmailDomain.update({ where: { id: "example" }, data: { domain: "example" } });
+```
+
+```sql
+SELECT
+  "public"."BannedEmailDomain"."id"
+FROM
+  "public"."BannedEmailDomain"
+WHERE
+  (
+    "public"."BannedEmailDomain"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."BannedEmailDomain"
+SET
+  "domain" = $1
+WHERE
+  (
+    "public"."BannedEmailDomain"."id" IN ($2)
+    AND (
+      "public"."BannedEmailDomain"."id" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."BannedEmailDomain"."id",
+  "public"."BannedEmailDomain"."domain",
+  "public"."BannedEmailDomain"."reason",
+  "public"."BannedEmailDomain"."bannedById",
+  "public"."BannedEmailDomain"."via",
+  "public"."BannedEmailDomain"."staffAccessRequestId",
+  "public"."BannedEmailDomain"."createdAt"
+-- params: ["example","<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.bannedEmailDomain.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."BannedEmailDomain"
+WHERE
+  (
+    "public"."BannedEmailDomain"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."BannedEmailDomain"."id",
+  "public"."BannedEmailDomain"."domain",
+  "public"."BannedEmailDomain"."reason",
+  "public"."BannedEmailDomain"."bannedById",
+  "public"."BannedEmailDomain"."via",
+  "public"."BannedEmailDomain"."staffAccessRequestId",
+  "public"."BannedEmailDomain"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-PlusAddressDomain"></a>
+
+### PlusAddressDomain
+
+The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it.
+
+| Field                  | Type       | Constraints     | Default | Description                                                                               |
+| ---------------------- | ---------- | --------------- | ------- | ----------------------------------------------------------------------------------------- |
+| `id`                   | `String`   | PK NOT NULL     |         |                                                                                           |
+| `domain`               | `String`   | UNIQUE NOT NULL |         | Lowercase ASCII, no leading `@` or dot, at least two labels.                              |
+| `reason`               | `String`   | NULL            |         |                                                                                           |
+| `allowedById`          | `String`   | NULL            |         | The operator who allowed it, or who approved the agent that did; null for the seed.       |
+| `via`                  | `String`   | NOT NULL        | `"ops"` | `ops` (the Ops screen), `agent` (an approved staff access session) or `seed` (migration). |
+| `staffAccessRequestId` | `String`   | NULL            |         | The staff access request an agent's change ran under.                                     |
+| `createdAt`            | `DateTime` | NOT NULL        | `now()` |                                                                                           |
+
+#### Indexes
+
+- `@@index([createdAt])`
+
+#### Definition
+
+```sql
+CREATE TABLE "PlusAddressDomain" (
+    "id" TEXT NOT NULL,
+    "domain" TEXT NOT NULL,
+    "reason" TEXT,
+    "allowedById" TEXT,
+    "via" TEXT NOT NULL DEFAULT 'ops',
+    "staffAccessRequestId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "PlusAddressDomain_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "PlusAddressDomain_domain_key" ON "PlusAddressDomain"("domain");
+
+CREATE INDEX "PlusAddressDomain_createdAt_idx" ON "PlusAddressDomain"("createdAt");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.plusAddressDomain.findMany();
+```
+
+```sql
+SELECT
+  "public"."PlusAddressDomain"."id",
+  "public"."PlusAddressDomain"."domain",
+  "public"."PlusAddressDomain"."reason",
+  "public"."PlusAddressDomain"."allowedById",
+  "public"."PlusAddressDomain"."via",
+  "public"."PlusAddressDomain"."staffAccessRequestId",
+  "public"."PlusAddressDomain"."createdAt"
+FROM
+  "public"."PlusAddressDomain"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.plusAddressDomain.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."PlusAddressDomain"."id"
+    FROM
+      "public"."PlusAddressDomain"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.plusAddressDomain.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."PlusAddressDomain"."id",
+  "public"."PlusAddressDomain"."domain",
+  "public"."PlusAddressDomain"."reason",
+  "public"."PlusAddressDomain"."allowedById",
+  "public"."PlusAddressDomain"."via",
+  "public"."PlusAddressDomain"."staffAccessRequestId",
+  "public"."PlusAddressDomain"."createdAt"
+FROM
+  "public"."PlusAddressDomain"
+WHERE
+  (
+    "public"."PlusAddressDomain"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.plusAddressDomain.create({ data: { id: "example", domain: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."PlusAddressDomain" ("id", "domain", "via", "createdAt")
+VALUES
+  ($1, $2, $3, $4)
+RETURNING
+  "public"."PlusAddressDomain"."id",
+  "public"."PlusAddressDomain"."domain",
+  "public"."PlusAddressDomain"."reason",
+  "public"."PlusAddressDomain"."allowedById",
+  "public"."PlusAddressDomain"."via",
+  "public"."PlusAddressDomain"."staffAccessRequestId",
+  "public"."PlusAddressDomain"."createdAt"
+-- params: ["example","example","ops","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.plusAddressDomain.update({ where: { id: "example" }, data: { domain: "example" } });
+```
+
+```sql
+SELECT
+  "public"."PlusAddressDomain"."id"
+FROM
+  "public"."PlusAddressDomain"
+WHERE
+  (
+    "public"."PlusAddressDomain"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+
+UPDATE "public"."PlusAddressDomain"
+SET
+  "domain" = $1
+WHERE
+  (
+    "public"."PlusAddressDomain"."id" IN ($2)
+    AND (
+      "public"."PlusAddressDomain"."id" = $3
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."PlusAddressDomain"."id",
+  "public"."PlusAddressDomain"."domain",
+  "public"."PlusAddressDomain"."reason",
+  "public"."PlusAddressDomain"."allowedById",
+  "public"."PlusAddressDomain"."via",
+  "public"."PlusAddressDomain"."staffAccessRequestId",
+  "public"."PlusAddressDomain"."createdAt"
+-- params: ["example","<id of the rows above>","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.plusAddressDomain.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."PlusAddressDomain"
+WHERE
+  (
+    "public"."PlusAddressDomain"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."PlusAddressDomain"."id",
+  "public"."PlusAddressDomain"."domain",
+  "public"."PlusAddressDomain"."reason",
+  "public"."PlusAddressDomain"."allowedById",
+  "public"."PlusAddressDomain"."via",
+  "public"."PlusAddressDomain"."staffAccessRequestId",
+  "public"."PlusAddressDomain"."createdAt"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-PiiRedactionDailyOutcome"></a>
+
+### PiiRedactionDailyOutcome
+
+Strict batches routed to the PII redaction model, per UTC day, organization and outcome, owned
+by data-privacy: "ok" or "held" when the model answered, else the reason it fell back to Presidio.
+
+| Field            | Type                  | Constraints | Default      | Description |
+| ---------------- | --------------------- | ----------- | ------------ | ----------- |
+| `day`            | `DateTime` `@db.Date` | PK NOT NULL |              |             |
+| `organizationId` | `String`              | PK NOT NULL |              |             |
+| `outcome`        | `String`              | PK NOT NULL |              |             |
+| `batches`        | `Int`                 | NOT NULL    | `0`          |             |
+| `updatedAt`      | `DateTime`            | NOT NULL    | `@updatedAt` |             |
+
+#### Indexes
+
+- `@@id([day, organizationId, outcome])`
+
+#### Definition
+
+```sql
+CREATE TABLE "PiiRedactionDailyOutcome" (
+    "day" DATE NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "outcome" TEXT NOT NULL,
+    "batches" INTEGER NOT NULL DEFAULT 0,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PiiRedactionDailyOutcome_pkey" PRIMARY KEY ("day","organizationId","outcome")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.piiRedactionDailyOutcome.findMany();
+```
+
+```sql
+SELECT
+  "public"."PiiRedactionDailyOutcome"."day",
+  "public"."PiiRedactionDailyOutcome"."organizationId",
+  "public"."PiiRedactionDailyOutcome"."outcome",
+  "public"."PiiRedactionDailyOutcome"."batches",
+  "public"."PiiRedactionDailyOutcome"."updatedAt"
+FROM
+  "public"."PiiRedactionDailyOutcome"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.piiRedactionDailyOutcome.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."PiiRedactionDailyOutcome"."day",
+      "public"."PiiRedactionDailyOutcome"."organizationId",
+      "public"."PiiRedactionDailyOutcome"."outcome"
+    FROM
+      "public"."PiiRedactionDailyOutcome"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.piiRedactionDailyOutcome.findUnique({
+  where: {
+    day_organizationId_outcome: {
+      day: new Date("2026-01-01T00:00:00.000Z"),
+      organizationId: "example",
+      outcome: "example",
+    },
+  },
+});
+```
+
+```sql
+SELECT
+  "public"."PiiRedactionDailyOutcome"."day",
+  "public"."PiiRedactionDailyOutcome"."organizationId",
+  "public"."PiiRedactionDailyOutcome"."outcome",
+  "public"."PiiRedactionDailyOutcome"."batches",
+  "public"."PiiRedactionDailyOutcome"."updatedAt"
+FROM
+  "public"."PiiRedactionDailyOutcome"
+WHERE
+  (
+    (
+      "public"."PiiRedactionDailyOutcome"."day" = $1
+      AND "public"."PiiRedactionDailyOutcome"."organizationId" = $2
+      AND "public"."PiiRedactionDailyOutcome"."outcome" = $3
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $4
+OFFSET
+  $5
+-- params: ["2026-01-01T00:00:00.000Z","example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.piiRedactionDailyOutcome.create({
+  data: {
+    day: new Date("2026-01-01T00:00:00.000Z"),
+    organizationId: "example",
+    outcome: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."PiiRedactionDailyOutcome" (
+    "day",
+    "organizationId",
+    "outcome",
+    "batches",
+    "updatedAt"
+  )
+VALUES
+  ($1, $2, $3, $4, $5)
+RETURNING
+  "public"."PiiRedactionDailyOutcome"."day",
+  "public"."PiiRedactionDailyOutcome"."organizationId",
+  "public"."PiiRedactionDailyOutcome"."outcome",
+  "public"."PiiRedactionDailyOutcome"."batches",
+  "public"."PiiRedactionDailyOutcome"."updatedAt"
+-- params: ["2026-01-01T00:00:00.000Z","example","example","0","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.piiRedactionDailyOutcome.update({
+  where: {
+    day_organizationId_outcome: {
+      day: new Date("2026-01-01T00:00:00.000Z"),
+      organizationId: "example",
+      outcome: "example",
+    },
+  },
+  data: { batches: 1 },
+});
+```
+
+```sql
+SELECT
+  "public"."PiiRedactionDailyOutcome"."day",
+  "public"."PiiRedactionDailyOutcome"."organizationId",
+  "public"."PiiRedactionDailyOutcome"."outcome"
+FROM
+  "public"."PiiRedactionDailyOutcome"
+WHERE
+  (
+    (
+      "public"."PiiRedactionDailyOutcome"."day" = $1
+      AND "public"."PiiRedactionDailyOutcome"."organizationId" = $2
+      AND "public"."PiiRedactionDailyOutcome"."outcome" = $3
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $4
+OFFSET
+  $5
+-- params: ["2026-01-01T00:00:00.000Z","example","example","1","0"]
+
+UPDATE "public"."PiiRedactionDailyOutcome"
+SET
+  "batches" = $1,
+  "updatedAt" = $2
+WHERE
+  (
+    (
+      "public"."PiiRedactionDailyOutcome"."day" IN ($3)
+      AND "public"."PiiRedactionDailyOutcome"."organizationId" IN ($4)
+      AND "public"."PiiRedactionDailyOutcome"."outcome" IN ($5)
+    )
+    AND (
+      (
+        "public"."PiiRedactionDailyOutcome"."day" = $6
+        AND "public"."PiiRedactionDailyOutcome"."organizationId" = $7
+        AND "public"."PiiRedactionDailyOutcome"."outcome" = $8
+      )
+      AND 1 = 1
+    )
+  )
+RETURNING
+  "public"."PiiRedactionDailyOutcome"."day",
+  "public"."PiiRedactionDailyOutcome"."organizationId",
+  "public"."PiiRedactionDailyOutcome"."outcome",
+  "public"."PiiRedactionDailyOutcome"."batches",
+  "public"."PiiRedactionDailyOutcome"."updatedAt"
+-- params: ["1",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<day of the rows above>","<organizationId of the rows above>","<outcome of the rows above>","2026-01-01T00:00:00.000Z","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.piiRedactionDailyOutcome.delete({
+  where: {
+    day_organizationId_outcome: {
+      day: new Date("2026-01-01T00:00:00.000Z"),
+      organizationId: "example",
+      outcome: "example",
+    },
+  },
+});
+```
+
+```sql
+DELETE FROM "public"."PiiRedactionDailyOutcome"
+WHERE
+  (
+    (
+      "public"."PiiRedactionDailyOutcome"."day" = $1
+      AND "public"."PiiRedactionDailyOutcome"."organizationId" = $2
+      AND "public"."PiiRedactionDailyOutcome"."outcome" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."PiiRedactionDailyOutcome"."day",
+  "public"."PiiRedactionDailyOutcome"."organizationId",
+  "public"."PiiRedactionDailyOutcome"."outcome",
+  "public"."PiiRedactionDailyOutcome"."batches",
+  "public"."PiiRedactionDailyOutcome"."updatedAt"
+-- params: ["2026-01-01T00:00:00.000Z","example","example"]
 ```
 
 </details>

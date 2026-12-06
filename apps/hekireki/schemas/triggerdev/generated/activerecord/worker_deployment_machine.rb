@@ -1,6 +1,6 @@
-# The image of a machine from defineMachine() that a deployment built, and its microVM template
+# A named machine's image built by a deployment, and its microVM template
 #
-# machineId:: The id given to defineMachine(), e.g. "coding-box"
+# machineId:: The id given to machine(), e.g. "coding-box"
 # imageReference:: Pinned by digest
 # templateKey:: Key of the microVM template prebuilt from this image, set when the builder succeeds
 class WorkerDeploymentMachine < ApplicationRecord

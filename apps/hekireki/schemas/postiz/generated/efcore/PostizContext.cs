@@ -848,6 +848,8 @@ public partial class PostizContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue("ai_images")
                 .HasColumnName("type");
+            entity.Property(e => e.MediaId).HasColumnName("mediaId");
+            entity.Property(e => e.Source).HasColumnName("source");
 
             entity.HasOne(d => d.Organization).WithMany(p => p.Credits)
                 .HasForeignKey(d => d.OrganizationId)
@@ -1311,6 +1313,10 @@ public partial class PostizContext : DbContext
             entity.Property(e => e.ParentPostId).HasColumnName("parentPostId");
             entity.Property(e => e.ReleaseId).HasColumnName("releaseId");
             entity.Property(e => e.ReleaseURL).HasColumnName("releaseURL");
+            entity.Property(e => e.PublishedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("publishedAt");
             entity.Property(e => e.AutomationId).HasColumnName("automationId");
             entity.Property(e => e.Settings).HasColumnName("settings");
             entity.Property(e => e.Image).HasColumnName("image");

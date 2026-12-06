@@ -22,6 +22,7 @@ object AccessTable : IdTable<String>("\"Access\"") {
         )
     override val id = text("id").clientDefault { UUID.randomUUID().toString() }.entityId()
     val lastUsedAt = pgTimestamp("lastUsedAt", 3).nullable()
+    val oauthRefreshTokenHash = text("oauthRefreshTokenHash").nullable().uniqueIndex("\"Access_oauthRefreshTokenHash_key\"")
     val scopes = array("scopes", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val settings = jsonb<String>("settings", { it }, { it }).default("{}")
     val type = pgEnum("type", "\"AccessType\"", AccessType.entries, AccessType::dbName).default(AccessType.PRIVATE)

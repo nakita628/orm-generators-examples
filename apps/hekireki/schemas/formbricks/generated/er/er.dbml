@@ -237,6 +237,7 @@ Enum DeletionCleanupKind {
   storageFiles
   storageSurveyFolder
   hubResponseOutcome
+  hubTenant
 }
 
 Enum AttachmentExportStatus {
@@ -245,6 +246,11 @@ Enum AttachmentExportStatus {
   completed
   failed
   expired
+}
+
+Enum ContactDirectoryMatchingKey {
+  email
+  userId
 }
 
 Enum DashboardViewerAccessJoin {
@@ -519,10 +525,12 @@ Table ContactAttributeKey {
   description String
   type ContactAttributeType [default: 'custom', not null]
   dataType ContactAttributeDataType [default: 'string', not null]
-  workspaceId String [not null]
+  workspaceId String
+  directoryId String
 
   indexes {
     (key, workspaceId) [unique]
+    (directoryId, key) [unique]
   }
 
   Note: '''Defines the possible attributes that can be assigned to contacts.
@@ -534,20 +542,23 @@ Acts as a schema for contact attributes within a workspace.
 @property name - Display name for the attribute
 @property type - Whether this is a default or custom attribute
 @property dataType - The data type of the attribute (string, number, date)
-@property workspace - The workspace this attribute belongs to'''
+@property directory - The contact directory this attribute key belongs to
+@property workspace - The workspace the key was created from; never used for lookup or access'''
 }
 
 Table Contact {
   id String [pk]
   created_at DateTime [default: `now()`, not null]
   updated_at DateTime [not null]
-  workspaceId String [not null]
+  workspaceId String
+  directoryId String
 
   Note: '''Represents a person or user who can receive and respond to surveys.
-Contacts are workspace-specific and can have multiple attributes and responses.
+Contacts belong to a contact directory and can have multiple attributes and responses.
 
 @property id - Unique identifier for the contact
-@property workspace - The workspace this contact belongs to
+@property directory - The contact directory this contact belongs to
+@property workspace - The workspace the contact was created from; never used for lookup or access
 @property responses - Survey responses from this contact
 @property attributes - Custom attributes associated with this contact
 @property displays - Record of surveys shown to this contact'''
@@ -944,6 +955,7 @@ Table Workspace {
   customCss Json [note: '[CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service.']
   customCssPrevious Json [note: '''[CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
 submitting its source again through the current processor and authorization checks.''']
+  contactDirectoryId String
 
   indexes {
     (organizationId, name) [unique]
@@ -1531,10 +1543,12 @@ Table Segment {
   description String
   isPrivate Boolean [default: true, not null]
   filters Json [default: '[]', not null, note: '[SegmentFilter]']
-  workspaceId String [not null]
+  workspaceId String
+  directoryId String
 
   indexes {
     (workspaceId, title) [unique]
+    (directoryId, title) [unique]
   }
 
   Note: '''Defines a segment of contacts based on attributes.
@@ -1544,7 +1558,8 @@ Used for targeting surveys to specific user groups.
 @property title - Display name of the segment
 @property filters - Rules defining the segment
 @property isPrivate - Whether the segment is private
-@property workspace - The workspace this segment belongs to'''
+@property directory - The contact directory this segment belongs to
+@property workspace - The workspace the segment was created in; never used for lookup or access'''
 }
 
 Table Language {
@@ -1872,9 +1887,10 @@ Table DeletionCleanup {
   updated_at DateTime [not null]
   kind DeletionCleanupKind [not null]
   organizationId String [not null, note: 'Scoping and logs. Not foreign keys: the rows they name are usually gone already.']
-  workspaceId String [not null]
-  surveyId String [not null]
-  tenantIds String[] [not null, note: 'Hub kinds: the organisation\'s feedback directories, read inside the delete\'s transaction.']
+  workspaceId String [note: 'Set for every kind but `hubTenant`, which outlives the organisation\'s workspaces (the table\'s CHECK).']
+  surveyId String [note: 'Set for every kind but `hubTenant` (the table\'s CHECK).']
+  tenantIds String[] [not null, note: '''Hub kinds: the organisation\'s feedback directories, read inside the delete\'s transaction. `hubTenant`:
+exactly one.''']
   responseIds String[] [not null, note: '`hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response.']
   fileKeys String[] [not null, note: '`storageFiles`: the object keys or URLs to delete.']
   attempts Int [default: 0, not null]
@@ -1999,6 +2015,31 @@ Maps source fields to Hub FeedbackRecord fields.
 @property sourceFieldId - Field path for webhook (e.g., "user.id"), column name for CSV
 @property targetFieldId - Hub field (collected_at, field_id, value_text, etc.)
 @property staticValue - If set, use this value instead of reading from sourceFieldId'''
+}
+
+Table ContactDirectory {
+  id String [pk]
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [not null]
+  name String [not null]
+  matchingKey ContactDirectoryMatchingKey [not null]
+  isArchived Boolean [default: false, not null]
+  organizationId String [not null]
+
+  indexes {
+    (organizationId, name) [unique]
+  }
+
+  Note: '''An organization-level home for contacts, their attribute keys and segments. Workspaces link to one
+directory (or none); several workspaces can share one.
+
+@property name - Required, unique per organization. The 6.3 migration names each directory after its
+workspace.
+@property matchingKey - How a contact is matched: email or userId. Chosen at creation, never changed.
+@property isArchived - An archived directory has no workspaces and keeps its contacts out of view. Only
+an explicit archive sets it; an active directory may have no workspaces (ADR 0064).
+@property workspaces - Workspaces that use this directory. Removing or deleting the last one leaves the
+directory active.'''
 }
 
 Table FeedbackDirectory {
@@ -2416,9 +2457,13 @@ Ref ContactAttribute_attributeKeyId_fk: ContactAttribute.attributeKeyId > Contac
 
 Ref ContactAttribute_contactId_fk: ContactAttribute.contactId > Contact.id [delete: cascade]
 
-Ref ContactAttributeKey_workspaceId_fk: ContactAttributeKey.workspaceId > Workspace.id [delete: cascade]
+Ref ContactAttributeKey_workspaceId_fk: ContactAttributeKey.workspaceId > Workspace.id [delete: set null]
 
-Ref Contact_workspaceId_fk: Contact.workspaceId > Workspace.id [delete: cascade]
+Ref ContactAttributeKey_directoryId_fk: ContactAttributeKey.directoryId > ContactDirectory.id [delete: cascade]
+
+Ref Contact_workspaceId_fk: Contact.workspaceId > Workspace.id [delete: set null]
+
+Ref Contact_directoryId_fk: Contact.directoryId > ContactDirectory.id [delete: cascade]
 
 Ref Response_surveyId_fk: Response.surveyId > Survey.id [delete: cascade]
 
@@ -2465,6 +2510,8 @@ Ref ActionClass_workspaceId_fk: ActionClass.workspaceId > Workspace.id [delete: 
 Ref Integration_workspaceId_fk: Integration.workspaceId > Workspace.id [delete: cascade]
 
 Ref Workspace_organizationId_fk: Workspace.organizationId > Organization.id [delete: cascade]
+
+Ref Workspace_contactDirectoryId_fk: Workspace.contactDirectoryId > ContactDirectory.id [delete: set null]
 
 Ref OrganizationBilling_organization_id_fk: OrganizationBilling.organization_id - Organization.id [delete: cascade]
 
@@ -2538,7 +2585,9 @@ Ref oauthClientResource_resourceId_fk: oauthClientResource.resourceId > oauthRes
 
 Ref PasswordResetToken_userId_fk: PasswordResetToken.userId - User.id [delete: cascade]
 
-Ref Segment_workspaceId_fk: Segment.workspaceId > Workspace.id [delete: cascade]
+Ref Segment_workspaceId_fk: Segment.workspaceId > Workspace.id [delete: set null]
+
+Ref Segment_directoryId_fk: Segment.directoryId > ContactDirectory.id [delete: cascade]
 
 Ref Language_workspaceId_fk: Language.workspaceId > Workspace.id [delete: cascade]
 
@@ -2611,6 +2660,8 @@ Ref FeedbackSourceFormbricksMapping_(feedback_source_id, workspaceId)_fk: Feedba
 Ref FeedbackSourceFormbricksMapping_(surveyId, workspaceId)_fk: FeedbackSourceFormbricksMapping.(surveyId, workspaceId) > Survey.(id, workspaceId) [delete: cascade]
 
 Ref FeedbackSourceFieldMapping_(feedback_source_id, workspaceId)_fk: FeedbackSourceFieldMapping.(feedback_source_id, workspaceId) > FeedbackSource.(id, workspaceId) [delete: cascade]
+
+Ref ContactDirectory_organizationId_fk: ContactDirectory.organizationId > Organization.id [delete: cascade]
 
 Ref FeedbackDirectory_organizationId_fk: FeedbackDirectory.organizationId > Organization.id [delete: cascade]
 

@@ -20,6 +20,7 @@ object LiteLLMAgentIdentityTable : IdTable<String>("\"LiteLLM_AgentIdentity\"") 
     val tenantId = text("tenant_id")
     val clientId = text("client_id")
     val servicePrincipalId = text("service_principal_id").nullable()
+    val workloadPrincipalId = text("workload_principal_id").nullable()
     val requiredRoles = array("required_roles", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val requiredScopes =
         array("required_scopes", TextColumnType()).nullable().databaseDefault("'{\"user_impersonation\"}'") { listOf("user_impersonation") }
@@ -29,6 +30,7 @@ object LiteLLMAgentIdentityTable : IdTable<String>("\"LiteLLM_AgentIdentity\"") 
 
     init {
         uniqueIndex("\"LiteLLM_AgentIdentity_provider_tenant_id_client_id_key\"", provider, tenantId, clientId)
+        uniqueIndex("\"LiteLLM_AgentIdentity_provider_tenant_workload_principal_key\"", provider, tenantId, workloadPrincipalId)
         uniqueIndex("\"LiteLLM_AgentIdentity_issuer_service_principal_id_key\"", issuer, servicePrincipalId)
     }
 }

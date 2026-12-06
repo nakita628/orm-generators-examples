@@ -21,6 +21,8 @@ class User < ApplicationRecord
   has_many :participants, dependent: :nullify
   has_many :payment_methods, dependent: :destroy
   has_many :space_member_invites, foreign_key: "inviter_id", inverse_of: :invited_by, dependent: :destroy
+  has_many :created_contacts, class_name: "Contact", foreign_key: "created_by_id", inverse_of: :created_by,
+                              dependent: :nullify
   has_many :nonprofit_applications, dependent: :destroy
   has_many :subscriptions, dependent: :destroy
   has_many :spaces, foreign_key: "owner_id", inverse_of: :owner, dependent: :destroy

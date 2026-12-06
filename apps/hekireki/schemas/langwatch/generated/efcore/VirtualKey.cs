@@ -78,4 +78,8 @@ public partial class VirtualKey
     public DateTime? LicenseExpiresAt { get; set; }
 
     public string? LicenseId { get; set; }
+
+    public string? LineageUserId { get; set; }
+
+    public string? LineageApiKeyId { get; set; }
 }

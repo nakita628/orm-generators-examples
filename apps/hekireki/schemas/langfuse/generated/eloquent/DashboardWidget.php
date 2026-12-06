@@ -28,10 +28,13 @@ class DashboardWidget extends \Illuminate\Database\Eloquent\Model
         'chart_type',
         'chart_config',
         'min_version',
+        'definition',
+        'revision',
     ];
 
     protected $attributes = [
         'min_version' => 1,
+        'revision' => 0,
     ];
 
     protected $casts = [
@@ -42,6 +45,8 @@ class DashboardWidget extends \Illuminate\Database\Eloquent\Model
         'chart_type' => DashboardWidgetChartType::class,
         'chart_config' => 'array',
         'min_version' => 'integer',
+        'definition' => 'array',
+        'revision' => 'integer',
     ];
 
     public function createdByUser(): BelongsTo

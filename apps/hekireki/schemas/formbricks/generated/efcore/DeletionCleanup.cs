@@ -26,12 +26,19 @@ public partial class DeletionCleanup
     /// </summary>
     public string OrganizationId { get; set; } = null!;
 
-    public string WorkspaceId { get; set; } = null!;
-
-    public string SurveyId { get; set; } = null!;
+    /// <summary>
+    /// Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK).
+    /// </summary>
+    public string? WorkspaceId { get; set; }
 
     /// <summary>
-    /// Hub kinds: the organisation's feedback directories, read inside the delete's transaction.
+    /// Set for every kind but `hubTenant` (the table's CHECK).
+    /// </summary>
+    public string? SurveyId { get; set; }
+
+    /// <summary>
+    /// Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+    /// exactly one.
     /// </summary>
     public List<string>? TenantIds { get; set; } = new List<string>();
 

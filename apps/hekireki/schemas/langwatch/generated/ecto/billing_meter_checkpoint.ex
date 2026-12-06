@@ -11,6 +11,7 @@ defmodule LangWatch.BillingMeterCheckpoint do
           meter: String.t(),
           last_reported_total: integer(),
           pending_reported_total: integer() | nil,
+          pending_since: DateTime.t() | nil,
           consecutive_failures: integer(),
           last_counted_event_id: String.t() | nil,
           updated_at: DateTime.t()
@@ -23,6 +24,7 @@ defmodule LangWatch.BillingMeterCheckpoint do
     field(:meter, :string, default: "langwatch_billable_events")
     field(:last_reported_total, :integer, default: 0, source: :lastReportedTotal)
     field(:pending_reported_total, :integer, source: :pendingReportedTotal)
+    field(:pending_since, LangWatch.PrismaDateTime, source: :pendingSince)
     field(:consecutive_failures, :integer, default: 0, source: :consecutiveFailures)
     field(:last_counted_event_id, :string, source: :lastCountedEventId)
     timestamps(inserted_at: false, updated_at_source: :updatedAt)

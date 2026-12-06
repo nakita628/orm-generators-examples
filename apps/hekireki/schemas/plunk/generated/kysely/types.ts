@@ -17,6 +17,8 @@ export type ProjectDisabledReason =
 
 export type CardVerificationStatus = 'PENDING' | 'VERIFIED' | 'REQUIRES_ACTION' | 'FAILED'
 
+export type MfaFactorType = 'TOTP'
+
 export type AuthMethod = 'PASSWORD' | 'GOOGLE_OAUTH' | 'GITHUB_OAUTH'
 
 export type Role = 'OWNER' | 'ADMIN' | 'MEMBER'
@@ -86,6 +88,35 @@ export interface User {
   termsVersion: string | null
   createdAt: Generated<Timestamp>
   updatedAt: Timestamp
+}
+
+/**
+ * A second factor a user signs in with. Kept off the User row because UserService caches whole
+ * users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
+ * added later as another type with their own columns.
+ */
+export interface MfaFactor {
+  id: string
+  userId: string
+  type: MfaFactorType
+  secret: string | null
+  lastUsedStep: number | null
+  verifiedAt: Timestamp | null
+  lastUsedAt: Timestamp | null
+  createdAt: Generated<Timestamp>
+}
+
+/**
+ * Single-use codes for signing in without the second factor. Stored as an HMAC keyed with
+ * TWO_FACTOR_ENCRYPTION_KEY: the codes are random and high-entropy, so a fast keyed hash is safe
+ * and lets a submitted code be found with one indexed lookup.
+ */
+export interface MfaRecoveryCode {
+  id: string
+  userId: string
+  codeHash: string
+  usedAt: Timestamp | null
+  createdAt: Generated<Timestamp>
 }
 
 export interface Project {
@@ -406,6 +437,8 @@ export interface ApiRequest {
 
 export interface DB {
   users: User
+  mfa_factors: MfaFactor
+  mfa_recovery_codes: MfaRecoveryCode
   projects: Project
   memberships: Membership
   domains: Domain

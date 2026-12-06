@@ -18,6 +18,8 @@ class LiteLLMDailyTeamSpend extends Model
 
     protected $fillable = [
         'team_id',
+        'user_id',
+        'ai_tool',
         'date',
         'api_key',
         'model',
@@ -46,6 +48,8 @@ class LiteLLMDailyTeamSpend extends Model
     ];
 
     protected $attributes = [
+        'user_id' => '',
+        'ai_tool' => '',
         'prompt_tokens' => 0,
         'completion_tokens' => 0,
         'cache_read_input_tokens' => 0,

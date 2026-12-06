@@ -25,6 +25,29 @@ class StaffAccessRequestEntity(
 
     /** What a copy target may create, fixed when asked; shown, signed and enforced as stored. */
     var copyGrant by StaffAccessRequestTable.copyGrant
+
+    /** The people an `account:suspend` request names; the passkey signs them (ADR-209). */
+    var subjectUserIds by StaffAccessRequestTable.subjectUserIds
+
+    /** The domains a `signup:ban-domain` request names; the passkey signs them (ADR-218). */
+    var bannedDomains by StaffAccessRequestTable.bannedDomains
+
+    /** The domains a `signup:allow-plus-domain` request names; the passkey signs them (ADR-221). */
+    var plusAddressDomains by StaffAccessRequestTable.plusAddressDomains
+
+    /** `allow` or `remove`, only on a `signup:allow-plus-domain` request; signed (ADR-221). */
+    var plusAddressChange by StaffAccessRequestTable.plusAddressChange
+
+    /** How long an `ops:lease` lasts from its redeem; the passkey signs it (ADR-219). */
+    var leaseMinutes by StaffAccessRequestTable.leaseMinutes
+
+    /**
+     * The flag a `platform:feature-flag-rule` request sets, the value, and the organizations it
+     * names; the passkey signs all three (ADR-222).
+     */
+    var featureFlagKey by StaffAccessRequestTable.featureFlagKey
+    var featureFlagEnabled by StaffAccessRequestTable.featureFlagEnabled
+    var featureFlagOrganizationIds by StaffAccessRequestTable.featureFlagOrganizationIds
     var reason by StaffAccessRequestTable.reason
     var codeChallenge by StaffAccessRequestTable.codeChallenge
     var machine by StaffAccessRequestTable.machine

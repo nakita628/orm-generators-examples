@@ -44,6 +44,8 @@ object VirtualKeyTable : IdTable<String>("\"VirtualKey\"") {
     val licenseInstanceId = text("licenseInstanceId").nullable()
     val licenseExpiresAt = pgTimestamp("licenseExpiresAt", 3).nullable()
     val licenseId = text("licenseId").nullable()
+    val lineageUserId = text("lineageUserId").nullable()
+    val lineageApiKeyId = text("lineageApiKeyId").nullable()
     override val primaryKey = PrimaryKey(id, name = "\"VirtualKey_pkey\"")
 
     init {

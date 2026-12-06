@@ -19,6 +19,8 @@ pub struct Model {
     pub api_key_id: Option<String>,
     #[sea_orm(column_type = "Text")]
     pub user_id: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub group_id: Option<String>,
     #[sea_orm(
         column_type = "custom(\"timestamp(3)\")",
         default_expr = "Expr::current_timestamp()"
@@ -60,6 +62,14 @@ pub enum Relation {
         fk_name = "gateway_guardrail_assignments_user_id_fkey"
     )]
     User,
+    #[sea_orm(
+        belongs_to = "super::group::Entity",
+        from = "Column::GroupId",
+        to = "super::group::Column::Id",
+        on_delete = "Cascade",
+        fk_name = "gateway_guardrail_assignments_group_id_fkey"
+    )]
+    Group,
 }
 
 impl Related<super::gateway_guardrail::Entity> for Entity {
@@ -83,6 +93,12 @@ impl Related<super::api_key::Entity> for Entity {
 impl Related<super::user::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::User.def()
+    }
+}
+
+impl Related<super::group::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Group.def()
     }
 }
 

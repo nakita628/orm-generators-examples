@@ -235,6 +235,13 @@ class User(Base):
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
     last_login_at: Mapped[Optional[datetime]] = mapped_column("lastLoginAt")
     deactivated_at: Mapped[Optional[datetime]] = mapped_column("deactivatedAt")
+    created_by: Mapped[Optional[str]] = mapped_column("createdBy")
+    """Who minted the account, as a ledger actor's string (`system:scim` for a directory push);
+    NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).
+    """
+    suspension_held_at: Mapped[Optional[datetime]] = mapped_column("suspensionHeldAt")
+    """Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209)."""
+    suspension_held_by: Mapped[Optional[str]] = mapped_column("suspensionHeldBy")
     last_home_path: Mapped[Optional[str]] = mapped_column("lastHomePath")
     traces_explorer_tour_dismissed_at: Mapped[Optional[datetime]] = mapped_column("tracesExplorerTourDismissedAt")
     langy_code_access_preference: Mapped[Optional[str]] = mapped_column("langyCodeAccessPreference")
@@ -2114,6 +2121,11 @@ class Project(Base):
     """When the legacy apiKey last authenticated a request, written at most once a
     minute per project and process. Spec: modules/api-key/specs/request-credential-type.feature
     """
+    api_key_hash: Mapped[Optional[str]] = mapped_column("apiKeyHash")
+    """SHA-256 hex digest of a live legacy `apiKey`, the column the door looks the key up by; NULL
+    for a revoked key and for a row an older release wrote. Spec:
+    modules/project/specs/legacy-key-hash-lookup.feature
+    """
     lwql_key: Mapped[str] = mapped_column("lwqlKey", server_default=text("(gen_random_uuid())::text"))
     """Random per-project secret whose SHA-256 digest is this project's LangWatchQL
     SQL tenant capability in ClickHouse. Deliberately NOT the API key: the
@@ -2214,6 +2226,7 @@ class Project(Base):
         Index("Project_ownerUserId_idx", "ownerUserId"),
         Index("Project_teamId_kind_idx", "teamId", "kind"),
         Index("Project_departmentId_idx", "departmentId"),
+        Index("Project_apiKeyHash_idx", "apiKeyHash"),
     )
 
     team: Mapped["Team"] = relationship(back_populates="projects")
@@ -2853,6 +2866,55 @@ class InsightDailyScheduleProjection(Base):
         Index("InsightDailySchedule_projectId_userId_board_key", "projectId", "userId", "boardKind", "boardId", unique=True),
     )
 
+class InsightRunInFlightProjection(Base):
+    """A daily insights schedule's last run that started, folded from its run events (modules/insight,
+    ADR-004): in flight until it settles, then the last run: its start and how it ended.
+    """
+
+    __tablename__ = "InsightRunInFlightProjection"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    """The schedule id, which is also its aggregate id."""
+    project_id: Mapped[str] = mapped_column("projectId")
+    run_id: Mapped[Optional[str]] = mapped_column("runId")
+    """The last run that started, its Langy conversation and when. NULL until one started."""
+    conversation_id: Mapped[Optional[str]] = mapped_column("conversationId")
+    started_at: Mapped[Optional[float]] = mapped_column("startedAt")
+    last_settled_run_id: Mapped[Optional[str]] = mapped_column("lastSettledRunId")
+    """The last run that settled, started or not, and how it ended. NULL until one did."""
+    last_run_at: Mapped[Optional[float]] = mapped_column("lastRunAt")
+    last_run_outcome: Mapped[Optional[str]] = mapped_column("lastRunOutcome")
+    """filed | nothing | failed | skipped"""
+    last_run_reason: Mapped[Optional[str]] = mapped_column("lastRunReason")
+    last_run_filed: Mapped[Optional[int]] = mapped_column("lastRunFiled")
+    last_run_renewed: Mapped[Optional[int]] = mapped_column("lastRunRenewed")
+    """How many insights the run found still true and renewed."""
+    last_run_conversation_id: Mapped[Optional[str]] = mapped_column("lastRunConversationId")
+    newest_run_id: Mapped[Optional[str]] = mapped_column("newestRunId")
+    """The newest run the row took, started or settled: its id, its slot and when it started
+    (NULL on a run that did not carry it). An older run's event leaves the row. NULL until one.
+    """
+    newest_run_slot: Mapped[Optional[float]] = mapped_column("newestRunSlot")
+    newest_run_since: Mapped[Optional[float]] = mapped_column("newestRunSince")
+    last_settled_run_slot: Mapped[Optional[float]] = mapped_column("lastSettledRunSlot")
+    """The last settled run's slot and when it started (NULL on a run that did not carry it). An
+    outcome of a run older than it leaves the row. NULL until one settled.
+    """
+    last_settled_run_since: Mapped[Optional[float]] = mapped_column("lastSettledRunSince")
+    last_settled_run_started_at: Mapped[Optional[float]] = mapped_column("lastSettledRunStartedAt")
+    """When the last settled run's turn started. NULL on a run that never started."""
+    overtaken_run_id: Mapped[Optional[str]] = mapped_column("overtakenRunId")
+    """The run a newer run's start took the place of before it settled, and when its turn
+    started, so its own outcome still reads its start. NULL until a start took one's place.
+    """
+    overtaken_run_started_at: Mapped[Optional[float]] = mapped_column("overtakenRunStartedAt")
+    created_at: Mapped[float] = mapped_column("createdAt")
+    updated_at: Mapped[float] = mapped_column("updatedAt")
+    occurred_at: Mapped[float] = mapped_column("occurredAt")
+    accepted_at: Mapped[float] = mapped_column("acceptedAt")
+    last_event_id: Mapped[str] = mapped_column("lastEventId")
+    projection_version: Mapped[str] = mapped_column("projectionVersion")
+
 class SavedView(Base):
     __tablename__ = "SavedView"
 
@@ -3319,6 +3381,8 @@ class ModelProvider(Base):
     disabled_at: Mapped[Optional[datetime]] = mapped_column("disabledAt")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+    lineage_user_id: Mapped[Optional[str]] = mapped_column("lineageUserId")
+    lineage_api_key_id: Mapped[Optional[str]] = mapped_column("lineageApiKeyId")
     organization_id: Mapped[str] = mapped_column("organizationId")
 
     __table_args__ = (
@@ -3973,6 +4037,41 @@ class TraceEditOverlay(Base):
     project: Mapped["Project"] = relationship(back_populates="trace_edit_overlays")
     created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_id], back_populates="trace_edit_overlays_created")
     updated_by: Mapped[Optional["User"]] = relationship(foreign_keys=[updated_by_id], back_populates="trace_edit_overlays_updated")
+
+class TraceErasureRequest(Base):
+    """The `trace_erasure` aggregate's Postgres projection (ADR-217): one GDPR erasure request, who
+    asked, for whom, which projects and how far each owner got, folded from the request's events.
+    It holds no trace content.
+    """
+
+    __tablename__ = "TraceErasureRequest"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    organization_id: Mapped[str] = mapped_column("organizationId")
+    requested_by_user_id: Mapped[str] = mapped_column("requestedByUserId")
+    reference: Mapped[Optional[str]]
+    subject_kind: Mapped[str] = mapped_column("subjectKind")
+    subject_user_id: Mapped[Optional[str]] = mapped_column("subjectUserId")
+    source: Mapped[str]
+    project_ids: Mapped[list[str]] = mapped_column("projectIds", ARRAY(Text), nullable=True)
+    trace_count: Mapped[int] = mapped_column("traceCount")
+    erased_trace_count: Mapped[int] = mapped_column("erasedTraceCount", default=0, server_default=text("0"))
+    status: Mapped[str]
+    progress: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    timeline: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    requested_at: Mapped[datetime] = mapped_column("requestedAt")
+    erasing_started_at: Mapped[Optional[datetime]] = mapped_column("erasingStartedAt")
+    finished_at: Mapped[Optional[datetime]] = mapped_column("finishedAt")
+    last_applied_event_id: Mapped[str] = mapped_column("lastAppliedEventId")
+    last_accepted_at: Mapped[int] = mapped_column("lastAcceptedAt", BigInteger)
+    last_occurred_at: Mapped[int] = mapped_column("lastOccurredAt", BigInteger)
+    projection_version: Mapped[str] = mapped_column("projectionVersion")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+    __table_args__ = (
+        Index("TraceErasureRequest_organizationId_requestedAt_idx", "organizationId", "requestedAt"),
+    )
 
 class TraceIngestSourceBilling(Base):
     __tablename__ = "TraceIngestSourceBilling"
@@ -5013,6 +5112,13 @@ class ApiKey(Base):
     out of that session revokes it. NULL for every other key. Unindexed:
     sign-out filters by the indexed `userId` first.
     """
+    lineage_user_id: Mapped[Optional[str]] = mapped_column("lineageUserId")
+    """The person this key descends from, written once at creation: its owner, else the person of
+    the key or session that created it. Resolution refuses the key while that person is out of
+    standing (ADR-210). NULL on keys written before it and on keys nobody asked for.
+    """
+    lineage_api_key_id: Mapped[Optional[str]] = mapped_column("lineageApiKeyId")
+    """The API key whose request created this one, else the CLI parent; never cascades (ADR-210)."""
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
 
@@ -5312,6 +5418,7 @@ class BillingMeterCheckpoint(Base):
     meter: Mapped[str] = mapped_column(default="langwatch_billable_events", server_default=text("'langwatch_billable_events'"))
     last_reported_total: Mapped[int] = mapped_column("lastReportedTotal", default=0, server_default=text("0"))
     pending_reported_total: Mapped[Optional[int]] = mapped_column("pendingReportedTotal")
+    pending_since: Mapped[Optional[datetime]] = mapped_column("pendingSince")
     consecutive_failures: Mapped[int] = mapped_column("consecutiveFailures", default=0, server_default=text("0"))
     last_counted_event_id: Mapped[Optional[str]] = mapped_column("lastCountedEventId")
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
@@ -5355,6 +5462,8 @@ class VirtualKey(Base):
     license_instance_id: Mapped[Optional[str]] = mapped_column("licenseInstanceId")
     license_expires_at: Mapped[Optional[datetime]] = mapped_column("licenseExpiresAt")
     license_id: Mapped[Optional[str]] = mapped_column("licenseId")
+    lineage_user_id: Mapped[Optional[str]] = mapped_column("lineageUserId")
+    lineage_api_key_id: Mapped[Optional[str]] = mapped_column("lineageApiKeyId")
 
     __table_args__ = (
         Index("VirtualKey_licenseTokenHash_key", "licenseTokenHash", unique=True),
@@ -6573,6 +6682,7 @@ class GatewayRealtimeSession(Base):
     last_report_at: Mapped[Optional[datetime]] = mapped_column("lastReportAt")
     reported_cost_nano_usd: Mapped[int] = mapped_column("reportedCostNanoUsd", BigInteger, default=0, server_default=text("0"))
     report_count: Mapped[int] = mapped_column("reportCount", default=0, server_default=text("0"))
+    erasure_pending: Mapped[bool] = mapped_column("erasurePending", default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
 
@@ -6580,6 +6690,7 @@ class GatewayRealtimeSession(Base):
         Index("GatewayRealtimeSession_virtualKeyId_status_mintedAt_idx", "virtualKeyId", "status", "mintedAt"),
         Index("GatewayRealtimeSession_projectId_status_mintedAt_idx", "projectId", "status", "mintedAt"),
         Index("GatewayRealtimeSession_status_metering_mintedAt_idx", "status", "metering", "mintedAt"),
+        Index("GatewayRealtimeSession_erasurePending_mintedAt_idx", "erasurePending", "mintedAt"),
         Index("GatewayRealtimeSession_vendor_vendorConversationId_key", "vendor", "vendorConversationId", unique=True),
     )
 
@@ -7582,6 +7693,22 @@ class StaffAccessRequest(Base):
     counterpart_organization_name: Mapped[Optional[str]] = mapped_column("counterpartOrganizationName")
     copy_grant: Mapped[list[str]] = mapped_column("copyGrant", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     """What a copy target may create, fixed when asked; shown, signed and enforced as stored."""
+    subject_user_ids: Mapped[list[str]] = mapped_column("subjectUserIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """The people an `account:suspend` request names; the passkey signs them (ADR-209)."""
+    banned_domains: Mapped[list[str]] = mapped_column("bannedDomains", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """The domains a `signup:ban-domain` request names; the passkey signs them (ADR-218)."""
+    plus_address_domains: Mapped[list[str]] = mapped_column("plusAddressDomains", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """The domains a `signup:allow-plus-domain` request names; the passkey signs them (ADR-221)."""
+    plus_address_change: Mapped[Optional[str]] = mapped_column("plusAddressChange")
+    """`allow` or `remove`, only on a `signup:allow-plus-domain` request; signed (ADR-221)."""
+    lease_minutes: Mapped[Optional[int]] = mapped_column("leaseMinutes")
+    """How long an `ops:lease` lasts from its redeem; the passkey signs it (ADR-219)."""
+    feature_flag_key: Mapped[Optional[str]] = mapped_column("featureFlagKey")
+    """The flag a `platform:feature-flag-rule` request sets, the value, and the organizations it
+    names; the passkey signs all three (ADR-222).
+    """
+    feature_flag_enabled: Mapped[Optional[bool]] = mapped_column("featureFlagEnabled")
+    feature_flag_organization_ids: Mapped[list[str]] = mapped_column("featureFlagOrganizationIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     reason: Mapped[str]
     code_challenge: Mapped[str] = mapped_column("codeChallenge")
     machine: Mapped[str]
@@ -7764,3 +7891,107 @@ class StaffAccessCopyLedger(Base):
         Index("StaffAccessCopyLedger_pair_idx", "sourceOrganizationId", "targetOrganizationId"),
         Index("StaffAccessCopyLedger_targetOrganizationId_kind_sourceId_key", "targetOrganizationId", "kind", "sourceId", unique=True),
     )
+
+class AccountSuspension(Base):
+    """One suspension of one person (account-suspension module, ADR-209): what it changed, so a rerun
+    finishes it and an unsuspend gives back exactly what it took. At most one open row per person
+    (a partial unique index in the migration).
+    """
+
+    __tablename__ = "AccountSuspension"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column("userId")
+    status: Mapped[str]
+    """suspending, active, failed (out of sweep retries), lifting or lifted."""
+    reason: Mapped[str]
+    actor: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    """Who ran it: { kind: "operator" | "agent", operatorUserId, requesterId?, requestId? }."""
+    failed_steps: Mapped[list[str]] = mapped_column("failedSteps", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """The steps the last run could not finish; empty once every step is done."""
+    retries: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    """Sweep reruns since the last operator run; at 5 the suspension is failed."""
+    last_run_at: Mapped[Optional[datetime]] = mapped_column("lastRunAt")
+    """When the last run ended, or a sweep claimed a rerun."""
+    counts: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    """What the runs changed, summed."""
+    needs_human: Mapped[dict[str, Any]] = mapped_column("needsHuman", JSONB, default=lambda: [], server_default=text("'[]'"))
+    """Organizations shared with another enabled member, left for a person."""
+    was_deactivated: Mapped[bool] = mapped_column("wasDeactivated", default=False, server_default=text("false"))
+    """Whether the account was already retired before the suspension, so a lift leaves it so."""
+    disabled_organization_ids: Mapped[list[str]] = mapped_column("disabledOrganizationIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """Memberships this suspension disabled, written before each change; a lift re-enables these."""
+    stopped_project_ids: Mapped[list[str]] = mapped_column("stoppedProjectIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    """Projects whose workflow runners this suspension stopped."""
+    suspended_at: Mapped[datetime] = mapped_column("suspendedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
+    lifted_at: Mapped[Optional[datetime]] = mapped_column("liftedAt")
+    lifted_by_user_id: Mapped[Optional[str]] = mapped_column("liftedByUserId")
+    lift_reason: Mapped[Optional[str]] = mapped_column("liftReason")
+    lift_attempt_id: Mapped[Optional[str]] = mapped_column("liftAttemptId")
+    """The lift attempt that may finish the row; a newer attempt overtakes it (ADR-209)."""
+
+    __table_args__ = (
+        Index("AccountSuspension_userId_idx", "userId"),
+        Index("AccountSuspension_suspendedAt_idx", "suspendedAt"),
+        Index("AccountSuspension_status_idx", "status"),
+    )
+
+class BannedEmailDomain(Base):
+    """A sign-up email domain a platform operator banned (ADR-218): it and every subdomain are refused
+    at sign-up as a throwaway address. Platform-wide; owned by the organization module.
+    """
+
+    __tablename__ = "BannedEmailDomain"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    domain: Mapped[str]
+    """Lowercase, no leading `@` or dot, at least two labels."""
+    reason: Mapped[Optional[str]]
+    banned_by_id: Mapped[str] = mapped_column("bannedById")
+    """The operator who banned it, or who approved the agent that did."""
+    via: Mapped[str] = mapped_column(default="ops", server_default=text("'ops'"))
+    """`ops` (the Ops screen) or `agent` (an approved staff access session)."""
+    staff_access_request_id: Mapped[Optional[str]] = mapped_column("staffAccessRequestId")
+    """The staff access request an agent's ban ran under."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("BannedEmailDomain_domain_key", "domain", unique=True),
+        Index("BannedEmailDomain_createdAt_idx", "createdAt"),
+    )
+
+class PlusAddressDomain(Base):
+    """The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it."""
+
+    __tablename__ = "PlusAddressDomain"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    domain: Mapped[str]
+    """Lowercase ASCII, no leading `@` or dot, at least two labels."""
+    reason: Mapped[Optional[str]]
+    allowed_by_id: Mapped[Optional[str]] = mapped_column("allowedById")
+    """The operator who allowed it, or who approved the agent that did; null for the seed."""
+    via: Mapped[str] = mapped_column(default="ops", server_default=text("'ops'"))
+    """`ops` (the Ops screen), `agent` (an approved staff access session) or `seed` (migration)."""
+    staff_access_request_id: Mapped[Optional[str]] = mapped_column("staffAccessRequestId")
+    """The staff access request an agent's change ran under."""
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("PlusAddressDomain_domain_key", "domain", unique=True),
+        Index("PlusAddressDomain_createdAt_idx", "createdAt"),
+    )
+
+class PiiRedactionDailyOutcome(Base):
+    """Strict batches routed to the PII redaction model, per UTC day, organization and outcome, owned
+    by data-privacy: "ok" or "held" when the model answered, else the reason it fell back to Presidio.
+    """
+
+    __tablename__ = "PiiRedactionDailyOutcome"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    organization_id: Mapped[str] = mapped_column("organizationId", primary_key=True)
+    outcome: Mapped[str] = mapped_column(primary_key=True)
+    batches: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)

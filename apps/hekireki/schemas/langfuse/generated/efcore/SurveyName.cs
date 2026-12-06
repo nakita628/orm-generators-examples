@@ -11,4 +11,7 @@ public enum SurveyName
 
     [PgName("user_onboarding")]
     UserOnboarding,
+
+    [PgName("org_cancellation")]
+    OrgCancellation,
 }

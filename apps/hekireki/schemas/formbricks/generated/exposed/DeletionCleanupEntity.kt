@@ -24,10 +24,17 @@ class DeletionCleanupEntity(
 
     /** Scoping and logs. Not foreign keys: the rows they name are usually gone already. */
     var organizationId by DeletionCleanupTable.organizationId
+
+    /** Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK). */
     var workspaceId by DeletionCleanupTable.workspaceId
+
+    /** Set for every kind but `hubTenant` (the table's CHECK). */
     var surveyId by DeletionCleanupTable.surveyId
 
-    /** Hub kinds: the organisation's feedback directories, read inside the delete's transaction. */
+    /**
+     * Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+     * exactly one.
+     */
     var tenantIds by DeletionCleanupTable.tenantIds
 
     /** `hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response. */

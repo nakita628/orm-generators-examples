@@ -10,6 +10,8 @@ class LiteLLMBudgetTable < ApplicationRecord
   validates :created_by, presence: true
   validates :updated_by, presence: true
 
+  has_many :scopes, class_name: "LiteLLMBudgetScope", foreign_key: "budget_id", inverse_of: :budget,
+                    dependent: :restrict_with_error
   has_many :apps, class_name: "LiteLLMAppTable", foreign_key: "budget_id", inverse_of: :budget, dependent: :nullify
   has_many :app_groups, class_name: "LiteLLMAppGroupTable", foreign_key: "budget_id", inverse_of: :budget,
                         dependent: :restrict_with_error

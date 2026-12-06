@@ -54,6 +54,7 @@ object LiteLLMMCPServerTableTable : IdTable<String>("\"LiteLLM_MCPServerTable\""
     val oauthPassthrough = bool("oauth_passthrough").default(false)
     val dcrBridge = bool("dcr_bridge").nullable()
     val perServerOauthDiscovery = bool("per_server_oauth_discovery").default(false)
+    val forwardClientMeta = bool("forward_client_meta").default(false)
     val isByok = bool("is_byok").default(false)
     val byokDescription = array("byok_description", TextColumnType()).nullable().databaseDefault("'{}'") { emptyList() }
     val byokApiKeyHelpUrl = text("byok_api_key_help_url").nullable()

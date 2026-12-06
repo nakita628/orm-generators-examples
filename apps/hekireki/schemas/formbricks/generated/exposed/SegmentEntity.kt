@@ -15,7 +15,8 @@ import java.time.temporal.ChronoUnit
  * @property title - Display name of the segment
  * @property filters - Rules defining the segment
  * @property isPrivate - Whether the segment is private
- * @property workspace - The workspace this segment belongs to
+ * @property directory - The contact directory this segment belongs to
+ * @property workspace - The workspace the segment was created in; never used for lookup or access
  */
 class SegmentEntity(
     id: EntityID<String>,
@@ -30,8 +31,10 @@ class SegmentEntity(
 
     /** [SegmentFilter] */
     var filters by SegmentTable.filters
-    var workspace by WorkspaceEntity referencedOn SegmentTable.workspaceId
+    var workspace by WorkspaceEntity optionalReferencedOn SegmentTable.workspaceId
     var workspaceId by SegmentTable.workspaceId
+    var directory by ContactDirectoryEntity optionalReferencedOn SegmentTable.directoryId
+    var directoryId by SegmentTable.directoryId
     val surveys by SurveyEntity optionalReferrersOn SurveyTable.segmentId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {

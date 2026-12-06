@@ -12,6 +12,7 @@ defmodule Teable.Base do
           schema_pass: String.t() | nil,
           v2_enabled: boolean(),
           provision_state: atom(),
+          runtime: String.t() | nil,
           deleted_time: DateTime.t() | nil,
           created_time: DateTime.t(),
           created_by: String.t(),
@@ -31,6 +32,8 @@ defmodule Teable.Base do
     field(:schema_pass, :string)
     field(:v2_enabled, :boolean, default: false)
     field(:provision_state, Ecto.Enum, values: [:pending, :ready, :error, :deleting], default: :ready)
+    # Where the project runs when not here: "next" is teable-next, which holds its data and code
+    field(:runtime, :string)
     field(:deleted_time, Teable.PrismaDateTime)
     field(:created_time, Teable.PrismaDateTime, autogenerate: true)
     field(:created_by, :string)

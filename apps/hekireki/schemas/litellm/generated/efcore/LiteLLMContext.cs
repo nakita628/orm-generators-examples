@@ -100,6 +100,8 @@ public partial class LiteLLMContext : DbContext
 
     public virtual DbSet<LiteLLMConfig> LiteLLMConfigs { get; set; }
 
+    public virtual DbSet<LiteLLMBudgetScope> LiteLLMBudgetScopes { get; set; }
+
     public virtual DbSet<LiteLLMSpendLogs> LiteLLMSpendLogs { get; set; }
 
     public virtual DbSet<LiteLLMBudgetWindowSpend> LiteLLMBudgetWindowSpends { get; set; }
@@ -117,6 +119,8 @@ public partial class LiteLLMContext : DbContext
     public virtual DbSet<LiteLLMAuditLog> LiteLLMAuditLogs { get; set; }
 
     public virtual DbSet<LiteLLMDailyUserSpend> LiteLLMDailyUserSpends { get; set; }
+
+    public virtual DbSet<LiteLLMProviderDailyBilledSpend> LiteLLMProviderDailyBilledSpends { get; set; }
 
     public virtual DbSet<LiteLLMDailyGlobalSpend> LiteLLMDailyGlobalSpends { get; set; }
 
@@ -975,6 +979,8 @@ public partial class LiteLLMContext : DbContext
 
             entity.HasIndex(e => new { e.Provider, e.TenantId, e.ClientId }, "LiteLLM_AgentIdentity_provider_tenant_id_client_id_key").IsUnique();
 
+            entity.HasIndex(e => new { e.Provider, e.TenantId, e.WorkloadPrincipalId }, "LiteLLM_AgentIdentity_provider_tenant_workload_principal_key").IsUnique();
+
             entity.HasIndex(e => new { e.Issuer, e.ServicePrincipalId }, "LiteLLM_AgentIdentity_issuer_service_principal_id_key").IsUnique();
 
             entity.Property(e => e.AgentId).HasColumnName("agent_id");
@@ -987,6 +993,7 @@ public partial class LiteLLMContext : DbContext
             entity.Property(e => e.TenantId).HasColumnName("tenant_id");
             entity.Property(e => e.ClientId).HasColumnName("client_id");
             entity.Property(e => e.ServicePrincipalId).HasColumnName("service_principal_id");
+            entity.Property(e => e.WorkloadPrincipalId).HasColumnName("workload_principal_id");
             entity.Property(e => e.RequiredRoles)
                 .ValueGeneratedNever()
                 .HasDefaultValue(new List<string>())
@@ -1607,6 +1614,8 @@ public partial class LiteLLMContext : DbContext
                 .HasDefaultValue(new List<string>())
                 .HasColumnName("search_tools");
             entity.Property(e => e.McpToolSearchEnabled).HasColumnName("mcp_tool_search_enabled");
+            entity.Property(e => e.McpToolSearchRanking).HasColumnName("mcp_tool_search_ranking");
+            entity.Property(e => e.McpToolSearchEmbeddingModel).HasColumnName("mcp_tool_search_embedding_model");
             entity.Property(e => e.Skills)
                 .ValueGeneratedNever()
                 .HasDefaultValue(new List<string>())
@@ -1746,6 +1755,10 @@ public partial class LiteLLMContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
                 .HasColumnName("per_server_oauth_discovery");
+            entity.Property(e => e.ForwardClientMeta)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("forward_client_meta");
             entity.Property(e => e.IsByok)
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
@@ -2490,6 +2503,50 @@ public partial class LiteLLMContext : DbContext
                 .HasColumnName("reload_revision");
         });
 
+        modelBuilder.Entity<LiteLLMBudgetScope>(entity =>
+        {
+            entity.HasKey(e => e.ScopeId).HasName("LiteLLM_BudgetScope_pkey");
+
+            entity.ToTable("LiteLLM_BudgetScope");
+
+            entity.HasIndex(e => new { e.AnchorType, e.AnchorId }, "LiteLLM_BudgetScope_anchor_type_anchor_id_idx");
+
+            entity.HasIndex(e => e.BudgetId, "LiteLLM_BudgetScope_budget_id_idx");
+
+            entity.Property(e => e.ScopeId)
+                .HasValueGenerator<UuidV4StringGenerator>()
+                .HasColumnName("scope_id");
+            entity.Property(e => e.BudgetId).HasColumnName("budget_id");
+            entity.Property(e => e.AnchorType).HasColumnName("anchor_type");
+            entity.Property(e => e.AnchorId).HasColumnName("anchor_id");
+            entity.Property(e => e.Match)
+                .HasColumnType("jsonb")
+                .HasColumnName("match");
+            entity.Property(e => e.GroupBy)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("group_by");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.UpdatedBy).HasColumnName("updated_by");
+
+            entity.HasOne(d => d.Budget).WithMany(p => p.Scopes)
+                .HasForeignKey(d => d.BudgetId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("LiteLLM_BudgetScope_budget_id_fkey");
+        });
+
         modelBuilder.Entity<LiteLLMSpendLogs>(entity =>
         {
             entity.HasKey(e => e.RequestId).HasName("LiteLLM_SpendLogs_pkey");
@@ -2509,6 +2566,7 @@ public partial class LiteLLMContext : DbContext
             entity.HasIndex(e => new { e.ApiKey, e.StartTime }, "LiteLLM_SpendLogs_api_key_startTime_idx");
 
             entity.Property(e => e.RequestId).HasColumnName("request_id");
+            entity.Property(e => e.AiTool).HasColumnName("ai_tool");
             entity.Property(e => e.CallType).HasColumnName("call_type");
             entity.Property(e => e.ApiKey)
                 .ValueGeneratedNever()
@@ -2982,6 +3040,24 @@ public partial class LiteLLMContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("updated_at");
+        });
+
+        modelBuilder.Entity<LiteLLMProviderDailyBilledSpend>(entity =>
+        {
+            entity.HasKey(e => new { e.Provider, e.Date }).HasName("LiteLLM_ProviderDailyBilledSpend_pkey");
+
+            entity.ToTable("LiteLLM_ProviderDailyBilledSpend");
+
+            entity.Property(e => e.Provider).HasColumnName("provider");
+            entity.Property(e => e.Date).HasColumnName("date");
+            entity.Property(e => e.BilledSpend).HasColumnName("billed_spend");
+            entity.Property(e => e.Scope).HasColumnName("scope");
+            entity.Property(e => e.FetchedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("fetched_at");
         });
 
         modelBuilder.Entity<LiteLLMDailyGlobalSpend>(entity =>
@@ -3585,12 +3661,20 @@ public partial class LiteLLMContext : DbContext
 
             entity.HasIndex(e => e.Endpoint, "LiteLLM_DailyTeamSpend_endpoint_idx");
 
-            entity.HasIndex(e => new { e.TeamId, e.Date, e.ApiKey, e.Model, e.CustomLlmProvider, e.McpNamespacedToolName, e.Endpoint }, "LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key").IsUnique();
+            entity.HasIndex(e => new { e.TeamId, e.Date, e.ApiKey, e.Model, e.CustomLlmProvider, e.McpNamespacedToolName, e.Endpoint, e.UserId, e.AiTool }, "LiteLLM_DailyTeamSpend_dimensions_key").IsUnique();
 
             entity.Property(e => e.Id)
                 .HasValueGenerator<UuidV4StringGenerator>()
                 .HasColumnName("id");
             entity.Property(e => e.TeamId).HasColumnName("team_id");
+            entity.Property(e => e.UserId)
+                .ValueGeneratedNever()
+                .HasDefaultValue("")
+                .HasColumnName("user_id");
+            entity.Property(e => e.AiTool)
+                .ValueGeneratedNever()
+                .HasDefaultValue("")
+                .HasColumnName("ai_tool");
             entity.Property(e => e.Date).HasColumnName("date");
             entity.Property(e => e.ApiKey).HasColumnName("api_key");
             entity.Property(e => e.Model).HasColumnName("model");
@@ -6627,6 +6711,15 @@ public partial class LiteLLMContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<LiteLLMTagTable>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<LiteLLMBudgetScope>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

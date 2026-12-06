@@ -24,6 +24,11 @@ pub struct Model {
         column_type = "custom(\"timestamp(3)\")"
     )]
     pub legacy_api_key_last_used_at: Option<DateTime>,
+    /// SHA-256 hex digest of a live legacy `apiKey`, the column the door looks the key up by; NULL
+    /// for a revoked key and for a row an older release wrote. Spec:
+    /// modules/project/specs/legacy-key-hash-lookup.feature
+    #[sea_orm(column_name = "apiKeyHash", column_type = "Text")]
+    pub api_key_hash: Option<String>,
     /// Random per-project secret whose SHA-256 digest is this project's LangWatchQL
     /// SQL tenant capability in ClickHouse. Deliberately NOT the API key: the
     /// credential a caller authenticates with and the capability the database

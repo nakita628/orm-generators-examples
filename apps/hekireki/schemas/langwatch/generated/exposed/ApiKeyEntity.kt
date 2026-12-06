@@ -88,6 +88,16 @@ class ApiKeyEntity(
      * sign-out filters by the indexed `userId` first.
      */
     var createdByBrowserSessionId by ApiKeyTable.createdByBrowserSessionId
+
+    /**
+     * The person this key descends from, written once at creation: its owner, else the person of
+     * the key or session that created it. Resolution refuses the key while that person is out of
+     * standing (ADR-210). NULL on keys written before it and on keys nobody asked for.
+     */
+    var lineageUserId by ApiKeyTable.lineageUserId
+
+    /** The API key whose request created this one, else the CLI parent; never cascades (ADR-210). */
+    var lineageApiKeyId by ApiKeyTable.lineageApiKeyId
     var createdAt by ApiKeyTable.createdAt
     var updatedAt by ApiKeyTable.updatedAt
 

@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   char,
+  customType,
   doublePrecision,
   foreignKey,
   index,
@@ -22,6 +23,10 @@ import {
 } from 'drizzle-orm/pg-core'
 import { defineRelations, sql } from 'drizzle-orm'
 import cuid from 'cuid'
+
+const bytea = customType<{ data: Uint8Array }>({
+  dataType: () => 'bytea',
+})
 
 const utcNow = (() => {
   let now: Date | undefined
@@ -65,6 +70,7 @@ export const gatewayProviderEnum = pgEnum('GatewayProvider', [
   'azure',
   'google_ai_studio',
   'vertex',
+  'alibaba_cloud',
 ])
 
 export const gatewayConnectionStatusEnum = pgEnum('GatewayConnectionStatus', [
@@ -76,6 +82,8 @@ export const gatewayConnectionStatusEnum = pgEnum('GatewayConnectionStatus', [
 export const gatewaySpendLimitScopeEnum = pgEnum('GatewaySpendLimitScope', [
   'API_KEY',
   'USER',
+  'GROUP',
+  'GROUP_MEMBER_DEFAULT',
   'API_KEY_DEFAULT',
   'USER_DEFAULT',
   'ORGANIZATION',
@@ -120,12 +128,22 @@ export const gatewayGuardrailAssignmentScopeEnum = pgEnum('GatewayGuardrailAssig
   'ORGANIZATION',
   'API_KEY',
   'USER',
+  'GROUP',
+])
+
+export const gatewayModelAccessAssignmentScopeEnum = pgEnum('GatewayModelAccessAssignmentScope', [
+  'ORGANIZATION',
+  'GROUP',
+  'USER',
+  'API_KEY',
 ])
 
 export const inAppAgentConversationVisibilityScopeEnum = pgEnum(
   'InAppAgentConversationVisibilityScope',
   ['PERSONAL', 'PROJECT'],
 )
+
+export const groupSourceEnum = pgEnum('GroupSource', ['SCIM', 'MANUAL'])
 
 export const roleEnum = pgEnum('Role', ['OWNER', 'ADMIN', 'MEMBER', 'VIEWER', 'NONE', 'AI_GATEWAY'])
 
@@ -313,7 +331,13 @@ export const monitorSeverityEnum = pgEnum('MonitorSeverity', [
 
 export const monitorStatusEnum = pgEnum('MonitorStatus', ['PAUSED', 'ACTIVE', 'ERROR_BAD_QUERY'])
 
-export const surveyNameEnum = pgEnum('SurveyName', ['org_onboarding', 'user_onboarding'])
+export const surveyNameEnum = pgEnum('SurveyName', [
+  'org_onboarding',
+  'user_onboarding',
+  'org_cancellation',
+])
+
+export const encryptionKeyStatusEnum = pgEnum('EncryptionKeyStatus', ['ACTIVE', 'DECRYPT_ONLY'])
 
 export const account = pgTable(
   'Account',
@@ -576,6 +600,7 @@ export const roleAssignments = pgTable(
     principalId: text('principal_id').notNull(),
     userId: text('user_id'),
     apiKeyId: text('api_key_id'),
+    groupId: text('group_id'),
     roleId: text('role_id').notNull(),
     systemRole: systemRoleEnum('system_role').notNull(),
     expiresAt: timestamp('expires_at', { precision: 3 }),
@@ -596,6 +621,7 @@ export const roleAssignments = pgTable(
     index('role_assignments_principal_id_idx').on(table.principalId),
     index('role_assignments_user_id_idx').on(table.userId),
     index('role_assignments_api_key_id_idx').on(table.apiKeyId),
+    index('role_assignments_group_id_idx').on(table.groupId),
     index('role_assignments_tags_idx').using('gin', table.tags.op('array_ops')),
     uniqueIndex('role_assignments_owner_id_principal_id_role_id_key').on(
       table.ownerId,
@@ -627,6 +653,13 @@ export const roleAssignments = pgTable(
       name: 'role_assignments_api_key_id_fkey',
       columns: [table.apiKeyId],
       foreignColumns: [apiKeys.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'role_assignments_group_id_fkey',
+      columns: [table.groupId],
+      foreignColumns: [groups.id],
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
@@ -751,6 +784,7 @@ export const gatewaySpendLimits = pgTable(
     scope: gatewaySpendLimitScopeEnum('scope').notNull(),
     apiKeyId: text('api_key_id'),
     userId: text('user_id'),
+    groupId: text('group_id'),
     interval: gatewaySpendLimitIntervalEnum('interval').notNull(),
     limitUsd: numeric('limit_usd', { precision: 65, scale: 30 }).notNull(),
     alertThresholds: integer('alert_thresholds').array().default([100]),
@@ -769,11 +803,17 @@ export const gatewaySpendLimits = pgTable(
   (table) => [
     index('gateway_spend_limits_organization_id_idx').on(table.organizationId),
     index('gateway_spend_limits_user_id_idx').on(table.userId),
+    index('gateway_spend_limits_group_id_idx').on(table.groupId),
     uniqueIndex('gateway_spend_limits_api_key_id_interval_key').on(table.apiKeyId, table.interval),
     uniqueIndex('gateway_spend_limits_organization_id_user_id_interval_key').on(
       table.organizationId,
       table.userId,
       table.interval,
+    ),
+    uniqueIndex('gateway_spend_limits_organization_id_group_id_scope_key').on(
+      table.organizationId,
+      table.groupId,
+      table.scope,
     ),
     foreignKey({
       name: 'gateway_spend_limits_organization_id_fkey',
@@ -793,6 +833,13 @@ export const gatewaySpendLimits = pgTable(
       name: 'gateway_spend_limits_user_id_fkey',
       columns: [table.userId],
       foreignColumns: [users.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'gateway_spend_limits_group_id_fkey',
+      columns: [table.groupId],
+      foreignColumns: [groups.id],
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
@@ -899,6 +946,7 @@ export const gatewayGuardrailAssignments = pgTable(
     scope: gatewayGuardrailAssignmentScopeEnum('scope').notNull(),
     apiKeyId: text('api_key_id'),
     userId: text('user_id'),
+    groupId: text('group_id'),
     createdAt: timestamp('created_at', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -912,6 +960,10 @@ export const gatewayGuardrailAssignments = pgTable(
     index('gateway_guardrail_assignments_api_key_id_idx').on(table.apiKeyId),
     index('gateway_guardrail_assignments_user_id_organization_id_idx').on(
       table.userId,
+      table.organizationId,
+    ),
+    index('gateway_guardrail_assignments_group_id_organization_id_idx').on(
+      table.groupId,
       table.organizationId,
     ),
     foreignKey({
@@ -939,6 +991,117 @@ export const gatewayGuardrailAssignments = pgTable(
       name: 'gateway_guardrail_assignments_user_id_fkey',
       columns: [table.userId],
       foreignColumns: [users.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'gateway_guardrail_assignments_group_id_fkey',
+      columns: [table.groupId],
+      foreignColumns: [groups.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const gatewayModelAccessPolicies = pgTable(
+  'gateway_model_access_policies',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    organizationId: text('organization_id').notNull(),
+    name: text('name').notNull(),
+    allowedModels: jsonb('allowed_models').notNull().default([]),
+    onlyPricedModels: boolean('only_priced_models').notNull().default(false),
+    createdBy: text('created_by'),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updated_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    index('gateway_model_access_policies_organization_id_idx').on(table.organizationId),
+    uniqueIndex('gateway_model_access_policies_organization_id_name_key').on(
+      table.organizationId,
+      table.name,
+    ),
+    foreignKey({
+      name: 'gateway_model_access_policies_organization_id_fkey',
+      columns: [table.organizationId],
+      foreignColumns: [organizations.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'gateway_model_access_policies_created_by_fkey',
+      columns: [table.createdBy],
+      foreignColumns: [users.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const gatewayModelAccessPolicyAssignments = pgTable(
+  'gateway_model_access_policy_assignments',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    policyId: text('policy_id').notNull(),
+    organizationId: text('organization_id').notNull(),
+    scope: gatewayModelAccessAssignmentScopeEnum('scope').notNull(),
+    apiKeyId: text('api_key_id'),
+    userId: text('user_id'),
+    groupId: text('group_id'),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    index('gateway_model_access_policy_assignments_org_policy_idx').on(
+      table.organizationId,
+      table.policyId,
+    ),
+    foreignKey({
+      name: 'gateway_model_access_policy_assignments_policy_id_fkey',
+      columns: [table.policyId],
+      foreignColumns: [gatewayModelAccessPolicies.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'gateway_model_access_policy_assignments_organization_id_fkey',
+      columns: [table.organizationId],
+      foreignColumns: [organizations.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'gateway_model_access_policy_assignments_api_key_id_fkey',
+      columns: [table.apiKeyId],
+      foreignColumns: [apiKeys.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'gateway_model_access_policy_assignments_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'gateway_model_access_policy_assignments_group_id_fkey',
+      columns: [table.groupId],
+      foreignColumns: [groups.id],
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
@@ -1244,6 +1407,74 @@ export const organizationMemberships = pgTable(
       name: 'organization_memberships_user_id_fkey',
       columns: [table.userId],
       foreignColumns: [users.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const groups = pgTable(
+  'groups',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    orgId: text('org_id').notNull(),
+    displayName: text('display_name').notNull(),
+    externalId: text('external_id'),
+    source: groupSourceEnum('source').notNull(),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updated_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    index('groups_org_id_display_name_idx').on(table.orgId, table.displayName),
+    foreignKey({
+      name: 'groups_org_id_fkey',
+      columns: [table.orgId],
+      foreignColumns: [organizations.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const groupMemberships = pgTable(
+  'group_memberships',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    groupId: text('group_id').notNull(),
+    orgMembershipId: text('org_membership_id').notNull(),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    index('group_memberships_org_membership_id_idx').on(table.orgMembershipId),
+    uniqueIndex('group_memberships_group_id_org_membership_id_key').on(
+      table.groupId,
+      table.orgMembershipId,
+    ),
+    foreignKey({
+      name: 'group_memberships_group_id_fkey',
+      columns: [table.groupId],
+      foreignColumns: [groups.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'group_memberships_org_membership_id_fkey',
+      columns: [table.orgMembershipId],
+      foreignColumns: [organizationMemberships.id],
     })
       .onDelete('cascade')
       .onUpdate('cascade'),
@@ -3454,6 +3685,8 @@ export const dashboardWidgets = pgTable(
     chartType: dashboardWidgetChartTypeEnum('chart_type').notNull(),
     chartConfig: jsonb('chart_config').notNull(),
     minVersion: integer('min_version').notNull().default(1),
+    definition: jsonb('definition'),
+    revision: integer('revision').notNull().default(0),
   },
   (table) => [
     foreignKey({
@@ -4105,6 +4338,30 @@ export const topicClusteringRuns = pgTable(
   ],
 )
 
+export const encryptionKeys = pgTable(
+  'encryption_keys',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updated_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+    version: integer('version').notNull(),
+    wrappedKey: bytea('wrapped_key').notNull(),
+    provider: text('provider').notNull(),
+    kekRef: text('kek_ref').notNull(),
+    status: encryptionKeyStatusEnum('status').notNull().default('ACTIVE'),
+  },
+  (table) => [uniqueIndex('encryption_keys_version_key').on(table.version)],
+)
+
 export const relations = defineRelations(
   {
     account,
@@ -4122,6 +4379,8 @@ export const relations = defineRelations(
     gatewaySpendLimitAlerts,
     gatewayGuardrails,
     gatewayGuardrailAssignments,
+    gatewayModelAccessPolicies,
+    gatewayModelAccessPolicyAssignments,
     inAppAgentConversations,
     inAppAgentEvents,
     inAppAgentRuns,
@@ -4129,6 +4388,8 @@ export const relations = defineRelations(
     backgroundMigrations,
     llmApiKeys,
     organizationMemberships,
+    groups,
+    groupMemberships,
     projectMemberships,
     membershipInvitations,
     traceSessions,
@@ -4196,6 +4457,7 @@ export const relations = defineRelations(
     surveys,
     cloudSpendAlerts,
     topicClusteringRuns,
+    encryptionKeys,
   },
   (r) => ({
     account: { user: r.one.users({ from: r.account.userId, to: r.users.id, optional: false }) },
@@ -4223,6 +4485,7 @@ export const relations = defineRelations(
       tracingReadinessCreated: r.many.tracingReadinessSettings({ alias: 'CreatedByUser' }),
       tracingReadinessUpdated: r.many.tracingReadinessSettings({ alias: 'UpdatedByUser' }),
       gatewayGuardrailsCreated: r.many.gatewayGuardrails(),
+      gatewayModelAccessPoliciesCreated: r.many.gatewayModelAccessPolicies(),
       annotationQueueAssignment: r.many.annotationQueueAssignments(),
       surveys: r.many.surveys(),
       commentReactions: r.many.commentReactions(),
@@ -4239,6 +4502,7 @@ export const relations = defineRelations(
       gatewaySpendLimitsOwned: r.many.gatewaySpendLimits({ alias: 'GatewaySpendLimitOwner' }),
       gatewaySpendLimits: r.many.gatewaySpendLimits({ alias: 'GatewaySpendLimitUser' }),
       gatewayGuardrailAssignments: r.many.gatewayGuardrailAssignments(),
+      gatewayModelAccessPolicyAssignments: r.many.gatewayModelAccessPolicyAssignments(),
     },
     organizations: {
       organizationMemberships: r.many.organizationMemberships(),
@@ -4256,9 +4520,12 @@ export const relations = defineRelations(
       gatewaySpendLimits: r.many.gatewaySpendLimits(),
       gatewayGuardrails: r.many.gatewayGuardrails(),
       gatewayGuardrailAssignments: r.many.gatewayGuardrailAssignments(),
+      gatewayModelAccessPolicies: r.many.gatewayModelAccessPolicies(),
+      gatewayModelAccessPolicyAssignments: r.many.gatewayModelAccessPolicyAssignments(),
       organizationLlmApiKeys: r.many.llmApiKeys(),
       models: r.many.models(),
       roleAssignments: r.many.roleAssignments(),
+      groups: r.many.groups(),
     },
     projects: {
       homeDashboard: r.one.dashboards({
@@ -4362,6 +4629,7 @@ export const relations = defineRelations(
       }),
       gatewaySpendLimits: r.many.gatewaySpendLimits(),
       gatewayGuardrailAssignments: r.many.gatewayGuardrailAssignments(),
+      gatewayModelAccessPolicyAssignments: r.many.gatewayModelAccessPolicyAssignments(),
       roleAssignments: r.many.roleAssignments(),
     },
     roleAssignments: {
@@ -4373,6 +4641,7 @@ export const relations = defineRelations(
       }),
       user: r.one.users({ from: r.roleAssignments.userId, to: r.users.id }),
       apiKey: r.one.apiKeys({ from: r.roleAssignments.apiKeyId, to: r.apiKeys.id }),
+      group: r.one.groups({ from: r.roleAssignments.groupId, to: r.groups.id }),
     },
     gatewayConfigs: {
       organization: r.one.organizations({
@@ -4411,6 +4680,7 @@ export const relations = defineRelations(
         to: r.users.id,
         alias: 'GatewaySpendLimitUser',
       }),
+      group: r.one.groups({ from: r.gatewaySpendLimits.groupId, to: r.groups.id }),
       ownerUser: r.one.users({
         from: r.gatewaySpendLimits.ownerUserId,
         to: r.users.id,
@@ -4447,6 +4717,34 @@ export const relations = defineRelations(
       }),
       apiKey: r.one.apiKeys({ from: r.gatewayGuardrailAssignments.apiKeyId, to: r.apiKeys.id }),
       user: r.one.users({ from: r.gatewayGuardrailAssignments.userId, to: r.users.id }),
+      group: r.one.groups({ from: r.gatewayGuardrailAssignments.groupId, to: r.groups.id }),
+    },
+    gatewayModelAccessPolicies: {
+      organization: r.one.organizations({
+        from: r.gatewayModelAccessPolicies.organizationId,
+        to: r.organizations.id,
+        optional: false,
+      }),
+      createdByUser: r.one.users({ from: r.gatewayModelAccessPolicies.createdBy, to: r.users.id }),
+      assignments: r.many.gatewayModelAccessPolicyAssignments(),
+    },
+    gatewayModelAccessPolicyAssignments: {
+      policy: r.one.gatewayModelAccessPolicies({
+        from: r.gatewayModelAccessPolicyAssignments.policyId,
+        to: r.gatewayModelAccessPolicies.id,
+        optional: false,
+      }),
+      organization: r.one.organizations({
+        from: r.gatewayModelAccessPolicyAssignments.organizationId,
+        to: r.organizations.id,
+        optional: false,
+      }),
+      apiKey: r.one.apiKeys({
+        from: r.gatewayModelAccessPolicyAssignments.apiKeyId,
+        to: r.apiKeys.id,
+      }),
+      user: r.one.users({ from: r.gatewayModelAccessPolicyAssignments.userId, to: r.users.id }),
+      group: r.one.groups({ from: r.gatewayModelAccessPolicyAssignments.groupId, to: r.groups.id }),
     },
     inAppAgentConversations: {
       project: r.one.projects({
@@ -4531,6 +4829,27 @@ export const relations = defineRelations(
         optional: false,
       }),
       ProjectMemberships: r.many.projectMemberships(),
+      groupMemberships: r.many.groupMemberships(),
+    },
+    groups: {
+      organization: r.one.organizations({
+        from: r.groups.orgId,
+        to: r.organizations.id,
+        optional: false,
+      }),
+      members: r.many.groupMemberships(),
+      roleAssignments: r.many.roleAssignments(),
+      gatewaySpendLimits: r.many.gatewaySpendLimits(),
+      gatewayGuardrailAssignments: r.many.gatewayGuardrailAssignments(),
+      gatewayModelAccessPolicyAssignments: r.many.gatewayModelAccessPolicyAssignments(),
+    },
+    groupMemberships: {
+      group: r.one.groups({ from: r.groupMemberships.groupId, to: r.groups.id, optional: false }),
+      organizationMembership: r.one.organizationMemberships({
+        from: r.groupMemberships.orgMembershipId,
+        to: r.organizationMemberships.id,
+        optional: false,
+      }),
     },
     projectMemberships: {
       organizationMembership: r.one.organizationMemberships({

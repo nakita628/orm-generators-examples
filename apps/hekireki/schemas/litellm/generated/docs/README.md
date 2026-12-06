@@ -245,6 +245,7 @@ CREATE TABLE "LiteLLM_AgentIdentity" (
     "tenant_id" TEXT NOT NULL,
     "client_id" TEXT NOT NULL,
     "service_principal_id" TEXT,
+    "workload_principal_id" TEXT,
     "required_roles" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "required_scopes" TEXT[] DEFAULT ARRAY['user_impersonation']::TEXT[],
     "revision" TEXT NOT NULL,
@@ -410,6 +411,8 @@ CREATE TABLE "LiteLLM_DeletedTeamTable" (
 );
 
 CREATE TABLE "LiteLLM_UserTable" (
+    "lens_self_opted_out" BOOLEAN NOT NULL DEFAULT false,
+    "lens_admin_excluded" BOOLEAN NOT NULL DEFAULT false,
     "rollover_max_budget" DOUBLE PRECISION,
     "rollover_credit" DOUBLE PRECISION,
     "budget_limits" JSONB,
@@ -457,6 +460,8 @@ CREATE TABLE "LiteLLM_ObjectPermissionTable" (
     "mcp_toolsets" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "search_tools" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "mcp_tool_search_enabled" BOOLEAN,
+    "mcp_tool_search_ranking" TEXT,
+    "mcp_tool_search_embedding_model" TEXT,
     "mcp_auth_profiles" JSONB,
     "skills" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "apps" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -509,6 +514,7 @@ CREATE TABLE "LiteLLM_MCPServerTable" (
     "oauth_passthrough" BOOLEAN NOT NULL DEFAULT false,
     "dcr_bridge" BOOLEAN,
     "per_server_oauth_discovery" BOOLEAN NOT NULL DEFAULT false,
+    "forward_client_meta" BOOLEAN NOT NULL DEFAULT false,
     "is_byok" BOOLEAN NOT NULL DEFAULT false,
     "byok_description" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "byok_api_key_help_url" TEXT,
@@ -780,8 +786,24 @@ CREATE TABLE "LiteLLM_Config" (
     CONSTRAINT "LiteLLM_Config_pkey" PRIMARY KEY ("param_name")
 );
 
+CREATE TABLE "LiteLLM_BudgetScope" (
+    "scope_id" TEXT NOT NULL,
+    "budget_id" TEXT NOT NULL,
+    "anchor_type" TEXT NOT NULL,
+    "anchor_id" TEXT NOT NULL,
+    "match" JSONB NOT NULL,
+    "group_by" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "created_by" TEXT NOT NULL,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_by" TEXT NOT NULL,
+
+    CONSTRAINT "LiteLLM_BudgetScope_pkey" PRIMARY KEY ("scope_id")
+);
+
 CREATE TABLE "LiteLLM_SpendLogs" (
     "request_id" TEXT NOT NULL,
+    "ai_tool" TEXT,
     "call_type" TEXT NOT NULL,
     "api_key" TEXT NOT NULL DEFAULT '',
     "spend" DOUBLE PRECISION NOT NULL DEFAULT 0.0,
@@ -941,6 +963,16 @@ CREATE TABLE "LiteLLM_DailyUserSpend" (
     "updated_at" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "LiteLLM_DailyUserSpend_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "LiteLLM_ProviderDailyBilledSpend" (
+    "provider" TEXT NOT NULL,
+    "date" TEXT NOT NULL,
+    "billed_spend" DOUBLE PRECISION NOT NULL,
+    "scope" TEXT NOT NULL,
+    "fetched_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_ProviderDailyBilledSpend_pkey" PRIMARY KEY ("provider","date")
 );
 
 CREATE TABLE "LiteLLM_DailyGlobalSpend" (
@@ -1115,6 +1147,8 @@ CREATE TABLE "LiteLLM_DailyAgentSpend" (
 CREATE TABLE "LiteLLM_DailyTeamSpend" (
     "id" TEXT NOT NULL,
     "team_id" TEXT,
+    "user_id" TEXT NOT NULL DEFAULT '',
+    "ai_tool" TEXT NOT NULL DEFAULT '',
     "date" TEXT NOT NULL,
     "api_key" TEXT NOT NULL,
     "model" TEXT,
@@ -2202,6 +2236,8 @@ CREATE UNIQUE INDEX "LiteLLM_AgentsTable_agent_name_key" ON "LiteLLM_AgentsTable
 
 CREATE UNIQUE INDEX "LiteLLM_AgentIdentity_provider_tenant_id_client_id_key" ON "LiteLLM_AgentIdentity"("provider", "tenant_id", "client_id");
 
+CREATE UNIQUE INDEX "LiteLLM_AgentIdentity_provider_tenant_workload_principal_key" ON "LiteLLM_AgentIdentity"("provider", "tenant_id", "workload_principal_id");
+
 CREATE UNIQUE INDEX "LiteLLM_AgentIdentity_issuer_service_principal_id_key" ON "LiteLLM_AgentIdentity"("issuer", "service_principal_id");
 
 CREATE UNIQUE INDEX "LiteLLM_RetiredAgentIdentity_provider_tenant_id_client_id_key" ON "LiteLLM_RetiredAgentIdentity"("provider", "tenant_id", "client_id");
@@ -2277,6 +2313,10 @@ CREATE INDEX "LiteLLM_DeletedVerificationToken_organization_id_idx" ON "LiteLLM_
 CREATE INDEX "LiteLLM_DeletedVerificationToken_key_alias_idx" ON "LiteLLM_DeletedVerificationToken"("key_alias");
 
 CREATE INDEX "LiteLLM_DeletedVerificationToken_created_at_idx" ON "LiteLLM_DeletedVerificationToken"("created_at");
+
+CREATE INDEX "LiteLLM_BudgetScope_anchor_type_anchor_id_idx" ON "LiteLLM_BudgetScope"("anchor_type", "anchor_id");
+
+CREATE INDEX "LiteLLM_BudgetScope_budget_id_idx" ON "LiteLLM_BudgetScope"("budget_id");
 
 CREATE INDEX "LiteLLM_SpendLogs_startTime_idx" ON "LiteLLM_SpendLogs"("startTime");
 
@@ -2380,7 +2420,7 @@ CREATE INDEX "LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx" ON "LiteLLM_D
 
 CREATE INDEX "LiteLLM_DailyTeamSpend_endpoint_idx" ON "LiteLLM_DailyTeamSpend"("endpoint");
 
-CREATE UNIQUE INDEX "LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key" ON "LiteLLM_DailyTeamSpend"("team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint");
+CREATE UNIQUE INDEX "LiteLLM_DailyTeamSpend_dimensions_key" ON "LiteLLM_DailyTeamSpend"("team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint", "user_id", "ai_tool");
 
 CREATE INDEX "LiteLLM_DailyTagSpend_date_idx" ON "LiteLLM_DailyTagSpend"("date");
 
@@ -2686,6 +2726,8 @@ ALTER TABLE "LiteLLM_ModelAccessGroupBudgetTable" ADD CONSTRAINT "LiteLLM_ModelA
 
 ALTER TABLE "LiteLLM_TagTable" ADD CONSTRAINT "LiteLLM_TagTable_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+ALTER TABLE "LiteLLM_BudgetScope" ADD CONSTRAINT "LiteLLM_BudgetScope_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
 ALTER TABLE "LiteLLM_TeamMembership" ADD CONSTRAINT "LiteLLM_TeamMembership_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "LiteLLM_OrganizationMembership" ADD CONSTRAINT "LiteLLM_OrganizationMembership_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "LiteLLM_UserTable"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -2758,6 +2800,7 @@ ALTER TABLE "LiteLLM_LensReview" ADD CONSTRAINT "LiteLLM_LensReview_lens_id_fkey
 | [LiteLLM_ModelAccessGroupBudgetTable](#model-LiteLLM_ModelAccessGroupBudgetTable)         | `LiteLLM_ModelAccessGroupBudgetTable`     |             |
 | [LiteLLM_TagTable](#model-LiteLLM_TagTable)                                               | `LiteLLM_TagTable`                        |             |
 | [LiteLLM_Config](#model-LiteLLM_Config)                                                   | `LiteLLM_Config`                          |             |
+| [LiteLLM_BudgetScope](#model-LiteLLM_BudgetScope)                                         | `LiteLLM_BudgetScope`                     |             |
 | [LiteLLM_SpendLogs](#model-LiteLLM_SpendLogs)                                             | `LiteLLM_SpendLogs`                       |             |
 | [LiteLLM_BudgetWindowSpend](#model-LiteLLM_BudgetWindowSpend)                             | `LiteLLM_BudgetWindowSpend`               |             |
 | [LiteLLM_ErrorLogs](#model-LiteLLM_ErrorLogs)                                             | `LiteLLM_ErrorLogs`                       |             |
@@ -2767,6 +2810,7 @@ ALTER TABLE "LiteLLM_LensReview" ADD CONSTRAINT "LiteLLM_LensReview_lens_id_fkey
 | [LiteLLM_InvitationLink](#model-LiteLLM_InvitationLink)                                   | `LiteLLM_InvitationLink`                  |             |
 | [LiteLLM_AuditLog](#model-LiteLLM_AuditLog)                                               | `LiteLLM_AuditLog`                        |             |
 | [LiteLLM_DailyUserSpend](#model-LiteLLM_DailyUserSpend)                                   | `LiteLLM_DailyUserSpend`                  |             |
+| [LiteLLM_ProviderDailyBilledSpend](#model-LiteLLM_ProviderDailyBilledSpend)               | `LiteLLM_ProviderDailyBilledSpend`        |             |
 | [LiteLLM_DailyGlobalSpend](#model-LiteLLM_DailyGlobalSpend)                               | `LiteLLM_DailyGlobalSpend`                |             |
 | [LiteLLM_DailyOrganizationSpend](#model-LiteLLM_DailyOrganizationSpend)                   | `LiteLLM_DailyOrganizationSpend`          |             |
 | [LiteLLM_DailyCustomerMemberSpend](#model-LiteLLM_DailyCustomerMemberSpend)               | `LiteLLM_DailyCustomerMemberSpend`        |             |
@@ -2908,6 +2952,7 @@ ALTER TABLE "LiteLLM_LensReview" ADD CONSTRAINT "LiteLLM_LensReview_lens_id_fkey
 - `budget_id` ← [LiteLLM_EndUserTable.budget_id](#model-LiteLLM_EndUserTable) (one-to-many)
 - `budget_id` ← [LiteLLM_ModelAccessGroupBudgetTable.budget_id](#model-LiteLLM_ModelAccessGroupBudgetTable) (one-to-many)
 - `budget_id` ← [LiteLLM_TagTable.budget_id](#model-LiteLLM_TagTable) (one-to-many)
+- `budget_id` ← [LiteLLM_BudgetScope.budget_id](#model-LiteLLM_BudgetScope) (one-to-many)
 - `budget_id` ← [LiteLLM_TeamMembership.budget_id](#model-LiteLLM_TeamMembership) (one-to-many)
 - `budget_id` ← [LiteLLM_OrganizationMembership.budget_id](#model-LiteLLM_OrganizationMembership) (one-to-many)
 
@@ -3016,6 +3061,7 @@ FROM
 ```ts
 await prisma.liteLLM_BudgetTable.findMany({
   include: {
+    scopes: true,
     apps: true,
     app_groups: true,
     app_group_org_budgets: true,
@@ -3078,6 +3124,25 @@ WHERE
 OFFSET
   $1
 -- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_BudgetScope"."scope_id",
+  "public"."LiteLLM_BudgetScope"."budget_id",
+  "public"."LiteLLM_BudgetScope"."anchor_type",
+  "public"."LiteLLM_BudgetScope"."anchor_id",
+  "public"."LiteLLM_BudgetScope"."match",
+  "public"."LiteLLM_BudgetScope"."group_by",
+  "public"."LiteLLM_BudgetScope"."created_at",
+  "public"."LiteLLM_BudgetScope"."created_by",
+  "public"."LiteLLM_BudgetScope"."updated_at",
+  "public"."LiteLLM_BudgetScope"."updated_by"
+FROM
+  "public"."LiteLLM_BudgetScope"
+WHERE
+  "public"."LiteLLM_BudgetScope"."budget_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<budget_id of the rows above>","0"]
 
 SELECT
   "public"."LiteLLM_AppTable"."app_id",
@@ -7888,6 +7953,8 @@ SELECT
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 FROM
@@ -7906,6 +7973,7 @@ SELECT
   "public"."LiteLLM_AgentIdentity"."tenant_id",
   "public"."LiteLLM_AgentIdentity"."client_id",
   "public"."LiteLLM_AgentIdentity"."service_principal_id",
+  "public"."LiteLLM_AgentIdentity"."workload_principal_id",
   "public"."LiteLLM_AgentIdentity"."required_roles",
   "public"."LiteLLM_AgentIdentity"."required_scopes",
   "public"."LiteLLM_AgentIdentity"."revision",
@@ -8155,6 +8223,7 @@ RETURNING
 | `tenant_id`             | `String`   | NOT NULL                                                                 |                          |             |
 | `client_id`             | `String`   | NOT NULL                                                                 |                          |             |
 | `service_principal_id`  | `String`   | NULL                                                                     |                          |             |
+| `workload_principal_id` | `String`   | NULL                                                                     |                          |             |
 | `required_roles`        | `String[]` | NOT NULL                                                                 | `[]`                     |             |
 | `required_scopes`       | `String[]` | NOT NULL                                                                 | `["user_impersonation"]` |             |
 | `revision`              | `String`   | NOT NULL                                                                 | `uuid(4)`                |             |
@@ -8163,6 +8232,7 @@ RETURNING
 #### Indexes
 
 - `@@unique([provider, tenant_id, client_id])`
+- `@@unique([provider, tenant_id, workload_principal_id], map: "LiteLLM_AgentIdentity_provider_tenant_workload_principal_key")`
 - `@@unique([issuer, service_principal_id])`
 
 #### References
@@ -8180,6 +8250,7 @@ CREATE TABLE "LiteLLM_AgentIdentity" (
     "tenant_id" TEXT NOT NULL,
     "client_id" TEXT NOT NULL,
     "service_principal_id" TEXT,
+    "workload_principal_id" TEXT,
     "required_roles" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "required_scopes" TEXT[] DEFAULT ARRAY['user_impersonation']::TEXT[],
     "revision" TEXT NOT NULL,
@@ -8189,6 +8260,8 @@ CREATE TABLE "LiteLLM_AgentIdentity" (
 );
 
 CREATE UNIQUE INDEX "LiteLLM_AgentIdentity_provider_tenant_id_client_id_key" ON "LiteLLM_AgentIdentity"("provider", "tenant_id", "client_id");
+
+CREATE UNIQUE INDEX "LiteLLM_AgentIdentity_provider_tenant_workload_principal_key" ON "LiteLLM_AgentIdentity"("provider", "tenant_id", "workload_principal_id");
 
 CREATE UNIQUE INDEX "LiteLLM_AgentIdentity_issuer_service_principal_id_key" ON "LiteLLM_AgentIdentity"("issuer", "service_principal_id");
 
@@ -8213,6 +8286,7 @@ SELECT
   "public"."LiteLLM_AgentIdentity"."tenant_id",
   "public"."LiteLLM_AgentIdentity"."client_id",
   "public"."LiteLLM_AgentIdentity"."service_principal_id",
+  "public"."LiteLLM_AgentIdentity"."workload_principal_id",
   "public"."LiteLLM_AgentIdentity"."required_roles",
   "public"."LiteLLM_AgentIdentity"."required_scopes",
   "public"."LiteLLM_AgentIdentity"."revision",
@@ -8264,6 +8338,7 @@ SELECT
   "public"."LiteLLM_AgentIdentity"."tenant_id",
   "public"."LiteLLM_AgentIdentity"."client_id",
   "public"."LiteLLM_AgentIdentity"."service_principal_id",
+  "public"."LiteLLM_AgentIdentity"."workload_principal_id",
   "public"."LiteLLM_AgentIdentity"."required_roles",
   "public"."LiteLLM_AgentIdentity"."required_scopes",
   "public"."LiteLLM_AgentIdentity"."revision",
@@ -8323,6 +8398,7 @@ SELECT
   "public"."LiteLLM_AgentIdentity"."tenant_id",
   "public"."LiteLLM_AgentIdentity"."client_id",
   "public"."LiteLLM_AgentIdentity"."service_principal_id",
+  "public"."LiteLLM_AgentIdentity"."workload_principal_id",
   "public"."LiteLLM_AgentIdentity"."required_roles",
   "public"."LiteLLM_AgentIdentity"."required_scopes",
   "public"."LiteLLM_AgentIdentity"."revision",
@@ -8378,6 +8454,7 @@ RETURNING
   "public"."LiteLLM_AgentIdentity"."tenant_id",
   "public"."LiteLLM_AgentIdentity"."client_id",
   "public"."LiteLLM_AgentIdentity"."service_principal_id",
+  "public"."LiteLLM_AgentIdentity"."workload_principal_id",
   "public"."LiteLLM_AgentIdentity"."required_roles",
   "public"."LiteLLM_AgentIdentity"."required_scopes",
   "public"."LiteLLM_AgentIdentity"."revision",
@@ -8411,6 +8488,7 @@ RETURNING
   "public"."LiteLLM_AgentIdentity"."tenant_id",
   "public"."LiteLLM_AgentIdentity"."client_id",
   "public"."LiteLLM_AgentIdentity"."service_principal_id",
+  "public"."LiteLLM_AgentIdentity"."workload_principal_id",
   "public"."LiteLLM_AgentIdentity"."required_roles",
   "public"."LiteLLM_AgentIdentity"."required_scopes",
   "public"."LiteLLM_AgentIdentity"."revision",
@@ -8439,6 +8517,7 @@ RETURNING
   "public"."LiteLLM_AgentIdentity"."tenant_id",
   "public"."LiteLLM_AgentIdentity"."client_id",
   "public"."LiteLLM_AgentIdentity"."service_principal_id",
+  "public"."LiteLLM_AgentIdentity"."workload_principal_id",
   "public"."LiteLLM_AgentIdentity"."required_roles",
   "public"."LiteLLM_AgentIdentity"."required_scopes",
   "public"."LiteLLM_AgentIdentity"."revision",
@@ -9487,6 +9566,8 @@ SELECT
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 FROM
@@ -10183,6 +10264,8 @@ SELECT
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 FROM
@@ -10775,6 +10858,8 @@ SELECT
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 FROM
@@ -11435,6 +11520,8 @@ RETURNING
 
 ```sql
 CREATE TABLE "LiteLLM_UserTable" (
+    "lens_self_opted_out" BOOLEAN NOT NULL DEFAULT false,
+    "lens_admin_excluded" BOOLEAN NOT NULL DEFAULT false,
     "rollover_max_budget" DOUBLE PRECISION,
     "rollover_credit" DOUBLE PRECISION,
     "budget_limits" JSONB,
@@ -11726,6 +11813,8 @@ SELECT
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 FROM
@@ -11954,22 +12043,24 @@ RETURNING
 
 ![LiteLLM_ObjectPermissionTable and the models it relates to](tables/LiteLLM_ObjectPermissionTable.svg)
 
-| Field                     | Type       | Constraints | Default   | Description |
-| ------------------------- | ---------- | ----------- | --------- | ----------- |
-| `object_permission_id`    | `String`   | PK NOT NULL | `uuid(4)` |             |
-| `mcp_servers`             | `String[]` | NOT NULL    | `[]`      |             |
-| `mcp_access_groups`       | `String[]` | NOT NULL    | `[]`      |             |
-| `mcp_tool_permissions`    | `Json`     | NULL        |           |             |
-| `vector_stores`           | `String[]` | NOT NULL    | `[]`      |             |
-| `agents`                  | `String[]` | NOT NULL    | `[]`      |             |
-| `agent_access_groups`     | `String[]` | NOT NULL    | `[]`      |             |
-| `models`                  | `String[]` | NOT NULL    | `[]`      |             |
-| `blocked_tools`           | `String[]` | NOT NULL    | `[]`      |             |
-| `mcp_toolsets`            | `String[]` | NOT NULL    | `[]`      |             |
-| `search_tools`            | `String[]` | NOT NULL    | `[]`      |             |
-| `mcp_tool_search_enabled` | `Boolean`  | NULL        |           |             |
-| `skills`                  | `String[]` | NOT NULL    | `[]`      |             |
-| `apps`                    | `String[]` | NOT NULL    | `[]`      |             |
+| Field                             | Type       | Constraints | Default   | Description |
+| --------------------------------- | ---------- | ----------- | --------- | ----------- |
+| `object_permission_id`            | `String`   | PK NOT NULL | `uuid(4)` |             |
+| `mcp_servers`                     | `String[]` | NOT NULL    | `[]`      |             |
+| `mcp_access_groups`               | `String[]` | NOT NULL    | `[]`      |             |
+| `mcp_tool_permissions`            | `Json`     | NULL        |           |             |
+| `vector_stores`                   | `String[]` | NOT NULL    | `[]`      |             |
+| `agents`                          | `String[]` | NOT NULL    | `[]`      |             |
+| `agent_access_groups`             | `String[]` | NOT NULL    | `[]`      |             |
+| `models`                          | `String[]` | NOT NULL    | `[]`      |             |
+| `blocked_tools`                   | `String[]` | NOT NULL    | `[]`      |             |
+| `mcp_toolsets`                    | `String[]` | NOT NULL    | `[]`      |             |
+| `search_tools`                    | `String[]` | NOT NULL    | `[]`      |             |
+| `mcp_tool_search_enabled`         | `Boolean`  | NULL        |           |             |
+| `mcp_tool_search_ranking`         | `String`   | NULL        |           |             |
+| `mcp_tool_search_embedding_model` | `String`   | NULL        |           |             |
+| `skills`                          | `String[]` | NOT NULL    | `[]`      |             |
+| `apps`                            | `String[]` | NOT NULL    | `[]`      |             |
 
 #### Referenced by
 
@@ -11997,6 +12088,8 @@ CREATE TABLE "LiteLLM_ObjectPermissionTable" (
     "mcp_toolsets" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "search_tools" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "mcp_tool_search_enabled" BOOLEAN,
+    "mcp_tool_search_ranking" TEXT,
+    "mcp_tool_search_embedding_model" TEXT,
     "mcp_auth_profiles" JSONB,
     "skills" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "apps" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -12028,6 +12121,8 @@ SELECT
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 FROM
@@ -12092,6 +12187,8 @@ SELECT
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 FROM
@@ -12359,6 +12456,8 @@ SELECT
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 FROM
@@ -12412,6 +12511,8 @@ RETURNING
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 -- params: ["<uuid(4)>",[],[],[],[],[],[],[],[],[],[],[]]
@@ -12448,6 +12549,8 @@ RETURNING
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 -- params: [["example"],"example"]
@@ -12479,6 +12582,8 @@ RETURNING
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 -- params: ["example"]
@@ -12536,6 +12641,7 @@ RETURNING
 | `oauth_passthrough`            | `Boolean`  | NOT NULL    | `false`              |             |
 | `dcr_bridge`                   | `Boolean`  | NULL        |                      |             |
 | `per_server_oauth_discovery`   | `Boolean`  | NOT NULL    | `false`              |             |
+| `forward_client_meta`          | `Boolean`  | NOT NULL    | `false`              |             |
 | `is_byok`                      | `Boolean`  | NOT NULL    | `false`              |             |
 | `byok_description`             | `String[]` | NOT NULL    | `[]`                 |             |
 | `byok_api_key_help_url`        | `String`   | NULL        |                      |             |
@@ -12602,6 +12708,7 @@ CREATE TABLE "LiteLLM_MCPServerTable" (
     "oauth_passthrough" BOOLEAN NOT NULL DEFAULT false,
     "dcr_bridge" BOOLEAN,
     "per_server_oauth_discovery" BOOLEAN NOT NULL DEFAULT false,
+    "forward_client_meta" BOOLEAN NOT NULL DEFAULT false,
     "is_byok" BOOLEAN NOT NULL DEFAULT false,
     "byok_description" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "byok_api_key_help_url" TEXT,
@@ -12678,6 +12785,7 @@ SELECT
   "public"."LiteLLM_MCPServerTable"."oauth_passthrough",
   "public"."LiteLLM_MCPServerTable"."dcr_bridge",
   "public"."LiteLLM_MCPServerTable"."per_server_oauth_discovery",
+  "public"."LiteLLM_MCPServerTable"."forward_client_meta",
   "public"."LiteLLM_MCPServerTable"."is_byok",
   "public"."LiteLLM_MCPServerTable"."byok_description",
   "public"."LiteLLM_MCPServerTable"."byok_api_key_help_url",
@@ -12775,6 +12883,7 @@ SELECT
   "public"."LiteLLM_MCPServerTable"."oauth_passthrough",
   "public"."LiteLLM_MCPServerTable"."dcr_bridge",
   "public"."LiteLLM_MCPServerTable"."per_server_oauth_discovery",
+  "public"."LiteLLM_MCPServerTable"."forward_client_meta",
   "public"."LiteLLM_MCPServerTable"."is_byok",
   "public"."LiteLLM_MCPServerTable"."byok_description",
   "public"."LiteLLM_MCPServerTable"."byok_api_key_help_url",
@@ -12833,6 +12942,7 @@ INSERT INTO
     "delegate_auth_to_upstream",
     "oauth_passthrough",
     "per_server_oauth_discovery",
+    "forward_client_meta",
     "is_byok",
     "byok_description",
     "approval_status"
@@ -12863,7 +12973,8 @@ VALUES
     $22,
     $23,
     $24,
-    $25
+    $25,
+    $26
   )
 RETURNING
   "public"."LiteLLM_MCPServerTable"."server_id",
@@ -12910,6 +13021,7 @@ RETURNING
   "public"."LiteLLM_MCPServerTable"."oauth_passthrough",
   "public"."LiteLLM_MCPServerTable"."dcr_bridge",
   "public"."LiteLLM_MCPServerTable"."per_server_oauth_discovery",
+  "public"."LiteLLM_MCPServerTable"."forward_client_meta",
   "public"."LiteLLM_MCPServerTable"."is_byok",
   "public"."LiteLLM_MCPServerTable"."byok_description",
   "public"."LiteLLM_MCPServerTable"."byok_api_key_help_url",
@@ -12923,7 +13035,7 @@ RETURNING
   "public"."LiteLLM_MCPServerTable"."submitted_at",
   "public"."LiteLLM_MCPServerTable"."reviewed_at",
   "public"."LiteLLM_MCPServerTable"."review_notes"
--- params: ["<uuid(4)>","sse","{}","<now()>","<now()>","{}",["example"],[],"{}","{}","{}",[],"{}","[]","unknown",[],"{}",false,true,false,false,false,false,[],"active"]
+-- params: ["<uuid(4)>","sse","{}","<now()>","<now()>","{}",["example"],[],"{}","{}","{}",[],"{}","[]","unknown",[],"{}",false,true,false,false,false,false,false,[],"active"]
 ```
 
 **update**: Update a row
@@ -12990,6 +13102,7 @@ RETURNING
   "public"."LiteLLM_MCPServerTable"."oauth_passthrough",
   "public"."LiteLLM_MCPServerTable"."dcr_bridge",
   "public"."LiteLLM_MCPServerTable"."per_server_oauth_discovery",
+  "public"."LiteLLM_MCPServerTable"."forward_client_meta",
   "public"."LiteLLM_MCPServerTable"."is_byok",
   "public"."LiteLLM_MCPServerTable"."byok_description",
   "public"."LiteLLM_MCPServerTable"."byok_api_key_help_url",
@@ -13064,6 +13177,7 @@ RETURNING
   "public"."LiteLLM_MCPServerTable"."oauth_passthrough",
   "public"."LiteLLM_MCPServerTable"."dcr_bridge",
   "public"."LiteLLM_MCPServerTable"."per_server_oauth_discovery",
+  "public"."LiteLLM_MCPServerTable"."forward_client_meta",
   "public"."LiteLLM_MCPServerTable"."is_byok",
   "public"."LiteLLM_MCPServerTable"."byok_description",
   "public"."LiteLLM_MCPServerTable"."byok_api_key_help_url",
@@ -14637,6 +14751,8 @@ SELECT
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 FROM
@@ -16266,6 +16382,8 @@ SELECT
   "public"."LiteLLM_ObjectPermissionTable"."mcp_toolsets",
   "public"."LiteLLM_ObjectPermissionTable"."search_tools",
   "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_enabled",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_ranking",
+  "public"."LiteLLM_ObjectPermissionTable"."mcp_tool_search_embedding_model",
   "public"."LiteLLM_ObjectPermissionTable"."skills",
   "public"."LiteLLM_ObjectPermissionTable"."apps"
 FROM
@@ -17094,6 +17212,311 @@ RETURNING
 
 </details>
 
+<a id="model-LiteLLM_BudgetScope"></a>
+
+### LiteLLM_BudgetScope
+
+![LiteLLM_BudgetScope and the models it relates to](tables/LiteLLM_BudgetScope.svg)
+
+| Field         | Type       | Constraints                                                            | Default              | Description |
+| ------------- | ---------- | ---------------------------------------------------------------------- | -------------------- | ----------- |
+| `scope_id`    | `String`   | PK NOT NULL                                                            | `uuid(4)`            |             |
+| `budget_id`   | `String`   | NOT NULL → [LiteLLM_BudgetTable.budget_id](#model-LiteLLM_BudgetTable) |                      |             |
+| `anchor_type` | `String`   | NOT NULL                                                               |                      |             |
+| `anchor_id`   | `String`   | NOT NULL                                                               |                      |             |
+| `match`       | `Json`     | NOT NULL                                                               |                      |             |
+| `group_by`    | `String[]` | NOT NULL                                                               | `[]`                 |             |
+| `created_at`  | `DateTime` | NOT NULL                                                               | `now()`              |             |
+| `created_by`  | `String`   | NOT NULL                                                               |                      |             |
+| `updated_at`  | `DateTime` | NOT NULL                                                               | `now()` `@updatedAt` |             |
+| `updated_by`  | `String`   | NOT NULL                                                               |                      |             |
+
+#### Indexes
+
+- `@@index([anchor_type, anchor_id])`
+- `@@index([budget_id])`
+
+#### References
+
+- `budget_id` → [LiteLLM_BudgetTable.budget_id](#model-LiteLLM_BudgetTable) (many-to-one)
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_BudgetScope" (
+    "scope_id" TEXT NOT NULL,
+    "budget_id" TEXT NOT NULL,
+    "anchor_type" TEXT NOT NULL,
+    "anchor_id" TEXT NOT NULL,
+    "match" JSONB NOT NULL,
+    "group_by" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "created_by" TEXT NOT NULL,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_by" TEXT NOT NULL,
+
+    CONSTRAINT "LiteLLM_BudgetScope_pkey" PRIMARY KEY ("scope_id")
+);
+
+CREATE INDEX "LiteLLM_BudgetScope_anchor_type_anchor_id_idx" ON "LiteLLM_BudgetScope"("anchor_type", "anchor_id");
+
+CREATE INDEX "LiteLLM_BudgetScope_budget_id_idx" ON "LiteLLM_BudgetScope"("budget_id");
+
+ALTER TABLE "LiteLLM_BudgetScope" ADD CONSTRAINT "LiteLLM_BudgetScope_budget_id_fkey" FOREIGN KEY ("budget_id") REFERENCES "LiteLLM_BudgetTable"("budget_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_BudgetScope.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_BudgetScope"."scope_id",
+  "public"."LiteLLM_BudgetScope"."budget_id",
+  "public"."LiteLLM_BudgetScope"."anchor_type",
+  "public"."LiteLLM_BudgetScope"."anchor_id",
+  "public"."LiteLLM_BudgetScope"."match",
+  "public"."LiteLLM_BudgetScope"."group_by",
+  "public"."LiteLLM_BudgetScope"."created_at",
+  "public"."LiteLLM_BudgetScope"."created_by",
+  "public"."LiteLLM_BudgetScope"."updated_at",
+  "public"."LiteLLM_BudgetScope"."updated_by"
+FROM
+  "public"."LiteLLM_BudgetScope"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_BudgetScope.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_BudgetScope"."scope_id"
+    FROM
+      "public"."LiteLLM_BudgetScope"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.liteLLM_BudgetScope.findMany({ include: { budget: true } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_BudgetScope"."scope_id",
+  "public"."LiteLLM_BudgetScope"."budget_id",
+  "public"."LiteLLM_BudgetScope"."anchor_type",
+  "public"."LiteLLM_BudgetScope"."anchor_id",
+  "public"."LiteLLM_BudgetScope"."match",
+  "public"."LiteLLM_BudgetScope"."group_by",
+  "public"."LiteLLM_BudgetScope"."created_at",
+  "public"."LiteLLM_BudgetScope"."created_by",
+  "public"."LiteLLM_BudgetScope"."updated_at",
+  "public"."LiteLLM_BudgetScope"."updated_by"
+FROM
+  "public"."LiteLLM_BudgetScope"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."LiteLLM_BudgetTable"."budget_id",
+  "public"."LiteLLM_BudgetTable"."rollover_max_budget",
+  "public"."LiteLLM_BudgetTable"."name",
+  "public"."LiteLLM_BudgetTable"."max_budget",
+  "public"."LiteLLM_BudgetTable"."soft_budget",
+  "public"."LiteLLM_BudgetTable"."max_parallel_requests",
+  "public"."LiteLLM_BudgetTable"."tpm_limit",
+  "public"."LiteLLM_BudgetTable"."rpm_limit",
+  "public"."LiteLLM_BudgetTable"."tpd_limit",
+  "public"."LiteLLM_BudgetTable"."model_max_budget",
+  "public"."LiteLLM_BudgetTable"."model_tpm_limit",
+  "public"."LiteLLM_BudgetTable"."model_rpm_limit",
+  "public"."LiteLLM_BudgetTable"."budget_duration",
+  "public"."LiteLLM_BudgetTable"."budget_limits",
+  "public"."LiteLLM_BudgetTable"."cap_policy",
+  "public"."LiteLLM_BudgetTable"."budget_reset_at",
+  "public"."LiteLLM_BudgetTable"."budget_reset_count",
+  "public"."LiteLLM_BudgetTable"."allowed_models",
+  "public"."LiteLLM_BudgetTable"."temp_budget_increase",
+  "public"."LiteLLM_BudgetTable"."temp_budget_expiry",
+  "public"."LiteLLM_BudgetTable"."created_at",
+  "public"."LiteLLM_BudgetTable"."created_by",
+  "public"."LiteLLM_BudgetTable"."updated_at",
+  "public"."LiteLLM_BudgetTable"."updated_by"
+FROM
+  "public"."LiteLLM_BudgetTable"
+WHERE
+  "public"."LiteLLM_BudgetTable"."budget_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<budget_id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_BudgetScope.findUnique({ where: { scope_id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_BudgetScope"."scope_id",
+  "public"."LiteLLM_BudgetScope"."budget_id",
+  "public"."LiteLLM_BudgetScope"."anchor_type",
+  "public"."LiteLLM_BudgetScope"."anchor_id",
+  "public"."LiteLLM_BudgetScope"."match",
+  "public"."LiteLLM_BudgetScope"."group_by",
+  "public"."LiteLLM_BudgetScope"."created_at",
+  "public"."LiteLLM_BudgetScope"."created_by",
+  "public"."LiteLLM_BudgetScope"."updated_at",
+  "public"."LiteLLM_BudgetScope"."updated_by"
+FROM
+  "public"."LiteLLM_BudgetScope"
+WHERE
+  (
+    "public"."LiteLLM_BudgetScope"."scope_id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_BudgetScope.create({
+  data: {
+    budget_id: "example",
+    anchor_type: "example",
+    anchor_id: "example",
+    match: {},
+    created_by: "example",
+    updated_by: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_BudgetScope" (
+    "scope_id",
+    "budget_id",
+    "anchor_type",
+    "anchor_id",
+    "match",
+    "group_by",
+    "created_at",
+    "created_by",
+    "updated_at",
+    "updated_by"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING
+  "public"."LiteLLM_BudgetScope"."scope_id",
+  "public"."LiteLLM_BudgetScope"."budget_id",
+  "public"."LiteLLM_BudgetScope"."anchor_type",
+  "public"."LiteLLM_BudgetScope"."anchor_id",
+  "public"."LiteLLM_BudgetScope"."match",
+  "public"."LiteLLM_BudgetScope"."group_by",
+  "public"."LiteLLM_BudgetScope"."created_at",
+  "public"."LiteLLM_BudgetScope"."created_by",
+  "public"."LiteLLM_BudgetScope"."updated_at",
+  "public"."LiteLLM_BudgetScope"."updated_by"
+-- params: ["<uuid(4)>","example","example","example","{}",[],"<now()>","example","<now()>","example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_BudgetScope.update({
+  where: { scope_id: "example" },
+  data: { anchor_type: "example" },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_BudgetScope"
+SET
+  "anchor_type" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."LiteLLM_BudgetScope"."scope_id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_BudgetScope"."scope_id",
+  "public"."LiteLLM_BudgetScope"."budget_id",
+  "public"."LiteLLM_BudgetScope"."anchor_type",
+  "public"."LiteLLM_BudgetScope"."anchor_id",
+  "public"."LiteLLM_BudgetScope"."match",
+  "public"."LiteLLM_BudgetScope"."group_by",
+  "public"."LiteLLM_BudgetScope"."created_at",
+  "public"."LiteLLM_BudgetScope"."created_by",
+  "public"."LiteLLM_BudgetScope"."updated_at",
+  "public"."LiteLLM_BudgetScope"."updated_by"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_BudgetScope.delete({ where: { scope_id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_BudgetScope"
+WHERE
+  (
+    "public"."LiteLLM_BudgetScope"."scope_id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_BudgetScope"."scope_id",
+  "public"."LiteLLM_BudgetScope"."budget_id",
+  "public"."LiteLLM_BudgetScope"."anchor_type",
+  "public"."LiteLLM_BudgetScope"."anchor_id",
+  "public"."LiteLLM_BudgetScope"."match",
+  "public"."LiteLLM_BudgetScope"."group_by",
+  "public"."LiteLLM_BudgetScope"."created_at",
+  "public"."LiteLLM_BudgetScope"."created_by",
+  "public"."LiteLLM_BudgetScope"."updated_at",
+  "public"."LiteLLM_BudgetScope"."updated_by"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-LiteLLM_SpendLogs"></a>
 
 ### LiteLLM_SpendLogs
@@ -17101,6 +17524,7 @@ RETURNING
 | Field                       | Type       | Constraints | Default              | Description |
 | --------------------------- | ---------- | ----------- | -------------------- | ----------- |
 | `request_id`                | `String`   | PK NOT NULL |                      |             |
+| `ai_tool`                   | `String`   | NULL        |                      |             |
 | `call_type`                 | `String`   | NOT NULL    |                      |             |
 | `api_key`                   | `String`   | NOT NULL    | `""`                 |             |
 | `spend`                     | `Float`    | NOT NULL    | `0`                  |             |
@@ -17151,6 +17575,7 @@ RETURNING
 ```sql
 CREATE TABLE "LiteLLM_SpendLogs" (
     "request_id" TEXT NOT NULL,
+    "ai_tool" TEXT,
     "call_type" TEXT NOT NULL,
     "api_key" TEXT NOT NULL DEFAULT '',
     "spend" DOUBLE PRECISION NOT NULL DEFAULT 0.0,
@@ -17215,6 +17640,7 @@ await prisma.liteLLM_SpendLogs.findMany();
 ```sql
 SELECT
   "public"."LiteLLM_SpendLogs"."request_id",
+  "public"."LiteLLM_SpendLogs"."ai_tool",
   "public"."LiteLLM_SpendLogs"."call_type",
   "public"."LiteLLM_SpendLogs"."api_key",
   "public"."LiteLLM_SpendLogs"."spend",
@@ -17291,6 +17717,7 @@ await prisma.liteLLM_SpendLogs.findUnique({ where: { request_id: "example" } });
 ```sql
 SELECT
   "public"."LiteLLM_SpendLogs"."request_id",
+  "public"."LiteLLM_SpendLogs"."ai_tool",
   "public"."LiteLLM_SpendLogs"."call_type",
   "public"."LiteLLM_SpendLogs"."api_key",
   "public"."LiteLLM_SpendLogs"."spend",
@@ -17410,6 +17837,7 @@ VALUES
   )
 RETURNING
   "public"."LiteLLM_SpendLogs"."request_id",
+  "public"."LiteLLM_SpendLogs"."ai_tool",
   "public"."LiteLLM_SpendLogs"."call_type",
   "public"."LiteLLM_SpendLogs"."api_key",
   "public"."LiteLLM_SpendLogs"."spend",
@@ -17453,14 +17881,14 @@ RETURNING
 ```ts
 await prisma.liteLLM_SpendLogs.update({
   where: { request_id: "example" },
-  data: { call_type: "example" },
+  data: { ai_tool: "example" },
 });
 ```
 
 ```sql
 UPDATE "public"."LiteLLM_SpendLogs"
 SET
-  "call_type" = $1,
+  "ai_tool" = $1,
   "updated_at" = $2
 WHERE
   (
@@ -17469,6 +17897,7 @@ WHERE
   )
 RETURNING
   "public"."LiteLLM_SpendLogs"."request_id",
+  "public"."LiteLLM_SpendLogs"."ai_tool",
   "public"."LiteLLM_SpendLogs"."call_type",
   "public"."LiteLLM_SpendLogs"."api_key",
   "public"."LiteLLM_SpendLogs"."spend",
@@ -17522,6 +17951,7 @@ WHERE
   )
 RETURNING
   "public"."LiteLLM_SpendLogs"."request_id",
+  "public"."LiteLLM_SpendLogs"."ai_tool",
   "public"."LiteLLM_SpendLogs"."call_type",
   "public"."LiteLLM_SpendLogs"."api_key",
   "public"."LiteLLM_SpendLogs"."spend",
@@ -19829,6 +20259,204 @@ RETURNING
 
 </details>
 
+<a id="model-LiteLLM_ProviderDailyBilledSpend"></a>
+
+### LiteLLM_ProviderDailyBilledSpend
+
+| Field          | Type       | Constraints | Default | Description |
+| -------------- | ---------- | ----------- | ------- | ----------- |
+| `provider`     | `String`   | PK NOT NULL |         |             |
+| `date`         | `String`   | PK NOT NULL |         |             |
+| `billed_spend` | `Float`    | NOT NULL    |         |             |
+| `scope`        | `String`   | NOT NULL    |         |             |
+| `fetched_at`   | `DateTime` | NOT NULL    | `now()` |             |
+
+#### Indexes
+
+- `@@id([provider, date])`
+
+#### Definition
+
+```sql
+CREATE TABLE "LiteLLM_ProviderDailyBilledSpend" (
+    "provider" TEXT NOT NULL,
+    "date" TEXT NOT NULL,
+    "billed_spend" DOUBLE PRECISION NOT NULL,
+    "scope" TEXT NOT NULL,
+    "fetched_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LiteLLM_ProviderDailyBilledSpend_pkey" PRIMARY KEY ("provider","date")
+);
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.liteLLM_ProviderDailyBilledSpend.findMany();
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ProviderDailyBilledSpend"."provider",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."date",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."billed_spend",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."scope",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."fetched_at"
+FROM
+  "public"."LiteLLM_ProviderDailyBilledSpend"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.liteLLM_ProviderDailyBilledSpend.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."LiteLLM_ProviderDailyBilledSpend"."provider",
+      "public"."LiteLLM_ProviderDailyBilledSpend"."date"
+    FROM
+      "public"."LiteLLM_ProviderDailyBilledSpend"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.liteLLM_ProviderDailyBilledSpend.findUnique({
+  where: { provider_date: { provider: "example", date: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."LiteLLM_ProviderDailyBilledSpend"."provider",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."date",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."billed_spend",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."scope",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."fetched_at"
+FROM
+  "public"."LiteLLM_ProviderDailyBilledSpend"
+WHERE
+  (
+    (
+      "public"."LiteLLM_ProviderDailyBilledSpend"."provider" = $1
+      AND "public"."LiteLLM_ProviderDailyBilledSpend"."date" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.liteLLM_ProviderDailyBilledSpend.create({
+  data: { provider: "example", date: "example", billed_spend: 1.5, scope: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."LiteLLM_ProviderDailyBilledSpend" (
+    "provider",
+    "date",
+    "billed_spend",
+    "scope",
+    "fetched_at"
+  )
+VALUES
+  ($1, $2, $3, $4, $5)
+RETURNING
+  "public"."LiteLLM_ProviderDailyBilledSpend"."provider",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."date",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."billed_spend",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."scope",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."fetched_at"
+-- params: ["example","example","1.5","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.liteLLM_ProviderDailyBilledSpend.update({
+  where: { provider_date: { provider: "example", date: "example" } },
+  data: { billed_spend: 1.5 },
+});
+```
+
+```sql
+UPDATE "public"."LiteLLM_ProviderDailyBilledSpend"
+SET
+  "billed_spend" = $1
+WHERE
+  (
+    (
+      "public"."LiteLLM_ProviderDailyBilledSpend"."provider" = $2
+      AND "public"."LiteLLM_ProviderDailyBilledSpend"."date" = $3
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ProviderDailyBilledSpend"."provider",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."date",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."billed_spend",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."scope",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."fetched_at"
+-- params: ["1.5","example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.liteLLM_ProviderDailyBilledSpend.delete({
+  where: { provider_date: { provider: "example", date: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."LiteLLM_ProviderDailyBilledSpend"
+WHERE
+  (
+    (
+      "public"."LiteLLM_ProviderDailyBilledSpend"."provider" = $1
+      AND "public"."LiteLLM_ProviderDailyBilledSpend"."date" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."LiteLLM_ProviderDailyBilledSpend"."provider",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."date",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."billed_spend",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."scope",
+  "public"."LiteLLM_ProviderDailyBilledSpend"."fetched_at"
+-- params: ["example","example"]
+```
+
+</details>
+
 <a id="model-LiteLLM_DailyGlobalSpend"></a>
 
 ### LiteLLM_DailyGlobalSpend
@@ -21896,6 +22524,8 @@ RETURNING
 | ---------------------------------------- | ---------- | ----------- | ------------ | ----------- |
 | `id`                                     | `String`   | PK NOT NULL | `uuid(4)`    |             |
 | `team_id`                                | `String`   | NULL        |              |             |
+| `user_id`                                | `String`   | NOT NULL    | `""`         |             |
+| `ai_tool`                                | `String`   | NOT NULL    | `""`         |             |
 | `date`                                   | `String`   | NOT NULL    |              |             |
 | `api_key`                                | `String`   | NOT NULL    |              |             |
 | `model`                                  | `String`   | NULL        |              |             |
@@ -21932,7 +22562,7 @@ RETURNING
 - `@@index([model])`
 - `@@index([mcp_namespaced_tool_name])`
 - `@@index([endpoint])`
-- `@@unique([team_id, date, api_key, model, custom_llm_provider, mcp_namespaced_tool_name, endpoint])`
+- `@@unique([team_id, date, api_key, model, custom_llm_provider, mcp_namespaced_tool_name, endpoint, user_id, ai_tool], map: "LiteLLM_DailyTeamSpend_dimensions_key")`
 
 #### Definition
 
@@ -21940,6 +22570,8 @@ RETURNING
 CREATE TABLE "LiteLLM_DailyTeamSpend" (
     "id" TEXT NOT NULL,
     "team_id" TEXT,
+    "user_id" TEXT NOT NULL DEFAULT '',
+    "ai_tool" TEXT NOT NULL DEFAULT '',
     "date" TEXT NOT NULL,
     "api_key" TEXT NOT NULL,
     "model" TEXT,
@@ -21983,7 +22615,7 @@ CREATE INDEX "LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx" ON "LiteLLM_D
 
 CREATE INDEX "LiteLLM_DailyTeamSpend_endpoint_idx" ON "LiteLLM_DailyTeamSpend"("endpoint");
 
-CREATE UNIQUE INDEX "LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key" ON "LiteLLM_DailyTeamSpend"("team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint");
+CREATE UNIQUE INDEX "LiteLLM_DailyTeamSpend_dimensions_key" ON "LiteLLM_DailyTeamSpend"("team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint", "user_id", "ai_tool");
 ```
 
 <details>
@@ -21999,6 +22631,8 @@ await prisma.liteLLM_DailyTeamSpend.findMany();
 SELECT
   "public"."LiteLLM_DailyTeamSpend"."id",
   "public"."LiteLLM_DailyTeamSpend"."team_id",
+  "public"."LiteLLM_DailyTeamSpend"."user_id",
+  "public"."LiteLLM_DailyTeamSpend"."ai_tool",
   "public"."LiteLLM_DailyTeamSpend"."date",
   "public"."LiteLLM_DailyTeamSpend"."api_key",
   "public"."LiteLLM_DailyTeamSpend"."model",
@@ -22068,6 +22702,8 @@ await prisma.liteLLM_DailyTeamSpend.findUnique({ where: { id: "example" } });
 SELECT
   "public"."LiteLLM_DailyTeamSpend"."id",
   "public"."LiteLLM_DailyTeamSpend"."team_id",
+  "public"."LiteLLM_DailyTeamSpend"."user_id",
+  "public"."LiteLLM_DailyTeamSpend"."ai_tool",
   "public"."LiteLLM_DailyTeamSpend"."date",
   "public"."LiteLLM_DailyTeamSpend"."api_key",
   "public"."LiteLLM_DailyTeamSpend"."model",
@@ -22119,6 +22755,8 @@ await prisma.liteLLM_DailyTeamSpend.create({ data: { date: "example", api_key: "
 INSERT INTO
   "public"."LiteLLM_DailyTeamSpend" (
     "id",
+    "user_id",
+    "ai_tool",
     "date",
     "api_key",
     "prompt_tokens",
@@ -22166,11 +22804,15 @@ VALUES
     $20,
     $21,
     $22,
-    $23
+    $23,
+    $24,
+    $25
   )
 RETURNING
   "public"."LiteLLM_DailyTeamSpend"."id",
   "public"."LiteLLM_DailyTeamSpend"."team_id",
+  "public"."LiteLLM_DailyTeamSpend"."user_id",
+  "public"."LiteLLM_DailyTeamSpend"."ai_tool",
   "public"."LiteLLM_DailyTeamSpend"."date",
   "public"."LiteLLM_DailyTeamSpend"."api_key",
   "public"."LiteLLM_DailyTeamSpend"."model",
@@ -22198,7 +22840,7 @@ RETURNING
   "public"."LiteLLM_DailyTeamSpend"."ptu_flat_cost",
   "public"."LiteLLM_DailyTeamSpend"."created_at",
   "public"."LiteLLM_DailyTeamSpend"."updated_at"
--- params: ["<uuid(4)>","example","example","0","0","0","0","0","0.0","0.0","0.0","0.0","0.0","0.0","0.0","0","0","0","0","0","0.0","<now()>","<now()>"]
+-- params: ["<uuid(4)>","","","example","example","0","0","0","0","0","0.0","0.0","0.0","0.0","0.0","0.0","0.0","0","0","0","0","0","0.0","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -22223,6 +22865,8 @@ WHERE
 RETURNING
   "public"."LiteLLM_DailyTeamSpend"."id",
   "public"."LiteLLM_DailyTeamSpend"."team_id",
+  "public"."LiteLLM_DailyTeamSpend"."user_id",
+  "public"."LiteLLM_DailyTeamSpend"."ai_tool",
   "public"."LiteLLM_DailyTeamSpend"."date",
   "public"."LiteLLM_DailyTeamSpend"."api_key",
   "public"."LiteLLM_DailyTeamSpend"."model",
@@ -22269,6 +22913,8 @@ WHERE
 RETURNING
   "public"."LiteLLM_DailyTeamSpend"."id",
   "public"."LiteLLM_DailyTeamSpend"."team_id",
+  "public"."LiteLLM_DailyTeamSpend"."user_id",
+  "public"."LiteLLM_DailyTeamSpend"."ai_tool",
   "public"."LiteLLM_DailyTeamSpend"."date",
   "public"."LiteLLM_DailyTeamSpend"."api_key",
   "public"."LiteLLM_DailyTeamSpend"."model",

@@ -15,7 +15,8 @@ import java.time.temporal.ChronoUnit
  * @property title - Display name of the segment
  * @property filters - Rules defining the segment
  * @property isPrivate - Whether the segment is private
- * @property workspace - The workspace this segment belongs to
+ * @property directory - The contact directory this segment belongs to
+ * @property workspace - The workspace the segment was created in; never used for lookup or access
  */
 object SegmentTable : IdTable<String>("\"Segment\"") {
     override val id = text("id").clientDefault { CUID.randomCUID1().toString() }.entityId()
@@ -28,17 +29,26 @@ object SegmentTable : IdTable<String>("\"Segment\"") {
     /** [SegmentFilter] */
     val filters = jsonb<String>("filters", { it }, { it }).default("[]")
     val workspaceId =
-        reference(
+        optReference(
             "workspaceId",
             WorkspaceTable,
-            onDelete = ReferenceOption.CASCADE,
+            onDelete = ReferenceOption.SET_NULL,
             onUpdate = ReferenceOption.CASCADE,
             fkName = "\"Segment_workspaceId_fkey\"",
+        )
+    val directoryId =
+        optReference(
+            "directoryId",
+            ContactDirectoryTable,
+            onDelete = ReferenceOption.CASCADE,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "\"Segment_directoryId_fkey\"",
         )
     override val primaryKey = PrimaryKey(id, name = "\"Segment_pkey\"")
 
     init {
         index("\"Segment_workspaceId_idx\"", false, workspaceId)
         uniqueIndex("\"Segment_workspaceId_title_key\"", workspaceId, title)
+        uniqueIndex("\"Segment_directoryId_title_key\"", directoryId, title)
     }
 }

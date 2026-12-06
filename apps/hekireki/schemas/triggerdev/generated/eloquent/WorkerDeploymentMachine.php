@@ -6,9 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * The image of a machine from defineMachine() that a deployment built, and its microVM template
+ * A named machine's image built by a deployment, and its microVM template
  *
- * @property string $machineId The id given to defineMachine(), e.g. "coding-box"
+ * @property string $machineId The id given to machine(), e.g. "coding-box"
  * @property string $imageReference Pinned by digest
  * @property string|null $templateKey Key of the microVM template prebuilt from this image, set when the builder succeeds
  */

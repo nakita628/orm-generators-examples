@@ -503,6 +503,7 @@ Table OAuthClient {
   selfReportedName String
   redirectUris String[] [not null]
   dedupeKey String [unique]
+  familyKey String
   metadataExpiresAt DateTime
   lastUsedAt DateTime
   createdAt DateTime [default: `now()`, not null]
@@ -1830,7 +1831,7 @@ EncryptedSecretValue envelope. Kept for the redeploy window, then cleared by a s
 Table WorkerDeploymentMachine {
   id String [pk]
   deploymentId String [not null]
-  machineId String [not null, note: 'The id given to defineMachine(), e.g. "coding-box"']
+  machineId String [not null, note: 'The id given to machine(), e.g. "coding-box"']
   imageReference String [not null, note: 'Pinned by digest']
   templateKey String [note: 'Key of the microVM template prebuilt from this image, set when the builder succeeds']
   createdAt DateTime [default: `now()`, not null]
@@ -1840,7 +1841,7 @@ Table WorkerDeploymentMachine {
     (deploymentId, machineId) [unique]
   }
 
-  Note: 'The image of a machine from defineMachine() that a deployment built, and its microVM template'
+  Note: 'A named machine\'s image built by a deployment, and its microVM template'
 }
 
 Table WorkerDeploymentPromotion {

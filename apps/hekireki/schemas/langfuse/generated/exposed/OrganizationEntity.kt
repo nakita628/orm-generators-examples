@@ -39,9 +39,13 @@ class OrganizationEntity(
     val gatewaySpendLimits by GatewaySpendLimitEntity referrersOn GatewaySpendLimitTable.organizationId
     val gatewayGuardrails by GatewayGuardrailEntity referrersOn GatewayGuardrailTable.organizationId
     val gatewayGuardrailAssignments by GatewayGuardrailAssignmentEntity referrersOn GatewayGuardrailAssignmentTable.organizationId
+    val gatewayModelAccessPolicies by GatewayModelAccessPolicyEntity referrersOn GatewayModelAccessPolicyTable.organizationId
+    val gatewayModelAccessPolicyAssignments by GatewayModelAccessPolicyAssignmentEntity referrersOn
+        GatewayModelAccessPolicyAssignmentTable.organizationId
     val organizationLlmApiKeys by LlmApiKeysEntity optionalReferrersOn LlmApiKeysTable.organizationId
     val models by ModelEntity optionalReferrersOn ModelTable.organizationId
     val roleAssignments by RoleAssignmentEntity referrersOn RoleAssignmentTable.orgId
+    val groups by GroupEntity referrersOn GroupTable.orgId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

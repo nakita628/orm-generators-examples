@@ -27,6 +27,7 @@ class OAuthClient extends Model
         'selfReportedName',
         'redirectUris',
         'dedupeKey',
+        'familyKey',
         'metadataExpiresAt',
         'lastUsedAt',
     ];

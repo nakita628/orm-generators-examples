@@ -196,7 +196,8 @@ class User(Base):
     audits_created: Mapped[list["AuditSession"]] = relationship(passive_deletes="all", back_populates="created_by")
     asset_imports: Mapped[list["AssetImport"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="created_by")
     audit_assignments: Mapped[list["AuditAssignment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
-    problem_reports: Mapped[list["ProblemReport"]] = relationship(back_populates="reporter")
+    problem_reports: Mapped[list["ProblemReport"]] = relationship(foreign_keys="ProblemReport.reporter_id", back_populates="reporter")
+    resolved_problem_reports: Mapped[list["ProblemReport"]] = relationship(foreign_keys="ProblemReport.resolved_by_id", back_populates="resolved_by")
     audit_assets_scanned: Mapped[list["AuditAsset"]] = relationship(back_populates="scanned_by")
     audit_scans: Mapped[list["AuditScan"]] = relationship(back_populates="scanned_by")
     audit_images_uploaded: Mapped[list["AuditImage"]] = relationship(back_populates="uploaded_by")
@@ -739,6 +740,8 @@ class ProblemReport(Base):
     asset_id: Mapped[str] = mapped_column("assetId", ForeignKey("Asset.id", ondelete="CASCADE", onupdate="CASCADE", name="ProblemReport_assetId_fkey"))
     organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="CASCADE", onupdate="CASCADE", name="ProblemReport_organizationId_fkey"))
     reporter_id: Mapped[Optional[str]] = mapped_column("reporterId", ForeignKey("User.id", ondelete="SET NULL", onupdate="CASCADE", name="ProblemReport_reporterId_fkey"))
+    resolved_at: Mapped[Optional[datetime]] = mapped_column("resolvedAt")
+    resolved_by_id: Mapped[Optional[str]] = mapped_column("resolvedById", ForeignKey("User.id", ondelete="SET NULL", onupdate="CASCADE", name="ProblemReport_resolvedById_fkey"))
     note_id: Mapped[str] = mapped_column("noteId", ForeignKey("Note.id", ondelete="CASCADE", onupdate="CASCADE", name="ProblemReport_noteId_fkey"))
 
     __table_args__ = (
@@ -746,11 +749,14 @@ class ProblemReport(Base):
         Index("ProblemReport_assetId_idx", "assetId"),
         Index("ProblemReport_organizationId_idx", "organizationId"),
         Index("ProblemReport_reporterId_idx", "reporterId"),
+        Index("ProblemReport_resolvedById_idx", "resolvedById"),
+        Index("ProblemReport_organizationId_createdAt_id_idx", "organizationId", literal_column("\"createdAt\"").desc(), literal_column("\"id\"").desc()),
     )
 
     asset: Mapped["Asset"] = relationship(back_populates="problem_reports")
     organization: Mapped["Organization"] = relationship(back_populates="problem_reports")
-    reporter: Mapped[Optional["User"]] = relationship(back_populates="problem_reports")
+    reporter: Mapped[Optional["User"]] = relationship(foreign_keys=[reporter_id], back_populates="problem_reports")
+    resolved_by: Mapped[Optional["User"]] = relationship(foreign_keys=[resolved_by_id], back_populates="resolved_problem_reports")
     note: Mapped["Note"] = relationship(back_populates="problem_report")
 
 class Scan(Base):
@@ -2069,7 +2075,7 @@ class ActivityEvent(Base):
     occurred_at: Mapped[datetime] = mapped_column("occurredAt", UtcDateTimeTz(precision=3), default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     actor_user_id: Mapped[Optional[str]] = mapped_column("actorUserId")
     actor_snapshot: Mapped[Optional[dict[str, Any]]] = mapped_column("actorSnapshot", JSONB(none_as_null=True))
-    action: Mapped[str] = mapped_column(Enum("ASSET_CREATED", "ASSET_NAME_CHANGED", "ASSET_DESCRIPTION_CHANGED", "ASSET_CATEGORY_CHANGED", "ASSET_MODEL_CHANGED", "ASSET_KIT_CHANGED", "ASSET_LOCATION_CHANGED", "ASSET_TAGS_CHANGED", "ASSET_STATUS_CHANGED", "ASSET_VALUATION_CHANGED", "ASSET_QUANTITY_CHANGED", "ASSET_MIN_QUANTITY_CHANGED", "ASSET_CUSTOM_FIELD_CHANGED", "ASSET_PREFERRED_BARCODE_CHANGED", "ASSET_AVAILABLE_TO_BOOK_CHANGED", "ASSET_ARCHIVED", "ASSET_UNARCHIVED", "ASSET_DELETED", "ASSET_PROBLEM_REPORTED", "CUSTODY_ASSIGNED", "CUSTODY_RELEASED", "BOOKING_CREATED", "BOOKING_STATUS_CHANGED", "BOOKING_DATES_CHANGED", "BOOKING_ASSETS_ADDED", "BOOKING_ASSETS_REMOVED", "BOOKING_CHECKED_OUT", "BOOKING_CHECKED_IN", "BOOKING_PARTIAL_CHECKIN", "BOOKING_PARTIAL_CHECKOUT", "BOOKING_CANCELLED", "BOOKING_ARCHIVED", "BOOKING_APPROVED", "BOOKING_MODEL_REQUESTED", "BOOKING_MODEL_REQUEST_CHANGED", "BOOKING_MODEL_REQUEST_REMOVED", "BOOKING_MODEL_REQUEST_FULFILLED", "AUDIT_CREATED", "AUDIT_STARTED", "AUDIT_ASSETS_ADDED", "AUDIT_ASSETS_REMOVED", "AUDIT_ASSET_SCANNED", "AUDIT_ASSET_SCAN_REMOVED", "AUDIT_DUE_DATE_CHANGED", "AUDIT_ASSIGNEE_ADDED", "AUDIT_ASSIGNEE_REMOVED", "AUDIT_UPDATED", "AUDIT_COMPLETED", "AUDIT_CANCELLED", "AUDIT_ARCHIVED", "LOCATION_CREATED", "LOCATION_UPDATED", "KIT_CREATED", "KIT_UPDATED", "ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED", name="ActivityAction"))
+    action: Mapped[str] = mapped_column(Enum("ASSET_CREATED", "ASSET_NAME_CHANGED", "ASSET_DESCRIPTION_CHANGED", "ASSET_CATEGORY_CHANGED", "ASSET_MODEL_CHANGED", "ASSET_KIT_CHANGED", "ASSET_LOCATION_CHANGED", "ASSET_TAGS_CHANGED", "ASSET_STATUS_CHANGED", "ASSET_VALUATION_CHANGED", "ASSET_QUANTITY_CHANGED", "ASSET_MIN_QUANTITY_CHANGED", "ASSET_CUSTOM_FIELD_CHANGED", "ASSET_PREFERRED_BARCODE_CHANGED", "ASSET_AVAILABLE_TO_BOOK_CHANGED", "ASSET_ARCHIVED", "ASSET_UNARCHIVED", "ASSET_DELETED", "ASSET_PROBLEM_REPORTED", "ASSET_PROBLEM_RESOLVED", "ASSET_PROBLEM_REOPENED", "CUSTODY_ASSIGNED", "CUSTODY_RELEASED", "BOOKING_CREATED", "BOOKING_STATUS_CHANGED", "BOOKING_DATES_CHANGED", "BOOKING_ASSETS_ADDED", "BOOKING_ASSETS_REMOVED", "BOOKING_CHECKED_OUT", "BOOKING_CHECKED_IN", "BOOKING_PARTIAL_CHECKIN", "BOOKING_PARTIAL_CHECKOUT", "BOOKING_CANCELLED", "BOOKING_ARCHIVED", "BOOKING_APPROVED", "BOOKING_MODEL_REQUESTED", "BOOKING_MODEL_REQUEST_CHANGED", "BOOKING_MODEL_REQUEST_REMOVED", "BOOKING_MODEL_REQUEST_FULFILLED", "AUDIT_CREATED", "AUDIT_STARTED", "AUDIT_ASSETS_ADDED", "AUDIT_ASSETS_REMOVED", "AUDIT_ASSET_SCANNED", "AUDIT_ASSET_SCAN_REMOVED", "AUDIT_DUE_DATE_CHANGED", "AUDIT_ASSIGNEE_ADDED", "AUDIT_ASSIGNEE_REMOVED", "AUDIT_UPDATED", "AUDIT_COMPLETED", "AUDIT_CANCELLED", "AUDIT_ARCHIVED", "LOCATION_CREATED", "LOCATION_UPDATED", "KIT_CREATED", "KIT_UPDATED", "ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED", name="ActivityAction"))
     entity_type: Mapped[str] = mapped_column("entityType", Enum("ASSET", "BOOKING", "AUDIT", "KIT", "LOCATION", "TEAM_MEMBER", "CUSTODY", "USER", "ORGANIZATION", name="ActivityEntity"))
     entity_id: Mapped[str] = mapped_column("entityId")
     asset_id: Mapped[Optional[str]] = mapped_column("assetId")

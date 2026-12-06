@@ -22,6 +22,8 @@ defmodule LangWatch.ApiKey do
           created_by_device_label: String.t() | nil,
           is_system_managed: boolean(),
           created_by_browser_session_id: String.t() | nil,
+          lineage_user_id: String.t() | nil,
+          lineage_api_key_id: String.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           user: LangWatch.User.t() | nil,
@@ -84,6 +86,12 @@ defmodule LangWatch.ApiKey do
     # out of that session revokes it. NULL for every other key. Unindexed:
     # sign-out filters by the indexed `userId` first.
     field(:created_by_browser_session_id, :string, source: :createdByBrowserSessionId)
+    # The person this key descends from, written once at creation: its owner, else the person of
+    # the key or session that created it. Resolution refuses the key while that person is out of
+    # standing (ADR-210). NULL on keys written before it and on keys nobody asked for.
+    field(:lineage_user_id, :string, source: :lineageUserId)
+    # The API key whose request created this one, else the CLI parent; never cascades (ADR-210).
+    field(:lineage_api_key_id, :string, source: :lineageApiKeyId)
     field(:user_id, :string, source: :userId)
     field(:organization_id, :string, source: :organizationId)
     belongs_to(:user, LangWatch.User, foreign_key: :user_id, define_field: false, type: :string)

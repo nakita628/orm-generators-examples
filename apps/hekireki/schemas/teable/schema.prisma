@@ -1,6 +1,6 @@
 // Teable: Teable no-code database: spaces, bases, tables, fields, views and records.
 //
-// Imported from https://github.com/teableio/teable/blob/42d9ac581538936ebb47d48c8f09c9e4ef73bdad/packages/db-main-prisma/prisma/postgres/schema.prisma
+// Imported from https://github.com/teableio/teable/blob/92ad42be3627cbf559c01f93c6478d09354b549d/packages/db-main-prisma/prisma/postgres/schema.prisma
 // (MIT license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -299,6 +299,8 @@ model Base {
   schemaPass       String?     @map("schema_pass")
   v2Enabled        Boolean     @default(false) @map("v2_enabled")
   provisionState   ProvisionState @default(ready) @map("provision_state")
+  /// Where the project runs when not here: "next" is teable-next, which holds its data and code
+  runtime          String?
   deletedTime      DateTime?   @map("deleted_time")
   createdTime      DateTime    @default(now()) @map("created_time")
   createdBy        String      @map("created_by")

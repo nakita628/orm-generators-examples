@@ -57,5 +57,9 @@ public partial class ModelProvider
 
     public virtual ICollection<ModelProviderScope> Scopes { get; set; } = new List<ModelProviderScope>();
 
+    public string? LineageUserId { get; set; }
+
+    public string? LineageApiKeyId { get; set; }
+
     public string OrganizationId { get; set; } = null!;
 }

@@ -783,6 +783,13 @@ class User(models.Model):
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     last_login_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastLoginAt")
     deactivated_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="deactivatedAt")
+    created_by = models.TextField(null=True, db_column="createdBy")
+    """Who minted the account, as a ledger actor's string (`system:scim` for a directory push);
+    NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).
+    """
+    suspension_held_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="suspensionHeldAt")
+    """Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209)."""
+    suspension_held_by = models.TextField(null=True, db_column="suspensionHeldBy")
     last_home_path = models.TextField(null=True, db_column="lastHomePath")
     traces_explorer_tour_dismissed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="tracesExplorerTourDismissedAt")
     langy_code_access_preference = models.TextField(null=True, db_column="langyCodeAccessPreference")
@@ -2622,6 +2629,11 @@ class Project(models.Model):
     """When the legacy apiKey last authenticated a request, written at most once a
     minute per project and process. Spec: modules/api-key/specs/request-credential-type.feature
     """
+    api_key_hash = models.TextField(null=True, db_column="apiKeyHash")
+    """SHA-256 hex digest of a live legacy `apiKey`, the column the door looks the key up by; NULL
+    for a revoked key and for a row an older release wrote. Spec:
+    modules/project/specs/legacy-key-hash-lookup.feature
+    """
     lwql_key = models.TextField(unique=True, db_column="lwqlKey", db_default=RawSQL("(gen_random_uuid())::text", []))
     """Random per-project secret whose SHA-256 digest is this project's LangWatchQL
     SQL tenant capability in ClickHouse. Deliberately NOT the API key: the
@@ -2722,6 +2734,7 @@ class Project(models.Model):
             models.Index(fields=["owner_user"]),
             models.Index(fields=["team", "kind"]),
             models.Index(fields=["department_id"]),
+            models.Index(fields=["api_key_hash"]),
         ]
 
 
@@ -3344,6 +3357,57 @@ class InsightDailyScheduleProjection(models.Model):
         ]
 
 
+class InsightRunInFlightProjection(models.Model):
+    """A daily insights schedule's last run that started, folded from its run events (modules/insight,
+    ADR-004): in flight until it settles, then the last run: its start and how it ended.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    """The schedule id, which is also its aggregate id."""
+    project_id = models.TextField(db_column="projectId")
+    run_id = models.TextField(null=True, db_column="runId")
+    """The last run that started, its Langy conversation and when. NULL until one started."""
+    conversation_id = models.TextField(null=True, db_column="conversationId")
+    started_at = models.FloatField(null=True, db_column="startedAt")
+    last_settled_run_id = models.TextField(null=True, db_column="lastSettledRunId")
+    """The last run that settled, started or not, and how it ended. NULL until one did."""
+    last_run_at = models.FloatField(null=True, db_column="lastRunAt")
+    last_run_outcome = models.TextField(null=True, db_column="lastRunOutcome")
+    """filed | nothing | failed | skipped"""
+    last_run_reason = models.TextField(null=True, db_column="lastRunReason")
+    last_run_filed = models.IntegerField(null=True, db_column="lastRunFiled")
+    last_run_renewed = models.IntegerField(null=True, db_column="lastRunRenewed")
+    """How many insights the run found still true and renewed."""
+    last_run_conversation_id = models.TextField(null=True, db_column="lastRunConversationId")
+    newest_run_id = models.TextField(null=True, db_column="newestRunId")
+    """The newest run the row took, started or settled: its id, its slot and when it started
+    (NULL on a run that did not carry it). An older run's event leaves the row. NULL until one.
+    """
+    newest_run_slot = models.FloatField(null=True, db_column="newestRunSlot")
+    newest_run_since = models.FloatField(null=True, db_column="newestRunSince")
+    last_settled_run_slot = models.FloatField(null=True, db_column="lastSettledRunSlot")
+    """The last settled run's slot and when it started (NULL on a run that did not carry it). An
+    outcome of a run older than it leaves the row. NULL until one settled.
+    """
+    last_settled_run_since = models.FloatField(null=True, db_column="lastSettledRunSince")
+    last_settled_run_started_at = models.FloatField(null=True, db_column="lastSettledRunStartedAt")
+    """When the last settled run's turn started. NULL on a run that never started."""
+    overtaken_run_id = models.TextField(null=True, db_column="overtakenRunId")
+    """The run a newer run's start took the place of before it settled, and when its turn
+    started, so its own outcome still reads its start. NULL until a start took one's place.
+    """
+    overtaken_run_started_at = models.FloatField(null=True, db_column="overtakenRunStartedAt")
+    created_at = models.FloatField(db_column="createdAt")
+    updated_at = models.FloatField(db_column="updatedAt")
+    occurred_at = models.FloatField(db_column="occurredAt")
+    accepted_at = models.FloatField(db_column="acceptedAt")
+    last_event_id = models.TextField(db_column="lastEventId")
+    projection_version = models.TextField(db_column="projectionVersion")
+
+    class Meta:
+        db_table = "InsightRunInFlightProjection"
+
+
 class SavedView(models.Model):
     id = models.TextField(primary_key=True, default=nanoid_str)
     project = models.ForeignKey("Project", on_delete=models.RESTRICT, related_name="saved_views", db_column="projectId", db_index=False)
@@ -3806,6 +3870,8 @@ class ModelProvider(models.Model):
     disabled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="disabledAt")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    lineage_user_id = models.TextField(null=True, db_column="lineageUserId")
+    lineage_api_key_id = models.TextField(null=True, db_column="lineageApiKeyId")
     organization_id = models.TextField(db_column="organizationId")
     objects = AutoNowQuerySet.as_manager()
 
@@ -4480,6 +4546,43 @@ class TraceEditOverlay(models.Model):
         ]
         indexes = [
             models.Index(fields=["project"]),
+        ]
+
+
+class TraceErasureRequest(models.Model):
+    """The `trace_erasure` aggregate's Postgres projection (ADR-217): one GDPR erasure request, who
+    asked, for whom, which projects and how far each owner got, folded from the request's events.
+    It holds no trace content.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    organization_id = models.TextField(db_column="organizationId")
+    requested_by_user_id = models.TextField(db_column="requestedByUserId")
+    reference = models.TextField(null=True)
+    subject_kind = models.TextField(db_column="subjectKind")
+    subject_user_id = models.TextField(null=True, db_column="subjectUserId")
+    source = models.TextField()
+    project_ids = ArrayField(models.TextField(), db_column="projectIds")
+    trace_count = models.IntegerField(db_column="traceCount")
+    erased_trace_count = models.IntegerField(db_column="erasedTraceCount", default=0)
+    status = models.TextField()
+    progress = models.JSONField()
+    timeline = models.JSONField()
+    requested_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="requestedAt")
+    erasing_started_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="erasingStartedAt")
+    finished_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="finishedAt")
+    last_applied_event_id = models.TextField(db_column="lastAppliedEventId")
+    last_accepted_at = models.BigIntegerField(db_column="lastAcceptedAt")
+    last_occurred_at = models.BigIntegerField(db_column="lastOccurredAt")
+    projection_version = models.TextField(db_column="projectionVersion")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "TraceErasureRequest"
+        indexes = [
+            models.Index(fields=["organization_id", "requested_at"]),
         ]
 
 
@@ -5541,6 +5644,13 @@ class ApiKey(models.Model):
     out of that session revokes it. NULL for every other key. Unindexed:
     sign-out filters by the indexed `userId` first.
     """
+    lineage_user_id = models.TextField(null=True, db_column="lineageUserId")
+    """The person this key descends from, written once at creation: its owner, else the person of
+    the key or session that created it. Resolution refuses the key while that person is out of
+    standing (ADR-210). NULL on keys written before it and on keys nobody asked for.
+    """
+    lineage_api_key_id = models.TextField(null=True, db_column="lineageApiKeyId")
+    """The API key whose request created this one, else the CLI parent; never cascades (ADR-210)."""
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
@@ -5866,6 +5976,7 @@ class BillingMeterCheckpoint(models.Model):
     meter = models.TextField(default="langwatch_billable_events")
     last_reported_total = models.IntegerField(db_column="lastReportedTotal", default=0)
     pending_reported_total = models.IntegerField(null=True, db_column="pendingReportedTotal")
+    pending_since = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="pendingSince")
     consecutive_failures = models.IntegerField(db_column="consecutiveFailures", default=0)
     last_counted_event_id = models.TextField(null=True, db_column="lastCountedEventId")
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
@@ -5911,6 +6022,8 @@ class VirtualKey(models.Model):
     license_instance_id = models.TextField(null=True, db_column="licenseInstanceId")
     license_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="licenseExpiresAt")
     license_id = models.TextField(null=True, db_column="licenseId")
+    lineage_user_id = models.TextField(null=True, db_column="lineageUserId")
+    lineage_api_key_id = models.TextField(null=True, db_column="lineageApiKeyId")
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -7143,6 +7256,7 @@ class GatewayRealtimeSession(models.Model):
     last_report_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastReportAt")
     reported_cost_nano_usd = models.BigIntegerField(db_column="reportedCostNanoUsd", default=0)
     report_count = models.IntegerField(db_column="reportCount", default=0)
+    erasure_pending = models.BooleanField(db_column="erasurePending", default=False)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
     objects = AutoNowQuerySet.as_manager()
@@ -7156,6 +7270,7 @@ class GatewayRealtimeSession(models.Model):
             models.Index(fields=["virtual_key_id", "status", "minted_at"]),
             models.Index(fields=["project_id", "status", "minted_at"]),
             models.Index(fields=["status", "metering", "minted_at"]),
+            models.Index(fields=["erasure_pending", "minted_at"]),
         ]
 
 
@@ -8237,6 +8352,22 @@ class StaffAccessRequest(models.Model):
     counterpart_organization_name = models.TextField(null=True, db_column="counterpartOrganizationName")
     copy_grant = ArrayField(models.TextField(), db_column="copyGrant", default=list)
     """What a copy target may create, fixed when asked; shown, signed and enforced as stored."""
+    subject_user_ids = ArrayField(models.TextField(), db_column="subjectUserIds", default=list)
+    """The people an `account:suspend` request names; the passkey signs them (ADR-209)."""
+    banned_domains = ArrayField(models.TextField(), db_column="bannedDomains", default=list)
+    """The domains a `signup:ban-domain` request names; the passkey signs them (ADR-218)."""
+    plus_address_domains = ArrayField(models.TextField(), db_column="plusAddressDomains", default=list)
+    """The domains a `signup:allow-plus-domain` request names; the passkey signs them (ADR-221)."""
+    plus_address_change = models.TextField(null=True, db_column="plusAddressChange")
+    """`allow` or `remove`, only on a `signup:allow-plus-domain` request; signed (ADR-221)."""
+    lease_minutes = models.IntegerField(null=True, db_column="leaseMinutes")
+    """How long an `ops:lease` lasts from its redeem; the passkey signs it (ADR-219)."""
+    feature_flag_key = models.TextField(null=True, db_column="featureFlagKey")
+    """The flag a `platform:feature-flag-rule` request sets, the value, and the organizations it
+    names; the passkey signs all three (ADR-222).
+    """
+    feature_flag_enabled = models.BooleanField(null=True, db_column="featureFlagEnabled")
+    feature_flag_organization_ids = ArrayField(models.TextField(), db_column="featureFlagOrganizationIds", default=list)
     reason = models.TextField()
     code_challenge = models.TextField(db_column="codeChallenge")
     machine = models.TextField()
@@ -8434,3 +8565,113 @@ class StaffAccessCopyLedger(models.Model):
         indexes = [
             models.Index(fields=["source_organization_id", "target_organization_id"], name="StaffAccessCopyLedger_pair_idx"),
         ]
+
+
+class AccountSuspension(models.Model):
+    """One suspension of one person (account-suspension module, ADR-209): what it changed, so a rerun
+    finishes it and an unsuspend gives back exactly what it took. At most one open row per person
+    (a partial unique index in the migration).
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    user_id = models.TextField(db_column="userId")
+    status = models.TextField()
+    """suspending, active, failed (out of sweep retries), lifting or lifted."""
+    reason = models.TextField()
+    actor = models.JSONField()
+    """Who ran it: { kind: "operator" | "agent", operatorUserId, requesterId?, requestId? }."""
+    failed_steps = ArrayField(models.TextField(), db_column="failedSteps", default=list)
+    """The steps the last run could not finish; empty once every step is done."""
+    retries = models.IntegerField(default=0)
+    """Sweep reruns since the last operator run; at 5 the suspension is failed."""
+    last_run_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastRunAt")
+    """When the last run ended, or a sweep claimed a rerun."""
+    counts = models.JSONField()
+    """What the runs changed, summed."""
+    needs_human = models.JSONField(db_column="needsHuman", default=list)
+    """Organizations shared with another enabled member, left for a person."""
+    was_deactivated = models.BooleanField(db_column="wasDeactivated", default=False)
+    """Whether the account was already retired before the suspension, so a lift leaves it so."""
+    disabled_organization_ids = ArrayField(models.TextField(), db_column="disabledOrganizationIds", default=list)
+    """Memberships this suspension disabled, written before each change; a lift re-enables these."""
+    stopped_project_ids = ArrayField(models.TextField(), db_column="stoppedProjectIds", default=list)
+    """Projects whose workflow runners this suspension stopped."""
+    suspended_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="suspendedAt", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    lifted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="liftedAt")
+    lifted_by_user_id = models.TextField(null=True, db_column="liftedByUserId")
+    lift_reason = models.TextField(null=True, db_column="liftReason")
+    lift_attempt_id = models.TextField(null=True, db_column="liftAttemptId")
+    """The lift attempt that may finish the row; a newer attempt overtakes it (ADR-209)."""
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "AccountSuspension"
+        indexes = [
+            models.Index(fields=["user_id"]),
+            models.Index(fields=["suspended_at"]),
+            models.Index(fields=["status"]),
+        ]
+
+
+class BannedEmailDomain(models.Model):
+    """A sign-up email domain a platform operator banned (ADR-218): it and every subdomain are refused
+    at sign-up as a throwaway address. Platform-wide; owned by the organization module.
+    """
+
+    id = models.TextField(primary_key=True, default=None)
+    domain = models.TextField(unique=True)
+    """Lowercase, no leading `@` or dot, at least two labels."""
+    reason = models.TextField(null=True)
+    banned_by_id = models.TextField(db_column="bannedById")
+    """The operator who banned it, or who approved the agent that did."""
+    via = models.TextField(default="ops")
+    """`ops` (the Ops screen) or `agent` (an approved staff access session)."""
+    staff_access_request_id = models.TextField(null=True, db_column="staffAccessRequestId")
+    """The staff access request an agent's ban ran under."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "BannedEmailDomain"
+        indexes = [
+            models.Index(fields=["created_at"]),
+        ]
+
+
+class PlusAddressDomain(models.Model):
+    """The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it."""
+
+    id = models.TextField(primary_key=True, default=None)
+    domain = models.TextField(unique=True)
+    """Lowercase ASCII, no leading `@` or dot, at least two labels."""
+    reason = models.TextField(null=True)
+    allowed_by_id = models.TextField(null=True, db_column="allowedById")
+    """The operator who allowed it, or who approved the agent that did; null for the seed."""
+    via = models.TextField(default="ops")
+    """`ops` (the Ops screen), `agent` (an approved staff access session) or `seed` (migration)."""
+    staff_access_request_id = models.TextField(null=True, db_column="staffAccessRequestId")
+    """The staff access request an agent's change ran under."""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "PlusAddressDomain"
+        indexes = [
+            models.Index(fields=["created_at"]),
+        ]
+
+
+class PiiRedactionDailyOutcome(models.Model):
+    """Strict batches routed to the PII redaction model, per UTC day, organization and outcome, owned
+    by data-privacy: "ok" or "held" when the model answered, else the reason it fell back to Presidio.
+    """
+
+    pk = models.CompositePrimaryKey("day", "organization_id", "outcome")
+    day = models.DateField()
+    organization_id = models.TextField(db_column="organizationId")
+    outcome = models.TextField()
+    batches = models.IntegerField(default=0)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", db_column="updatedAt", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "PiiRedactionDailyOutcome"

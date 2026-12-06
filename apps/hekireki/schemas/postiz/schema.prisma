@@ -1,6 +1,6 @@
 // Postiz: Postiz social media scheduling: organizations, integrations, posts, comments and media.
 //
-// Imported from https://github.com/gitroomhq/postiz-app/blob/2e628a9227ff42eb55306aded7281c83f65cd28e/libraries/nestjs-libraries/src/database/prisma/schema.prisma
+// Imported from https://github.com/gitroomhq/postiz-app/blob/b4b7d80fe2d9bcb72fc6465af070c084d038ec96/libraries/nestjs-libraries/src/database/prisma/schema.prisma
 // (AGPL-3.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -363,6 +363,8 @@ model Credits {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   type           String       @default("ai_images")
+  mediaId        String?
+  source         String?
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   @@index([organizationId])
@@ -554,6 +556,7 @@ model Post {
   parentPostId               String?
   releaseId                  String?
   releaseURL                 String?
+  publishedAt                DateTime?
   // the automation that runs on the comments of this post, a plain column
   // without a foreign key so adding it never locks the posts table
   automationId               String?

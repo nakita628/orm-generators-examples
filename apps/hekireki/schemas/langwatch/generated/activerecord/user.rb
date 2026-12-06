@@ -2,6 +2,9 @@
 #   boolean rather than a state: the plugin flips it when a setup is
 #   confirmed and when it is turned off, and challenges every sign-in while
 #   it is true. The lifecycle - and the history - lives on MfaEnrollment.
+# createdBy:: Who minted the account, as a ledger actor's string (`system:scim` for a directory push);
+#   NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).
+# suspensionHeldAt:: Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209).
 # langyCodeAccessPreference:: How Langy should reach this person's code when a task needs a change
 #   (ADR-129). "github" means they chose the pull request path and asked to
 #   be remembered; NULL means ask. A shared local folder is never stored

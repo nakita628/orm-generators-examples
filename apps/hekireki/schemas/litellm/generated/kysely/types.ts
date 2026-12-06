@@ -218,6 +218,7 @@ export interface LiteLLM_AgentIdentity {
   tenant_id: string
   client_id: string
   service_principal_id: string | null
+  workload_principal_id: string | null
   required_roles: Generated<string[]>
   required_scopes: Generated<string[]>
   revision: string
@@ -410,6 +411,8 @@ export interface LiteLLM_ObjectPermissionTable {
   mcp_toolsets: Generated<string[]>
   search_tools: Generated<string[]>
   mcp_tool_search_enabled: boolean | null
+  mcp_tool_search_ranking: string | null
+  mcp_tool_search_embedding_model: string | null
   skills: Generated<string[]>
   apps: Generated<string[]>
 }
@@ -459,6 +462,7 @@ export interface LiteLLM_MCPServerTable {
   oauth_passthrough: Generated<boolean>
   dcr_bridge: boolean | null
   per_server_oauth_discovery: Generated<boolean>
+  forward_client_meta: Generated<boolean>
   is_byok: Generated<boolean>
   byok_description: Generated<string[]>
   byok_api_key_help_url: string | null
@@ -699,8 +703,22 @@ export interface LiteLLM_Config {
   reload_revision: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
 }
 
+export interface LiteLLM_BudgetScope {
+  scope_id: string
+  budget_id: string
+  anchor_type: string
+  anchor_id: string
+  match: unknown
+  group_by: Generated<string[]>
+  created_at: Generated<Timestamp>
+  created_by: string
+  updated_at: Generated<Timestamp>
+  updated_by: string
+}
+
 export interface LiteLLM_SpendLogs {
   request_id: string
+  ai_tool: string | null
   call_type: string
   api_key: Generated<string>
   spend: Generated<number>
@@ -854,6 +872,14 @@ export interface LiteLLM_DailyUserSpend {
   timed_requests: Generated<ColumnType<string, bigint | number | string, bigint | number | string>>
   created_at: Generated<Timestamp>
   updated_at: Timestamp
+}
+
+export interface LiteLLM_ProviderDailyBilledSpend {
+  provider: string
+  date: string
+  billed_spend: number
+  scope: string
+  fetched_at: Generated<Timestamp>
 }
 
 export interface LiteLLM_DailyGlobalSpend {
@@ -1080,6 +1106,8 @@ export interface LiteLLM_DailyAgentSpend {
 export interface LiteLLM_DailyTeamSpend {
   id: string
   team_id: string | null
+  user_id: Generated<string>
+  ai_tool: Generated<string>
   date: string
   api_key: string
   model: string | null
@@ -2069,6 +2097,7 @@ export interface DB {
   LiteLLM_ModelAccessGroupBudgetTable: LiteLLM_ModelAccessGroupBudgetTable
   LiteLLM_TagTable: LiteLLM_TagTable
   LiteLLM_Config: LiteLLM_Config
+  LiteLLM_BudgetScope: LiteLLM_BudgetScope
   LiteLLM_SpendLogs: LiteLLM_SpendLogs
   LiteLLM_BudgetWindowSpend: LiteLLM_BudgetWindowSpend
   LiteLLM_ErrorLogs: LiteLLM_ErrorLogs
@@ -2078,6 +2107,7 @@ export interface DB {
   LiteLLM_InvitationLink: LiteLLM_InvitationLink
   LiteLLM_AuditLog: LiteLLM_AuditLog
   LiteLLM_DailyUserSpend: LiteLLM_DailyUserSpend
+  LiteLLM_ProviderDailyBilledSpend: LiteLLM_ProviderDailyBilledSpend
   LiteLLM_DailyGlobalSpend: LiteLLM_DailyGlobalSpend
   LiteLLM_DailyOrganizationSpend: LiteLLM_DailyOrganizationSpend
   LiteLLM_DailyCustomerMemberSpend: LiteLLM_DailyCustomerMemberSpend

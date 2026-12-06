@@ -224,6 +224,106 @@ export const nonprofitApplications = pgTable(
 )
 
 /**
+ * A person outside the space that its members invite to polls. One row per
+ * address per space: the address book belongs to the space, not to the
+ * member who added the contact.
+ */
+export const contacts = pgTable(
+  'contacts',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    spaceId: text('space_id').notNull(),
+    email: text('email').notNull(),
+    name: text('name'),
+    /** How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations */
+    source: text('source').notNull(),
+    /** The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them */
+    createdById: text('created_by_id'),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    index('contacts_created_by_id_idx').on(table.createdById),
+    uniqueIndex('contacts_space_id_email_key').on(table.spaceId, table.email),
+    foreignKey({
+      name: 'contacts_space_id_fkey',
+      columns: [table.spaceId],
+      foreignColumns: [spaces.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'contacts_created_by_id_fkey',
+      columns: [table.createdById],
+      foreignColumns: [users.id],
+    })
+      .onDelete('set null')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const contactGroups = pgTable(
+  'contact_groups',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    spaceId: text('space_id').notNull(),
+    name: text('name').notNull(),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    uniqueIndex('contact_groups_space_id_name_key').on(table.spaceId, table.name),
+    foreignKey({
+      name: 'contact_groups_space_id_fkey',
+      columns: [table.spaceId],
+      foreignColumns: [spaces.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+export const contactGroupMembers = pgTable(
+  'contact_group_members',
+  {
+    groupId: text('group_id').notNull(),
+    contactId: text('contact_id').notNull(),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    primaryKey({ name: 'contact_group_members_pkey', columns: [table.groupId, table.contactId] }),
+    index('contact_group_members_contact_id_idx').on(table.contactId),
+    foreignKey({
+      name: 'contact_group_members_group_id_fkey',
+      columns: [table.groupId],
+      foreignColumns: [contactGroups.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'contact_group_members_contact_id_fkey',
+      columns: [table.contactId],
+      foreignColumns: [contacts.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
  * An email waiting to be sent by the queue, one row per recipient. The
  * email is built when it is sent, from the row its subject points at.
  */
@@ -879,6 +979,8 @@ export const pollInvites = pgTable(
       .$defaultFn(() => cuid()),
     pollId: text('poll_id').notNull(),
     email: text('email').notNull(),
+    /** What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite */
+    name: text('name'),
     /** Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access */
     token: text('token').notNull(),
     openedAt: timestamp('opened_at', { precision: 3 }),
@@ -1196,6 +1298,9 @@ export const spaces = pgTable(
     shared: boolean('shared').notNull().default(false),
     nonprofitDiscountGrantedAt: timestamp('nonprofit_discount_granted_at', { precision: 3 }),
     apiPollQuotaOverride: integer('api_poll_quota_override'),
+    selfManagedParticipantEmails: boolean('self_managed_participant_emails')
+      .notNull()
+      .default(false),
     createdAt: timestamp('created_at', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -1558,6 +1663,9 @@ export const relations = defineRelations(
     subscriptions,
     paymentMethods,
     nonprofitApplications,
+    contacts,
+    contactGroups,
+    contactGroupMembers,
     queuedEmails,
     eventTypes,
     scheduledEvents,
@@ -1609,6 +1717,27 @@ export const relations = defineRelations(
         optional: false,
       }),
       user: r.one.users({ from: r.nonprofitApplications.userId, to: r.users.id, optional: false }),
+    },
+    contacts: {
+      space: r.one.spaces({ from: r.contacts.spaceId, to: r.spaces.id, optional: false }),
+      createdBy: r.one.users({ from: r.contacts.createdById, to: r.users.id }),
+      groups: r.many.contactGroupMembers(),
+    },
+    contactGroups: {
+      space: r.one.spaces({ from: r.contactGroups.spaceId, to: r.spaces.id, optional: false }),
+      members: r.many.contactGroupMembers(),
+    },
+    contactGroupMembers: {
+      group: r.one.contactGroups({
+        from: r.contactGroupMembers.groupId,
+        to: r.contactGroups.id,
+        optional: false,
+      }),
+      contact: r.one.contacts({
+        from: r.contactGroupMembers.contactId,
+        to: r.contacts.id,
+        optional: false,
+      }),
     },
     queuedEmails: {
       user: r.one.users({ from: r.queuedEmails.userId, to: r.users.id, optional: false }),
@@ -1769,6 +1898,8 @@ export const relations = defineRelations(
       nonprofitApplications: r.many.nonprofitApplications(),
       webhooks: r.many.spaceWebhooks(),
       usage: r.many.spaceUsage(),
+      contacts: r.many.contacts(),
+      contactGroups: r.many.contactGroups(),
     },
     spaceMembers: {
       space: r.one.spaces({ from: r.spaceMembers.spaceId, to: r.spaces.id, optional: false }),
@@ -1809,6 +1940,7 @@ export const relations = defineRelations(
       participants: r.many.participants(),
       paymentMethods: r.many.paymentMethods(),
       spaceMemberInvites: r.many.spaceMemberInvites(),
+      createdContacts: r.many.contacts(),
       nonprofitApplications: r.many.nonprofitApplications(),
       subscriptions: r.many.subscriptions(),
       spaces: r.many.spaces(),

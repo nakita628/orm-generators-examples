@@ -41,6 +41,7 @@ class OrganizationEntity(
     val teams by TeamEntity referrersOn TeamTable.organizationId
     val apiKeys by ApiKeyEntity referrersOn ApiKeyTable.organizationId
     val feedbackDirectories by FeedbackDirectoryEntity referrersOn FeedbackDirectoryTable.organizationId
+    val contactDirectories by ContactDirectoryEntity referrersOn ContactDirectoryTable.organizationId
     val retentionPolicies by RetentionPolicyEntity referrersOn RetentionPolicyTable.organizationId
     val retentionExemptions by RetentionExemptionEntity referrersOn RetentionExemptionTable.organizationId
     val retentionRuns by RetentionRunEntity referrersOn RetentionRunTable.organizationId

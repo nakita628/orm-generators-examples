@@ -27,6 +27,8 @@ defmodule LangWatch.ModelProvider do
           circuit_opened_at: DateTime.t() | nil,
           last_health_check_at: DateTime.t() | nil,
           disabled_at: DateTime.t() | nil,
+          lineage_user_id: String.t() | nil,
+          lineage_api_key_id: String.t() | nil,
           organization_id: String.t(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
@@ -56,6 +58,8 @@ defmodule LangWatch.ModelProvider do
     field(:circuit_opened_at, LangWatch.PrismaDateTime, source: :circuitOpenedAt)
     field(:last_health_check_at, LangWatch.PrismaDateTime, source: :lastHealthCheckAt)
     field(:disabled_at, LangWatch.PrismaDateTime, source: :disabledAt)
+    field(:lineage_user_id, :string, source: :lineageUserId)
+    field(:lineage_api_key_id, :string, source: :lineageApiKeyId)
     field(:organization_id, :string, source: :organizationId)
     has_many(:scopes, LangWatch.ModelProviderScope, foreign_key: :model_provider_id, references: :id)
     timestamps(inserted_at_source: :createdAt, updated_at_source: :updatedAt)

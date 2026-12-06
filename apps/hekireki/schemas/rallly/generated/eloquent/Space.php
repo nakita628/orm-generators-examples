@@ -31,6 +31,7 @@ class Space extends Model
         'shared',
         'nonprofit_discount_granted_at',
         'api_poll_quota_override',
+        'self_managed_participant_emails',
     ];
 
     protected $attributes = [
@@ -38,6 +39,7 @@ class Space extends Model
         'show_branding' => false,
         'hide_attribution' => false,
         'shared' => false,
+        'self_managed_participant_emails' => false,
     ];
 
     protected $casts = [
@@ -48,6 +50,7 @@ class Space extends Model
         'shared' => 'boolean',
         'nonprofit_discount_granted_at' => 'datetime',
         'api_poll_quota_override' => 'integer',
+        'self_managed_participant_emails' => 'boolean',
     ];
 
     public function owner(): BelongsTo
@@ -108,5 +111,15 @@ class Space extends Model
     public function usage(): HasMany
     {
         return $this->hasMany(SpaceUsage::class, 'space_id');
+    }
+
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(Contact::class, 'space_id');
+    }
+
+    public function contactGroups(): HasMany
+    {
+        return $this->hasMany(ContactGroup::class, 'space_id');
     }
 }

@@ -19,6 +19,7 @@ class OAuthClientEntity(
     var selfReportedName by OAuthClientTable.selfReportedName
     var redirectUris by OAuthClientTable.redirectUris
     var dedupeKey by OAuthClientTable.dedupeKey
+    var familyKey by OAuthClientTable.familyKey
     var metadataExpiresAt by OAuthClientTable.metadataExpiresAt
     var lastUsedAt by OAuthClientTable.lastUsedAt
     var createdAt by OAuthClientTable.createdAt

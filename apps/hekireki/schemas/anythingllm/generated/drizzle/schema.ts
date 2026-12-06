@@ -62,6 +62,8 @@ export const workspaceDocuments = sqliteTable(
   },
   (table) => [
     uniqueIndex('workspace_documents_docId_key').on(table.docId),
+    index('workspace_documents_workspaceId_idx').on(table.workspaceId),
+    index('workspace_documents_docpath_idx').on(table.docpath),
     foreignKey({
       name: 'workspace_documents_workspaceId_fkey',
       columns: [table.workspaceId],
@@ -160,13 +162,17 @@ export const passwordResetTokens = sqliteTable(
   ],
 )
 
-export const documentVectors = sqliteTable('document_vectors', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  docId: text('docId').notNull(),
-  vectorId: text('vectorId').notNull(),
-  createdAt: utcDateTime('createdAt').notNull().$defaultFn(utcNow),
-  lastUpdatedAt: utcDateTime('lastUpdatedAt').notNull().$defaultFn(utcNow),
-})
+export const documentVectors = sqliteTable(
+  'document_vectors',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    docId: text('docId').notNull(),
+    vectorId: text('vectorId').notNull(),
+    createdAt: utcDateTime('createdAt').notNull().$defaultFn(utcNow),
+    lastUpdatedAt: utcDateTime('lastUpdatedAt').notNull().$defaultFn(utcNow),
+  },
+  (table) => [index('document_vectors_docId_idx').on(table.docId)],
+)
 
 export const workspaces = sqliteTable(
   'workspaces',
@@ -266,6 +272,13 @@ export const workspaceChats = sqliteTable(
     memoryProcessed: integer('memory_processed', { mode: 'boolean' }),
   },
   (table) => [
+    index('workspace_chats_workspaceId_thread_id_api_session_id_idx').on(
+      table.workspaceId,
+      table.thread_id,
+      table.api_session_id,
+    ),
+    index('workspace_chats_user_id_createdAt_idx').on(table.user_id, table.createdAt),
+    index('workspace_chats_thread_id_idx').on(table.thread_id),
     foreignKey({
       name: 'workspace_chats_user_id_fkey',
       columns: [table.user_id],
@@ -319,6 +332,8 @@ export const workspaceUsers = sqliteTable(
     lastUpdatedAt: utcDateTime('lastUpdatedAt').notNull().$defaultFn(utcNow),
   },
   (table) => [
+    index('workspace_users_workspace_id_idx').on(table.workspace_id),
+    index('workspace_users_user_id_idx').on(table.user_id),
     foreignKey({
       name: 'workspace_users_workspace_id_fkey',
       columns: [table.workspace_id],
@@ -405,6 +420,12 @@ export const embedChats = sqliteTable(
     createdAt: utcDateTime('createdAt').notNull().$defaultFn(utcNow),
   },
   (table) => [
+    index('embed_chats_embed_id_session_id_createdAt_idx').on(
+      table.embed_id,
+      table.session_id,
+      table.createdAt,
+    ),
+    index('embed_chats_embed_id_createdAt_idx').on(table.embed_id, table.createdAt),
     foreignKey({
       name: 'embed_chats_embed_id_fkey',
       columns: [table.embed_id],

@@ -20,6 +20,8 @@ pub struct Model {
     pub client_id: String,
     #[sea_orm(column_type = "Text")]
     pub service_principal_id: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub workload_principal_id: Option<String>,
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
     pub required_roles: Vec<String>,
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]

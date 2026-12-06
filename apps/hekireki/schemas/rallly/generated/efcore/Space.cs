@@ -33,6 +33,8 @@ public partial class Space
 
     public int? ApiPollQuotaOverride { get; set; }
 
+    public bool SelfManagedParticipantEmails { get; set; } = false;
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }
@@ -60,4 +62,8 @@ public partial class Space
     public virtual ICollection<SpaceWebhook> Webhooks { get; set; } = new List<SpaceWebhook>();
 
     public virtual ICollection<SpaceUsage> Usage { get; set; } = new List<SpaceUsage>();
+
+    public virtual ICollection<Contact> Contacts { get; set; } = new List<Contact>();
+
+    public virtual ICollection<ContactGroup> ContactGroups { get; set; } = new List<ContactGroup>();
 }

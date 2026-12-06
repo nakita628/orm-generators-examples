@@ -123,6 +123,16 @@ class Organization extends \Illuminate\Database\Eloquent\Model
         return $this->hasMany(GatewayGuardrailAssignment::class, 'organization_id');
     }
 
+    public function gatewayModelAccessPolicies(): HasMany
+    {
+        return $this->hasMany(GatewayModelAccessPolicy::class, 'organization_id');
+    }
+
+    public function gatewayModelAccessPolicyAssignments(): HasMany
+    {
+        return $this->hasMany(GatewayModelAccessPolicyAssignment::class, 'organization_id');
+    }
+
     public function organizationLlmApiKeys(): HasMany
     {
         return $this->hasMany(LlmApiKeys::class, 'organization_id');
@@ -136,5 +146,10 @@ class Organization extends \Illuminate\Database\Eloquent\Model
     public function roleAssignments(): HasMany
     {
         return $this->hasMany(RoleAssignment::class, 'org_id');
+    }
+
+    public function groups(): HasMany
+    {
+        return $this->hasMany(Group::class, 'org_id');
     }
 }

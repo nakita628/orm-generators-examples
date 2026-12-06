@@ -29,6 +29,7 @@ class Organization < ApplicationRecord
   has_many :teams, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :api_keys, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :feedback_directories, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
+  has_many :contact_directories, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :retention_policies, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :retention_exemptions, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :retention_runs, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy

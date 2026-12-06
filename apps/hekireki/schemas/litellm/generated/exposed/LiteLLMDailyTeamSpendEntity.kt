@@ -13,6 +13,8 @@ class LiteLLMDailyTeamSpendEntity(
     companion object : EntityClass<String, LiteLLMDailyTeamSpendEntity>(LiteLLMDailyTeamSpendTable)
 
     var teamId by LiteLLMDailyTeamSpendTable.teamId
+    var userId by LiteLLMDailyTeamSpendTable.userId
+    var aiTool by LiteLLMDailyTeamSpendTable.aiTool
     var date by LiteLLMDailyTeamSpendTable.date
     var apiKey by LiteLLMDailyTeamSpendTable.apiKey
     var model by LiteLLMDailyTeamSpendTable.model

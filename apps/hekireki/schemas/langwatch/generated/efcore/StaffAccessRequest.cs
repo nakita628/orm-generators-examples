@@ -39,6 +39,41 @@ public partial class StaffAccessRequest
     /// </summary>
     public List<string>? CopyGrant { get; set; } = new List<string>();
 
+    /// <summary>
+    /// The people an `account:suspend` request names; the passkey signs them (ADR-209).
+    /// </summary>
+    public List<string>? SubjectUserIds { get; set; } = new List<string>();
+
+    /// <summary>
+    /// The domains a `signup:ban-domain` request names; the passkey signs them (ADR-218).
+    /// </summary>
+    public List<string>? BannedDomains { get; set; } = new List<string>();
+
+    /// <summary>
+    /// The domains a `signup:allow-plus-domain` request names; the passkey signs them (ADR-221).
+    /// </summary>
+    public List<string>? PlusAddressDomains { get; set; } = new List<string>();
+
+    /// <summary>
+    /// `allow` or `remove`, only on a `signup:allow-plus-domain` request; signed (ADR-221).
+    /// </summary>
+    public string? PlusAddressChange { get; set; }
+
+    /// <summary>
+    /// How long an `ops:lease` lasts from its redeem; the passkey signs it (ADR-219).
+    /// </summary>
+    public int? LeaseMinutes { get; set; }
+
+    /// <summary>
+    /// The flag a `platform:feature-flag-rule` request sets, the value, and the organizations it
+    /// names; the passkey signs all three (ADR-222).
+    /// </summary>
+    public string? FeatureFlagKey { get; set; }
+
+    public bool? FeatureFlagEnabled { get; set; }
+
+    public List<string>? FeatureFlagOrganizationIds { get; set; } = new List<string>();
+
     public string Reason { get; set; } = null!;
 
     public string CodeChallenge { get; set; } = null!;

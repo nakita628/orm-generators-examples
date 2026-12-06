@@ -206,6 +206,8 @@ class Base_(Base):
     schema_pass: Mapped[Optional[str]]
     v2_enabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     provision_state: Mapped[str] = mapped_column(Enum("pending", "ready", "error", "deleting", name="ProvisionState"), default="ready", server_default=text("'ready'"))
+    runtime: Mapped[Optional[str]]
+    """Where the project runs when not here: "next" is teable-next, which holds its data and code"""
     deleted_time: Mapped[Optional[datetime]]
     created_time: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     created_by: Mapped[str]

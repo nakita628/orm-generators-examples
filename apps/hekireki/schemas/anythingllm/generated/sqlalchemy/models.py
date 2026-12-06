@@ -67,6 +67,8 @@ class WorkspaceDocuments(Base):
 
     __table_args__ = (
         Index("workspace_documents_docId_key", "docId", unique=True),
+        Index("workspace_documents_workspaceId_idx", "workspaceId"),
+        Index("workspace_documents_docpath_idx", "docpath"),
         {"sqlite_autoincrement": True},
     )
 
@@ -184,6 +186,7 @@ class DocumentVectors(Base):
     last_updated_at: Mapped[datetime] = mapped_column("lastUpdatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
     __table_args__ = (
+        Index("document_vectors_docId_idx", "docId"),
         {"sqlite_autoincrement": True},
     )
 
@@ -282,6 +285,9 @@ class WorkspaceChats(Base):
     memory_processed: Mapped[Optional[bool]]
 
     __table_args__ = (
+        Index("workspace_chats_workspaceId_thread_id_api_session_id_idx", "workspaceId", "thread_id", "api_session_id"),
+        Index("workspace_chats_user_id_createdAt_idx", "user_id", "createdAt"),
+        Index("workspace_chats_thread_id_idx", "thread_id"),
         {"sqlite_autoincrement": True},
     )
 
@@ -319,6 +325,8 @@ class WorkspaceUsers(Base):
     last_updated_at: Mapped[datetime] = mapped_column("lastUpdatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
     __table_args__ = (
+        Index("workspace_users_workspace_id_idx", "workspace_id"),
+        Index("workspace_users_user_id_idx", "user_id"),
         {"sqlite_autoincrement": True},
     )
 
@@ -383,6 +391,8 @@ class EmbedChats(Base):
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
     __table_args__ = (
+        Index("embed_chats_embed_id_session_id_createdAt_idx", "embed_id", "session_id", "createdAt"),
+        Index("embed_chats_embed_id_createdAt_idx", "embed_id", "createdAt"),
         {"sqlite_autoincrement": True},
     )
 

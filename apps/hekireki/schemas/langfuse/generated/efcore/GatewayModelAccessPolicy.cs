@@ -1,0 +1,31 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+
+namespace Langfuse.Models;
+
+public partial class GatewayModelAccessPolicy
+{
+    public string Id { get; set; } = null!;
+
+    public string OrganizationId { get; set; } = null!;
+
+    public virtual Organization Organization { get; set; } = null!;
+
+    public string Name { get; set; } = null!;
+
+    public string AllowedModels { get; set; } = "[]";
+
+    public bool OnlyPricedModels { get; set; } = false;
+
+    public string? CreatedBy { get; set; }
+
+    public virtual User? CreatedByUser { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public DateTime UpdatedAt { get; set; }
+
+    public virtual ICollection<GatewayModelAccessPolicyAssignment> Assignments { get; set; } = new List<GatewayModelAccessPolicyAssignment>();
+}

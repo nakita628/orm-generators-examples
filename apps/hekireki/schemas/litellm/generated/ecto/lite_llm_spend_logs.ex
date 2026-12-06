@@ -6,6 +6,7 @@ defmodule LiteLLM.LiteLLMSpendLogs do
 
   @type t :: %__MODULE__{
           request_id: String.t(),
+          ai_tool: String.t() | nil,
           call_type: String.t(),
           api_key: String.t(),
           spend: float(),
@@ -45,6 +46,7 @@ defmodule LiteLLM.LiteLLMSpendLogs do
 
   schema "LiteLLM_SpendLogs" do
     field(:request_id, :string, primary_key: true)
+    field(:ai_tool, :string)
     field(:call_type, :string)
     field(:api_key, :string, default: "")
     field(:spend, :float, default: 0.0)

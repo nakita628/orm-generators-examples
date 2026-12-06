@@ -18,6 +18,7 @@ defmodule Rallly.Space do
           shared: boolean(),
           nonprofit_discount_granted_at: DateTime.t() | nil,
           api_poll_quota_override: integer() | nil,
+          self_managed_participant_emails: boolean(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           owner: Rallly.User.t() | nil,
@@ -31,7 +32,9 @@ defmodule Rallly.Space do
           api_keys: [Rallly.SpaceApiKey.t()],
           nonprofit_applications: [Rallly.NonprofitApplication.t()],
           webhooks: [Rallly.SpaceWebhook.t()],
-          usage: [Rallly.SpaceUsage.t()]
+          usage: [Rallly.SpaceUsage.t()],
+          contacts: [Rallly.Contact.t()],
+          contact_groups: [Rallly.ContactGroup.t()]
         }
 
   schema "spaces" do
@@ -46,6 +49,7 @@ defmodule Rallly.Space do
     field(:shared, :boolean, default: false)
     field(:nonprofit_discount_granted_at, Rallly.PrismaDateTime)
     field(:api_poll_quota_override, :integer)
+    field(:self_managed_participant_emails, :boolean, default: false)
     belongs_to(:owner, Rallly.User, foreign_key: :owner_id)
     has_many(:polls, Rallly.Poll, foreign_key: :space_id)
     has_many(:scheduled_events, Rallly.ScheduledEvent, foreign_key: :space_id)
@@ -58,6 +62,8 @@ defmodule Rallly.Space do
     has_many(:nonprofit_applications, Rallly.NonprofitApplication, foreign_key: :space_id)
     has_many(:webhooks, Rallly.SpaceWebhook, foreign_key: :space_id)
     has_many(:usage, Rallly.SpaceUsage, foreign_key: :space_id)
+    has_many(:contacts, Rallly.Contact, foreign_key: :space_id)
+    has_many(:contact_groups, Rallly.ContactGroup, foreign_key: :space_id)
     timestamps(inserted_at_source: :created_at)
   end
 end

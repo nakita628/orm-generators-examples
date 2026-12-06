@@ -34,6 +34,7 @@ defmodule Formbricks.Organization do
           teams: [Formbricks.Team.t()],
           api_keys: [Formbricks.ApiKey.t()],
           feedback_directories: [Formbricks.FeedbackDirectory.t()],
+          contact_directories: [Formbricks.ContactDirectory.t()],
           retention_policies: [Formbricks.RetentionPolicy.t()],
           retention_exemptions: [Formbricks.RetentionExemption.t()],
           retention_runs: [Formbricks.RetentionRun.t()],
@@ -56,6 +57,7 @@ defmodule Formbricks.Organization do
     has_many(:teams, Formbricks.Team, foreign_key: :organization_id, references: :id)
     has_many(:api_keys, Formbricks.ApiKey, foreign_key: :organization_id, references: :id)
     has_many(:feedback_directories, Formbricks.FeedbackDirectory, foreign_key: :organization_id, references: :id)
+    has_many(:contact_directories, Formbricks.ContactDirectory, foreign_key: :organization_id, references: :id)
     has_many(:retention_policies, Formbricks.RetentionPolicy, foreign_key: :organization_id, references: :id)
     has_many(:retention_exemptions, Formbricks.RetentionExemption, foreign_key: :organization_id, references: :id)
     has_many(:retention_runs, Formbricks.RetentionRun, foreign_key: :organization_id, references: :id)

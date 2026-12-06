@@ -56,6 +56,10 @@ public partial class LangfuseContext : DbContext
 
     public virtual DbSet<GatewayGuardrailAssignment> GatewayGuardrailAssignments { get; set; }
 
+    public virtual DbSet<GatewayModelAccessPolicy> GatewayModelAccessPolicies { get; set; }
+
+    public virtual DbSet<GatewayModelAccessPolicyAssignment> GatewayModelAccessPolicyAssignments { get; set; }
+
     public virtual DbSet<InAppAgentConversation> InAppAgentConversations { get; set; }
 
     public virtual DbSet<InAppAgentEvent> InAppAgentEvents { get; set; }
@@ -69,6 +73,10 @@ public partial class LangfuseContext : DbContext
     public virtual DbSet<LlmApiKeys> LlmApiKeys { get; set; }
 
     public virtual DbSet<OrganizationMembership> OrganizationMemberships { get; set; }
+
+    public virtual DbSet<Group> Groups { get; set; }
+
+    public virtual DbSet<GroupMembership> GroupMemberships { get; set; }
 
     public virtual DbSet<ProjectMembership> ProjectMemberships { get; set; }
 
@@ -204,6 +212,8 @@ public partial class LangfuseContext : DbContext
 
     public virtual DbSet<TopicClusteringRun> TopicClusteringRuns { get; set; }
 
+    public virtual DbSet<EncryptionKey> EncryptionKeys { get; set; }
+
     public static void MapEnums(NpgsqlDbContextOptionsBuilder npgsql)
     {
         npgsql.MapEnum<ApiKeyScope>("ApiKeyScope");
@@ -218,7 +228,9 @@ public partial class LangfuseContext : DbContext
         npgsql.MapEnum<GatewayGuardrailAction>("GatewayGuardrailAction");
         npgsql.MapEnum<GatewayGuardrailScope>("GatewayGuardrailScope");
         npgsql.MapEnum<GatewayGuardrailAssignmentScope>("GatewayGuardrailAssignmentScope");
+        npgsql.MapEnum<GatewayModelAccessAssignmentScope>("GatewayModelAccessAssignmentScope");
         npgsql.MapEnum<InAppAgentConversationVisibilityScope>("InAppAgentConversationVisibilityScope");
+        npgsql.MapEnum<GroupSource>("GroupSource");
         npgsql.MapEnum<Role>("Role");
         npgsql.MapEnum<ScoreConfigDataType>("ScoreConfigDataType");
         npgsql.MapEnum<AnnotationQueueStatus>("AnnotationQueueStatus");
@@ -255,6 +267,7 @@ public partial class LangfuseContext : DbContext
         npgsql.MapEnum<MonitorSeverity>("MonitorSeverity");
         npgsql.MapEnum<MonitorStatus>("MonitorStatus");
         npgsql.MapEnum<SurveyName>("SurveyName");
+        npgsql.MapEnum<EncryptionKeyStatus>("EncryptionKeyStatus");
         // Reads a numeric of more than 28 decimal places, such as numeric(65,30), into a decimal.
         // An NpgsqlDataSource passed to UseNpgsql is given the converter by the other MapEnums.
         foreach (var extension in ((IRelationalDbContextOptionsBuilderInfrastructure)npgsql).OptionsBuilder.Options.Extensions)
@@ -285,7 +298,9 @@ public partial class LangfuseContext : DbContext
         dataSource.MapEnum<GatewayGuardrailAction>("GatewayGuardrailAction");
         dataSource.MapEnum<GatewayGuardrailScope>("GatewayGuardrailScope");
         dataSource.MapEnum<GatewayGuardrailAssignmentScope>("GatewayGuardrailAssignmentScope");
+        dataSource.MapEnum<GatewayModelAccessAssignmentScope>("GatewayModelAccessAssignmentScope");
         dataSource.MapEnum<InAppAgentConversationVisibilityScope>("InAppAgentConversationVisibilityScope");
+        dataSource.MapEnum<GroupSource>("GroupSource");
         dataSource.MapEnum<Role>("Role");
         dataSource.MapEnum<ScoreConfigDataType>("ScoreConfigDataType");
         dataSource.MapEnum<AnnotationQueueStatus>("AnnotationQueueStatus");
@@ -322,6 +337,7 @@ public partial class LangfuseContext : DbContext
         dataSource.MapEnum<MonitorSeverity>("MonitorSeverity");
         dataSource.MapEnum<MonitorStatus>("MonitorStatus");
         dataSource.MapEnum<SurveyName>("SurveyName");
+        dataSource.MapEnum<EncryptionKeyStatus>("EncryptionKeyStatus");
         // Reads a numeric of more than 28 decimal places, such as numeric(65,30), into a decimal.
 #pragma warning disable NPG9001
         dataSource.AddTypeInfoResolverFactory(new WideNumericResolverFactory());
@@ -350,7 +366,9 @@ public partial class LangfuseContext : DbContext
         modelBuilder.HasPostgresEnum<GatewayGuardrailAction>(name: "GatewayGuardrailAction");
         modelBuilder.HasPostgresEnum<GatewayGuardrailScope>(name: "GatewayGuardrailScope");
         modelBuilder.HasPostgresEnum<GatewayGuardrailAssignmentScope>(name: "GatewayGuardrailAssignmentScope");
+        modelBuilder.HasPostgresEnum<GatewayModelAccessAssignmentScope>(name: "GatewayModelAccessAssignmentScope");
         modelBuilder.HasPostgresEnum<InAppAgentConversationVisibilityScope>(name: "InAppAgentConversationVisibilityScope");
+        modelBuilder.HasPostgresEnum<GroupSource>(name: "GroupSource");
         modelBuilder.HasPostgresEnum<Role>(name: "Role");
         modelBuilder.HasPostgresEnum<ScoreConfigDataType>(name: "ScoreConfigDataType");
         modelBuilder.HasPostgresEnum<AnnotationQueueStatus>(name: "AnnotationQueueStatus");
@@ -387,6 +405,7 @@ public partial class LangfuseContext : DbContext
         modelBuilder.HasPostgresEnum<MonitorSeverity>(name: "MonitorSeverity");
         modelBuilder.HasPostgresEnum<MonitorStatus>(name: "MonitorStatus");
         modelBuilder.HasPostgresEnum<SurveyName>(name: "SurveyName");
+        modelBuilder.HasPostgresEnum<EncryptionKeyStatus>(name: "EncryptionKeyStatus");
 
         modelBuilder.Entity<Account>(entity =>
         {
@@ -734,6 +753,8 @@ public partial class LangfuseContext : DbContext
 
             entity.HasIndex(e => e.ApiKeyId, "role_assignments_api_key_id_idx");
 
+            entity.HasIndex(e => e.GroupId, "role_assignments_group_id_idx");
+
             entity.HasIndex(e => e.Tags, "role_assignments_tags_idx")
                 .HasMethod("gin")
                 .HasOperators("array_ops");
@@ -749,6 +770,7 @@ public partial class LangfuseContext : DbContext
             entity.Property(e => e.PrincipalId).HasColumnName("principal_id");
             entity.Property(e => e.UserId).HasColumnName("user_id");
             entity.Property(e => e.ApiKeyId).HasColumnName("api_key_id");
+            entity.Property(e => e.GroupId).HasColumnName("group_id");
             entity.Property(e => e.RoleId).HasColumnName("role_id");
             entity.Property(e => e.SystemRole).HasColumnName("system_role");
             entity.Property(e => e.ExpiresAt)
@@ -791,6 +813,11 @@ public partial class LangfuseContext : DbContext
                 .HasForeignKey(d => d.ApiKeyId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("role_assignments_api_key_id_fkey");
+
+            entity.HasOne(d => d.Group).WithMany(p => p.RoleAssignments)
+                .HasForeignKey(d => d.GroupId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("role_assignments_group_id_fkey");
         });
 
         modelBuilder.Entity<GatewayConfig>(entity =>
@@ -923,9 +950,13 @@ public partial class LangfuseContext : DbContext
 
             entity.HasIndex(e => e.UserId, "gateway_spend_limits_user_id_idx");
 
+            entity.HasIndex(e => e.GroupId, "gateway_spend_limits_group_id_idx");
+
             entity.HasIndex(e => new { e.ApiKeyId, e.Interval }, "gateway_spend_limits_api_key_id_interval_key").IsUnique();
 
             entity.HasIndex(e => new { e.OrganizationId, e.UserId, e.Interval }, "gateway_spend_limits_organization_id_user_id_interval_key").IsUnique();
+
+            entity.HasIndex(e => new { e.OrganizationId, e.GroupId, e.Scope }, "gateway_spend_limits_organization_id_group_id_scope_key").IsUnique();
 
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
@@ -934,6 +965,7 @@ public partial class LangfuseContext : DbContext
             entity.Property(e => e.Scope).HasColumnName("scope");
             entity.Property(e => e.ApiKeyId).HasColumnName("api_key_id");
             entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.GroupId).HasColumnName("group_id");
             entity.Property(e => e.Interval).HasColumnName("interval");
             entity.Property(e => e.LimitUsd)
                 .HasPrecision(65, 30)
@@ -974,6 +1006,11 @@ public partial class LangfuseContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("gateway_spend_limits_user_id_fkey");
+
+            entity.HasOne(d => d.Group).WithMany(p => p.GatewaySpendLimits)
+                .HasForeignKey(d => d.GroupId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("gateway_spend_limits_group_id_fkey");
 
             entity.HasOne(d => d.OwnerUser).WithMany(p => p.GatewaySpendLimitsOwned)
                 .HasForeignKey(d => d.OwnerUserId)
@@ -1090,6 +1127,8 @@ public partial class LangfuseContext : DbContext
 
             entity.HasIndex(e => new { e.UserId, e.OrganizationId }, "gateway_guardrail_assignments_user_id_organization_id_idx");
 
+            entity.HasIndex(e => new { e.GroupId, e.OrganizationId }, "gateway_guardrail_assignments_group_id_organization_id_idx");
+
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");
@@ -1098,6 +1137,7 @@ public partial class LangfuseContext : DbContext
             entity.Property(e => e.Scope).HasColumnName("scope");
             entity.Property(e => e.ApiKeyId).HasColumnName("api_key_id");
             entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.GroupId).HasColumnName("group_id");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -1124,6 +1164,110 @@ public partial class LangfuseContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("gateway_guardrail_assignments_user_id_fkey");
+
+            entity.HasOne(d => d.Group).WithMany(p => p.GatewayGuardrailAssignments)
+                .HasForeignKey(d => d.GroupId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("gateway_guardrail_assignments_group_id_fkey");
+        });
+
+        modelBuilder.Entity<GatewayModelAccessPolicy>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("gateway_model_access_policies_pkey");
+
+            entity.ToTable("gateway_model_access_policies");
+
+            entity.HasIndex(e => e.OrganizationId, "gateway_model_access_policies_organization_id_idx");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "gateway_model_access_policies_organization_id_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.OrganizationId).HasColumnName("organization_id");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.AllowedModels)
+                .ValueGeneratedNever()
+                .HasDefaultValue("[]")
+                .HasColumnType("jsonb")
+                .HasColumnName("allowed_models");
+            entity.Property(e => e.OnlyPricedModels)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("only_priced_models");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.GatewayModelAccessPolicies)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("gateway_model_access_policies_organization_id_fkey");
+
+            entity.HasOne(d => d.CreatedByUser).WithMany(p => p.GatewayModelAccessPoliciesCreated)
+                .HasForeignKey(d => d.CreatedBy)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("gateway_model_access_policies_created_by_fkey");
+        });
+
+        modelBuilder.Entity<GatewayModelAccessPolicyAssignment>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("gateway_model_access_policy_assignments_pkey");
+
+            entity.ToTable("gateway_model_access_policy_assignments");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.PolicyId }, "gateway_model_access_policy_assignments_org_policy_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.PolicyId).HasColumnName("policy_id");
+            entity.Property(e => e.OrganizationId).HasColumnName("organization_id");
+            entity.Property(e => e.Scope).HasColumnName("scope");
+            entity.Property(e => e.ApiKeyId).HasColumnName("api_key_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.GroupId).HasColumnName("group_id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+
+            entity.HasOne(d => d.Policy).WithMany(p => p.Assignments)
+                .HasForeignKey(d => d.PolicyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("gateway_model_access_policy_assignments_policy_id_fkey");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.GatewayModelAccessPolicyAssignments)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("gateway_model_access_policy_assignments_organization_id_fkey");
+
+            entity.HasOne(d => d.ApiKey).WithMany(p => p.GatewayModelAccessPolicyAssignments)
+                .HasForeignKey(d => d.ApiKeyId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("gateway_model_access_policy_assignments_api_key_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.GatewayModelAccessPolicyAssignments)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("gateway_model_access_policy_assignments_user_id_fkey");
+
+            entity.HasOne(d => d.Group).WithMany(p => p.GatewayModelAccessPolicyAssignments)
+                .HasForeignKey(d => d.GroupId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("gateway_model_access_policy_assignments_group_id_fkey");
         });
 
         modelBuilder.Entity<InAppAgentConversation>(entity =>
@@ -1463,6 +1607,73 @@ public partial class LangfuseContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("organization_memberships_user_id_fkey");
+        });
+
+        modelBuilder.Entity<Group>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("groups_pkey");
+
+            entity.ToTable("groups");
+
+            entity.HasIndex(e => new { e.OrgId, e.DisplayName }, "groups_org_id_display_name_idx");
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.DisplayName).HasColumnName("display_name");
+            entity.Property(e => e.ExternalId).HasColumnName("external_id");
+            entity.Property(e => e.Source).HasColumnName("source");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.Groups)
+                .HasForeignKey(d => d.OrgId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("groups_org_id_fkey");
+        });
+
+        modelBuilder.Entity<GroupMembership>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("group_memberships_pkey");
+
+            entity.ToTable("group_memberships");
+
+            entity.HasIndex(e => e.OrgMembershipId, "group_memberships_org_membership_id_idx");
+
+            entity.HasIndex(e => new { e.GroupId, e.OrgMembershipId }, "group_memberships_group_id_org_membership_id_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.GroupId).HasColumnName("group_id");
+            entity.Property(e => e.OrgMembershipId).HasColumnName("org_membership_id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+
+            entity.HasOne(d => d.Group).WithMany(p => p.Members)
+                .HasForeignKey(d => d.GroupId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("group_memberships_group_id_fkey");
+
+            entity.HasOne(d => d.OrganizationMembership).WithMany(p => p.GroupMemberships)
+                .HasForeignKey(d => d.OrgMembershipId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("group_memberships_org_membership_id_fkey");
         });
 
         modelBuilder.Entity<ProjectMembership>(entity =>
@@ -4008,6 +4219,13 @@ public partial class LangfuseContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(1)
                 .HasColumnName("min_version");
+            entity.Property(e => e.Definition)
+                .HasColumnType("jsonb")
+                .HasColumnName("definition");
+            entity.Property(e => e.Revision)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("revision");
 
             entity.HasOne(d => d.CreatedByUser).WithMany(p => p.DashboardWidgetsCreated)
                 .HasForeignKey(d => d.CreatedBy)
@@ -4725,6 +4943,39 @@ public partial class LangfuseContext : DbContext
                 .HasConstraintName("topic_clustering_runs_facet_id_facet_version_fkey");
         });
 
+        modelBuilder.Entity<EncryptionKey>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("encryption_keys_pkey");
+
+            entity.ToTable("encryption_keys");
+
+            entity.HasIndex(e => e.Version, "encryption_keys_version_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Version).HasColumnName("version");
+            entity.Property(e => e.WrappedKey).HasColumnName("wrapped_key");
+            entity.Property(e => e.Provider).HasColumnName("provider");
+            entity.Property(e => e.KekRef).HasColumnName("kek_ref");
+            entity.Property(e => e.Status)
+                .ValueGeneratedNever()
+                .HasDefaultValue(EncryptionKeyStatus.Active)
+                .HasColumnName("status");
+        });
+
         OnModelCreatingPartial(modelBuilder);
     }
 
@@ -4817,6 +5068,15 @@ public partial class LangfuseContext : DbContext
             }
         }
 
+        foreach (var entry in ChangeTracker.Entries<GatewayModelAccessPolicy>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
         foreach (var entry in ChangeTracker.Entries<InAppAgentConversation>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
@@ -4854,6 +5114,15 @@ public partial class LangfuseContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<OrganizationMembership>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Group>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
@@ -5349,6 +5618,15 @@ public partial class LangfuseContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<CloudSpendAlert>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<EncryptionKey>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

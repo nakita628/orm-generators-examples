@@ -16,6 +16,8 @@ pub mod contact_attribute;
 pub mod contact_attribute_data_type;
 pub mod contact_attribute_key;
 pub mod contact_attribute_type;
+pub mod contact_directory;
+pub mod contact_directory_matching_key;
 pub mod creative;
 pub mod creative_daily_page_stat;
 pub mod creative_daily_stat;

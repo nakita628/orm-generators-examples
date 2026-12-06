@@ -28,6 +28,8 @@ pub struct Model {
     #[sea_orm(unique)]
     #[sea_orm(column_name = "dedupeKey", column_type = "Text")]
     pub dedupe_key: Option<String>,
+    #[sea_orm(column_name = "familyKey", column_type = "Text")]
+    pub family_key: Option<String>,
     #[sea_orm(
         column_name = "metadataExpiresAt",
         column_type = "custom(\"timestamp(3)\")"

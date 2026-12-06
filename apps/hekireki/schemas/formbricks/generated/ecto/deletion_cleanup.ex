@@ -15,8 +15,8 @@ defmodule Formbricks.DeletionCleanup do
           id: String.t(),
           kind: atom(),
           organization_id: String.t(),
-          workspace_id: String.t(),
-          survey_id: String.t(),
+          workspace_id: String.t() | nil,
+          survey_id: String.t() | nil,
           tenant_ids: [String.t()],
           response_ids: [String.t()],
           file_keys: [String.t()],
@@ -29,12 +29,15 @@ defmodule Formbricks.DeletionCleanup do
 
   schema "DeletionCleanup" do
     field(:id, :string, primary_key: true)
-    field(:kind, Ecto.Enum, values: [:hubSurvey, :hubResponses, :storageFiles, :storageSurveyFolder, :hubResponseOutcome])
+    field(:kind, Ecto.Enum, values: [:hubSurvey, :hubResponses, :storageFiles, :storageSurveyFolder, :hubResponseOutcome, :hubTenant])
     # Scoping and logs. Not foreign keys: the rows they name are usually gone already.
     field(:organization_id, :string, source: :organizationId)
+    # Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK).
     field(:workspace_id, :string, source: :workspaceId)
+    # Set for every kind but `hubTenant` (the table's CHECK).
     field(:survey_id, :string, source: :surveyId)
-    # Hub kinds: the organisation's feedback directories, read inside the delete's transaction.
+    # Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+    # exactly one.
     field(:tenant_ids, {:array, :string}, source: :tenantIds)
     # `hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response.
     field(:response_ids, {:array, :string}, source: :responseIds)

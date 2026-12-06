@@ -111,6 +111,7 @@ type User struct {
 	AssetImports               []AssetImport            `gorm:"foreignKey:CreatedByID;constraint:AssetImport_createdById_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	AuditAssignments           []AuditAssignment        `gorm:"foreignKey:UserID;constraint:AuditAssignment_userId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	ProblemReports             []ProblemReport          `gorm:"foreignKey:ReporterID;constraint:ProblemReport_reporterId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	ResolvedProblemReports     []ProblemReport          `gorm:"foreignKey:ResolvedByID;constraint:ProblemReport_resolvedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	AuditAssetsScanned         []AuditAsset             `gorm:"foreignKey:ScannedByID;constraint:AuditAsset_scannedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	AuditScans                 []AuditScan              `gorm:"foreignKey:ScannedByID;constraint:AuditScan_scannedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	AuditImagesUploaded        []AuditImage             `gorm:"foreignKey:UploadedByID;constraint:AuditImage_uploadedById_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
@@ -952,17 +953,20 @@ func (*ReportFound) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type ProblemReport struct {
-	ID             string        `gorm:"column:id;primaryKey" json:"id"`
+	ID             string        `gorm:"column:id;primaryKey;index:ProblemReport_organizationId_createdAt_id_idx,priority:3,sort:desc" json:"id"`
 	Content        string        `gorm:"column:content;not null" json:"content"`
-	CreatedAt      DateTime      `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	CreatedAt      DateTime      `gorm:"column:createdAt;index:ProblemReport_organizationId_createdAt_id_idx,priority:2,sort:desc;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt      DateTime      `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
 	AssetID        string        `gorm:"column:assetId;index:ProblemReport_assetId_idx;not null" json:"assetId"`
-	OrganizationID string        `gorm:"column:organizationId;index:ProblemReport_organizationId_idx;not null" json:"organizationId"`
+	OrganizationID string        `gorm:"column:organizationId;index:ProblemReport_organizationId_idx;index:ProblemReport_organizationId_createdAt_id_idx,priority:1;not null" json:"organizationId"`
 	ReporterID     *string       `gorm:"column:reporterId;index:ProblemReport_reporterId_idx" json:"reporterId"`
+	ResolvedAt     *DateTime     `gorm:"column:resolvedAt;type:timestamp(3)" json:"resolvedAt"`
+	ResolvedByID   *string       `gorm:"column:resolvedById;index:ProblemReport_resolvedById_idx" json:"resolvedById"`
 	NoteID         string        `gorm:"column:noteId;uniqueIndex:ProblemReport_noteId_key;not null" json:"noteId"`
 	Asset          *Asset        `gorm:"belongsTo"`
 	Organization   *Organization `gorm:"belongsTo"`
 	Reporter       *User         `gorm:"foreignKey:ReporterID;belongsTo"`
+	ResolvedBy     *User         `gorm:"foreignKey:ResolvedByID;belongsTo"`
 	Note           *Note         `gorm:"belongsTo"`
 }
 

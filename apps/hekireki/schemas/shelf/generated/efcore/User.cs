@@ -119,6 +119,8 @@ public partial class User
 
     public virtual ICollection<ProblemReport> ProblemReports { get; set; } = new List<ProblemReport>();
 
+    public virtual ICollection<ProblemReport> ResolvedProblemReports { get; set; } = new List<ProblemReport>();
+
     public virtual ICollection<AuditAsset> AuditAssetsScanned { get; set; } = new List<AuditAsset>();
 
     public virtual ICollection<AuditScan> AuditScans { get; set; } = new List<AuditScan>();

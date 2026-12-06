@@ -12,8 +12,10 @@ erDiagram
     Workspace ||--o{ Webhook : "(id) - (workspaceId)"
     ContactAttributeKey ||--o{ ContactAttribute : "(id) - (attributeKeyId)"
     Contact ||--o{ ContactAttribute : "(id) - (contactId)"
-    Workspace ||--o{ ContactAttributeKey : "(id) - (workspaceId)"
-    Workspace ||--o{ Contact : "(id) - (workspaceId)"
+    Workspace |o--o{ ContactAttributeKey : "(id) - (workspaceId)"
+    ContactDirectory |o--o{ ContactAttributeKey : "(id) - (directoryId)"
+    Workspace |o--o{ Contact : "(id) - (workspaceId)"
+    ContactDirectory |o--o{ Contact : "(id) - (directoryId)"
     Survey ||--o{ Response : "(id) - (surveyId)"
     Contact |o--o{ Response : "(id) - (contactId)"
     Display |o--o| Response : "(id) - (displayId)"
@@ -37,6 +39,7 @@ erDiagram
     Workspace ||--o{ ActionClass : "(id) - (workspaceId)"
     Workspace ||--o{ Integration : "(id) - (workspaceId)"
     Organization ||--o{ Workspace : "(id) - (organizationId)"
+    ContactDirectory |o--o{ Workspace : "(id) - (contactDirectoryId)"
     Organization ||--o| OrganizationBilling : "(id) - (organizationId)"
     Organization ||--o{ Membership : "(id) - (organizationId)"
     User ||--o{ Membership : "(id) - (userId)"
@@ -73,7 +76,8 @@ erDiagram
     oauthClient ||--o{ oauthClientResource : "(clientId) - (clientId)"
     oauthResource ||--o{ oauthClientResource : "(identifier) - (resourceId)"
     User ||--o| PasswordResetToken : "(id) - (userId)"
-    Workspace ||--o{ Segment : "(id) - (workspaceId)"
+    Workspace |o--o{ Segment : "(id) - (workspaceId)"
+    ContactDirectory |o--o{ Segment : "(id) - (directoryId)"
     Workspace ||--o{ Language : "(id) - (workspaceId)"
     Language ||--o{ SurveyLanguage : "(id) - (languageId)"
     Survey ||--o{ SurveyLanguage : "(id) - (surveyId)"
@@ -110,6 +114,7 @@ erDiagram
     FeedbackSource ||--o{ FeedbackSourceFormbricksMapping : "(id) - (feedbackSourceId)"
     Survey ||--o{ FeedbackSourceFormbricksMapping : "(id) - (surveyId)"
     FeedbackSource ||--o{ FeedbackSourceFieldMapping : "(id) - (feedbackSourceId)"
+    Organization ||--o{ ContactDirectory : "(id) - (organizationId)"
     Organization ||--o{ FeedbackDirectory : "(id) - (organizationId)"
     FeedbackDirectory ||--o{ FeedbackDirectoryViewerCondition : "(id) - (feedbackDirectoryId)"
     MemberAttributeKey |o--o{ FeedbackDirectoryViewerCondition : "(id) - (attributeKeyId)"
@@ -263,12 +268,14 @@ erDiagram
         contactattributetype type
         contactattributedatatype dataType
         string workspaceId FK, UK
+        string directoryId FK, UK
     }
     Contact {
         string id PK
         datetime createdAt
         datetime updatedAt
         string workspaceId FK
+        string directoryId FK
     }
     Response {
         string id PK
@@ -456,6 +463,7 @@ erDiagram
         string customHeadScripts
         json customCss "[CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service."
         json customCssPrevious "[CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by submitting its source again through the current processor and authorization checks."
+        string contactDirectoryId FK
     }
     Organization {
         string id PK
@@ -768,6 +776,7 @@ erDiagram
         boolean isPrivate
         json filters "[SegmentFilter]"
         string workspaceId FK, UK
+        string directoryId FK, UK
     }
     Language {
         string id PK
@@ -893,9 +902,9 @@ erDiagram
         datetime updatedAt
         deletioncleanupkind kind
         string organizationId "Scoping and logs. Not foreign keys: the rows they name are usually gone already."
-        string workspaceId
-        string surveyId
-        string[] tenantIds "Hub kinds: the organisation's feedback directories, read inside the delete's transaction."
+        string workspaceId "Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK)."
+        string surveyId "Set for every kind but `hubTenant` (the table's CHECK)."
+        string[] tenantIds "Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`: exactly one."
         string[] responseIds "`hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response."
         string[] fileKeys "`storageFiles`: the object keys or URLs to delete."
         int attempts
@@ -956,6 +965,15 @@ erDiagram
         string sourceFieldId UK
         string targetFieldId UK
         string staticValue
+    }
+    ContactDirectory {
+        string id PK
+        datetime createdAt
+        datetime updatedAt
+        string name UK
+        contactdirectorymatchingkey matchingKey
+        boolean isArchived
+        string organizationId FK, UK
     }
     FeedbackDirectory {
         string id PK

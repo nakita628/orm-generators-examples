@@ -11,6 +11,10 @@ pub struct Model {
     pub id: String,
     #[sea_orm(column_type = "Text")]
     pub team_id: Option<String>,
+    #[sea_orm(column_type = "Text", default_value = "")]
+    pub user_id: String,
+    #[sea_orm(column_type = "Text", default_value = "")]
+    pub ai_tool: String,
     #[sea_orm(column_type = "Text")]
     pub date: String,
     #[sea_orm(column_type = "Text")]

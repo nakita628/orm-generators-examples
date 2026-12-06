@@ -56,6 +56,7 @@ class Access(Base):
     grantee_user_id: Mapped[Optional[str]] = mapped_column("granteeUserId", ForeignKey("User.id", ondelete="CASCADE", onupdate="CASCADE", name="Access_granteeUserId_fkey"))
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
     last_used_at: Mapped[Optional[datetime]] = mapped_column("lastUsedAt")
+    oauth_refresh_token_hash: Mapped[Optional[str]] = mapped_column("oauthRefreshTokenHash")
     scopes: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: {}, server_default=text("'{}'"))
     type: Mapped[str] = mapped_column(Enum("MCP", "PRIVATE", "PUBLIC", name="AccessType"), default="PRIVATE", server_default=text("'PRIVATE'"))
@@ -63,6 +64,7 @@ class Access(Base):
     user_id: Mapped[str] = mapped_column("userId", ForeignKey("User.id", ondelete="CASCADE", onupdate="CASCADE", name="Access_userId_fkey"))
 
     __table_args__ = (
+        Index("Access_oauthRefreshTokenHash_key", "oauthRefreshTokenHash", unique=True),
         Index("Access_alias_idx", "alias"),
         Index("Access_granteeUserId_idx", "granteeUserId"),
         Index("Access_userId_idx", "userId"),

@@ -29,6 +29,10 @@ public partial class RoleAssignment
 
     public virtual ApiKey? ApiKey { get; set; }
 
+    public string? GroupId { get; set; }
+
+    public virtual Group? Group { get; set; }
+
     public string RoleId { get; set; } = null!;
 
     public SystemRole SystemRole { get; set; }

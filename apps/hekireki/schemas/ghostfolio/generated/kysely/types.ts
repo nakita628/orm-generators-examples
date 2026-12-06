@@ -60,6 +60,7 @@ export interface Access {
   granteeUserId: string | null
   id: string
   lastUsedAt: Timestamp | null
+  oauthRefreshTokenHash: string | null
   scopes: Generated<string[]>
   settings: Generated<unknown>
   type: Generated<AccessType>

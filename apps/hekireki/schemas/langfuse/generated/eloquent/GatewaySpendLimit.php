@@ -21,6 +21,7 @@ class GatewaySpendLimit extends \Illuminate\Database\Eloquent\Model
         'scope',
         'api_key_id',
         'user_id',
+        'group_id',
         'interval',
         'limit_usd',
         'alert_thresholds',
@@ -49,6 +50,11 @@ class GatewaySpendLimit extends \Illuminate\Database\Eloquent\Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(Group::class, 'group_id');
     }
 
     public function ownerUser(): BelongsTo

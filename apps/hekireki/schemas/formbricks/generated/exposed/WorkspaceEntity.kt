@@ -70,13 +70,15 @@ class WorkspaceEntity(
     val embeddedFieldLabels by EmbeddedFieldLabelEntity referrersOn EmbeddedFieldLabelTable.workspaceId
     val creatives by CreativeEntity referrersOn CreativeTable.workspaceId
     val attachmentExports by AttachmentExportEntity referrersOn AttachmentExportTable.workspaceId
+    var contactDirectory by ContactDirectoryEntity optionalReferencedOn WorkspaceTable.contactDirectoryId
+    var contactDirectoryId by WorkspaceTable.contactDirectoryId
     val surveys by SurveyEntity referrersOn SurveyTable.workspaceId
-    val contacts by ContactEntity referrersOn ContactTable.workspaceId
+    val contacts by ContactEntity optionalReferrersOn ContactTable.workspaceId
     val actionClasses by ActionClassEntity referrersOn ActionClassTable.workspaceId
-    val contactAttributeKeys by ContactAttributeKeyEntity referrersOn ContactAttributeKeyTable.workspaceId
+    val contactAttributeKeys by ContactAttributeKeyEntity optionalReferrersOn ContactAttributeKeyTable.workspaceId
     val webhooks by WebhookEntity referrersOn WebhookTable.workspaceId
     val tags by TagEntity referrersOn TagTable.workspaceId
-    val segments by SegmentEntity referrersOn SegmentTable.workspaceId
+    val segments by SegmentEntity optionalReferrersOn SegmentTable.workspaceId
     val integrations by IntegrationEntity referrersOn IntegrationTable.workspaceId
     val apiKeyWorkspaces by ApiKeyWorkspaceEntity referrersOn ApiKeyWorkspaceTable.workspaceId
     val feedbackSources by FeedbackSourceEntity referrersOn FeedbackSourceTable.workspaceId

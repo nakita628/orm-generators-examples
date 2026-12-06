@@ -1,5 +1,7 @@
 ```mermaid
 erDiagram
+    users ||--o{ mfa_factors : "(id) - (userId)"
+    users ||--o{ mfa_recovery_codes : "(id) - (userId)"
     users ||--o{ memberships : "(id) - (userId)"
     projects ||--o{ memberships : "(id) - (projectId)"
     projects ||--o{ domains : "(id) - (projectId)"
@@ -44,6 +46,23 @@ erDiagram
         string termsVersion
         datetime createdAt
         datetime updatedAt
+    }
+    mfa_factors {
+        string id PK
+        string userId FK
+        mfafactortype type
+        string secret
+        int lastUsedStep
+        datetime verifiedAt
+        datetime lastUsedAt
+        datetime createdAt
+    }
+    mfa_recovery_codes {
+        string id PK
+        string userId FK
+        string codeHash UK
+        datetime usedAt
+        datetime createdAt
     }
     projects {
         string id PK

@@ -310,7 +310,8 @@ class ContactAttributeKey(Base):
     @property name - Display name for the attribute
     @property type - Whether this is a default or custom attribute
     @property dataType - The data type of the attribute (string, number, date)
-    @property workspace - The workspace this attribute belongs to
+    @property directory - The contact directory this attribute key belongs to
+    @property workspace - The workspace the key was created from; never used for lookup or access
     """
 
     __tablename__ = "ContactAttributeKey"
@@ -324,23 +325,27 @@ class ContactAttributeKey(Base):
     description: Mapped[Optional[str]]
     type: Mapped[str] = mapped_column(Enum("default", "custom", name="ContactAttributeType"), default="custom", server_default=text("'custom'"))
     data_type: Mapped[str] = mapped_column("dataType", Enum("string", "number", "date", name="ContactAttributeDataType"), default="string", server_default=text("'string'"))
-    workspace_id: Mapped[str] = mapped_column("workspaceId", ForeignKey("Workspace.id", ondelete="CASCADE", onupdate="CASCADE", name="ContactAttributeKey_workspaceId_fkey"))
+    workspace_id: Mapped[Optional[str]] = mapped_column("workspaceId", ForeignKey("Workspace.id", ondelete="SET NULL", onupdate="CASCADE", name="ContactAttributeKey_workspaceId_fkey"))
+    directory_id: Mapped[Optional[str]] = mapped_column("directoryId", ForeignKey("ContactDirectory.id", ondelete="CASCADE", onupdate="CASCADE", name="ContactAttributeKey_directoryId_fkey"))
 
     __table_args__ = (
         Index("ContactAttributeKey_workspaceId_created_at_idx", "workspaceId", "created_at"),
         Index("ContactAttributeKey_key_workspaceId_key", "key", "workspaceId", unique=True),
+        Index("ContactAttributeKey_directoryId_key_key", "directoryId", "key", unique=True),
     )
 
-    workspace: Mapped["Workspace"] = relationship(back_populates="contact_attribute_keys")
+    workspace: Mapped[Optional["Workspace"]] = relationship(back_populates="contact_attribute_keys")
+    directory: Mapped[Optional["ContactDirectory"]] = relationship(back_populates="attribute_keys")
     attributes: Mapped[list["ContactAttribute"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="attribute_key")
     attribute_filters: Mapped[list["SurveyAttributeFilter"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="attribute_key")
 
 class Contact(Base):
     """Represents a person or user who can receive and respond to surveys.
-    Contacts are workspace-specific and can have multiple attributes and responses.
+    Contacts belong to a contact directory and can have multiple attributes and responses.
 
     @property id - Unique identifier for the contact
-    @property workspace - The workspace this contact belongs to
+    @property directory - The contact directory this contact belongs to
+    @property workspace - The workspace the contact was created from; never used for lookup or access
     @property responses - Survey responses from this contact
     @property attributes - Custom attributes associated with this contact
     @property displays - Record of surveys shown to this contact
@@ -351,13 +356,16 @@ class Contact(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
-    workspace_id: Mapped[str] = mapped_column("workspaceId", ForeignKey("Workspace.id", ondelete="CASCADE", onupdate="CASCADE", name="Contact_workspaceId_fkey"))
+    workspace_id: Mapped[Optional[str]] = mapped_column("workspaceId", ForeignKey("Workspace.id", ondelete="SET NULL", onupdate="CASCADE", name="Contact_workspaceId_fkey"))
+    directory_id: Mapped[Optional[str]] = mapped_column("directoryId", ForeignKey("ContactDirectory.id", ondelete="CASCADE", onupdate="CASCADE", name="Contact_directoryId_fkey"))
 
     __table_args__ = (
         Index("Contact_workspaceId_idx", "workspaceId"),
+        Index("Contact_directoryId_idx", "directoryId"),
     )
 
-    workspace: Mapped["Workspace"] = relationship(back_populates="contacts")
+    workspace: Mapped[Optional["Workspace"]] = relationship(back_populates="contacts")
+    directory: Mapped[Optional["ContactDirectory"]] = relationship(back_populates="contacts")
     responses: Mapped[list["Response"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="contact")
     attributes: Mapped[list["ContactAttribute"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="contact")
     displays: Mapped[list["Display"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="contact")
@@ -930,13 +938,16 @@ class Workspace(Base):
     """[CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
     submitting its source again through the current processor and authorization checks.
     """
+    contact_directory_id: Mapped[Optional[str]] = mapped_column("contactDirectoryId", ForeignKey("ContactDirectory.id", ondelete="SET NULL", onupdate="CASCADE", name="Workspace_contactDirectoryId_fkey"))
 
     __table_args__ = (
         Index("Workspace_legacyEnvironmentId_key", "legacyEnvironmentId", unique=True),
+        Index("Workspace_contactDirectoryId_idx", "contactDirectoryId"),
         Index("Workspace_organizationId_name_key", "organizationId", "name", unique=True),
     )
 
     organization: Mapped["Organization"] = relationship(back_populates="workspaces")
+    contact_directory: Mapped[Optional["ContactDirectory"]] = relationship(back_populates="workspaces")
     languages: Mapped[list["Language"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
     embedded_data: Mapped[list["EmbeddedData"]] = relationship(cascade="all, delete", passive_deletes=True, overlaps="embedded_data,survey", back_populates="workspace")
     workspace_teams: Mapped[list["WorkspaceTeam"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
@@ -947,12 +958,12 @@ class Workspace(Base):
     creatives: Mapped[list["Creative"]] = relationship(cascade="all, delete", passive_deletes=True, overlaps="creatives,survey", back_populates="workspace")
     attachment_exports: Mapped[list["AttachmentExport"]] = relationship(cascade="all, delete", passive_deletes=True, overlaps="attachment_exports,survey", back_populates="workspace")
     surveys: Mapped[list["Survey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
-    contacts: Mapped[list["Contact"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
+    contacts: Mapped[list["Contact"]] = relationship(back_populates="workspace")
     action_classes: Mapped[list["ActionClass"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
-    contact_attribute_keys: Mapped[list["ContactAttributeKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
+    contact_attribute_keys: Mapped[list["ContactAttributeKey"]] = relationship(back_populates="workspace")
     webhooks: Mapped[list["Webhook"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
     tags: Mapped[list["Tag"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
-    segments: Mapped[list["Segment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
+    segments: Mapped[list["Segment"]] = relationship(back_populates="workspace")
     integrations: Mapped[list["Integration"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
     api_key_workspaces: Mapped[list["ApiKeyWorkspace"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
     feedback_sources: Mapped[list["FeedbackSource"]] = relationship(cascade="all, delete", passive_deletes=True, overlaps="feedback_directory_workspace,feedback_sources", back_populates="workspace")
@@ -992,6 +1003,7 @@ class Organization(Base):
     teams: Mapped[list["Team"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     api_keys: Mapped[list["ApiKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     feedback_directories: Mapped[list["FeedbackDirectory"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
+    contact_directories: Mapped[list["ContactDirectory"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     retention_policies: Mapped[list["RetentionPolicy"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     retention_exemptions: Mapped[list["RetentionExemption"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     retention_runs: Mapped[list["RetentionRun"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
@@ -1802,7 +1814,8 @@ class Segment(Base):
     @property title - Display name of the segment
     @property filters - Rules defining the segment
     @property isPrivate - Whether the segment is private
-    @property workspace - The workspace this segment belongs to
+    @property directory - The contact directory this segment belongs to
+    @property workspace - The workspace the segment was created in; never used for lookup or access
     """
 
     __tablename__ = "Segment"
@@ -1815,14 +1828,17 @@ class Segment(Base):
     is_private: Mapped[bool] = mapped_column("isPrivate", default=True, server_default=text("true"))
     filters: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: [], server_default=text("'[]'"))
     """[SegmentFilter]"""
-    workspace_id: Mapped[str] = mapped_column("workspaceId", ForeignKey("Workspace.id", ondelete="CASCADE", onupdate="CASCADE", name="Segment_workspaceId_fkey"))
+    workspace_id: Mapped[Optional[str]] = mapped_column("workspaceId", ForeignKey("Workspace.id", ondelete="SET NULL", onupdate="CASCADE", name="Segment_workspaceId_fkey"))
+    directory_id: Mapped[Optional[str]] = mapped_column("directoryId", ForeignKey("ContactDirectory.id", ondelete="CASCADE", onupdate="CASCADE", name="Segment_directoryId_fkey"))
 
     __table_args__ = (
         Index("Segment_workspaceId_idx", "workspaceId"),
         Index("Segment_workspaceId_title_key", "workspaceId", "title", unique=True),
+        Index("Segment_directoryId_title_key", "directoryId", "title", unique=True),
     )
 
-    workspace: Mapped["Workspace"] = relationship(back_populates="segments")
+    workspace: Mapped[Optional["Workspace"]] = relationship(back_populates="segments")
+    directory: Mapped[Optional["ContactDirectory"]] = relationship(back_populates="segments")
     surveys: Mapped[list["Survey"]] = relationship(back_populates="segment")
 
 class Language(Base):
@@ -2261,13 +2277,17 @@ class DeletionCleanup(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid2.create_id())
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
-    kind: Mapped[str] = mapped_column(Enum("hubSurvey", "hubResponses", "storageFiles", "storageSurveyFolder", "hubResponseOutcome", name="DeletionCleanupKind"))
+    kind: Mapped[str] = mapped_column(Enum("hubSurvey", "hubResponses", "storageFiles", "storageSurveyFolder", "hubResponseOutcome", "hubTenant", name="DeletionCleanupKind"))
     organization_id: Mapped[str] = mapped_column("organizationId")
     """Scoping and logs. Not foreign keys: the rows they name are usually gone already."""
-    workspace_id: Mapped[str] = mapped_column("workspaceId")
-    survey_id: Mapped[str] = mapped_column("surveyId")
+    workspace_id: Mapped[Optional[str]] = mapped_column("workspaceId")
+    """Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK)."""
+    survey_id: Mapped[Optional[str]] = mapped_column("surveyId")
+    """Set for every kind but `hubTenant` (the table's CHECK)."""
     tenant_ids: Mapped[list[str]] = mapped_column("tenantIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
-    """Hub kinds: the organisation's feedback directories, read inside the delete's transaction."""
+    """Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+    exactly one.
+    """
     response_ids: Mapped[list[str]] = mapped_column("responseIds", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     """`hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response."""
     file_keys: Mapped[list[str]] = mapped_column("fileKeys", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
@@ -2445,6 +2465,39 @@ class FeedbackSourceFieldMapping(Base):
     )
 
     feedback_source: Mapped["FeedbackSource"] = relationship(back_populates="field_mappings")
+
+class ContactDirectory(Base):
+    """An organization-level home for contacts, their attribute keys and segments. Workspaces link to one
+    directory (or none); several workspaces can share one.
+
+    @property name - Required, unique per organization. The 6.3 migration names each directory after its
+    workspace.
+    @property matchingKey - How a contact is matched: email or userId. Chosen at creation, never changed.
+    @property isArchived - An archived directory has no workspaces and keeps its contacts out of view. Only
+    an explicit archive sets it; an active directory may have no workspaces (ADR 0064).
+    @property workspaces - Workspaces that use this directory. Removing or deleting the last one leaves the
+    directory active.
+    """
+
+    __tablename__ = "ContactDirectory"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+    name: Mapped[str]
+    matching_key: Mapped[str] = mapped_column("matchingKey", Enum("email", "userId", name="ContactDirectoryMatchingKey"))
+    is_archived: Mapped[bool] = mapped_column("isArchived", default=False, server_default=text("false"))
+    organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="CASCADE", onupdate="CASCADE", name="ContactDirectory_organizationId_fkey"))
+
+    __table_args__ = (
+        Index("ContactDirectory_organizationId_name_key", "organizationId", "name", unique=True),
+    )
+
+    organization: Mapped["Organization"] = relationship(back_populates="contact_directories")
+    workspaces: Mapped[list["Workspace"]] = relationship(back_populates="contact_directory")
+    contacts: Mapped[list["Contact"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="directory")
+    attribute_keys: Mapped[list["ContactAttributeKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="directory")
+    segments: Mapped[list["Segment"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="directory")
 
 class FeedbackDirectory(Base):
     """Represents a feedback directory (Hub tenant) owned by an organization.

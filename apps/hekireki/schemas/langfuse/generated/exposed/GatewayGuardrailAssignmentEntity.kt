@@ -18,5 +18,7 @@ class GatewayGuardrailAssignmentEntity(
     var apiKey by ApiKeyEntity optionalReferencedOn GatewayGuardrailAssignmentTable.apiKeyId
     var userId by GatewayGuardrailAssignmentTable.userId
     var user by UserEntity optionalReferencedOn GatewayGuardrailAssignmentTable.userId
+    var groupId by GatewayGuardrailAssignmentTable.groupId
+    var group by GroupEntity optionalReferencedOn GatewayGuardrailAssignmentTable.groupId
     var createdAt by GatewayGuardrailAssignmentTable.createdAt
 }

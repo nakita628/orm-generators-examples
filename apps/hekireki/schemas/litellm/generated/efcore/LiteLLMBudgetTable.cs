@@ -7,6 +7,8 @@ namespace LiteLLM.Models;
 
 public partial class LiteLLMBudgetTable
 {
+    public virtual ICollection<LiteLLMBudgetScope> Scopes { get; set; } = new List<LiteLLMBudgetScope>();
+
     public double? RolloverMaxBudget { get; set; }
 
     public virtual ICollection<LiteLLMAppTable> Apps { get; set; } = new List<LiteLLMAppTable>();

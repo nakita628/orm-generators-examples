@@ -6,6 +6,8 @@ pub use super::email::Entity as Email;
 pub use super::event::Entity as Event;
 pub use super::idempotency_key::Entity as IdempotencyKey;
 pub use super::membership::Entity as Membership;
+pub use super::mfa_factor::Entity as MfaFactor;
+pub use super::mfa_recovery_code::Entity as MfaRecoveryCode;
 pub use super::project::Entity as Project;
 pub use super::segment::Entity as Segment;
 pub use super::segment_membership::Entity as SegmentMembership;

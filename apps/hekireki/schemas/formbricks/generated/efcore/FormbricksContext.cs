@@ -170,6 +170,8 @@ public partial class FormbricksContext : DbContext
 
     public virtual DbSet<FeedbackSourceFieldMapping> FeedbackSourceFieldMappings { get; set; }
 
+    public virtual DbSet<ContactDirectory> ContactDirectories { get; set; }
+
     public virtual DbSet<FeedbackDirectory> FeedbackDirectories { get; set; }
 
     public virtual DbSet<FeedbackDirectoryViewerCondition> FeedbackDirectoryViewerConditions { get; set; }
@@ -248,6 +250,7 @@ public partial class FormbricksContext : DbContext
         npgsql.MapEnum<HubFieldType>("HubFieldType");
         npgsql.MapEnum<DeletionCleanupKind>("DeletionCleanupKind");
         npgsql.MapEnum<AttachmentExportStatus>("AttachmentExportStatus");
+        npgsql.MapEnum<ContactDirectoryMatchingKey>("ContactDirectoryMatchingKey");
         npgsql.MapEnum<DashboardViewerAccessJoin>("DashboardViewerAccessJoin");
         npgsql.MapEnum<RetentionEntity>("RetentionEntity");
         npgsql.MapEnum<RetentionSurveyCondition>("RetentionSurveyCondition");
@@ -317,6 +320,7 @@ public partial class FormbricksContext : DbContext
         dataSource.MapEnum<HubFieldType>("HubFieldType");
         dataSource.MapEnum<DeletionCleanupKind>("DeletionCleanupKind");
         dataSource.MapEnum<AttachmentExportStatus>("AttachmentExportStatus");
+        dataSource.MapEnum<ContactDirectoryMatchingKey>("ContactDirectoryMatchingKey");
         dataSource.MapEnum<DashboardViewerAccessJoin>("DashboardViewerAccessJoin");
         dataSource.MapEnum<RetentionEntity>("RetentionEntity");
         dataSource.MapEnum<RetentionSurveyCondition>("RetentionSurveyCondition");
@@ -384,6 +388,7 @@ public partial class FormbricksContext : DbContext
         modelBuilder.HasPostgresEnum<HubFieldType>(name: "HubFieldType");
         modelBuilder.HasPostgresEnum<DeletionCleanupKind>(name: "DeletionCleanupKind");
         modelBuilder.HasPostgresEnum<AttachmentExportStatus>(name: "AttachmentExportStatus");
+        modelBuilder.HasPostgresEnum<ContactDirectoryMatchingKey>(name: "ContactDirectoryMatchingKey");
         modelBuilder.HasPostgresEnum<DashboardViewerAccessJoin>(name: "DashboardViewerAccessJoin");
         modelBuilder.HasPostgresEnum<RetentionEntity>(name: "RetentionEntity");
         modelBuilder.HasPostgresEnum<RetentionSurveyCondition>(name: "RetentionSurveyCondition");
@@ -842,6 +847,8 @@ public partial class FormbricksContext : DbContext
 
             entity.HasIndex(e => new { e.Key, e.WorkspaceId }, "ContactAttributeKey_key_workspaceId_key").IsUnique();
 
+            entity.HasIndex(e => new { e.DirectoryId, e.Key }, "ContactAttributeKey_directoryId_key_key").IsUnique();
+
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");
@@ -871,11 +878,17 @@ public partial class FormbricksContext : DbContext
                 .HasDefaultValue(ContactAttributeDataType.String)
                 .HasColumnName("dataType");
             entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.DirectoryId).HasColumnName("directoryId");
 
             entity.HasOne(d => d.Workspace).WithMany(p => p.ContactAttributeKeys)
                 .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
+                .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("ContactAttributeKey_workspaceId_fkey");
+
+            entity.HasOne(d => d.Directory).WithMany(p => p.AttributeKeys)
+                .HasForeignKey(d => d.DirectoryId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ContactAttributeKey_directoryId_fkey");
         });
 
         modelBuilder.Entity<Contact>(entity =>
@@ -885,6 +898,8 @@ public partial class FormbricksContext : DbContext
             entity.ToTable("Contact");
 
             entity.HasIndex(e => e.WorkspaceId, "Contact_workspaceId_idx");
+
+            entity.HasIndex(e => e.DirectoryId, "Contact_directoryId_idx");
 
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
@@ -900,11 +915,17 @@ public partial class FormbricksContext : DbContext
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("updated_at");
             entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.DirectoryId).HasColumnName("directoryId");
 
             entity.HasOne(d => d.Workspace).WithMany(p => p.Contacts)
                 .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
+                .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("Contact_workspaceId_fkey");
+
+            entity.HasOne(d => d.Directory).WithMany(p => p.Contacts)
+                .HasForeignKey(d => d.DirectoryId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Contact_directoryId_fkey");
         });
 
         modelBuilder.Entity<Response>(entity =>
@@ -1589,6 +1610,8 @@ public partial class FormbricksContext : DbContext
 
             entity.HasIndex(e => e.LegacyEnvironmentId, "Workspace_legacyEnvironmentId_key").IsUnique();
 
+            entity.HasIndex(e => e.ContactDirectoryId, "Workspace_contactDirectoryId_idx");
+
             entity.HasIndex(e => new { e.OrganizationId, e.Name }, "Workspace_organizationId_name_key").IsUnique();
 
             entity.Property(e => e.Id)
@@ -1657,11 +1680,17 @@ public partial class FormbricksContext : DbContext
             entity.Property(e => e.CustomCssPrevious)
                 .HasColumnType("jsonb")
                 .HasColumnName("customCssPrevious");
+            entity.Property(e => e.ContactDirectoryId).HasColumnName("contactDirectoryId");
 
             entity.HasOne(d => d.Organization).WithMany(p => p.Workspaces)
                 .HasForeignKey(d => d.OrganizationId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("Workspace_organizationId_fkey");
+
+            entity.HasOne(d => d.ContactDirectory).WithMany(p => p.Workspaces)
+                .HasForeignKey(d => d.ContactDirectoryId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("Workspace_contactDirectoryId_fkey");
         });
 
         modelBuilder.Entity<Organization>(entity =>
@@ -2782,6 +2811,8 @@ public partial class FormbricksContext : DbContext
 
             entity.HasIndex(e => new { e.WorkspaceId, e.Title }, "Segment_workspaceId_title_key").IsUnique();
 
+            entity.HasIndex(e => new { e.DirectoryId, e.Title }, "Segment_directoryId_title_key").IsUnique();
+
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
                 .HasColumnName("id");
@@ -2807,11 +2838,17 @@ public partial class FormbricksContext : DbContext
                 .HasColumnType("jsonb")
                 .HasColumnName("filters");
             entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+            entity.Property(e => e.DirectoryId).HasColumnName("directoryId");
 
             entity.HasOne(d => d.Workspace).WithMany(p => p.Segments)
                 .HasForeignKey(d => d.WorkspaceId)
-                .OnDelete(DeleteBehavior.Cascade)
+                .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("Segment_workspaceId_fkey");
+
+            entity.HasOne(d => d.Directory).WithMany(p => p.Segments)
+                .HasForeignKey(d => d.DirectoryId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("Segment_directoryId_fkey");
         });
 
         modelBuilder.Entity<Language>(entity =>
@@ -3628,6 +3665,41 @@ public partial class FormbricksContext : DbContext
                 .HasForeignKey(d => new { d.FeedbackSourceId, d.WorkspaceId })
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FeedbackSourceFieldMapping_feedbackSourceId_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<ContactDirectory>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("ContactDirectory_pkey");
+
+            entity.ToTable("ContactDirectory");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "ContactDirectory_organizationId_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.MatchingKey).HasColumnName("matchingKey");
+            entity.Property(e => e.IsArchived)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("isArchived");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.ContactDirectories)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("ContactDirectory_organizationId_fkey");
         });
 
         modelBuilder.Entity<FeedbackDirectory>(entity =>
@@ -4857,6 +4929,15 @@ public partial class FormbricksContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<FeedbackSource>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<ContactDirectory>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

@@ -3,7 +3,7 @@ use sea_orm::entity::prelude::*;
 use sea_orm::Set;
 use serde::{Deserialize, Serialize};
 
-/// The image of a machine from defineMachine() that a deployment built, and its microVM template
+/// A named machine's image built by a deployment, and its microVM template
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "WorkerDeploymentMachine")]
 pub struct Model {
@@ -12,7 +12,7 @@ pub struct Model {
     pub id: String,
     #[sea_orm(column_name = "deploymentId", column_type = "Text")]
     pub deployment_id: String,
-    /// The id given to defineMachine(), e.g. "coding-box"
+    /// The id given to machine(), e.g. "coding-box"
     #[sea_orm(column_name = "machineId", column_type = "Text")]
     pub machine_id: String,
     /// Pinned by digest

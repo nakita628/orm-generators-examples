@@ -19,6 +19,8 @@ pub struct Model {
     pub last_reported_total: i32,
     #[sea_orm(column_name = "pendingReportedTotal")]
     pub pending_reported_total: Option<i32>,
+    #[sea_orm(column_name = "pendingSince", column_type = "custom(\"timestamp(3)\")")]
+    pub pending_since: Option<DateTime>,
     #[sea_orm(column_name = "consecutiveFailures", default_value = 0)]
     pub consecutive_failures: i32,
     #[sea_orm(column_name = "lastCountedEventId", column_type = "Text")]

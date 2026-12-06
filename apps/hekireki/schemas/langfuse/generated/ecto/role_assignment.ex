@@ -17,7 +17,8 @@ defmodule Langfuse.RoleAssignment do
           project: Langfuse.Project.t() | nil,
           organization: Langfuse.Organization.t() | nil,
           user: Langfuse.User.t() | nil,
-          api_key: Langfuse.ApiKey.t() | nil
+          api_key: Langfuse.ApiKey.t() | nil,
+          group: Langfuse.Group.t() | nil
         }
 
   schema "role_assignments" do
@@ -32,6 +33,7 @@ defmodule Langfuse.RoleAssignment do
     belongs_to(:organization, Langfuse.Organization, foreign_key: :org_id, type: :string)
     belongs_to(:user, Langfuse.User, foreign_key: :user_id, type: :string)
     belongs_to(:api_key, Langfuse.ApiKey, foreign_key: :api_key_id, type: :string)
+    belongs_to(:group, Langfuse.Group, foreign_key: :group_id, type: :string)
     timestamps(inserted_at_source: :created_at)
   end
 end

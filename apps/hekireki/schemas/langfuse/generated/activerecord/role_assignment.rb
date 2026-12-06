@@ -15,4 +15,5 @@ class RoleAssignment < ApplicationRecord
   belongs_to :organization, foreign_key: "org_id", inverse_of: :role_assignments
   belongs_to :user, optional: true, inverse_of: :role_assignments
   belongs_to :api_key, optional: true, inverse_of: :role_assignments
+  belongs_to :group, optional: true, inverse_of: :role_assignments
 end

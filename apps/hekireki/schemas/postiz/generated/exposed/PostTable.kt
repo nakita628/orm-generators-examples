@@ -42,6 +42,7 @@ object PostTable : IdTable<String>("\"Post\"") {
         )
     val releaseId = text("releaseId").nullable()
     val releaseURL = text("releaseURL").nullable()
+    val publishedAt = pgTimestamp("publishedAt", 3).nullable()
     val automationId = text("automationId").nullable()
     val settings = text("settings").nullable()
     val image = text("image").nullable()

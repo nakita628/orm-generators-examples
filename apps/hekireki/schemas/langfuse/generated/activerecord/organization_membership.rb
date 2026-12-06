@@ -12,4 +12,6 @@ class OrganizationMembership < ApplicationRecord
   belongs_to :user, inverse_of: :organization_memberships
   has_many :project_memberships, foreign_key: "org_membership_id", inverse_of: :organization_membership,
                                  dependent: :destroy
+  has_many :group_memberships, foreign_key: "org_membership_id", inverse_of: :organization_membership,
+                               dependent: :destroy
 end

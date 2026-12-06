@@ -276,6 +276,7 @@ erDiagram
         string selfReportedName
         string[] redirectUris
         string dedupeKey UK
+        string familyKey
         datetime metadataExpiresAt
         datetime lastUsedAt
         datetime createdAt
@@ -1289,7 +1290,7 @@ erDiagram
     WorkerDeploymentMachine {
         string id PK
         string deploymentId FK, UK
-        string machineId UK "The id given to defineMachine(), e.g. #quot;coding-box#quot;"
+        string machineId UK "The id given to machine(), e.g. #quot;coding-box#quot;"
         string imageReference "Pinned by digest"
         string templateKey "Key of the microVM template prebuilt from this image, set when the builder succeeds"
         datetime createdAt

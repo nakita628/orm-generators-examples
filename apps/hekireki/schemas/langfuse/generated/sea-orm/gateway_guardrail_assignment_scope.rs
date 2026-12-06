@@ -14,4 +14,6 @@ pub enum GatewayGuardrailAssignmentScope {
     ApiKey,
     #[sea_orm(string_value = "USER")]
     User,
+    #[sea_orm(string_value = "GROUP")]
+    Group,
 }

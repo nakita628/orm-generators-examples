@@ -23,6 +23,8 @@ pub struct Model {
     #[sea_orm(column_type = "Text")]
     pub api_key_id: Option<String>,
     #[sea_orm(column_type = "Text")]
+    pub group_id: Option<String>,
+    #[sea_orm(column_type = "Text")]
     pub role_id: String,
     pub system_role: SystemRole,
     #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
@@ -75,6 +77,14 @@ pub enum Relation {
         fk_name = "role_assignments_api_key_id_fkey"
     )]
     ApiKey,
+    #[sea_orm(
+        belongs_to = "super::group::Entity",
+        from = "Column::GroupId",
+        to = "super::group::Column::Id",
+        on_delete = "Cascade",
+        fk_name = "role_assignments_group_id_fkey"
+    )]
+    Group,
 }
 
 impl Related<super::project::Entity> for Entity {
@@ -98,6 +108,12 @@ impl Related<super::user::Entity> for Entity {
 impl Related<super::api_key::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ApiKey.def()
+    }
+}
+
+impl Related<super::group::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Group.def()
     }
 }
 

@@ -15,6 +15,9 @@ class PollInviteEntity(
     var pollId by PollInviteTable.pollId
     var email by PollInviteTable.email
 
+    /** What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite */
+    var name by PollInviteTable.name
+
     /** Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access */
     var token by PollInviteTable.token
     var openedAt by PollInviteTable.openedAt

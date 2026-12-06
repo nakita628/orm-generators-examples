@@ -16,7 +16,7 @@ defmodule Langfuse.Survey do
 
   schema "surveys" do
     field(:id, :string, primary_key: true)
-    field(:survey_name, Ecto.Enum, values: [ORG_ONBOARDING: "org_onboarding", USER_ONBOARDING: "user_onboarding"])
+    field(:survey_name, Ecto.Enum, values: [ORG_ONBOARDING: "org_onboarding", USER_ONBOARDING: "user_onboarding", ORG_CANCELLATION: "org_cancellation"])
     field(:response, Langfuse.PrismaJson)
     field(:user_email, :string)
     belongs_to(:org, Langfuse.Organization, foreign_key: :org_id, type: :string)

@@ -106,6 +106,10 @@ class CardVerificationStatus(models.TextChoices):
     FAILED = "FAILED"
 
 
+class MfaFactorType(models.TextChoices):
+    TOTP = "TOTP"
+
+
 class AuthMethod(models.TextChoices):
     PASSWORD = "PASSWORD"
     GOOGLE_OAUTH = "GOOGLE_OAUTH"
@@ -221,6 +225,47 @@ class User(models.Model):
 
     class Meta:
         db_table = "users"
+
+
+class MfaFactor(models.Model):
+    """A second factor a user signs in with. Kept off the User row because UserService caches whole
+    users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
+    added later as another type with their own columns.
+    """
+
+    id = models.TextField(primary_key=True, default=uuid4_str)
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="mfa_factors", db_column="userId", db_index=False)
+    type = models.TextField(choices=MfaFactorType.choices)
+    secret = models.TextField(null=True)
+    last_used_step = models.IntegerField(null=True, db_column="lastUsedStep")
+    verified_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="verifiedAt")
+    last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "mfa_factors"
+        indexes = [
+            models.Index(fields=["user"]),
+        ]
+
+
+class MfaRecoveryCode(models.Model):
+    """Single-use codes for signing in without the second factor. Stored as an HMAC keyed with
+    TWO_FACTOR_ENCRYPTION_KEY: the codes are random and high-entropy, so a fast keyed hash is safe
+    and lets a submitted code be found with one indexed lookup.
+    """
+
+    id = models.TextField(primary_key=True, default=uuid4_str)
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="mfa_recovery_codes", db_column="userId", db_index=False)
+    code_hash = models.TextField(unique=True, db_column="codeHash")
+    used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="usedAt")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds)
+
+    class Meta:
+        db_table = "mfa_recovery_codes"
+        indexes = [
+            models.Index(fields=["user"]),
+        ]
 
 
 class Project(models.Model):

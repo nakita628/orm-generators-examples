@@ -101,6 +101,10 @@ public partial class Workspace
 
     public virtual ICollection<AttachmentExport> AttachmentExports { get; set; } = new List<AttachmentExport>();
 
+    public virtual ContactDirectory? ContactDirectory { get; set; }
+
+    public string? ContactDirectoryId { get; set; }
+
     public virtual ICollection<Survey> Surveys { get; set; } = new List<Survey>();
 
     public virtual ICollection<Contact> Contacts { get; set; } = new List<Contact>();

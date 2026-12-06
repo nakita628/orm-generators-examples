@@ -18,5 +18,9 @@ public partial class Credits
 
     public string Type { get; set; } = "ai_images";
 
+    public string? MediaId { get; set; }
+
+    public string? Source { get; set; }
+
     public virtual Organization Organization { get; set; } = null!;
 }

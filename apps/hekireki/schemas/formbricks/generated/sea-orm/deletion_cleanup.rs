@@ -25,11 +25,14 @@ pub struct Model {
     /// Scoping and logs. Not foreign keys: the rows they name are usually gone already.
     #[sea_orm(column_name = "organizationId", column_type = "Text")]
     pub organization_id: String,
+    /// Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK).
     #[sea_orm(column_name = "workspaceId", column_type = "Text")]
-    pub workspace_id: String,
+    pub workspace_id: Option<String>,
+    /// Set for every kind but `hubTenant` (the table's CHECK).
     #[sea_orm(column_name = "surveyId", column_type = "Text")]
-    pub survey_id: String,
-    /// Hub kinds: the organisation's feedback directories, read inside the delete's transaction.
+    pub survey_id: Option<String>,
+    /// Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+    /// exactly one.
     #[sea_orm(
         column_name = "tenantIds",
         column_type = "Array(RcOrArc::new(ColumnType::Text))"

@@ -161,6 +161,8 @@ public partial class LangWatchContext : DbContext
 
     public virtual DbSet<InsightDailyScheduleProjection> InsightDailyScheduleProjections { get; set; }
 
+    public virtual DbSet<InsightRunInFlightProjection> InsightRunInFlightProjections { get; set; }
+
     public virtual DbSet<SavedView> SavedViews { get; set; }
 
     public virtual DbSet<CustomGraph> CustomGraphs { get; set; }
@@ -232,6 +234,8 @@ public partial class LangWatchContext : DbContext
     public virtual DbSet<PinnedTrace> PinnedTraces { get; set; }
 
     public virtual DbSet<TraceEditOverlay> TraceEditOverlays { get; set; }
+
+    public virtual DbSet<TraceErasureRequest> TraceErasureRequests { get; set; }
 
     public virtual DbSet<TraceIngestSourceBilling> TraceIngestSourceBillings { get; set; }
 
@@ -508,6 +512,14 @@ public partial class LangWatchContext : DbContext
     public virtual DbSet<DigestSettings> DigestSettings { get; set; }
 
     public virtual DbSet<StaffAccessCopyLedger> StaffAccessCopyLedgers { get; set; }
+
+    public virtual DbSet<AccountSuspension> AccountSuspensions { get; set; }
+
+    public virtual DbSet<BannedEmailDomain> BannedEmailDomains { get; set; }
+
+    public virtual DbSet<PlusAddressDomain> PlusAddressDomains { get; set; }
+
+    public virtual DbSet<PiiRedactionDailyOutcome> PiiRedactionDailyOutcomes { get; set; }
 
     public static void MapEnums(NpgsqlDbContextOptionsBuilder npgsql)
     {
@@ -945,6 +957,12 @@ public partial class LangWatchContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("deactivatedAt");
+            entity.Property(e => e.CreatedBy).HasColumnName("createdBy");
+            entity.Property(e => e.SuspensionHeldAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("suspensionHeldAt");
+            entity.Property(e => e.SuspensionHeldBy).HasColumnName("suspensionHeldBy");
             entity.Property(e => e.LastHomePath).HasColumnName("lastHomePath");
             entity.Property(e => e.TracesExplorerTourDismissedAt)
                 .HasConversion<UtcClockConverter>()
@@ -2838,6 +2856,8 @@ public partial class LangWatchContext : DbContext
 
             entity.HasIndex(e => e.DepartmentId, "Project_departmentId_idx");
 
+            entity.HasIndex(e => e.ApiKeyHash, "Project_apiKeyHash_idx");
+
             entity.Property(e => e.Id)
                 .HasValueGenerator<Nanoid21Generator>()
                 .HasColumnName("id");
@@ -2848,6 +2868,7 @@ public partial class LangWatchContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("legacyApiKeyLastUsedAt");
+            entity.Property(e => e.ApiKeyHash).HasColumnName("apiKeyHash");
             entity.Property(e => e.LwqlKey)
                 .HasDefaultValueSql("(gen_random_uuid())::text")
                 .HasColumnName("lwqlKey");
@@ -3762,6 +3783,40 @@ public partial class LangWatchContext : DbContext
             entity.Property(e => e.ProjectionVersion).HasColumnName("projectionVersion");
         });
 
+        modelBuilder.Entity<InsightRunInFlightProjection>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("InsightRunInFlightProjection_pkey");
+
+            entity.ToTable("InsightRunInFlightProjection");
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.ProjectId).HasColumnName("projectId");
+            entity.Property(e => e.RunId).HasColumnName("runId");
+            entity.Property(e => e.ConversationId).HasColumnName("conversationId");
+            entity.Property(e => e.StartedAt).HasColumnName("startedAt");
+            entity.Property(e => e.LastSettledRunId).HasColumnName("lastSettledRunId");
+            entity.Property(e => e.LastRunAt).HasColumnName("lastRunAt");
+            entity.Property(e => e.LastRunOutcome).HasColumnName("lastRunOutcome");
+            entity.Property(e => e.LastRunReason).HasColumnName("lastRunReason");
+            entity.Property(e => e.LastRunFiled).HasColumnName("lastRunFiled");
+            entity.Property(e => e.LastRunRenewed).HasColumnName("lastRunRenewed");
+            entity.Property(e => e.LastRunConversationId).HasColumnName("lastRunConversationId");
+            entity.Property(e => e.NewestRunId).HasColumnName("newestRunId");
+            entity.Property(e => e.NewestRunSlot).HasColumnName("newestRunSlot");
+            entity.Property(e => e.NewestRunSince).HasColumnName("newestRunSince");
+            entity.Property(e => e.LastSettledRunSlot).HasColumnName("lastSettledRunSlot");
+            entity.Property(e => e.LastSettledRunSince).HasColumnName("lastSettledRunSince");
+            entity.Property(e => e.LastSettledRunStartedAt).HasColumnName("lastSettledRunStartedAt");
+            entity.Property(e => e.OvertakenRunId).HasColumnName("overtakenRunId");
+            entity.Property(e => e.OvertakenRunStartedAt).HasColumnName("overtakenRunStartedAt");
+            entity.Property(e => e.CreatedAt).HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updatedAt");
+            entity.Property(e => e.OccurredAt).HasColumnName("occurredAt");
+            entity.Property(e => e.AcceptedAt).HasColumnName("acceptedAt");
+            entity.Property(e => e.LastEventId).HasColumnName("lastEventId");
+            entity.Property(e => e.ProjectionVersion).HasColumnName("projectionVersion");
+        });
+
         modelBuilder.Entity<SavedView>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("SavedView_pkey");
@@ -4511,6 +4566,8 @@ public partial class LangWatchContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("updatedAt");
+            entity.Property(e => e.LineageUserId).HasColumnName("lineageUserId");
+            entity.Property(e => e.LineageApiKeyId).HasColumnName("lineageApiKeyId");
             entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
         });
 
@@ -5526,6 +5583,64 @@ public partial class LangWatchContext : DbContext
                 .HasForeignKey(d => d.UpdatedById)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("TraceEditOverlay_updatedById_fkey");
+        });
+
+        modelBuilder.Entity<TraceErasureRequest>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("TraceErasureRequest_pkey");
+
+            entity.ToTable("TraceErasureRequest");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.RequestedAt }, "TraceErasureRequest_organizationId_requestedAt_idx");
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.RequestedByUserId).HasColumnName("requestedByUserId");
+            entity.Property(e => e.Reference).HasColumnName("reference");
+            entity.Property(e => e.SubjectKind).HasColumnName("subjectKind");
+            entity.Property(e => e.SubjectUserId).HasColumnName("subjectUserId");
+            entity.Property(e => e.Source).HasColumnName("source");
+            entity.Property(e => e.ProjectIds).HasColumnName("projectIds");
+            entity.Property(e => e.TraceCount).HasColumnName("traceCount");
+            entity.Property(e => e.ErasedTraceCount)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("erasedTraceCount");
+            entity.Property(e => e.Status).HasColumnName("status");
+            entity.Property(e => e.Progress)
+                .HasColumnType("jsonb")
+                .HasColumnName("progress");
+            entity.Property(e => e.Timeline)
+                .HasColumnType("jsonb")
+                .HasColumnName("timeline");
+            entity.Property(e => e.RequestedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("requestedAt");
+            entity.Property(e => e.ErasingStartedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("erasingStartedAt");
+            entity.Property(e => e.FinishedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("finishedAt");
+            entity.Property(e => e.LastAppliedEventId).HasColumnName("lastAppliedEventId");
+            entity.Property(e => e.LastAcceptedAt).HasColumnName("lastAcceptedAt");
+            entity.Property(e => e.LastOccurredAt).HasColumnName("lastOccurredAt");
+            entity.Property(e => e.ProjectionVersion).HasColumnName("projectionVersion");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
         });
 
         modelBuilder.Entity<TraceIngestSourceBilling>(entity =>
@@ -7368,6 +7483,8 @@ public partial class LangWatchContext : DbContext
                 .HasDefaultValue(false)
                 .HasColumnName("isSystemManaged");
             entity.Property(e => e.CreatedByBrowserSessionId).HasColumnName("createdByBrowserSessionId");
+            entity.Property(e => e.LineageUserId).HasColumnName("lineageUserId");
+            entity.Property(e => e.LineageApiKeyId).HasColumnName("lineageApiKeyId");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -7799,6 +7916,10 @@ public partial class LangWatchContext : DbContext
                 .HasDefaultValue(0)
                 .HasColumnName("lastReportedTotal");
             entity.Property(e => e.PendingReportedTotal).HasColumnName("pendingReportedTotal");
+            entity.Property(e => e.PendingSince)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("pendingSince");
             entity.Property(e => e.ConsecutiveFailures)
                 .ValueGeneratedNever()
                 .HasDefaultValue(0)
@@ -7921,6 +8042,8 @@ public partial class LangWatchContext : DbContext
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("licenseExpiresAt");
             entity.Property(e => e.LicenseId).HasColumnName("licenseId");
+            entity.Property(e => e.LineageUserId).HasColumnName("lineageUserId");
+            entity.Property(e => e.LineageApiKeyId).HasColumnName("lineageApiKeyId");
 
             entity.HasOne(d => d.PrincipalUser).WithMany(p => p.PrincipalVirtualKeys)
                 .HasForeignKey(d => d.PrincipalUserId)
@@ -9389,6 +9512,8 @@ public partial class LangWatchContext : DbContext
 
             entity.HasIndex(e => new { e.Status, e.Metering, e.MintedAt }, "GatewayRealtimeSession_status_metering_mintedAt_idx");
 
+            entity.HasIndex(e => new { e.ErasurePending, e.MintedAt }, "GatewayRealtimeSession_erasurePending_mintedAt_idx");
+
             entity.HasIndex(e => new { e.Vendor, e.VendorConversationId }, "GatewayRealtimeSession_vendor_vendorConversationId_key").IsUnique();
 
             entity.Property(e => e.Id).HasColumnName("id");
@@ -9440,6 +9565,10 @@ public partial class LangWatchContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(0)
                 .HasColumnName("reportCount");
+            entity.Property(e => e.ErasurePending)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("erasurePending");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -10669,6 +10798,26 @@ public partial class LangWatchContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(new List<string>())
                 .HasColumnName("copyGrant");
+            entity.Property(e => e.SubjectUserIds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("subjectUserIds");
+            entity.Property(e => e.BannedDomains)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("bannedDomains");
+            entity.Property(e => e.PlusAddressDomains)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("plusAddressDomains");
+            entity.Property(e => e.PlusAddressChange).HasColumnName("plusAddressChange");
+            entity.Property(e => e.LeaseMinutes).HasColumnName("leaseMinutes");
+            entity.Property(e => e.FeatureFlagKey).HasColumnName("featureFlagKey");
+            entity.Property(e => e.FeatureFlagEnabled).HasColumnName("featureFlagEnabled");
+            entity.Property(e => e.FeatureFlagOrganizationIds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("featureFlagOrganizationIds");
             entity.Property(e => e.Reason).HasColumnName("reason");
             entity.Property(e => e.CodeChallenge).HasColumnName("codeChallenge");
             entity.Property(e => e.Machine).HasColumnName("machine");
@@ -10933,6 +11082,149 @@ public partial class LangWatchContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("createdAt");
+        });
+
+        modelBuilder.Entity<AccountSuspension>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("AccountSuspension_pkey");
+
+            entity.ToTable("AccountSuspension");
+
+            entity.HasIndex(e => e.UserId, "AccountSuspension_userId_idx");
+
+            entity.HasIndex(e => e.SuspendedAt, "AccountSuspension_suspendedAt_idx");
+
+            entity.HasIndex(e => e.Status, "AccountSuspension_status_idx");
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.UserId).HasColumnName("userId");
+            entity.Property(e => e.Status).HasColumnName("status");
+            entity.Property(e => e.Reason).HasColumnName("reason");
+            entity.Property(e => e.Actor)
+                .HasColumnType("jsonb")
+                .HasColumnName("actor");
+            entity.Property(e => e.FailedSteps)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("failedSteps");
+            entity.Property(e => e.Retries)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("retries");
+            entity.Property(e => e.LastRunAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("lastRunAt");
+            entity.Property(e => e.Counts)
+                .HasColumnType("jsonb")
+                .HasColumnName("counts");
+            entity.Property(e => e.NeedsHuman)
+                .ValueGeneratedNever()
+                .HasDefaultValue("[]")
+                .HasColumnType("jsonb")
+                .HasColumnName("needsHuman");
+            entity.Property(e => e.WasDeactivated)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("wasDeactivated");
+            entity.Property(e => e.DisabledOrganizationIds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("disabledOrganizationIds");
+            entity.Property(e => e.StoppedProjectIds)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("stoppedProjectIds");
+            entity.Property(e => e.SuspendedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("suspendedAt");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
+            entity.Property(e => e.LiftedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("liftedAt");
+            entity.Property(e => e.LiftedByUserId).HasColumnName("liftedByUserId");
+            entity.Property(e => e.LiftReason).HasColumnName("liftReason");
+            entity.Property(e => e.LiftAttemptId).HasColumnName("liftAttemptId");
+        });
+
+        modelBuilder.Entity<BannedEmailDomain>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("BannedEmailDomain_pkey");
+
+            entity.ToTable("BannedEmailDomain");
+
+            entity.HasIndex(e => e.Domain, "BannedEmailDomain_domain_key").IsUnique();
+
+            entity.HasIndex(e => e.CreatedAt, "BannedEmailDomain_createdAt_idx");
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Domain).HasColumnName("domain");
+            entity.Property(e => e.Reason).HasColumnName("reason");
+            entity.Property(e => e.BannedById).HasColumnName("bannedById");
+            entity.Property(e => e.Via)
+                .ValueGeneratedNever()
+                .HasDefaultValue("ops")
+                .HasColumnName("via");
+            entity.Property(e => e.StaffAccessRequestId).HasColumnName("staffAccessRequestId");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+        });
+
+        modelBuilder.Entity<PlusAddressDomain>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PlusAddressDomain_pkey");
+
+            entity.ToTable("PlusAddressDomain");
+
+            entity.HasIndex(e => e.Domain, "PlusAddressDomain_domain_key").IsUnique();
+
+            entity.HasIndex(e => e.CreatedAt, "PlusAddressDomain_createdAt_idx");
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Domain).HasColumnName("domain");
+            entity.Property(e => e.Reason).HasColumnName("reason");
+            entity.Property(e => e.AllowedById).HasColumnName("allowedById");
+            entity.Property(e => e.Via)
+                .ValueGeneratedNever()
+                .HasDefaultValue("ops")
+                .HasColumnName("via");
+            entity.Property(e => e.StaffAccessRequestId).HasColumnName("staffAccessRequestId");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("createdAt");
+        });
+
+        modelBuilder.Entity<PiiRedactionDailyOutcome>(entity =>
+        {
+            entity.HasKey(e => new { e.Day, e.OrganizationId, e.Outcome }).HasName("PiiRedactionDailyOutcome_pkey");
+
+            entity.ToTable("PiiRedactionDailyOutcome");
+
+            entity.Property(e => e.Day).HasColumnName("day");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.Outcome).HasColumnName("outcome");
+            entity.Property(e => e.Batches)
+                .ValueGeneratedNever()
+                .HasDefaultValue(0)
+                .HasColumnName("batches");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updatedAt");
         });
 
         OnModelCreatingPartial(modelBuilder);
@@ -11531,6 +11823,15 @@ public partial class LangWatchContext : DbContext
             }
         }
 
+        foreach (var entry in ChangeTracker.Entries<TraceErasureRequest>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
         foreach (var entry in ChangeTracker.Entries<TraceIngestSourceBilling>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
@@ -12108,6 +12409,24 @@ public partial class LangWatchContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<DigestSettings>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<AccountSuspension>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<PiiRedactionDailyOutcome>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

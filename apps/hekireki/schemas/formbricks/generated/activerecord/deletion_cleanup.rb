@@ -4,7 +4,10 @@
 # queues nothing. A worker drains it with retries, never giving up, and deletes each row once done.
 #
 # organizationId:: Scoping and logs. Not foreign keys: the rows they name are usually gone already.
-# tenantIds:: Hub kinds: the organisation's feedback directories, read inside the delete's transaction.
+# workspaceId:: Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK).
+# surveyId:: Set for every kind but `hubTenant` (the table's CHECK).
+# tenantIds:: Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+#   exactly one.
 # responseIds:: `hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response.
 # fileKeys:: `storageFiles`: the object keys or URLs to delete.
 # nextAttemptAt:: Not drained before this, so a late pipeline write can't slip in behind a survey's cleanup.
@@ -19,10 +22,8 @@ class DeletionCleanup < ApplicationRecord
   attribute :fileKeys, default: -> { [] }
   attribute :attempts, default: 0
 
-  enum :kind, { hub_survey: "hubSurvey", hub_responses: "hubResponses", storage_files: "storageFiles", storage_survey_folder: "storageSurveyFolder", hub_response_outcome: "hubResponseOutcome" },
+  enum :kind, { hub_survey: "hubSurvey", hub_responses: "hubResponses", storage_files: "storageFiles", storage_survey_folder: "storageSurveyFolder", hub_response_outcome: "hubResponseOutcome", hub_tenant: "hubTenant" },
        validate: true
 
   validates :organizationId, presence: true
-  validates :workspaceId, presence: true
-  validates :surveyId, presence: true
 end

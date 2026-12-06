@@ -18,6 +18,8 @@ pub struct Model {
     pub api_key_id: Option<String>,
     #[sea_orm(column_type = "Text")]
     pub user_id: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub group_id: Option<String>,
     pub interval: GatewaySpendLimitInterval,
     #[sea_orm(column_type = "Decimal(Some((65, 30)))")]
     pub limit_usd: Decimal,
@@ -65,6 +67,14 @@ pub enum Relation {
     )]
     User,
     #[sea_orm(
+        belongs_to = "super::group::Entity",
+        from = "Column::GroupId",
+        to = "super::group::Column::Id",
+        on_delete = "Cascade",
+        fk_name = "gateway_spend_limits_group_id_fkey"
+    )]
+    Group,
+    #[sea_orm(
         belongs_to = "super::user::Entity",
         from = "Column::OwnerUserId",
         to = "super::user::Column::Id",
@@ -91,6 +101,12 @@ impl Related<super::api_key::Entity> for Entity {
 impl Related<super::user::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::User.def()
+    }
+}
+
+impl Related<super::group::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Group.def()
     }
 }
 

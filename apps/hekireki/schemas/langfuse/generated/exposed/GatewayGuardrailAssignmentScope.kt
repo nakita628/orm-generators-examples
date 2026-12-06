@@ -6,4 +6,5 @@ enum class GatewayGuardrailAssignmentScope(
     ORGANIZATION("ORGANIZATION"),
     API_KEY("API_KEY"),
     USER("USER"),
+    GROUP("GROUP"),
 }

@@ -549,6 +549,7 @@ public partial class TeableContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(ProvisionState.Ready)
                 .HasColumnName("provision_state");
+            entity.Property(e => e.Runtime).HasColumnName("runtime");
             entity.Property(e => e.DeletedTime)
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")

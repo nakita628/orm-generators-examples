@@ -27,6 +27,12 @@ public partial class RalllyContext : DbContext
 
     public virtual DbSet<NonprofitApplication> NonprofitApplications { get; set; }
 
+    public virtual DbSet<Contact> Contacts { get; set; }
+
+    public virtual DbSet<ContactGroup> ContactGroups { get; set; }
+
+    public virtual DbSet<ContactGroupMember> ContactGroupMembers { get; set; }
+
     public virtual DbSet<QueuedEmail> QueuedEmails { get; set; }
 
     public virtual DbSet<EventType> EventTypes { get; set; }
@@ -308,6 +314,108 @@ public partial class RalllyContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("nonprofit_applications_user_id_fkey");
+        });
+
+        modelBuilder.Entity<Contact>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("contacts_pkey");
+
+            entity.ToTable("contacts");
+
+            entity.HasIndex(e => e.CreatedById, "contacts_created_by_id_idx");
+
+            entity.HasIndex(e => new { e.SpaceId, e.Email }, "contacts_space_id_email_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.SpaceId).HasColumnName("space_id");
+            entity.Property(e => e.Email)
+                .HasColumnType("citext")
+                .HasColumnName("email");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.Source).HasColumnName("source");
+            entity.Property(e => e.CreatedById).HasColumnName("created_by_id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Space).WithMany(p => p.Contacts)
+                .HasForeignKey(d => d.SpaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("contacts_space_id_fkey");
+
+            entity.HasOne(d => d.CreatedBy).WithMany(p => p.CreatedContacts)
+                .HasForeignKey(d => d.CreatedById)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("contacts_created_by_id_fkey");
+        });
+
+        modelBuilder.Entity<ContactGroup>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("contact_groups_pkey");
+
+            entity.ToTable("contact_groups");
+
+            entity.HasIndex(e => new { e.SpaceId, e.Name }, "contact_groups_space_id_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.SpaceId).HasColumnName("space_id");
+            entity.Property(e => e.Name)
+                .HasColumnType("citext")
+                .HasColumnName("name");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Space).WithMany(p => p.ContactGroups)
+                .HasForeignKey(d => d.SpaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("contact_groups_space_id_fkey");
+        });
+
+        modelBuilder.Entity<ContactGroupMember>(entity =>
+        {
+            entity.HasKey(e => new { e.GroupId, e.ContactId }).HasName("contact_group_members_pkey");
+
+            entity.ToTable("contact_group_members");
+
+            entity.HasIndex(e => e.ContactId, "contact_group_members_contact_id_idx");
+
+            entity.Property(e => e.GroupId).HasColumnName("group_id");
+            entity.Property(e => e.ContactId).HasColumnName("contact_id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+
+            entity.HasOne(d => d.Group).WithMany(p => p.Members)
+                .HasForeignKey(d => d.GroupId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("contact_group_members_group_id_fkey");
+
+            entity.HasOne(d => d.Contact).WithMany(p => p.Groups)
+                .HasForeignKey(d => d.ContactId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("contact_group_members_contact_id_fkey");
         });
 
         modelBuilder.Entity<QueuedEmail>(entity =>
@@ -1133,6 +1241,7 @@ public partial class RalllyContext : DbContext
             entity.Property(e => e.Email)
                 .HasColumnType("citext")
                 .HasColumnName("email");
+            entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.Token).HasColumnName("token");
             entity.Property(e => e.OpenedAt)
                 .HasConversion<UtcClockConverter>()
@@ -1521,6 +1630,10 @@ public partial class RalllyContext : DbContext
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("nonprofit_discount_granted_at");
             entity.Property(e => e.ApiPollQuotaOverride).HasColumnName("api_poll_quota_override");
+            entity.Property(e => e.SelfManagedParticipantEmails)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("self_managed_participant_emails");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -2002,6 +2115,24 @@ public partial class RalllyContext : DbContext
     {
         var now = DateTime.UtcNow;
         foreach (var entry in ChangeTracker.Entries<PaymentMethod>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Contact>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<ContactGroup>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

@@ -139,6 +139,7 @@ object PrismaSchema {
             InsightProjectionTable,
             InsightReaderProjectionTable,
             InsightDailyScheduleProjectionTable,
+            InsightRunInFlightProjectionTable,
             SavedViewTable,
             CustomGraphTable,
             BatchEvaluationTable,
@@ -175,6 +176,7 @@ object PrismaSchema {
             ShareLinkTable,
             PinnedTraceTable,
             TraceEditOverlayTable,
+            TraceErasureRequestTable,
             TraceIngestSourceBillingTable,
             TracePlanLimitRefusalTable,
             RetentionPolicyTable,
@@ -313,5 +315,9 @@ object PrismaSchema {
             DigestSendTable,
             DigestSettingsTable,
             StaffAccessCopyLedgerTable,
+            AccountSuspensionTable,
+            BannedEmailDomainTable,
+            PlusAddressDomainTable,
+            PiiRedactionDailyOutcomeTable,
         )
 }

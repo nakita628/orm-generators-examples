@@ -5,6 +5,11 @@ erDiagram
     users ||--o{ payment_methods : "(id) - (userId)"
     spaces ||--o{ nonprofit_applications : "(id) - (spaceId)"
     users ||--o{ nonprofit_applications : "(id) - (userId)"
+    spaces ||--o{ contacts : "(id) - (spaceId)"
+    users |o--o{ contacts : "(id) - (createdById)"
+    spaces ||--o{ contact_groups : "(id) - (spaceId)"
+    contact_groups ||--o{ contact_group_members : "(id) - (groupId)"
+    contacts ||--o{ contact_group_members : "(id) - (contactId)"
     users ||--o{ queued_emails : "(id) - (userId)"
     spaces ||--o{ event_types : "(id) - (spaceId)"
     users ||--o{ event_types : "(id) - (hostId)"
@@ -97,6 +102,28 @@ erDiagram
         nonprofitapplicationstatus status
         string reason
         string model
+        datetime createdAt
+    }
+    contacts {
+        string id PK
+        string spaceId FK, UK
+        string email UK
+        string name
+        string source "How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations"
+        string createdById FK "The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them"
+        datetime createdAt
+        datetime updatedAt
+    }
+    contact_groups {
+        string id PK
+        string spaceId FK, UK
+        string name UK
+        datetime createdAt
+        datetime updatedAt
+    }
+    contact_group_members {
+        string groupId PK, FK
+        string contactId PK, FK
         datetime createdAt
     }
     queued_emails {
@@ -323,6 +350,7 @@ erDiagram
         string id PK
         string pollId FK, UK
         string email UK
+        string name "What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite"
         string token UK "Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access"
         datetime openedAt
         datetime remindedAt
@@ -417,6 +445,7 @@ erDiagram
         boolean shared
         datetime nonprofitDiscountGrantedAt
         int apiPollQuotaOverride
+        boolean selfManagedParticipantEmails
         datetime createdAt
         datetime updatedAt
     }

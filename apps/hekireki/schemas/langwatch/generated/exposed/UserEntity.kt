@@ -32,6 +32,16 @@ class UserEntity(
     var updatedAt by UserTable.updatedAt
     var lastLoginAt by UserTable.lastLoginAt
     var deactivatedAt by UserTable.deactivatedAt
+
+    /**
+     * Who minted the account, as a ledger actor's string (`system:scim` for a directory push);
+     * NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).
+     */
+    var createdBy by UserTable.createdBy
+
+    /** Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209). */
+    var suspensionHeldAt by UserTable.suspensionHeldAt
+    var suspensionHeldBy by UserTable.suspensionHeldBy
     var lastHomePath by UserTable.lastHomePath
     var tracesExplorerTourDismissedAt by UserTable.tracesExplorerTourDismissedAt
 

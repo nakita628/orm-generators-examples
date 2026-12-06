@@ -40,6 +40,7 @@ defmodule Formbricks.Workspace do
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           organization: Formbricks.Organization.t() | nil,
+          contact_directory: Formbricks.ContactDirectory.t() | nil,
           languages: [Formbricks.Language.t()],
           embedded_data: [Formbricks.EmbeddedData.t()],
           workspace_teams: [Formbricks.WorkspaceTeam.t()],
@@ -91,7 +92,9 @@ defmodule Formbricks.Workspace do
     # submitting its source again through the current processor and authorization checks.
     field(:custom_css_previous, Formbricks.PrismaJson, source: :customCssPrevious)
     field(:organization_id, :string, source: :organizationId)
+    field(:contact_directory_id, :string, source: :contactDirectoryId)
     belongs_to(:organization, Formbricks.Organization, foreign_key: :organization_id, define_field: false, type: :string)
+    belongs_to(:contact_directory, Formbricks.ContactDirectory, foreign_key: :contact_directory_id, define_field: false, type: :string)
     has_many(:languages, Formbricks.Language, foreign_key: :workspace_id, references: :id)
     has_many(:embedded_data, Formbricks.EmbeddedData, foreign_key: :workspace_id, references: :id)
     has_many(:workspace_teams, Formbricks.WorkspaceTeam, foreign_key: :workspace_id, references: :id)

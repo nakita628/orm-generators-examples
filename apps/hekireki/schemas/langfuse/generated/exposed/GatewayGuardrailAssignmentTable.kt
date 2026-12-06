@@ -47,6 +47,14 @@ object GatewayGuardrailAssignmentTable : IdTable<String>("gateway_guardrail_assi
             onUpdate = ReferenceOption.CASCADE,
             fkName = "gateway_guardrail_assignments_user_id_fkey",
         )
+    val groupId =
+        optReference(
+            "group_id",
+            GroupTable,
+            onDelete = ReferenceOption.CASCADE,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "gateway_guardrail_assignments_group_id_fkey",
+        )
     val createdAt = pgTimestamp("created_at", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     override val primaryKey = PrimaryKey(id, name = "gateway_guardrail_assignments_pkey")
 
@@ -54,5 +62,6 @@ object GatewayGuardrailAssignmentTable : IdTable<String>("gateway_guardrail_assi
         index("gateway_guardrail_assignments_organization_id_scope_idx", false, organizationId, scope)
         index("gateway_guardrail_assignments_api_key_id_idx", false, apiKeyId)
         index("gateway_guardrail_assignments_user_id_organization_id_idx", false, userId, organizationId)
+        index("gateway_guardrail_assignments_group_id_organization_id_idx", false, groupId, organizationId)
     }
 }

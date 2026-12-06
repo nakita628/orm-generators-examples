@@ -35,6 +35,10 @@
 # createdByBrowserSessionId:: The browser session that minted a docs session key (ADR-185), so signing
 #   out of that session revokes it. NULL for every other key. Unindexed:
 #   sign-out filters by the indexed `userId` first.
+# lineageUserId:: The person this key descends from, written once at creation: its owner, else the person of
+#   the key or session that created it. Resolution refuses the key while that person is out of
+#   standing (ADR-210). NULL on keys written before it and on keys nobody asked for.
+# lineageApiKeyId:: The API key whose request created this one, else the CLI parent; never cascades (ADR-210).
 class ApiKey < ApplicationRecord
   self.table_name = "ApiKey"
   self.implicit_order_column = "createdAt"

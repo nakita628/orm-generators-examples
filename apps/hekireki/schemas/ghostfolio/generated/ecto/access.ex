@@ -10,6 +10,7 @@ defmodule Ghostfolio.Access do
           alias: String.t() | nil,
           expires_at: DateTime.t(),
           last_used_at: DateTime.t() | nil,
+          oauth_refresh_token_hash: String.t() | nil,
           scopes: [String.t()],
           settings: map() | list() | String.t() | number() | boolean(),
           type: atom(),
@@ -23,6 +24,7 @@ defmodule Ghostfolio.Access do
     field(:alias, :string)
     field(:expires_at, Ghostfolio.PrismaDateTime, source: :expiresAt)
     field(:last_used_at, Ghostfolio.PrismaDateTime, source: :lastUsedAt)
+    field(:oauth_refresh_token_hash, :string, source: :oauthRefreshTokenHash)
     field(:scopes, {:array, :string})
     field(:settings, Ghostfolio.PrismaJson, default: %{})
     field(:type, Ecto.Enum, values: [:MCP, :PRIVATE, :PUBLIC], default: :PRIVATE)

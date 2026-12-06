@@ -104,6 +104,38 @@ export interface NonprofitApplication {
 }
 
 /**
+ * A person outside the space that its members invite to polls. One row per
+ * address per space: the address book belongs to the space, not to the
+ * member who added the contact.
+ */
+export interface Contact {
+  id: string
+  space_id: string
+  email: string
+  name: string | null
+  /** How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations */
+  source: string
+  /** The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them */
+  created_by_id: string | null
+  created_at: Generated<Timestamp>
+  updated_at: Timestamp
+}
+
+export interface ContactGroup {
+  id: string
+  space_id: string
+  name: string
+  created_at: Generated<Timestamp>
+  updated_at: Timestamp
+}
+
+export interface ContactGroupMember {
+  group_id: string
+  contact_id: string
+  created_at: Generated<Timestamp>
+}
+
+/**
  * An email waiting to be sent by the queue, one row per recipient. The
  * email is built when it is sent, from the row its subject points at.
  */
@@ -378,6 +410,8 @@ export interface PollInvite {
   id: string
   poll_id: string
   email: string
+  /** What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite */
+  name: string | null
   /** Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access */
   token: string
   opened_at: Timestamp | null
@@ -491,6 +525,7 @@ export interface Space {
   shared: Generated<boolean>
   nonprofit_discount_granted_at: Timestamp | null
   api_poll_quota_override: number | null
+  self_managed_participant_emails: Generated<boolean>
   created_at: Generated<Timestamp>
   updated_at: Timestamp
 }
@@ -635,6 +670,9 @@ export interface DB {
   subscriptions: Subscription
   payment_methods: PaymentMethod
   nonprofit_applications: NonprofitApplication
+  contacts: Contact
+  contact_groups: ContactGroup
+  contact_group_members: ContactGroupMember
   queued_emails: QueuedEmail
   event_types: EventType
   scheduled_events: ScheduledEvent

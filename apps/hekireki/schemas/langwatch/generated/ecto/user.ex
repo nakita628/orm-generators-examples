@@ -17,6 +17,9 @@ defmodule LangWatch.User do
           two_factor_enabled: boolean(),
           last_login_at: DateTime.t() | nil,
           deactivated_at: DateTime.t() | nil,
+          created_by: String.t() | nil,
+          suspension_held_at: DateTime.t() | nil,
+          suspension_held_by: String.t() | nil,
           last_home_path: String.t() | nil,
           traces_explorer_tour_dismissed_at: DateTime.t() | nil,
           langy_code_access_preference: String.t() | nil,
@@ -87,6 +90,12 @@ defmodule LangWatch.User do
     field(:two_factor_enabled, :boolean, default: false, source: :twoFactorEnabled)
     field(:last_login_at, LangWatch.PrismaDateTime, source: :lastLoginAt)
     field(:deactivated_at, LangWatch.PrismaDateTime, source: :deactivatedAt)
+    # Who minted the account, as a ledger actor's string (`system:scim` for a directory push);
+    # NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).
+    field(:created_by, :string, source: :createdBy)
+    # Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209).
+    field(:suspension_held_at, LangWatch.PrismaDateTime, source: :suspensionHeldAt)
+    field(:suspension_held_by, :string, source: :suspensionHeldBy)
     field(:last_home_path, :string, source: :lastHomePath)
     field(:traces_explorer_tour_dismissed_at, LangWatch.PrismaDateTime, source: :tracesExplorerTourDismissedAt)
     # How Langy should reach this person's code when a task needs a change

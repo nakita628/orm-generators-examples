@@ -18,6 +18,8 @@ public partial class BillingMeterCheckpoint
 
     public int? PendingReportedTotal { get; set; }
 
+    public DateTime? PendingSince { get; set; }
+
     public int ConsecutiveFailures { get; set; } = 0;
 
     public string? LastCountedEventId { get; set; }

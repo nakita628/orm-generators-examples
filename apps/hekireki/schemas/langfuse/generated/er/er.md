@@ -13,6 +13,7 @@ erDiagram
     organizations ||--o{ role_assignments : "(id) - (orgId)"
     users |o--o{ role_assignments : "(id) - (userId)"
     api_keys |o--o{ role_assignments : "(id) - (apiKeyId)"
+    groups |o--o{ role_assignments : "(id) - (groupId)"
     organizations ||--o| gateway_configs : "(id) - (organizationId)"
     projects |o--o{ gateway_configs : "(id) - (defaultIngestionProjectId)"
     organizations ||--o{ gateway_ai_connections : "(id) - (organizationId)"
@@ -20,6 +21,7 @@ erDiagram
     organizations ||--o{ gateway_spend_limits : "(id) - (organizationId)"
     api_keys |o--o{ gateway_spend_limits : "(id) - (apiKeyId)"
     users |o--o{ gateway_spend_limits : "(id) - (userId)"
+    groups |o--o{ gateway_spend_limits : "(id) - (groupId)"
     users |o--o{ gateway_spend_limits : "(id) - (ownerUserId)"
     gateway_spend_limits ||--o{ gateway_spend_limit_alerts : "(id) - (spendLimitId)"
     organizations ||--o{ gateway_guardrails : "(id) - (organizationId)"
@@ -28,6 +30,14 @@ erDiagram
     organizations ||--o{ gateway_guardrail_assignments : "(id) - (organizationId)"
     api_keys |o--o{ gateway_guardrail_assignments : "(id) - (apiKeyId)"
     users |o--o{ gateway_guardrail_assignments : "(id) - (userId)"
+    groups |o--o{ gateway_guardrail_assignments : "(id) - (groupId)"
+    organizations ||--o{ gateway_model_access_policies : "(id) - (organizationId)"
+    users |o--o{ gateway_model_access_policies : "(id) - (createdBy)"
+    gateway_model_access_policies ||--o{ gateway_model_access_policy_assignments : "(id) - (policyId)"
+    organizations ||--o{ gateway_model_access_policy_assignments : "(id) - (organizationId)"
+    api_keys |o--o{ gateway_model_access_policy_assignments : "(id) - (apiKeyId)"
+    users |o--o{ gateway_model_access_policy_assignments : "(id) - (userId)"
+    groups |o--o{ gateway_model_access_policy_assignments : "(id) - (groupId)"
     projects ||--o{ in_app_agent_conversations : "(id) - (projectId)"
     users |o--o{ in_app_agent_conversations : "(id) - (createdByUserId)"
     projects ||--o{ in_app_agent_events : "(id) - (projectId)"
@@ -42,6 +52,9 @@ erDiagram
     organizations |o--o{ llm_api_keys : "(id) - (organizationId)"
     organizations ||--o{ organization_memberships : "(id) - (orgId)"
     users ||--o{ organization_memberships : "(id) - (userId)"
+    organizations ||--o{ groups : "(id) - (orgId)"
+    groups ||--o{ group_memberships : "(id) - (groupId)"
+    organization_memberships ||--o{ group_memberships : "(id) - (orgMembershipId)"
     organization_memberships ||--o{ project_memberships : "(id) - (orgMembershipId)"
     projects ||--o{ project_memberships : "(id) - (projectId)"
     users ||--o{ project_memberships : "(id) - (userId)"
@@ -253,6 +266,7 @@ erDiagram
         string principalId UK
         string userId FK
         string apiKeyId FK
+        string groupId FK
         string roleId UK
         systemrole systemRole UK
         datetime expiresAt
@@ -294,9 +308,10 @@ erDiagram
     gateway_spend_limits {
         string id PK
         string organizationId FK, UK
-        gatewayspendlimitscope scope
+        gatewayspendlimitscope scope UK
         string apiKeyId FK, UK
         string userId FK, UK
+        string groupId FK, UK
         gatewayspendlimitinterval interval UK
         decimal limitUsd
         int[] alertThresholds
@@ -337,6 +352,27 @@ erDiagram
         gatewayguardrailassignmentscope scope
         string apiKeyId FK
         string userId FK
+        string groupId FK
+        datetime createdAt
+    }
+    gateway_model_access_policies {
+        string id PK
+        string organizationId FK, UK
+        string name UK
+        json allowedModels
+        boolean onlyPricedModels
+        string createdBy FK
+        datetime createdAt
+        datetime updatedAt
+    }
+    gateway_model_access_policy_assignments {
+        string id PK
+        string policyId FK
+        string organizationId FK
+        gatewaymodelaccessassignmentscope scope
+        string apiKeyId FK
+        string userId FK
+        string groupId FK
         datetime createdAt
     }
     in_app_agent_conversations {
@@ -425,6 +461,21 @@ erDiagram
         role role
         datetime createdAt
         datetime updatedAt
+    }
+    groups {
+        string id PK
+        string orgId FK
+        string displayName
+        string externalId
+        groupsource source
+        datetime createdAt
+        datetime updatedAt
+    }
+    group_memberships {
+        string id PK
+        string groupId FK, UK
+        string orgMembershipId FK, UK
+        datetime createdAt
     }
     project_memberships {
         string orgMembershipId FK
@@ -1094,6 +1145,8 @@ erDiagram
         dashboardwidgetcharttype chartType
         json chartConfig
         int minVersion
+        json definition
+        int revision
     }
     table_view_presets {
         string id PK
@@ -1265,5 +1318,15 @@ erDiagram
         string[] topicVersionIds
         string ruleId
         string batchActionId
+    }
+    encryption_keys {
+        string id PK
+        datetime createdAt
+        datetime updatedAt
+        int version UK
+        bytes wrappedKey
+        string provider
+        string kekRef
+        encryptionkeystatus status
     }
 ```

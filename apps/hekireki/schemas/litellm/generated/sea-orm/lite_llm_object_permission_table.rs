@@ -29,6 +29,10 @@ pub struct Model {
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
     pub search_tools: Vec<String>,
     pub mcp_tool_search_enabled: Option<bool>,
+    #[sea_orm(column_type = "Text")]
+    pub mcp_tool_search_ranking: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub mcp_tool_search_embedding_model: Option<String>,
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
     pub skills: Vec<String>,
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]

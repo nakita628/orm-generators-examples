@@ -117,6 +117,8 @@ public partial class GhostfolioContext : DbContext
 
             entity.ToTable("Access");
 
+            entity.HasIndex(e => e.OauthRefreshTokenHash, "Access_oauthRefreshTokenHash_key").IsUnique();
+
             entity.HasIndex(e => e.Alias, "Access_alias_idx");
 
             entity.HasIndex(e => e.GranteeUserId, "Access_granteeUserId_idx");
@@ -142,6 +144,7 @@ public partial class GhostfolioContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("lastUsedAt");
+            entity.Property(e => e.OauthRefreshTokenHash).HasColumnName("oauthRefreshTokenHash");
             entity.Property(e => e.Scopes)
                 .ValueGeneratedNever()
                 .HasDefaultValue(new List<string>())

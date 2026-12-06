@@ -57,6 +57,19 @@ public partial class User
 
     public DateTime? DeactivatedAt { get; set; }
 
+    /// <summary>
+    /// Who minted the account, as a ledger actor's string (`system:scim` for a directory push);
+    /// NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).
+    /// </summary>
+    public string? CreatedBy { get; set; }
+
+    /// <summary>
+    /// Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209).
+    /// </summary>
+    public DateTime? SuspensionHeldAt { get; set; }
+
+    public string? SuspensionHeldBy { get; set; }
+
     public string? LastHomePath { get; set; }
 
     public DateTime? TracesExplorerTourDismissedAt { get; set; }

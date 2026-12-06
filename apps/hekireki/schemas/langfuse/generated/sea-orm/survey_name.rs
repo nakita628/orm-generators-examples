@@ -8,4 +8,6 @@ pub enum SurveyName {
     OrgOnboarding,
     #[sea_orm(string_value = "user_onboarding")]
     UserOnboarding,
+    #[sea_orm(string_value = "org_cancellation")]
+    OrgCancellation,
 }

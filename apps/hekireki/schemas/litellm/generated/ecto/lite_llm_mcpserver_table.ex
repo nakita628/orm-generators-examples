@@ -48,6 +48,7 @@ defmodule LiteLLM.LiteLLMMCPServerTable do
           oauth_passthrough: boolean(),
           dcr_bridge: boolean() | nil,
           per_server_oauth_discovery: boolean(),
+          forward_client_meta: boolean(),
           is_byok: boolean(),
           byok_description: [String.t()],
           byok_api_key_help_url: String.t() | nil,
@@ -107,6 +108,7 @@ defmodule LiteLLM.LiteLLMMCPServerTable do
     field(:oauth_passthrough, :boolean, default: false)
     field(:dcr_bridge, :boolean)
     field(:per_server_oauth_discovery, :boolean, default: false)
+    field(:forward_client_meta, :boolean, default: false)
     field(:is_byok, :boolean, default: false)
     field(:byok_description, {:array, :string})
     field(:byok_api_key_help_url, :string)

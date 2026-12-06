@@ -183,6 +183,7 @@ class Access(models.Model):
     grantee_user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="accesses_get", db_column="granteeUserId", null=True, db_index=False)
     id = models.TextField(primary_key=True, default=uuid4_str)
     last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
+    oauth_refresh_token_hash = models.TextField(null=True, unique=True, db_column="oauthRefreshTokenHash")
     scopes = ArrayField(models.TextField(), default=list)
     settings = models.JSONField(default=dict)
     type = models.TextField(choices=AccessType.choices, default=AccessType.PRIVATE)

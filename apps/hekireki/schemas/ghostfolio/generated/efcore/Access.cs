@@ -21,6 +21,8 @@ public partial class Access
 
     public DateTime? LastUsedAt { get; set; }
 
+    public string? OauthRefreshTokenHash { get; set; }
+
     public List<string>? Scopes { get; set; } = new List<string>();
 
     public string Settings { get; set; } = "{}";

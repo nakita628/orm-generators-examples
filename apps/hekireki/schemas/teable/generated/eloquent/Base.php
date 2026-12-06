@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** @property string|null $runtime Where the project runs when not here: "next" is teable-next, which holds its data and code */
 class Base extends Model
 {
     use PrismaDates;
@@ -28,6 +29,7 @@ class Base extends Model
         'schema_pass',
         'v2_enabled',
         'provision_state',
+        'runtime',
         'deleted_time',
         'created_time',
         'created_by',

@@ -83,6 +83,10 @@ class WorkspaceDocuments(models.Model):
 
     class Meta:
         db_table = "workspace_documents"
+        indexes = [
+            models.Index(fields=["workspace"]),
+            models.Index(fields=["docpath"]),
+        ]
 
 
 class Invites(models.Model):
@@ -164,6 +168,9 @@ class DocumentVectors(models.Model):
 
     class Meta:
         db_table = "document_vectors"
+        indexes = [
+            models.Index(fields=["doc_id"]),
+        ]
 
 
 class Workspaces(models.Model):
@@ -240,6 +247,11 @@ class WorkspaceChats(models.Model):
 
     class Meta:
         db_table = "workspace_chats"
+        indexes = [
+            models.Index(fields=["workspace_id", "thread_id", "api_session_id"]),
+            models.Index(fields=["users", "created_at"]),
+            models.Index(fields=["thread_id"]),
+        ]
 
 
 class WorkspaceAgentInvocations(models.Model):
@@ -269,6 +281,10 @@ class WorkspaceUsers(models.Model):
 
     class Meta:
         db_table = "workspace_users"
+        indexes = [
+            models.Index(fields=["workspaces"]),
+            models.Index(fields=["users"]),
+        ]
 
 
 class CacheData(models.Model):
@@ -319,6 +335,10 @@ class EmbedChats(models.Model):
 
     class Meta:
         db_table = "embed_chats"
+        indexes = [
+            models.Index(fields=["embed_config", "session_id", "created_at"]),
+            models.Index(fields=["embed_config", "created_at"]),
+        ]
 
 
 class EventLogs(models.Model):

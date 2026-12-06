@@ -19,6 +19,8 @@ class UserEntity(
     var termsAcceptedAt by UserTable.termsAcceptedAt
     var termsVersion by UserTable.termsVersion
     val memberships by MembershipEntity referrersOn MembershipTable.userId
+    val mfaFactors by MfaFactorEntity referrersOn MfaFactorTable.userId
+    val mfaRecoveryCodes by MfaRecoveryCodeEntity referrersOn MfaRecoveryCodeTable.userId
     var createdAt by UserTable.createdAt
     var updatedAt by UserTable.updatedAt
 

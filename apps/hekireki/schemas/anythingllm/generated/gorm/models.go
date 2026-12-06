@@ -37,8 +37,8 @@ type WorkspaceDocuments struct {
 	ID                 int                 `gorm:"column:id;primaryKey;autoIncrement;size:32" json:"id"`
 	DocID              string              `gorm:"column:docId;uniqueIndex:workspace_documents_docId_key;not null" json:"docId"`
 	Filename           string              `gorm:"column:filename;not null" json:"filename"`
-	Docpath            string              `gorm:"column:docpath;not null" json:"docpath"`
-	WorkspaceID        int                 `gorm:"column:workspaceId;size:32;not null" json:"workspaceId"`
+	Docpath            string              `gorm:"column:docpath;index:workspace_documents_docpath_idx;not null" json:"docpath"`
+	WorkspaceID        int                 `gorm:"column:workspaceId;index:workspace_documents_workspaceId_idx;size:32;not null" json:"workspaceId"`
 	Metadata           *string             `gorm:"column:metadata" json:"metadata"`
 	Pinned             *bool               `gorm:"column:pinned;default:false" json:"pinned"`
 	Watched            *bool               `gorm:"column:watched;default:false" json:"watched"`
@@ -201,7 +201,7 @@ func (m *PasswordResetTokens) BeforeCreate(tx *gorm.DB) error {
 
 type DocumentVectors struct {
 	ID            int      `gorm:"column:id;primaryKey;autoIncrement;size:32" json:"id"`
-	DocID         string   `gorm:"column:docId;not null" json:"docId"`
+	DocID         string   `gorm:"column:docId;index:document_vectors_docId_idx;not null" json:"docId"`
 	VectorID      string   `gorm:"column:vectorId;not null" json:"vectorId"`
 	CreatedAt     DateTime `gorm:"column:createdAt;autoCreateTime:false;not null" json:"createdAt"`
 	LastUpdatedAt DateTime `gorm:"column:lastUpdatedAt;not null" json:"lastUpdatedAt"`
@@ -324,14 +324,14 @@ func (m *WorkspaceSuggestedMessages) BeforeCreate(tx *gorm.DB) error {
 
 type WorkspaceChats struct {
 	ID              int      `gorm:"column:id;primaryKey;autoIncrement;size:32" json:"id"`
-	WorkspaceID     int      `gorm:"column:workspaceId;size:32;not null" json:"workspaceId"`
+	WorkspaceID     int      `gorm:"column:workspaceId;index:workspace_chats_workspaceId_thread_id_api_session_id_idx,priority:1;size:32;not null" json:"workspaceId"`
 	Prompt          string   `gorm:"column:prompt;not null" json:"prompt"`
 	Response        string   `gorm:"column:response;not null" json:"response"`
 	Include         *bool    `gorm:"column:include;default:true;not null" json:"include"`
-	UserID          *int     `gorm:"column:user_id;size:32" json:"user_id"`
-	ThreadID        *int     `gorm:"column:thread_id;size:32" json:"thread_id"`
-	APISessionID    *string  `gorm:"column:api_session_id" json:"api_session_id"`
-	CreatedAt       DateTime `gorm:"column:createdAt;autoCreateTime:false;not null" json:"createdAt"`
+	UserID          *int     `gorm:"column:user_id;index:workspace_chats_user_id_createdAt_idx,priority:1;size:32" json:"user_id"`
+	ThreadID        *int     `gorm:"column:thread_id;index:workspace_chats_workspaceId_thread_id_api_session_id_idx,priority:2;index:workspace_chats_thread_id_idx;size:32" json:"thread_id"`
+	APISessionID    *string  `gorm:"column:api_session_id;index:workspace_chats_workspaceId_thread_id_api_session_id_idx,priority:3" json:"api_session_id"`
+	CreatedAt       DateTime `gorm:"column:createdAt;index:workspace_chats_user_id_createdAt_idx,priority:2;autoCreateTime:false;not null" json:"createdAt"`
 	LastUpdatedAt   DateTime `gorm:"column:lastUpdatedAt;not null" json:"lastUpdatedAt"`
 	FeedbackScore   *bool    `gorm:"column:feedbackScore" json:"feedbackScore"`
 	MemoryProcessed *bool    `gorm:"column:memory_processed" json:"memory_processed"`
@@ -384,8 +384,8 @@ func (m *WorkspaceAgentInvocations) BeforeCreate(tx *gorm.DB) error {
 
 type WorkspaceUsers struct {
 	ID            int         `gorm:"column:id;primaryKey;autoIncrement;size:32" json:"id"`
-	UserID        int         `gorm:"column:user_id;size:32;not null" json:"user_id"`
-	WorkspaceID   int         `gorm:"column:workspace_id;size:32;not null" json:"workspace_id"`
+	UserID        int         `gorm:"column:user_id;index:workspace_users_user_id_idx;size:32;not null" json:"user_id"`
+	WorkspaceID   int         `gorm:"column:workspace_id;index:workspace_users_workspace_id_idx;size:32;not null" json:"workspace_id"`
 	CreatedAt     DateTime    `gorm:"column:createdAt;autoCreateTime:false;not null" json:"createdAt"`
 	LastUpdatedAt DateTime    `gorm:"column:lastUpdatedAt;not null" json:"lastUpdatedAt"`
 	Workspaces    *Workspaces `gorm:"foreignKey:WorkspaceID;belongsTo"`
@@ -470,12 +470,12 @@ type EmbedChats struct {
 	ID                    int           `gorm:"column:id;primaryKey;autoIncrement;size:32" json:"id"`
 	Prompt                string        `gorm:"column:prompt;not null" json:"prompt"`
 	Response              string        `gorm:"column:response;not null" json:"response"`
-	SessionID             string        `gorm:"column:session_id;not null" json:"session_id"`
+	SessionID             string        `gorm:"column:session_id;index:embed_chats_embed_id_session_id_createdAt_idx,priority:2;not null" json:"session_id"`
 	Include               *bool         `gorm:"column:include;default:true;not null" json:"include"`
 	ConnectionInformation *string       `gorm:"column:connection_information" json:"connection_information"`
-	EmbedID               int           `gorm:"column:embed_id;size:32;not null" json:"embed_id"`
+	EmbedID               int           `gorm:"column:embed_id;index:embed_chats_embed_id_session_id_createdAt_idx,priority:1;index:embed_chats_embed_id_createdAt_idx,priority:1;size:32;not null" json:"embed_id"`
 	UsersID               *int          `gorm:"column:usersId;size:32" json:"usersId"`
-	CreatedAt             DateTime      `gorm:"column:createdAt;autoCreateTime:false;not null" json:"createdAt"`
+	CreatedAt             DateTime      `gorm:"column:createdAt;index:embed_chats_embed_id_session_id_createdAt_idx,priority:3;index:embed_chats_embed_id_createdAt_idx,priority:2;autoCreateTime:false;not null" json:"createdAt"`
 	EmbedConfig           *EmbedConfigs `gorm:"foreignKey:EmbedID;belongsTo"`
 	Users                 *Users        `gorm:"belongsTo"`
 }

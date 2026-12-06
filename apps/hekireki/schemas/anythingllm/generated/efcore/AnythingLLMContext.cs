@@ -127,6 +127,10 @@ public partial class AnythingLLMContext : DbContext
 
             entity.HasIndex(e => e.DocId, "workspace_documents_docId_key").IsUnique();
 
+            entity.HasIndex(e => e.WorkspaceId, "workspace_documents_workspaceId_idx");
+
+            entity.HasIndex(e => e.Docpath, "workspace_documents_docpath_idx");
+
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.DocId).HasColumnName("docId");
             entity.Property(e => e.Filename).HasColumnName("filename");
@@ -309,6 +313,8 @@ public partial class AnythingLLMContext : DbContext
 
             entity.ToTable("document_vectors");
 
+            entity.HasIndex(e => e.DocId, "document_vectors_docId_idx");
+
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.DocId).HasColumnName("docId");
             entity.Property(e => e.VectorId).HasColumnName("vectorId");
@@ -451,6 +457,12 @@ public partial class AnythingLLMContext : DbContext
 
             entity.ToTable("workspace_chats");
 
+            entity.HasIndex(e => new { e.WorkspaceId, e.ThreadId, e.ApiSessionId }, "workspace_chats_workspaceId_thread_id_api_session_id_idx");
+
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt }, "workspace_chats_user_id_createdAt_idx");
+
+            entity.HasIndex(e => e.ThreadId, "workspace_chats_thread_id_idx");
+
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
             entity.Property(e => e.Prompt).HasColumnName("prompt");
@@ -528,6 +540,10 @@ public partial class AnythingLLMContext : DbContext
             entity.HasKey(e => e.Id).HasName("workspace_users_pkey");
 
             entity.ToTable("workspace_users");
+
+            entity.HasIndex(e => e.WorkspaceId, "workspace_users_workspace_id_idx");
+
+            entity.HasIndex(e => e.UserId, "workspace_users_user_id_idx");
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.UserId).HasColumnName("user_id");
@@ -642,6 +658,10 @@ public partial class AnythingLLMContext : DbContext
             entity.HasKey(e => e.Id).HasName("embed_chats_pkey");
 
             entity.ToTable("embed_chats");
+
+            entity.HasIndex(e => new { e.EmbedId, e.SessionId, e.CreatedAt }, "embed_chats_embed_id_session_id_createdAt_idx");
+
+            entity.HasIndex(e => new { e.EmbedId, e.CreatedAt }, "embed_chats_embed_id_createdAt_idx");
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.Prompt).HasColumnName("prompt");

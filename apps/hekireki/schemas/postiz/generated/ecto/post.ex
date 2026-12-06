@@ -16,6 +16,7 @@ defmodule Postiz.Post do
           description: String.t() | nil,
           release_id: String.t() | nil,
           release_url: String.t() | nil,
+          published_at: DateTime.t() | nil,
           automation_id: String.t() | nil,
           settings: String.t() | nil,
           image: String.t() | nil,
@@ -51,6 +52,7 @@ defmodule Postiz.Post do
     field(:description, :string)
     field(:release_id, :string, source: :releaseId)
     field(:release_url, :string, source: :releaseURL)
+    field(:published_at, Postiz.PrismaDateTime, source: :publishedAt)
     field(:automation_id, :string, source: :automationId)
     field(:settings, :string)
     field(:image, :string)

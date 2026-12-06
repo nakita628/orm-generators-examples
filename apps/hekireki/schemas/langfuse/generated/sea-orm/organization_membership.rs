@@ -47,6 +47,8 @@ pub enum Relation {
     User,
     #[sea_orm(has_many = "super::project_membership::Entity")]
     ProjectMemberships,
+    #[sea_orm(has_many = "super::group_membership::Entity")]
+    GroupMemberships,
 }
 
 impl Related<super::organization::Entity> for Entity {
@@ -64,6 +66,12 @@ impl Related<super::user::Entity> for Entity {
 impl Related<super::project_membership::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ProjectMemberships.def()
+    }
+}
+
+impl Related<super::group_membership::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::GroupMemberships.def()
     }
 }
 

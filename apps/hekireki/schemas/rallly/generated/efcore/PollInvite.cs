@@ -13,6 +13,11 @@ public partial class PollInvite
     public string Email { get; set; } = null!;
 
     /// <summary>
+    /// What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite
+    /// </summary>
+    public string? Name { get; set; }
+
+    /// <summary>
     /// Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access
     /// </summary>
     public string Token { get; set; } = null!;

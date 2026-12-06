@@ -33,5 +33,7 @@ class ApiKeyEntity(
     val gatewayAssociation by GatewayApiKeyAssociationEntity optionalBackReferencedOn GatewayApiKeyAssociationTable.id
     val gatewaySpendLimits by GatewaySpendLimitEntity optionalReferrersOn GatewaySpendLimitTable.apiKeyId
     val gatewayGuardrailAssignments by GatewayGuardrailAssignmentEntity optionalReferrersOn GatewayGuardrailAssignmentTable.apiKeyId
+    val gatewayModelAccessPolicyAssignments by GatewayModelAccessPolicyAssignmentEntity optionalReferrersOn
+        GatewayModelAccessPolicyAssignmentTable.apiKeyId
     val roleAssignments by RoleAssignmentEntity optionalReferrersOn RoleAssignmentTable.apiKeyId
 }

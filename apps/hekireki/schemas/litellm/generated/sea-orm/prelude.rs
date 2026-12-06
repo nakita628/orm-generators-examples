@@ -18,6 +18,7 @@ pub use super::lite_llm_auto_router_user_session::Entity as LiteLLM_AutoRouterUs
 pub use super::lite_llm_background_interaction_settlement::Entity as LiteLLM_BackgroundInteractionSettlement;
 pub use super::lite_llm_background_response_creator::Entity as LiteLLM_BackgroundResponseCreator;
 pub use super::lite_llm_background_response_settlement::Entity as LiteLLM_BackgroundResponseSettlement;
+pub use super::lite_llm_budget_scope::Entity as LiteLLM_BudgetScope;
 pub use super::lite_llm_budget_table::Entity as LiteLLM_BudgetTable;
 pub use super::lite_llm_budget_window_spend::Entity as LiteLLM_BudgetWindowSpend;
 pub use super::lite_llm_cache_config::Entity as LiteLLM_CacheConfig;
@@ -88,6 +89,7 @@ pub use super::lite_llm_policy_attachment_table::Entity as LiteLLM_PolicyAttachm
 pub use super::lite_llm_policy_table::Entity as LiteLLM_PolicyTable;
 pub use super::lite_llm_project_table::Entity as LiteLLM_ProjectTable;
 pub use super::lite_llm_prompt_table::Entity as LiteLLM_PromptTable;
+pub use super::lite_llm_provider_daily_billed_spend::Entity as LiteLLM_ProviderDailyBilledSpend;
 pub use super::lite_llm_proxy_model_table::Entity as LiteLLM_ProxyModelTable;
 pub use super::lite_llm_proxy_worker_heartbeat::Entity as LiteLLM_ProxyWorkerHeartbeat;
 pub use super::lite_llm_retired_agent::Entity as LiteLLM_RetiredAgent;

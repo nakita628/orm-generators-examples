@@ -660,6 +660,14 @@ export const user = pgTable(
       .$onUpdate(utcNow),
     lastLoginAt: timestamp('lastLoginAt', { precision: 3 }),
     deactivatedAt: timestamp('deactivatedAt', { precision: 3 }),
+    /**
+     * Who minted the account, as a ledger actor's string (`system:scim` for a directory push);
+     * NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).
+     */
+    createdBy: text('createdBy'),
+    /** Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209). */
+    suspensionHeldAt: timestamp('suspensionHeldAt', { precision: 3 }),
+    suspensionHeldBy: text('suspensionHeldBy'),
     lastHomePath: text('lastHomePath'),
     tracesExplorerTourDismissedAt: timestamp('tracesExplorerTourDismissedAt', { precision: 3 }),
     /**
@@ -2905,6 +2913,12 @@ export const project = pgTable(
      */
     legacyApiKeyLastUsedAt: timestamp('legacyApiKeyLastUsedAt', { precision: 3 }),
     /**
+     * SHA-256 hex digest of a live legacy `apiKey`, the column the door looks the key up by; NULL
+     * for a revoked key and for a row an older release wrote. Spec:
+     * modules/project/specs/legacy-key-hash-lookup.feature
+     */
+    apiKeyHash: text('apiKeyHash'),
+    /**
      * Random per-project secret whose SHA-256 digest is this project's LangWatchQL
      * SQL tenant capability in ClickHouse. Deliberately NOT the API key: the
      * credential a caller authenticates with and the capability the database
@@ -3020,6 +3034,7 @@ export const project = pgTable(
     index('Project_ownerUserId_idx').on(table.ownerUserId),
     index('Project_teamId_kind_idx').on(table.teamId, table.kind),
     index('Project_departmentId_idx').on(table.departmentId),
+    index('Project_apiKeyHash_idx').on(table.apiKeyHash),
     foreignKey({ name: 'Project_teamId_fkey', columns: [table.teamId], foreignColumns: [team.id] })
       .onDelete('restrict')
       .onUpdate('cascade'),
@@ -3884,6 +3899,57 @@ export const insightDailyScheduleProjection = pgTable(
   ],
 )
 
+/**
+ * A daily insights schedule's last run that started, folded from its run events (modules/insight,
+ * ADR-004): in flight until it settles, then the last run: its start and how it ended.
+ */
+export const insightRunInFlightProjection = pgTable('InsightRunInFlightProjection', {
+  /** The schedule id, which is also its aggregate id. */
+  id: text('id').primaryKey(),
+  projectId: text('projectId').notNull(),
+  /** The last run that started, its Langy conversation and when. NULL until one started. */
+  runId: text('runId'),
+  conversationId: text('conversationId'),
+  startedAt: doublePrecision('startedAt'),
+  /** The last run that settled, started or not, and how it ended. NULL until one did. */
+  lastSettledRunId: text('lastSettledRunId'),
+  lastRunAt: doublePrecision('lastRunAt'),
+  /** filed | nothing | failed | skipped */
+  lastRunOutcome: text('lastRunOutcome'),
+  lastRunReason: text('lastRunReason'),
+  lastRunFiled: integer('lastRunFiled'),
+  /** How many insights the run found still true and renewed. */
+  lastRunRenewed: integer('lastRunRenewed'),
+  lastRunConversationId: text('lastRunConversationId'),
+  /**
+   * The newest run the row took, started or settled: its id, its slot and when it started
+   * (NULL on a run that did not carry it). An older run's event leaves the row. NULL until one.
+   */
+  newestRunId: text('newestRunId'),
+  newestRunSlot: doublePrecision('newestRunSlot'),
+  newestRunSince: doublePrecision('newestRunSince'),
+  /**
+   * The last settled run's slot and when it started (NULL on a run that did not carry it). An
+   * outcome of a run older than it leaves the row. NULL until one settled.
+   */
+  lastSettledRunSlot: doublePrecision('lastSettledRunSlot'),
+  lastSettledRunSince: doublePrecision('lastSettledRunSince'),
+  /** When the last settled run's turn started. NULL on a run that never started. */
+  lastSettledRunStartedAt: doublePrecision('lastSettledRunStartedAt'),
+  /**
+   * The run a newer run's start took the place of before it settled, and when its turn
+   * started, so its own outcome still reads its start. NULL until a start took one's place.
+   */
+  overtakenRunId: text('overtakenRunId'),
+  overtakenRunStartedAt: doublePrecision('overtakenRunStartedAt'),
+  createdAt: doublePrecision('createdAt').notNull(),
+  updatedAt: doublePrecision('updatedAt').notNull(),
+  occurredAt: doublePrecision('occurredAt').notNull(),
+  acceptedAt: doublePrecision('acceptedAt').notNull(),
+  lastEventId: text('lastEventId').notNull(),
+  projectionVersion: text('projectionVersion').notNull(),
+})
+
 export const savedView = pgTable(
   'SavedView',
   {
@@ -4609,6 +4675,8 @@ export const modelProvider = pgTable(
       .default(sql`CURRENT_TIMESTAMP`)
       .$defaultFn(utcNow)
       .$onUpdate(utcNow),
+    lineageUserId: text('lineageUserId'),
+    lineageApiKeyId: text('lineageApiKeyId'),
     organizationId: text('organizationId').notNull(),
   },
   (table) => [
@@ -5700,6 +5768,52 @@ export const traceEditOverlay = pgTable(
     })
       .onDelete('set null')
       .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * The `trace_erasure` aggregate's Postgres projection (ADR-217): one GDPR erasure request, who
+ * asked, for whom, which projects and how far each owner got, folded from the request's events.
+ * It holds no trace content.
+ */
+export const traceErasureRequest = pgTable(
+  'TraceErasureRequest',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organizationId').notNull(),
+    requestedByUserId: text('requestedByUserId').notNull(),
+    reference: text('reference'),
+    subjectKind: text('subjectKind').notNull(),
+    subjectUserId: text('subjectUserId'),
+    source: text('source').notNull(),
+    projectIds: text('projectIds').array(),
+    traceCount: integer('traceCount').notNull(),
+    erasedTraceCount: integer('erasedTraceCount').notNull().default(0),
+    status: text('status').notNull(),
+    progress: jsonb('progress').notNull(),
+    timeline: jsonb('timeline').notNull(),
+    requestedAt: timestamp('requestedAt', { precision: 3 }).notNull(),
+    erasingStartedAt: timestamp('erasingStartedAt', { precision: 3 }),
+    finishedAt: timestamp('finishedAt', { precision: 3 }),
+    lastAppliedEventId: text('lastAppliedEventId').notNull(),
+    lastAcceptedAt: bigint('lastAcceptedAt', { mode: 'bigint' }).notNull(),
+    lastOccurredAt: bigint('lastOccurredAt', { mode: 'bigint' }).notNull(),
+    projectionVersion: text('projectionVersion').notNull(),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow)
+      .$onUpdate(utcNow),
+  },
+  (table) => [
+    index('TraceErasureRequest_organizationId_requestedAt_idx').on(
+      table.organizationId,
+      table.requestedAt,
+    ),
   ],
 )
 
@@ -7311,6 +7425,14 @@ export const apiKey = pgTable(
      * sign-out filters by the indexed `userId` first.
      */
     createdByBrowserSessionId: text('createdByBrowserSessionId'),
+    /**
+     * The person this key descends from, written once at creation: its owner, else the person of
+     * the key or session that created it. Resolution refuses the key while that person is out of
+     * standing (ADR-210). NULL on keys written before it and on keys nobody asked for.
+     */
+    lineageUserId: text('lineageUserId'),
+    /** The API key whose request created this one, else the CLI parent; never cascades (ADR-210). */
+    lineageApiKeyId: text('lineageApiKeyId'),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -7654,6 +7776,7 @@ export const billingMeterCheckpoint = pgTable(
     meter: text('meter').notNull().default('langwatch_billable_events'),
     lastReportedTotal: integer('lastReportedTotal').notNull().default(0),
     pendingReportedTotal: integer('pendingReportedTotal'),
+    pendingSince: timestamp('pendingSince', { precision: 3 }),
     consecutiveFailures: integer('consecutiveFailures').notNull().default(0),
     lastCountedEventId: text('lastCountedEventId'),
     updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
@@ -7713,6 +7836,8 @@ export const virtualKey = pgTable(
     licenseInstanceId: text('licenseInstanceId'),
     licenseExpiresAt: timestamp('licenseExpiresAt', { precision: 3 }),
     licenseId: text('licenseId'),
+    lineageUserId: text('lineageUserId'),
+    lineageApiKeyId: text('lineageApiKeyId'),
   },
   (table) => [
     uniqueIndex('VirtualKey_licenseTokenHash_key').on(table.licenseTokenHash),
@@ -9390,6 +9515,7 @@ export const gatewayRealtimeSession = pgTable(
       .notNull()
       .default(sql`0`),
     reportCount: integer('reportCount').notNull().default(0),
+    erasurePending: boolean('erasurePending').notNull().default(false),
     createdAt: timestamp('createdAt', { precision: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
@@ -9414,6 +9540,10 @@ export const gatewayRealtimeSession = pgTable(
     index('GatewayRealtimeSession_status_metering_mintedAt_idx').on(
       table.status,
       table.metering,
+      table.mintedAt,
+    ),
+    index('GatewayRealtimeSession_erasurePending_mintedAt_idx').on(
+      table.erasurePending,
       table.mintedAt,
     ),
     uniqueIndex('GatewayRealtimeSession_vendor_vendorConversationId_key').on(
@@ -10716,6 +10846,23 @@ export const staffAccessRequest = pgTable(
     counterpartOrganizationName: text('counterpartOrganizationName'),
     /** What a copy target may create, fixed when asked; shown, signed and enforced as stored. */
     copyGrant: text('copyGrant').array().default([]),
+    /** The people an `account:suspend` request names; the passkey signs them (ADR-209). */
+    subjectUserIds: text('subjectUserIds').array().default([]),
+    /** The domains a `signup:ban-domain` request names; the passkey signs them (ADR-218). */
+    bannedDomains: text('bannedDomains').array().default([]),
+    /** The domains a `signup:allow-plus-domain` request names; the passkey signs them (ADR-221). */
+    plusAddressDomains: text('plusAddressDomains').array().default([]),
+    /** `allow` or `remove`, only on a `signup:allow-plus-domain` request; signed (ADR-221). */
+    plusAddressChange: text('plusAddressChange'),
+    /** How long an `ops:lease` lasts from its redeem; the passkey signs it (ADR-219). */
+    leaseMinutes: integer('leaseMinutes'),
+    /**
+     * The flag a `platform:feature-flag-rule` request sets, the value, and the organizations it
+     * names; the passkey signs all three (ADR-222).
+     */
+    featureFlagKey: text('featureFlagKey'),
+    featureFlagEnabled: boolean('featureFlagEnabled'),
+    featureFlagOrganizationIds: text('featureFlagOrganizationIds').array().default([]),
     reason: text('reason').notNull(),
     codeChallenge: text('codeChallenge').notNull(),
     machine: text('machine').notNull(),
@@ -10915,6 +11062,129 @@ export const staffAccessCopyLedger = pgTable(
   ],
 )
 
+/**
+ * One suspension of one person (account-suspension module, ADR-209): what it changed, so a rerun
+ * finishes it and an unsuspend gives back exactly what it took. At most one open row per person
+ * (a partial unique index in the migration).
+ */
+export const accountSuspension = pgTable(
+  'AccountSuspension',
+  {
+    id: text('id').primaryKey(),
+    userId: text('userId').notNull(),
+    /** suspending, active, failed (out of sweep retries), lifting or lifted. */
+    status: text('status').notNull(),
+    reason: text('reason').notNull(),
+    /** Who ran it: { kind: "operator" | "agent", operatorUserId, requesterId?, requestId? }. */
+    actor: jsonb('actor').notNull(),
+    /** The steps the last run could not finish; empty once every step is done. */
+    failedSteps: text('failedSteps').array().default([]),
+    /** Sweep reruns since the last operator run; at 5 the suspension is failed. */
+    retries: integer('retries').notNull().default(0),
+    /** When the last run ended, or a sweep claimed a rerun. */
+    lastRunAt: timestamp('lastRunAt', { precision: 3 }),
+    /** What the runs changed, summed. */
+    counts: jsonb('counts').notNull(),
+    /** Organizations shared with another enabled member, left for a person. */
+    needsHuman: jsonb('needsHuman').notNull().default([]),
+    /** Whether the account was already retired before the suspension, so a lift leaves it so. */
+    wasDeactivated: boolean('wasDeactivated').notNull().default(false),
+    /** Memberships this suspension disabled, written before each change; a lift re-enables these. */
+    disabledOrganizationIds: text('disabledOrganizationIds').array().default([]),
+    /** Projects whose workflow runners this suspension stopped. */
+    stoppedProjectIds: text('stoppedProjectIds').array().default([]),
+    suspendedAt: timestamp('suspendedAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+    liftedAt: timestamp('liftedAt', { precision: 3 }),
+    liftedByUserId: text('liftedByUserId'),
+    liftReason: text('liftReason'),
+    /** The lift attempt that may finish the row; a newer attempt overtakes it (ADR-209). */
+    liftAttemptId: text('liftAttemptId'),
+  },
+  (table) => [
+    index('AccountSuspension_userId_idx').on(table.userId),
+    index('AccountSuspension_suspendedAt_idx').on(table.suspendedAt),
+    index('AccountSuspension_status_idx').on(table.status),
+  ],
+)
+
+/**
+ * A sign-up email domain a platform operator banned (ADR-218): it and every subdomain are refused
+ * at sign-up as a throwaway address. Platform-wide; owned by the organization module.
+ */
+export const bannedEmailDomain = pgTable(
+  'BannedEmailDomain',
+  {
+    id: text('id').primaryKey(),
+    /** Lowercase, no leading `@` or dot, at least two labels. */
+    domain: text('domain').notNull(),
+    reason: text('reason'),
+    /** The operator who banned it, or who approved the agent that did. */
+    bannedById: text('bannedById').notNull(),
+    /** `ops` (the Ops screen) or `agent` (an approved staff access session). */
+    via: text('via').notNull().default('ops'),
+    /** The staff access request an agent's ban ran under. */
+    staffAccessRequestId: text('staffAccessRequestId'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    uniqueIndex('BannedEmailDomain_domain_key').on(table.domain),
+    index('BannedEmailDomain_createdAt_idx').on(table.createdAt),
+  ],
+)
+
+/** The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it. */
+export const plusAddressDomain = pgTable(
+  'PlusAddressDomain',
+  {
+    id: text('id').primaryKey(),
+    /** Lowercase ASCII, no leading `@` or dot, at least two labels. */
+    domain: text('domain').notNull(),
+    reason: text('reason'),
+    /** The operator who allowed it, or who approved the agent that did; null for the seed. */
+    allowedById: text('allowedById'),
+    /** `ops` (the Ops screen), `agent` (an approved staff access session) or `seed` (migration). */
+    via: text('via').notNull().default('ops'),
+    /** The staff access request an agent's change ran under. */
+    staffAccessRequestId: text('staffAccessRequestId'),
+    createdAt: timestamp('createdAt', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+  },
+  (table) => [
+    uniqueIndex('PlusAddressDomain_domain_key').on(table.domain),
+    index('PlusAddressDomain_createdAt_idx').on(table.createdAt),
+  ],
+)
+
+/**
+ * Strict batches routed to the PII redaction model, per UTC day, organization and outcome, owned
+ * by data-privacy: "ok" or "held" when the model answered, else the reason it fell back to Presidio.
+ */
+export const piiRedactionDailyOutcome = pgTable(
+  'PiiRedactionDailyOutcome',
+  {
+    day: utcDate('day').notNull(),
+    organizationId: text('organizationId').notNull(),
+    outcome: text('outcome').notNull(),
+    batches: integer('batches').notNull().default(0),
+    updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
+  },
+  (table) => [
+    primaryKey({
+      name: 'PiiRedactionDailyOutcome_pkey',
+      columns: [table.day, table.organizationId, table.outcome],
+    }),
+  ],
+)
+
 export const relations = defineRelations(
   {
     account,
@@ -10986,6 +11256,7 @@ export const relations = defineRelations(
     insightProjection,
     insightReaderProjection,
     insightDailyScheduleProjection,
+    insightRunInFlightProjection,
     savedView,
     customGraph,
     batchEvaluation,
@@ -11022,6 +11293,7 @@ export const relations = defineRelations(
     shareLink,
     pinnedTrace,
     traceEditOverlay,
+    traceErasureRequest,
     traceIngestSourceBilling,
     tracePlanLimitRefusal,
     retentionPolicy,
@@ -11160,6 +11432,10 @@ export const relations = defineRelations(
     digestSend,
     digestSettings,
     staffAccessCopyLedger,
+    accountSuspension,
+    bannedEmailDomain,
+    plusAddressDomain,
+    piiRedactionDailyOutcome,
   },
   (r) => ({
     account: { user: r.one.user({ from: r.account.userId, to: r.user.id, optional: false }) },

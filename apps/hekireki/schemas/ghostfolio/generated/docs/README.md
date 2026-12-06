@@ -37,6 +37,7 @@ CREATE TABLE "Access" (
     "granteeUserId" TEXT,
     "id" TEXT NOT NULL,
     "lastUsedAt" TIMESTAMP(3),
+    "oauthRefreshTokenHash" TEXT,
     "scopes" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "settings" JSONB NOT NULL DEFAULT '{}',
     "type" "AccessType" NOT NULL DEFAULT 'PRIVATE',
@@ -287,6 +288,8 @@ CREATE TABLE "_UserWatchlist" (
     CONSTRAINT "_UserWatchlist_AB_pkey" PRIMARY KEY ("A","B")
 );
 
+CREATE UNIQUE INDEX "Access_oauthRefreshTokenHash_key" ON "Access"("oauthRefreshTokenHash");
+
 CREATE INDEX "Access_alias_idx" ON "Access"("alias");
 
 CREATE INDEX "Access_granteeUserId_idx" ON "Access"("granteeUserId");
@@ -484,19 +487,20 @@ ALTER TABLE "_UserWatchlist" ADD CONSTRAINT "_UserWatchlist_B_fkey" FOREIGN KEY 
 
 ![Access and the models it relates to](tables/Access.svg)
 
-| Field           | Type                             | Constraints                       | Default      | Description |
-| --------------- | -------------------------------- | --------------------------------- | ------------ | ----------- |
-| `alias`         | `String`                         | NULL                              |              |             |
-| `createdAt`     | `DateTime`                       | NOT NULL                          | `now()`      |             |
-| `expiresAt`     | `DateTime`                       | NOT NULL                          |              |             |
-| `granteeUserId` | `String`                         | NULL → [User.id](#model-User)     |              |             |
-| `id`            | `String`                         | PK NOT NULL                       | `uuid(4)`    |             |
-| `lastUsedAt`    | `DateTime`                       | NULL                              |              |             |
-| `scopes`        | `String[]`                       | NOT NULL                          | `[]`         |             |
-| `settings`      | `Json`                           | NOT NULL                          | `"{}"`       |             |
-| `type`          | [`AccessType`](#enum-AccessType) | NOT NULL                          | `PRIVATE`    |             |
-| `updatedAt`     | `DateTime`                       | NOT NULL                          | `@updatedAt` |             |
-| `userId`        | `String`                         | NOT NULL → [User.id](#model-User) |              |             |
+| Field                   | Type                             | Constraints                       | Default      | Description |
+| ----------------------- | -------------------------------- | --------------------------------- | ------------ | ----------- |
+| `alias`                 | `String`                         | NULL                              |              |             |
+| `createdAt`             | `DateTime`                       | NOT NULL                          | `now()`      |             |
+| `expiresAt`             | `DateTime`                       | NOT NULL                          |              |             |
+| `granteeUserId`         | `String`                         | NULL → [User.id](#model-User)     |              |             |
+| `id`                    | `String`                         | PK NOT NULL                       | `uuid(4)`    |             |
+| `lastUsedAt`            | `DateTime`                       | NULL                              |              |             |
+| `oauthRefreshTokenHash` | `String`                         | UNIQUE NULL                       |              |             |
+| `scopes`                | `String[]`                       | NOT NULL                          | `[]`         |             |
+| `settings`              | `Json`                           | NOT NULL                          | `"{}"`       |             |
+| `type`                  | [`AccessType`](#enum-AccessType) | NOT NULL                          | `PRIVATE`    |             |
+| `updatedAt`             | `DateTime`                       | NOT NULL                          | `@updatedAt` |             |
+| `userId`                | `String`                         | NOT NULL → [User.id](#model-User) |              |             |
 
 #### Indexes
 
@@ -519,6 +523,7 @@ CREATE TABLE "Access" (
     "granteeUserId" TEXT,
     "id" TEXT NOT NULL,
     "lastUsedAt" TIMESTAMP(3),
+    "oauthRefreshTokenHash" TEXT,
     "scopes" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "settings" JSONB NOT NULL DEFAULT '{}',
     "type" "AccessType" NOT NULL DEFAULT 'PRIVATE',
@@ -527,6 +532,8 @@ CREATE TABLE "Access" (
 
     CONSTRAINT "Access_pkey" PRIMARY KEY ("id")
 );
+
+CREATE UNIQUE INDEX "Access_oauthRefreshTokenHash_key" ON "Access"("oauthRefreshTokenHash");
 
 CREATE INDEX "Access_alias_idx" ON "Access"("alias");
 
@@ -556,6 +563,7 @@ SELECT
   "public"."Access"."expiresAt",
   "public"."Access"."granteeUserId",
   "public"."Access"."lastUsedAt",
+  "public"."Access"."oauthRefreshTokenHash",
   "public"."Access"."scopes",
   "public"."Access"."settings",
   "public"."Access"."type"::text,
@@ -607,6 +615,7 @@ SELECT
   "public"."Access"."expiresAt",
   "public"."Access"."granteeUserId",
   "public"."Access"."lastUsedAt",
+  "public"."Access"."oauthRefreshTokenHash",
   "public"."Access"."scopes",
   "public"."Access"."settings",
   "public"."Access"."type"::text,
@@ -669,6 +678,7 @@ SELECT
   "public"."Access"."expiresAt",
   "public"."Access"."granteeUserId",
   "public"."Access"."lastUsedAt",
+  "public"."Access"."oauthRefreshTokenHash",
   "public"."Access"."scopes",
   "public"."Access"."settings",
   "public"."Access"."type"::text,
@@ -726,6 +736,7 @@ RETURNING
   "public"."Access"."expiresAt",
   "public"."Access"."granteeUserId",
   "public"."Access"."lastUsedAt",
+  "public"."Access"."oauthRefreshTokenHash",
   "public"."Access"."scopes",
   "public"."Access"."settings",
   "public"."Access"."type"::text,
@@ -757,6 +768,7 @@ RETURNING
   "public"."Access"."expiresAt",
   "public"."Access"."granteeUserId",
   "public"."Access"."lastUsedAt",
+  "public"."Access"."oauthRefreshTokenHash",
   "public"."Access"."scopes",
   "public"."Access"."settings",
   "public"."Access"."type"::text,
@@ -785,6 +797,7 @@ RETURNING
   "public"."Access"."expiresAt",
   "public"."Access"."granteeUserId",
   "public"."Access"."lastUsedAt",
+  "public"."Access"."oauthRefreshTokenHash",
   "public"."Access"."scopes",
   "public"."Access"."settings",
   "public"."Access"."type"::text,
@@ -5639,6 +5652,7 @@ SELECT
   "public"."Access"."expiresAt",
   "public"."Access"."granteeUserId",
   "public"."Access"."lastUsedAt",
+  "public"."Access"."oauthRefreshTokenHash",
   "public"."Access"."scopes",
   "public"."Access"."settings",
   "public"."Access"."type"::text,
@@ -5659,6 +5673,7 @@ SELECT
   "public"."Access"."expiresAt",
   "public"."Access"."granteeUserId",
   "public"."Access"."lastUsedAt",
+  "public"."Access"."oauthRefreshTokenHash",
   "public"."Access"."scopes",
   "public"."Access"."settings",
   "public"."Access"."type"::text,

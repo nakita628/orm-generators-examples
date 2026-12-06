@@ -13,6 +13,9 @@ pub struct Model {
     pub poll_id: String,
     #[sea_orm(column_type = "custom(\"citext\")")]
     pub email: String,
+    /// What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite
+    #[sea_orm(column_type = "Text")]
+    pub name: Option<String>,
     /// Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access
     #[sea_orm(unique)]
     #[sea_orm(column_type = "Text")]

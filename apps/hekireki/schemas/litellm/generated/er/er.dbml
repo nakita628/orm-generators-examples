@@ -238,6 +238,7 @@ Table LiteLLM_AgentIdentity {
   tenant_id String [not null]
   client_id String [not null]
   service_principal_id String
+  workload_principal_id String
   required_roles String[] [not null]
   required_scopes String[] [not null]
   revision String [not null]
@@ -245,6 +246,7 @@ Table LiteLLM_AgentIdentity {
 
   indexes {
     (provider, tenant_id, client_id) [unique]
+    (provider, tenant_id, workload_principal_id) [unique]
     (issuer, service_principal_id) [unique]
   }
 }
@@ -443,6 +445,8 @@ Table LiteLLM_ObjectPermissionTable {
   mcp_toolsets String[] [not null]
   search_tools String[] [not null]
   mcp_tool_search_enabled Boolean
+  mcp_tool_search_ranking String
+  mcp_tool_search_embedding_model String
   skills String[] [not null]
   apps String[] [not null]
 }
@@ -492,6 +496,7 @@ Table LiteLLM_MCPServerTable {
   oauth_passthrough Boolean [default: false, not null]
   dcr_bridge Boolean
   per_server_oauth_discovery Boolean [default: false, not null]
+  forward_client_meta Boolean [default: false, not null]
   is_byok Boolean [default: false, not null]
   byok_description String[] [not null]
   byok_api_key_help_url String
@@ -748,8 +753,22 @@ Table LiteLLM_Config {
   reload_revision BigInt [default: 0, not null]
 }
 
+Table LiteLLM_BudgetScope {
+  scope_id String [pk]
+  budget_id String [not null]
+  anchor_type String [not null]
+  anchor_id String [not null]
+  match Json [not null]
+  group_by String[] [not null]
+  created_at DateTime [default: `now()`, not null]
+  created_by String [not null]
+  updated_at DateTime [default: `now()`, not null]
+  updated_by String [not null]
+}
+
 Table LiteLLM_SpendLogs {
   request_id String [pk]
+  ai_tool String
   call_type String [not null]
   api_key String [default: '', not null]
   spend Float [default: 0, not null]
@@ -907,6 +926,18 @@ Table LiteLLM_DailyUserSpend {
 
   indexes {
     (user_id, date, api_key, model, custom_llm_provider, mcp_namespaced_tool_name, endpoint) [unique]
+  }
+}
+
+Table LiteLLM_ProviderDailyBilledSpend {
+  provider String [not null]
+  date String [not null]
+  billed_spend Float [not null]
+  scope String [not null]
+  fetched_at DateTime [default: `now()`, not null]
+
+  indexes {
+    (provider, date) [pk]
   }
 }
 
@@ -1088,6 +1119,8 @@ Table LiteLLM_DailyAgentSpend {
 Table LiteLLM_DailyTeamSpend {
   id String [pk]
   team_id String
+  user_id String [default: '', not null]
+  ai_tool String [default: '', not null]
   date String [not null]
   api_key String [not null]
   model String
@@ -1117,7 +1150,7 @@ Table LiteLLM_DailyTeamSpend {
   updated_at DateTime [not null]
 
   indexes {
-    (team_id, date, api_key, model, custom_llm_provider, mcp_namespaced_tool_name, endpoint) [unique]
+    (team_id, date, api_key, model, custom_llm_provider, mcp_namespaced_tool_name, endpoint, user_id, ai_tool) [unique]
   }
 }
 
@@ -2200,6 +2233,8 @@ Ref LiteLLM_EndUserTable_object_permission_id_fk: LiteLLM_EndUserTable.object_pe
 Ref LiteLLM_ModelAccessGroupBudgetTable_budget_id_fk: LiteLLM_ModelAccessGroupBudgetTable.budget_id > LiteLLM_BudgetTable.budget_id
 
 Ref LiteLLM_TagTable_budget_id_fk: LiteLLM_TagTable.budget_id > LiteLLM_BudgetTable.budget_id
+
+Ref LiteLLM_BudgetScope_budget_id_fk: LiteLLM_BudgetScope.budget_id > LiteLLM_BudgetTable.budget_id
 
 Ref LiteLLM_TeamMembership_budget_id_fk: LiteLLM_TeamMembership.budget_id > LiteLLM_BudgetTable.budget_id
 

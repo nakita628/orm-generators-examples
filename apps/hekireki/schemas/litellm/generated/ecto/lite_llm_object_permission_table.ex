@@ -17,6 +17,8 @@ defmodule LiteLLM.LiteLLMObjectPermissionTable do
           mcp_toolsets: [String.t()],
           search_tools: [String.t()],
           mcp_tool_search_enabled: boolean() | nil,
+          mcp_tool_search_ranking: String.t() | nil,
+          mcp_tool_search_embedding_model: String.t() | nil,
           skills: [String.t()],
           apps: [String.t()],
           teams: [LiteLLM.LiteLLMTeamTable.t()],
@@ -40,6 +42,8 @@ defmodule LiteLLM.LiteLLMObjectPermissionTable do
     field(:mcp_toolsets, {:array, :string})
     field(:search_tools, {:array, :string})
     field(:mcp_tool_search_enabled, :boolean)
+    field(:mcp_tool_search_ranking, :string)
+    field(:mcp_tool_search_embedding_model, :string)
     field(:skills, {:array, :string})
     field(:apps, {:array, :string})
     has_many(:teams, LiteLLM.LiteLLMTeamTable, foreign_key: :object_permission_id)

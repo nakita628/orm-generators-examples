@@ -25,6 +25,7 @@ class Access extends Model
         'expiresAt',
         'granteeUserId',
         'lastUsedAt',
+        'oauthRefreshTokenHash',
         'scopes',
         'settings',
         'type',

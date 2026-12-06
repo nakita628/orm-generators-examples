@@ -3,7 +3,8 @@ class Survey < ApplicationRecord
 
   attribute :id, default: -> { Cuid.generate }
 
-  enum :survey_name, { org_onboarding: "org_onboarding", user_onboarding: "user_onboarding" }, validate: true
+  enum :survey_name, { org_onboarding: "org_onboarding", user_onboarding: "user_onboarding", org_cancellation: "org_cancellation" },
+       validate: true
 
   validates :response, exclusion: { in: [ nil ] }
 

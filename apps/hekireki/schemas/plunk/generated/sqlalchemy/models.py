@@ -47,6 +47,52 @@ class User(Base):
     )
 
     memberships: Mapped[list["Membership"]] = relationship(passive_deletes="all", back_populates="user")
+    mfa_factors: Mapped[list["MfaFactor"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+    mfa_recovery_codes: Mapped[list["MfaRecoveryCode"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="user")
+
+class MfaFactor(Base):
+    """A second factor a user signs in with. Kept off the User row because UserService caches whole
+    users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
+    added later as another type with their own columns.
+    """
+
+    __tablename__ = "mfa_factors"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    user_id: Mapped[str] = mapped_column("userId", ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="mfa_factors_userId_fkey"))
+    type: Mapped[str] = mapped_column(Enum("TOTP", name="MfaFactorType"))
+    secret: Mapped[Optional[str]]
+    last_used_step: Mapped[Optional[int]] = mapped_column("lastUsedStep")
+    verified_at: Mapped[Optional[datetime]] = mapped_column("verifiedAt")
+    last_used_at: Mapped[Optional[datetime]] = mapped_column("lastUsedAt")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("mfa_factors_userId_idx", "userId"),
+    )
+
+    user: Mapped["User"] = relationship(back_populates="mfa_factors")
+
+class MfaRecoveryCode(Base):
+    """Single-use codes for signing in without the second factor. Stored as an HMAC keyed with
+    TWO_FACTOR_ENCRYPTION_KEY: the codes are random and high-entropy, so a fast keyed hash is safe
+    and lets a submitted code be found with one indexed lookup.
+    """
+
+    __tablename__ = "mfa_recovery_codes"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    user_id: Mapped[str] = mapped_column("userId", ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="mfa_recovery_codes_userId_fkey"))
+    code_hash: Mapped[str] = mapped_column("codeHash")
+    used_at: Mapped[Optional[datetime]] = mapped_column("usedAt")
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+
+    __table_args__ = (
+        Index("mfa_recovery_codes_codeHash_key", "codeHash", unique=True),
+        Index("mfa_recovery_codes_userId_idx", "userId"),
+    )
+
+    user: Mapped["User"] = relationship(back_populates="mfa_recovery_codes")
 
 class Project(Base):
     __tablename__ = "projects"

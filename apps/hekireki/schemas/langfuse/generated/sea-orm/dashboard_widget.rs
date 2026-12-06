@@ -43,6 +43,10 @@ pub struct Model {
     pub chart_config: Json,
     #[sea_orm(default_value = 1)]
     pub min_version: i32,
+    #[sea_orm(column_type = "JsonBinary")]
+    pub definition: Option<Json>,
+    #[sea_orm(default_value = 0)]
+    pub revision: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

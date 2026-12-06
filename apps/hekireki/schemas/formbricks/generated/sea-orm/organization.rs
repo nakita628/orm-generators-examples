@@ -53,6 +53,8 @@ pub enum Relation {
     ApiKeys,
     #[sea_orm(has_many = "super::feedback_directory::Entity")]
     FeedbackDirectories,
+    #[sea_orm(has_many = "super::contact_directory::Entity")]
+    ContactDirectories,
     #[sea_orm(has_many = "super::retention_policy::Entity")]
     RetentionPolicies,
     #[sea_orm(has_many = "super::retention_exemption::Entity")]
@@ -102,6 +104,12 @@ impl Related<super::api_key::Entity> for Entity {
 impl Related<super::feedback_directory::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::FeedbackDirectories.def()
+    }
+}
+
+impl Related<super::contact_directory::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ContactDirectories.def()
     }
 }
 

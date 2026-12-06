@@ -8,6 +8,8 @@ defmodule LiteLLM.LiteLLMDailyTeamSpend do
   @type t :: %__MODULE__{
           id: String.t(),
           team_id: String.t() | nil,
+          user_id: String.t(),
+          ai_tool: String.t(),
           date: String.t(),
           api_key: String.t(),
           model: String.t() | nil,
@@ -39,6 +41,8 @@ defmodule LiteLLM.LiteLLMDailyTeamSpend do
 
   schema "LiteLLM_DailyTeamSpend" do
     field(:team_id, :string)
+    field(:user_id, :string, default: "")
+    field(:ai_tool, :string, default: "")
     field(:date, :string)
     field(:api_key, :string)
     field(:model, :string)

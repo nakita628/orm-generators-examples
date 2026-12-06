@@ -118,6 +118,11 @@ class User extends Model
         return $this->hasMany(SpaceMemberInvite::class, 'inviter_id');
     }
 
+    public function createdContacts(): HasMany
+    {
+        return $this->hasMany(Contact::class, 'created_by_id');
+    }
+
     public function nonprofitApplications(): HasMany
     {
         return $this->hasMany(NonprofitApplication::class, 'user_id');

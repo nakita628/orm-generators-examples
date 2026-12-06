@@ -14,11 +14,11 @@ CREATE TYPE "SystemRole" AS ENUM ('OWNER', 'ADMIN', 'MEMBER', 'VIEWER', 'NONE', 
 
 CREATE TYPE "GatewayIngestionMode" AS ENUM ('none', 'usage', 'full');
 
-CREATE TYPE "GatewayProvider" AS ENUM ('openai', 'anthropic', 'bedrock', 'openrouter', 'xai', 'vercel', 'azure', 'google_ai_studio', 'vertex');
+CREATE TYPE "GatewayProvider" AS ENUM ('openai', 'anthropic', 'bedrock', 'openrouter', 'xai', 'vercel', 'azure', 'google_ai_studio', 'vertex', 'alibaba_cloud');
 
 CREATE TYPE "GatewayConnectionStatus" AS ENUM ('enabled', 'disabled', 'error');
 
-CREATE TYPE "GatewaySpendLimitScope" AS ENUM ('API_KEY', 'USER', 'API_KEY_DEFAULT', 'USER_DEFAULT', 'ORGANIZATION');
+CREATE TYPE "GatewaySpendLimitScope" AS ENUM ('API_KEY', 'USER', 'GROUP', 'GROUP_MEMBER_DEFAULT', 'API_KEY_DEFAULT', 'USER_DEFAULT', 'ORGANIZATION');
 
 CREATE TYPE "GatewaySpendLimitInterval" AS ENUM ('DAILY', 'WEEKLY', 'MONTHLY', 'TOTAL');
 
@@ -30,9 +30,13 @@ CREATE TYPE "GatewayGuardrailAction" AS ENUM ('BLOCK', 'LOG', 'REDACT', 'ENFORCE
 
 CREATE TYPE "GatewayGuardrailScope" AS ENUM ('LAST_TURN', 'ENTIRE_INPUT', 'OUTPUT', 'LAST_TURN_AND_OUTPUT', 'ENTIRE_INPUT_AND_OUTPUT');
 
-CREATE TYPE "GatewayGuardrailAssignmentScope" AS ENUM ('ORGANIZATION', 'API_KEY', 'USER');
+CREATE TYPE "GatewayGuardrailAssignmentScope" AS ENUM ('ORGANIZATION', 'API_KEY', 'USER', 'GROUP');
+
+CREATE TYPE "GatewayModelAccessAssignmentScope" AS ENUM ('ORGANIZATION', 'GROUP', 'USER', 'API_KEY');
 
 CREATE TYPE "InAppAgentConversationVisibilityScope" AS ENUM ('PERSONAL', 'PROJECT');
+
+CREATE TYPE "GroupSource" AS ENUM ('SCIM', 'MANUAL');
 
 CREATE TYPE "Role" AS ENUM ('OWNER', 'ADMIN', 'MEMBER', 'VIEWER', 'NONE', 'AI_GATEWAY');
 
@@ -104,7 +108,9 @@ CREATE TYPE "MonitorSeverity" AS ENUM ('PAUSED', 'UNKNOWN', 'NO_DATA', 'OK', 'WA
 
 CREATE TYPE "MonitorStatus" AS ENUM ('PAUSED', 'ACTIVE', 'ERROR_BAD_QUERY');
 
-CREATE TYPE "SurveyName" AS ENUM ('org_onboarding', 'user_onboarding');
+CREATE TYPE "SurveyName" AS ENUM ('org_onboarding', 'user_onboarding', 'org_cancellation');
+
+CREATE TYPE "EncryptionKeyStatus" AS ENUM ('ACTIVE', 'DECRYPT_ONLY');
 
 CREATE TABLE "Account" (
     "id" TEXT NOT NULL,
@@ -225,6 +231,7 @@ CREATE TABLE "role_assignments" (
     "principal_id" TEXT NOT NULL,
     "user_id" TEXT,
     "api_key_id" TEXT,
+    "group_id" TEXT,
     "role_id" TEXT NOT NULL,
     "system_role" "SystemRole" NOT NULL,
     "expires_at" TIMESTAMP(3),
@@ -285,6 +292,7 @@ CREATE TABLE "gateway_spend_limits" (
     "scope" "GatewaySpendLimitScope" NOT NULL,
     "api_key_id" TEXT,
     "user_id" TEXT,
+    "group_id" TEXT,
     "interval" "GatewaySpendLimitInterval" NOT NULL,
     "limit_usd" DECIMAL(65,30) NOT NULL,
     "alert_thresholds" INTEGER[] DEFAULT ARRAY[100]::INTEGER[],
@@ -334,9 +342,36 @@ CREATE TABLE "gateway_guardrail_assignments" (
     "scope" "GatewayGuardrailAssignmentScope" NOT NULL,
     "api_key_id" TEXT,
     "user_id" TEXT,
+    "group_id" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "gateway_guardrail_assignments_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "gateway_model_access_policies" (
+    "id" TEXT NOT NULL,
+    "organization_id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "allowed_models" JSONB NOT NULL DEFAULT '[]',
+    "only_priced_models" BOOLEAN NOT NULL DEFAULT false,
+    "created_by" TEXT,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "gateway_model_access_policies_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "gateway_model_access_policy_assignments" (
+    "id" TEXT NOT NULL,
+    "policy_id" TEXT NOT NULL,
+    "organization_id" TEXT NOT NULL,
+    "scope" "GatewayModelAccessAssignmentScope" NOT NULL,
+    "api_key_id" TEXT,
+    "user_id" TEXT,
+    "group_id" TEXT,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "gateway_model_access_policy_assignments_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "in_app_agent_conversations" (
@@ -445,6 +480,27 @@ CREATE TABLE "organization_memberships" (
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "organization_memberships_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "groups" (
+    "id" TEXT NOT NULL,
+    "org_id" TEXT NOT NULL,
+    "display_name" TEXT NOT NULL,
+    "external_id" TEXT,
+    "source" "GroupSource" NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "groups_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "group_memberships" (
+    "id" TEXT NOT NULL,
+    "group_id" TEXT NOT NULL,
+    "org_membership_id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "group_memberships_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "project_memberships" (
@@ -1267,6 +1323,8 @@ CREATE TABLE "dashboard_widgets" (
     "chart_type" "DashboardWidgetChartType" NOT NULL,
     "chart_config" JSONB NOT NULL,
     "min_version" INTEGER NOT NULL DEFAULT 1,
+    "definition" JSONB,
+    "revision" INTEGER NOT NULL DEFAULT 0,
 
     CONSTRAINT "dashboard_widgets_pkey" PRIMARY KEY ("id")
 );
@@ -1484,6 +1542,19 @@ CREATE TABLE "topic_clustering_runs" (
     CONSTRAINT "topic_clustering_runs_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "encryption_keys" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "version" INTEGER NOT NULL,
+    "wrapped_key" BYTEA NOT NULL,
+    "provider" TEXT NOT NULL,
+    "kek_ref" TEXT NOT NULL,
+    "status" "EncryptionKeyStatus" NOT NULL DEFAULT 'ACTIVE',
+
+    CONSTRAINT "encryption_keys_pkey" PRIMARY KEY ("id")
+);
+
 CREATE INDEX "Account_user_id_idx" ON "Account"("user_id");
 
 CREATE UNIQUE INDEX "Account_provider_providerAccountId_key" ON "Account"("provider", "providerAccountId");
@@ -1534,6 +1605,8 @@ CREATE INDEX "role_assignments_user_id_idx" ON "role_assignments"("user_id");
 
 CREATE INDEX "role_assignments_api_key_id_idx" ON "role_assignments"("api_key_id");
 
+CREATE INDEX "role_assignments_group_id_idx" ON "role_assignments"("group_id");
+
 CREATE INDEX "role_assignments_tags_idx" ON "role_assignments" USING GIN ("tags" array_ops);
 
 CREATE UNIQUE INDEX "role_assignments_user_org_role_key" ON "role_assignments"("principal_user_id", "owner_org_id", "system_role");
@@ -1556,9 +1629,13 @@ CREATE INDEX "gateway_spend_limits_organization_id_idx" ON "gateway_spend_limits
 
 CREATE INDEX "gateway_spend_limits_user_id_idx" ON "gateway_spend_limits"("user_id");
 
+CREATE INDEX "gateway_spend_limits_group_id_idx" ON "gateway_spend_limits"("group_id");
+
 CREATE UNIQUE INDEX "gateway_spend_limits_api_key_id_interval_key" ON "gateway_spend_limits"("api_key_id", "interval");
 
 CREATE UNIQUE INDEX "gateway_spend_limits_organization_id_user_id_interval_key" ON "gateway_spend_limits"("organization_id", "user_id", "interval");
+
+CREATE UNIQUE INDEX "gateway_spend_limits_organization_id_group_id_scope_key" ON "gateway_spend_limits"("organization_id", "group_id", "scope");
 
 CREATE UNIQUE INDEX "gateway_spend_limit_alerts_limit_type_counting_window_key" ON "gateway_spend_limit_alerts"("spend_limit_id", "subject_id", "type", "threshold_percent", "counting_started_at", "window_start");
 
@@ -1569,6 +1646,14 @@ CREATE INDEX "gateway_guardrail_assignments_organization_id_scope_idx" ON "gatew
 CREATE INDEX "gateway_guardrail_assignments_api_key_id_idx" ON "gateway_guardrail_assignments"("api_key_id");
 
 CREATE INDEX "gateway_guardrail_assignments_user_id_organization_id_idx" ON "gateway_guardrail_assignments"("user_id", "organization_id");
+
+CREATE INDEX "gateway_guardrail_assignments_group_id_organization_id_idx" ON "gateway_guardrail_assignments"("group_id", "organization_id");
+
+CREATE INDEX "gateway_model_access_policies_organization_id_idx" ON "gateway_model_access_policies"("organization_id");
+
+CREATE UNIQUE INDEX "gateway_model_access_policies_organization_id_name_key" ON "gateway_model_access_policies"("organization_id", "name");
+
+CREATE INDEX "gateway_model_access_policy_assignments_org_policy_idx" ON "gateway_model_access_policy_assignments"("organization_id", "policy_id");
 
 CREATE INDEX "in_app_agent_conversations_project_user_list_idx" ON "in_app_agent_conversations"("project_id", "created_by_user_id", "deleted_at", "updated_at", "id");
 
@@ -1591,6 +1676,12 @@ CREATE UNIQUE INDEX "llm_api_keys_organization_id_provider_key" ON "llm_api_keys
 CREATE INDEX "organization_memberships_user_id_idx" ON "organization_memberships"("user_id");
 
 CREATE UNIQUE INDEX "organization_memberships_org_id_user_id_key" ON "organization_memberships"("org_id", "user_id");
+
+CREATE INDEX "groups_org_id_display_name_idx" ON "groups"("org_id", "display_name");
+
+CREATE INDEX "group_memberships_org_membership_id_idx" ON "group_memberships"("org_membership_id");
+
+CREATE UNIQUE INDEX "group_memberships_group_id_org_membership_id_key" ON "group_memberships"("group_id", "org_membership_id");
 
 CREATE INDEX "project_memberships_user_id_idx" ON "project_memberships"("user_id");
 
@@ -1866,6 +1957,8 @@ CREATE INDEX "topic_clustering_runs_rule_serving_map_idx" ON "topic_clustering_r
 
 CREATE INDEX "topic_clustering_runs_project_id_batch_action_id_idx" ON "topic_clustering_runs"("project_id", "batch_action_id");
 
+CREATE UNIQUE INDEX "encryption_keys_version_key" ON "encryption_keys"("version");
+
 ALTER TABLE "Account" ADD CONSTRAINT "Account_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "Session" ADD CONSTRAINT "Session_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1892,6 +1985,8 @@ ALTER TABLE "role_assignments" ADD CONSTRAINT "role_assignments_user_id_fkey" FO
 
 ALTER TABLE "role_assignments" ADD CONSTRAINT "role_assignments_api_key_id_fkey" FOREIGN KEY ("api_key_id") REFERENCES "api_keys"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "role_assignments" ADD CONSTRAINT "role_assignments_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "role_assignments" ADD CONSTRAINT "role_assignments_owner_org_id_fkey" FOREIGN KEY ("owner_org_id") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "role_assignments" ADD CONSTRAINT "role_assignments_owner_project_id_fkey" FOREIGN KEY ("owner_project_id") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1914,6 +2009,8 @@ ALTER TABLE "gateway_spend_limits" ADD CONSTRAINT "gateway_spend_limits_api_key_
 
 ALTER TABLE "gateway_spend_limits" ADD CONSTRAINT "gateway_spend_limits_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "gateway_spend_limits" ADD CONSTRAINT "gateway_spend_limits_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "gateway_spend_limits" ADD CONSTRAINT "gateway_spend_limits_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "gateway_spend_limit_alerts" ADD CONSTRAINT "gateway_spend_limit_alerts_spend_limit_id_fkey" FOREIGN KEY ("spend_limit_id") REFERENCES "gateway_spend_limits"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1929,6 +2026,22 @@ ALTER TABLE "gateway_guardrail_assignments" ADD CONSTRAINT "gateway_guardrail_as
 ALTER TABLE "gateway_guardrail_assignments" ADD CONSTRAINT "gateway_guardrail_assignments_api_key_id_fkey" FOREIGN KEY ("api_key_id") REFERENCES "api_keys"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "gateway_guardrail_assignments" ADD CONSTRAINT "gateway_guardrail_assignments_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_guardrail_assignments" ADD CONSTRAINT "gateway_guardrail_assignments_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policies" ADD CONSTRAINT "gateway_model_access_policies_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policies" ADD CONSTRAINT "gateway_model_access_policies_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policy_assignments" ADD CONSTRAINT "gateway_model_access_policy_assignments_policy_id_fkey" FOREIGN KEY ("policy_id") REFERENCES "gateway_model_access_policies"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policy_assignments" ADD CONSTRAINT "gateway_model_access_policy_assignments_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policy_assignments" ADD CONSTRAINT "gateway_model_access_policy_assignments_api_key_id_fkey" FOREIGN KEY ("api_key_id") REFERENCES "api_keys"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policy_assignments" ADD CONSTRAINT "gateway_model_access_policy_assignments_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policy_assignments" ADD CONSTRAINT "gateway_model_access_policy_assignments_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "in_app_agent_conversations" ADD CONSTRAINT "in_app_agent_conversations_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -1957,6 +2070,12 @@ ALTER TABLE "llm_api_keys" ADD CONSTRAINT "llm_api_keys_organization_id_fkey" FO
 ALTER TABLE "organization_memberships" ADD CONSTRAINT "organization_memberships_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "organization_memberships" ADD CONSTRAINT "organization_memberships_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "groups" ADD CONSTRAINT "groups_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "group_memberships" ADD CONSTRAINT "group_memberships_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "group_memberships" ADD CONSTRAINT "group_memberships_org_membership_id_fkey" FOREIGN KEY ("org_membership_id") REFERENCES "organization_memberships"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "project_memberships" ADD CONSTRAINT "project_memberships_org_membership_id_fkey" FOREIGN KEY ("org_membership_id") REFERENCES "organization_memberships"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -2185,97 +2304,102 @@ ALTER TABLE "topic_clustering_runs" ADD CONSTRAINT "topic_clustering_runs_facet_
 
 ## Contents
 
-| Model                                                                         | Table                                   | Description                                                                                                                                   |
-| ----------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Account](#model-Account)                                                     | `Account`                               |                                                                                                                                               |
-| [Session](#model-Session)                                                     | `Session`                               |                                                                                                                                               |
-| [User](#model-User)                                                           | `users`                                 |                                                                                                                                               |
-| [VerificationToken](#model-VerificationToken)                                 | `verification_tokens`                   |                                                                                                                                               |
-| [Organization](#model-Organization)                                           | `organizations`                         |                                                                                                                                               |
-| [Project](#model-Project)                                                     | `projects`                              |                                                                                                                                               |
-| [ApiKey](#model-ApiKey)                                                       | `api_keys`                              |                                                                                                                                               |
-| [RoleAssignment](#model-RoleAssignment)                                       | `role_assignments`                      |                                                                                                                                               |
-| [GatewayConfig](#model-GatewayConfig)                                         | `gateway_configs`                       |                                                                                                                                               |
-| [GatewayAiConnection](#model-GatewayAiConnection)                             | `gateway_ai_connections`                |                                                                                                                                               |
-| [GatewayApiKeyAssociation](#model-GatewayApiKeyAssociation)                   | `gateway_api_key_associations`          |                                                                                                                                               |
-| [GatewaySpendLimit](#model-GatewaySpendLimit)                                 | `gateway_spend_limits`                  |                                                                                                                                               |
-| [GatewaySpendLimitAlert](#model-GatewaySpendLimitAlert)                       | `gateway_spend_limit_alerts`            | One notification per limit, subject, alert type, threshold, counting start and window, so the gateway may report a limit any number of times. |
-| [GatewayGuardrail](#model-GatewayGuardrail)                                   | `gateway_guardrails`                    |                                                                                                                                               |
-| [GatewayGuardrailAssignment](#model-GatewayGuardrailAssignment)               | `gateway_guardrail_assignments`         |                                                                                                                                               |
-| [InAppAgentConversation](#model-InAppAgentConversation)                       | `in_app_agent_conversations`            |                                                                                                                                               |
-| [InAppAgentEvent](#model-InAppAgentEvent)                                     | `in_app_agent_events`                   |                                                                                                                                               |
-| [InAppAgentRun](#model-InAppAgentRun)                                         | `in_app_agent_runs`                     |                                                                                                                                               |
-| [InAppAgentPendingToolApproval](#model-InAppAgentPendingToolApproval)         | `in_app_agent_pending_tool_approvals`   |                                                                                                                                               |
-| [BackgroundMigration](#model-BackgroundMigration)                             | `background_migrations`                 |                                                                                                                                               |
-| [LlmApiKeys](#model-LlmApiKeys)                                               | `llm_api_keys`                          |                                                                                                                                               |
-| [OrganizationMembership](#model-OrganizationMembership)                       | `organization_memberships`              |                                                                                                                                               |
-| [ProjectMembership](#model-ProjectMembership)                                 | `project_memberships`                   |                                                                                                                                               |
-| [MembershipInvitation](#model-MembershipInvitation)                           | `membership_invitations`                |                                                                                                                                               |
-| [TraceSession](#model-TraceSession)                                           | `trace_sessions`                        |                                                                                                                                               |
-| [ScoreConfig](#model-ScoreConfig)                                             | `score_configs`                         |                                                                                                                                               |
-| [AnnotationQueue](#model-AnnotationQueue)                                     | `annotation_queues`                     |                                                                                                                                               |
-| [AnnotationQueueItem](#model-AnnotationQueueItem)                             | `annotation_queue_items`                |                                                                                                                                               |
-| [AnnotationQueueAssignment](#model-AnnotationQueueAssignment)                 | `annotation_queue_assignments`          |                                                                                                                                               |
-| [CronJobs](#model-CronJobs)                                                   | `cron_jobs`                             |                                                                                                                                               |
-| [Dataset](#model-Dataset)                                                     | `datasets`                              |                                                                                                                                               |
-| [DatasetItem](#model-DatasetItem)                                             | `dataset_items`                         |                                                                                                                                               |
-| [DatasetRuns](#model-DatasetRuns)                                             | `dataset_runs`                          |                                                                                                                                               |
-| [Comment](#model-Comment)                                                     | `comments`                              |                                                                                                                                               |
-| [CommentReaction](#model-CommentReaction)                                     | `comment_reactions`                     |                                                                                                                                               |
-| [NotificationPreference](#model-NotificationPreference)                       | `notification_preferences`              |                                                                                                                                               |
-| [Prompt](#model-Prompt)                                                       | `prompts`                               |                                                                                                                                               |
-| [PromptDependency](#model-PromptDependency)                                   | `prompt_dependencies`                   |                                                                                                                                               |
-| [PromptProtectedLabels](#model-PromptProtectedLabels)                         | `prompt_protected_labels`               |                                                                                                                                               |
-| [Skill](#model-Skill)                                                         | `skills`                                |                                                                                                                                               |
-| [SkillFile](#model-SkillFile)                                                 | `skill_files`                           |                                                                                                                                               |
-| [SkillBlob](#model-SkillBlob)                                                 | `skill_blobs`                           |                                                                                                                                               |
-| [Model](#model-Model)                                                         | `models`                                |                                                                                                                                               |
-| [Price](#model-Price)                                                         | `prices`                                |                                                                                                                                               |
-| [PricingTier](#model-PricingTier)                                             | `pricing_tiers`                         |                                                                                                                                               |
-| [AuditLog](#model-AuditLog)                                                   | `audit_logs`                            |                                                                                                                                               |
-| [AuditLogStaging](#model-AuditLogStaging)                                     | `audit_log_staging`                     |                                                                                                                                               |
-| [EvalTemplate](#model-EvalTemplate)                                           | `eval_templates`                        |                                                                                                                                               |
-| [Evaluator](#model-Evaluator)                                                 | `evaluators`                            |                                                                                                                                               |
-| [EvaluatorVersion](#model-EvaluatorVersion)                                   | `evaluator_versions`                    |                                                                                                                                               |
-| [JobConfiguration](#model-JobConfiguration)                                   | `job_configurations`                    |                                                                                                                                               |
-| [EvaluationRule](#model-EvaluationRule)                                       | `evaluation_rules`                      |                                                                                                                                               |
-| [TracingReadinessSettings](#model-TracingReadinessSettings)                   | `tracing_readiness_settings`            |                                                                                                                                               |
-| [EvaluationRuleEvaluatorAssignment](#model-EvaluationRuleEvaluatorAssignment) | `evaluation_rule_evaluator_assignments` |                                                                                                                                               |
-| [JobExecution](#model-JobExecution)                                           | `job_executions`                        |                                                                                                                                               |
-| [DefaultLlmModel](#model-DefaultLlmModel)                                     | `default_llm_models`                    |                                                                                                                                               |
-| [TopicConfig](#model-TopicConfig)                                             | `topic_configs`                         |                                                                                                                                               |
-| [SsoConfig](#model-SsoConfig)                                                 | `sso_configs`                           |                                                                                                                                               |
-| [VerifiedDomain](#model-VerifiedDomain)                                       | `verified_domains`                      |                                                                                                                                               |
-| [PosthogIntegration](#model-PosthogIntegration)                               | `posthog_integrations`                  |                                                                                                                                               |
-| [MixpanelIntegration](#model-MixpanelIntegration)                             | `mixpanel_integrations`                 |                                                                                                                                               |
-| [BlobStorageIntegration](#model-BlobStorageIntegration)                       | `blob_storage_integrations`             |                                                                                                                                               |
-| [ExternalMediaStorageIntegration](#model-ExternalMediaStorageIntegration)     | `external_media_storage_integrations`   |                                                                                                                                               |
-| [WebCalloutEndpoint](#model-WebCalloutEndpoint)                               | `web_callout_endpoints`                 |                                                                                                                                               |
-| [BatchExport](#model-BatchExport)                                             | `batch_exports`                         |                                                                                                                                               |
-| [BatchAction](#model-BatchAction)                                             | `batch_actions`                         |                                                                                                                                               |
-| [Media](#model-Media)                                                         | `media`                                 |                                                                                                                                               |
-| [TraceMedia](#model-TraceMedia)                                               | `trace_media`                           |                                                                                                                                               |
-| [ObservationMedia](#model-ObservationMedia)                                   | `observation_media`                     |                                                                                                                                               |
-| [DatasetItemMedia](#model-DatasetItemMedia)                                   | `dataset_item_media`                    |                                                                                                                                               |
-| [BillingMeterBackup](#model-BillingMeterBackup)                               | `billing_meter_backups`                 |                                                                                                                                               |
-| [LlmSchema](#model-LlmSchema)                                                 | `llm_schemas`                           |                                                                                                                                               |
-| [LlmTool](#model-LlmTool)                                                     | `llm_tools`                             |                                                                                                                                               |
-| [Dashboard](#model-Dashboard)                                                 | `dashboards`                            |                                                                                                                                               |
-| [DashboardWidget](#model-DashboardWidget)                                     | `dashboard_widgets`                     |                                                                                                                                               |
-| [TableViewPreset](#model-TableViewPreset)                                     | `table_view_presets`                    |                                                                                                                                               |
-| [SessionView](#model-SessionView)                                             | `session_views`                         |                                                                                                                                               |
-| [SessionViewPinOverride](#model-SessionViewPinOverride)                       | `session_view_pin_overrides`            |                                                                                                                                               |
-| [DefaultView](#model-DefaultView)                                             | `default_views`                         |                                                                                                                                               |
-| [Action](#model-Action)                                                       | `actions`                               |                                                                                                                                               |
-| [Trigger](#model-Trigger)                                                     | `triggers`                              |                                                                                                                                               |
-| [Automation](#model-Automation)                                               | `automations`                           |                                                                                                                                               |
-| [AutomationExecution](#model-AutomationExecution)                             | `automation_executions`                 |                                                                                                                                               |
-| [Monitor](#model-Monitor)                                                     | `monitors`                              |                                                                                                                                               |
-| [SlackIntegration](#model-SlackIntegration)                                   | `slack_integrations`                    |                                                                                                                                               |
-| [PendingDeletion](#model-PendingDeletion)                                     | `pending_deletions`                     |                                                                                                                                               |
-| [Survey](#model-Survey)                                                       | `surveys`                               |                                                                                                                                               |
-| [CloudSpendAlert](#model-CloudSpendAlert)                                     | `cloud_spend_alerts`                    |                                                                                                                                               |
-| [TopicClusteringRun](#model-TopicClusteringRun)                               | `topic_clustering_runs`                 |                                                                                                                                               |
+| Model                                                                           | Table                                     | Description                                                                                                                                   |
+| ------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Account](#model-Account)                                                       | `Account`                                 |                                                                                                                                               |
+| [Session](#model-Session)                                                       | `Session`                                 |                                                                                                                                               |
+| [User](#model-User)                                                             | `users`                                   |                                                                                                                                               |
+| [VerificationToken](#model-VerificationToken)                                   | `verification_tokens`                     |                                                                                                                                               |
+| [Organization](#model-Organization)                                             | `organizations`                           |                                                                                                                                               |
+| [Project](#model-Project)                                                       | `projects`                                |                                                                                                                                               |
+| [ApiKey](#model-ApiKey)                                                         | `api_keys`                                |                                                                                                                                               |
+| [RoleAssignment](#model-RoleAssignment)                                         | `role_assignments`                        |                                                                                                                                               |
+| [GatewayConfig](#model-GatewayConfig)                                           | `gateway_configs`                         |                                                                                                                                               |
+| [GatewayAiConnection](#model-GatewayAiConnection)                               | `gateway_ai_connections`                  |                                                                                                                                               |
+| [GatewayApiKeyAssociation](#model-GatewayApiKeyAssociation)                     | `gateway_api_key_associations`            |                                                                                                                                               |
+| [GatewaySpendLimit](#model-GatewaySpendLimit)                                   | `gateway_spend_limits`                    |                                                                                                                                               |
+| [GatewaySpendLimitAlert](#model-GatewaySpendLimitAlert)                         | `gateway_spend_limit_alerts`              | One notification per limit, subject, alert type, threshold, counting start and window, so the gateway may report a limit any number of times. |
+| [GatewayGuardrail](#model-GatewayGuardrail)                                     | `gateway_guardrails`                      |                                                                                                                                               |
+| [GatewayGuardrailAssignment](#model-GatewayGuardrailAssignment)                 | `gateway_guardrail_assignments`           |                                                                                                                                               |
+| [GatewayModelAccessPolicy](#model-GatewayModelAccessPolicy)                     | `gateway_model_access_policies`           |                                                                                                                                               |
+| [GatewayModelAccessPolicyAssignment](#model-GatewayModelAccessPolicyAssignment) | `gateway_model_access_policy_assignments` |                                                                                                                                               |
+| [InAppAgentConversation](#model-InAppAgentConversation)                         | `in_app_agent_conversations`              |                                                                                                                                               |
+| [InAppAgentEvent](#model-InAppAgentEvent)                                       | `in_app_agent_events`                     |                                                                                                                                               |
+| [InAppAgentRun](#model-InAppAgentRun)                                           | `in_app_agent_runs`                       |                                                                                                                                               |
+| [InAppAgentPendingToolApproval](#model-InAppAgentPendingToolApproval)           | `in_app_agent_pending_tool_approvals`     |                                                                                                                                               |
+| [BackgroundMigration](#model-BackgroundMigration)                               | `background_migrations`                   |                                                                                                                                               |
+| [LlmApiKeys](#model-LlmApiKeys)                                                 | `llm_api_keys`                            |                                                                                                                                               |
+| [OrganizationMembership](#model-OrganizationMembership)                         | `organization_memberships`                |                                                                                                                                               |
+| [Group](#model-Group)                                                           | `groups`                                  |                                                                                                                                               |
+| [GroupMembership](#model-GroupMembership)                                       | `group_memberships`                       |                                                                                                                                               |
+| [ProjectMembership](#model-ProjectMembership)                                   | `project_memberships`                     |                                                                                                                                               |
+| [MembershipInvitation](#model-MembershipInvitation)                             | `membership_invitations`                  |                                                                                                                                               |
+| [TraceSession](#model-TraceSession)                                             | `trace_sessions`                          |                                                                                                                                               |
+| [ScoreConfig](#model-ScoreConfig)                                               | `score_configs`                           |                                                                                                                                               |
+| [AnnotationQueue](#model-AnnotationQueue)                                       | `annotation_queues`                       |                                                                                                                                               |
+| [AnnotationQueueItem](#model-AnnotationQueueItem)                               | `annotation_queue_items`                  |                                                                                                                                               |
+| [AnnotationQueueAssignment](#model-AnnotationQueueAssignment)                   | `annotation_queue_assignments`            |                                                                                                                                               |
+| [CronJobs](#model-CronJobs)                                                     | `cron_jobs`                               |                                                                                                                                               |
+| [Dataset](#model-Dataset)                                                       | `datasets`                                |                                                                                                                                               |
+| [DatasetItem](#model-DatasetItem)                                               | `dataset_items`                           |                                                                                                                                               |
+| [DatasetRuns](#model-DatasetRuns)                                               | `dataset_runs`                            |                                                                                                                                               |
+| [Comment](#model-Comment)                                                       | `comments`                                |                                                                                                                                               |
+| [CommentReaction](#model-CommentReaction)                                       | `comment_reactions`                       |                                                                                                                                               |
+| [NotificationPreference](#model-NotificationPreference)                         | `notification_preferences`                |                                                                                                                                               |
+| [Prompt](#model-Prompt)                                                         | `prompts`                                 |                                                                                                                                               |
+| [PromptDependency](#model-PromptDependency)                                     | `prompt_dependencies`                     |                                                                                                                                               |
+| [PromptProtectedLabels](#model-PromptProtectedLabels)                           | `prompt_protected_labels`                 |                                                                                                                                               |
+| [Skill](#model-Skill)                                                           | `skills`                                  |                                                                                                                                               |
+| [SkillFile](#model-SkillFile)                                                   | `skill_files`                             |                                                                                                                                               |
+| [SkillBlob](#model-SkillBlob)                                                   | `skill_blobs`                             |                                                                                                                                               |
+| [Model](#model-Model)                                                           | `models`                                  |                                                                                                                                               |
+| [Price](#model-Price)                                                           | `prices`                                  |                                                                                                                                               |
+| [PricingTier](#model-PricingTier)                                               | `pricing_tiers`                           |                                                                                                                                               |
+| [AuditLog](#model-AuditLog)                                                     | `audit_logs`                              |                                                                                                                                               |
+| [AuditLogStaging](#model-AuditLogStaging)                                       | `audit_log_staging`                       |                                                                                                                                               |
+| [EvalTemplate](#model-EvalTemplate)                                             | `eval_templates`                          |                                                                                                                                               |
+| [Evaluator](#model-Evaluator)                                                   | `evaluators`                              |                                                                                                                                               |
+| [EvaluatorVersion](#model-EvaluatorVersion)                                     | `evaluator_versions`                      |                                                                                                                                               |
+| [JobConfiguration](#model-JobConfiguration)                                     | `job_configurations`                      |                                                                                                                                               |
+| [EvaluationRule](#model-EvaluationRule)                                         | `evaluation_rules`                        |                                                                                                                                               |
+| [TracingReadinessSettings](#model-TracingReadinessSettings)                     | `tracing_readiness_settings`              |                                                                                                                                               |
+| [EvaluationRuleEvaluatorAssignment](#model-EvaluationRuleEvaluatorAssignment)   | `evaluation_rule_evaluator_assignments`   |                                                                                                                                               |
+| [JobExecution](#model-JobExecution)                                             | `job_executions`                          |                                                                                                                                               |
+| [DefaultLlmModel](#model-DefaultLlmModel)                                       | `default_llm_models`                      |                                                                                                                                               |
+| [TopicConfig](#model-TopicConfig)                                               | `topic_configs`                           |                                                                                                                                               |
+| [SsoConfig](#model-SsoConfig)                                                   | `sso_configs`                             |                                                                                                                                               |
+| [VerifiedDomain](#model-VerifiedDomain)                                         | `verified_domains`                        |                                                                                                                                               |
+| [PosthogIntegration](#model-PosthogIntegration)                                 | `posthog_integrations`                    |                                                                                                                                               |
+| [MixpanelIntegration](#model-MixpanelIntegration)                               | `mixpanel_integrations`                   |                                                                                                                                               |
+| [BlobStorageIntegration](#model-BlobStorageIntegration)                         | `blob_storage_integrations`               |                                                                                                                                               |
+| [ExternalMediaStorageIntegration](#model-ExternalMediaStorageIntegration)       | `external_media_storage_integrations`     |                                                                                                                                               |
+| [WebCalloutEndpoint](#model-WebCalloutEndpoint)                                 | `web_callout_endpoints`                   |                                                                                                                                               |
+| [BatchExport](#model-BatchExport)                                               | `batch_exports`                           |                                                                                                                                               |
+| [BatchAction](#model-BatchAction)                                               | `batch_actions`                           |                                                                                                                                               |
+| [Media](#model-Media)                                                           | `media`                                   |                                                                                                                                               |
+| [TraceMedia](#model-TraceMedia)                                                 | `trace_media`                             |                                                                                                                                               |
+| [ObservationMedia](#model-ObservationMedia)                                     | `observation_media`                       |                                                                                                                                               |
+| [DatasetItemMedia](#model-DatasetItemMedia)                                     | `dataset_item_media`                      |                                                                                                                                               |
+| [BillingMeterBackup](#model-BillingMeterBackup)                                 | `billing_meter_backups`                   |                                                                                                                                               |
+| [LlmSchema](#model-LlmSchema)                                                   | `llm_schemas`                             |                                                                                                                                               |
+| [LlmTool](#model-LlmTool)                                                       | `llm_tools`                               |                                                                                                                                               |
+| [Dashboard](#model-Dashboard)                                                   | `dashboards`                              |                                                                                                                                               |
+| [DashboardWidget](#model-DashboardWidget)                                       | `dashboard_widgets`                       |                                                                                                                                               |
+| [TableViewPreset](#model-TableViewPreset)                                       | `table_view_presets`                      |                                                                                                                                               |
+| [SessionView](#model-SessionView)                                               | `session_views`                           |                                                                                                                                               |
+| [SessionViewPinOverride](#model-SessionViewPinOverride)                         | `session_view_pin_overrides`              |                                                                                                                                               |
+| [DefaultView](#model-DefaultView)                                               | `default_views`                           |                                                                                                                                               |
+| [Action](#model-Action)                                                         | `actions`                                 |                                                                                                                                               |
+| [Trigger](#model-Trigger)                                                       | `triggers`                                |                                                                                                                                               |
+| [Automation](#model-Automation)                                                 | `automations`                             |                                                                                                                                               |
+| [AutomationExecution](#model-AutomationExecution)                               | `automation_executions`                   |                                                                                                                                               |
+| [Monitor](#model-Monitor)                                                       | `monitors`                                |                                                                                                                                               |
+| [SlackIntegration](#model-SlackIntegration)                                     | `slack_integrations`                      |                                                                                                                                               |
+| [PendingDeletion](#model-PendingDeletion)                                       | `pending_deletions`                       |                                                                                                                                               |
+| [Survey](#model-Survey)                                                         | `surveys`                                 |                                                                                                                                               |
+| [CloudSpendAlert](#model-CloudSpendAlert)                                       | `cloud_spend_alerts`                      |                                                                                                                                               |
+| [TopicClusteringRun](#model-TopicClusteringRun)                                 | `topic_clustering_runs`                   |                                                                                                                                               |
+| [EncryptionKey](#model-EncryptionKey)                                           | `encryption_keys`                         |                                                                                                                                               |
 
 | Enum                                                                                 | Name in the database                    | Description |
 | ------------------------------------------------------------------------------------ | --------------------------------------- | ----------- |
@@ -2291,7 +2415,9 @@ ALTER TABLE "topic_clustering_runs" ADD CONSTRAINT "topic_clustering_runs_facet_
 | [GatewayGuardrailAction](#enum-GatewayGuardrailAction)                               | `GatewayGuardrailAction`                |             |
 | [GatewayGuardrailScope](#enum-GatewayGuardrailScope)                                 | `GatewayGuardrailScope`                 |             |
 | [GatewayGuardrailAssignmentScope](#enum-GatewayGuardrailAssignmentScope)             | `GatewayGuardrailAssignmentScope`       |             |
+| [GatewayModelAccessAssignmentScope](#enum-GatewayModelAccessAssignmentScope)         | `GatewayModelAccessAssignmentScope`     |             |
 | [InAppAgentConversationVisibilityScope](#enum-InAppAgentConversationVisibilityScope) | `InAppAgentConversationVisibilityScope` |             |
+| [GroupSource](#enum-GroupSource)                                                     | `GroupSource`                           |             |
 | [Role](#enum-Role)                                                                   | `Role`                                  |             |
 | [ScoreConfigDataType](#enum-ScoreConfigDataType)                                     | `ScoreConfigDataType`                   |             |
 | [AnnotationQueueStatus](#enum-AnnotationQueueStatus)                                 | `AnnotationQueueStatus`                 |             |
@@ -2328,6 +2454,7 @@ ALTER TABLE "topic_clustering_runs" ADD CONSTRAINT "topic_clustering_runs_facet_
 | [MonitorSeverity](#enum-MonitorSeverity)                                             | `MonitorSeverity`                       |             |
 | [MonitorStatus](#enum-MonitorStatus)                                                 | `MonitorStatus`                         |             |
 | [SurveyName](#enum-SurveyName)                                                       | `SurveyName`                            |             |
+| [EncryptionKeyStatus](#enum-EncryptionKeyStatus)                                     | `EncryptionKeyStatus`                   |             |
 
 ## Models
 
@@ -2913,6 +3040,8 @@ Table `users`.
 - `id` ← [GatewaySpendLimit.ownerUserId](#model-GatewaySpendLimit) (one-to-many, on delete SetNull)
 - `id` ← [GatewayGuardrail.createdBy](#model-GatewayGuardrail) (one-to-many, on delete SetNull)
 - `id` ← [GatewayGuardrailAssignment.userId](#model-GatewayGuardrailAssignment) (one-to-many, on delete Cascade)
+- `id` ← [GatewayModelAccessPolicy.createdBy](#model-GatewayModelAccessPolicy) (one-to-many, on delete SetNull)
+- `id` ← [GatewayModelAccessPolicyAssignment.userId](#model-GatewayModelAccessPolicyAssignment) (one-to-many, on delete Cascade)
 - `id` ← [InAppAgentConversation.createdByUserId](#model-InAppAgentConversation) (one-to-many, on delete SetNull)
 - `id` ← [InAppAgentRun.triggeredByUserId](#model-InAppAgentRun) (one-to-many, on delete SetNull)
 - `id` ← [OrganizationMembership.userId](#model-OrganizationMembership) (one-to-many, on delete Cascade)
@@ -3050,6 +3179,7 @@ await prisma.user.findMany({
     tracingReadinessCreated: true,
     tracingReadinessUpdated: true,
     gatewayGuardrailsCreated: true,
+    gatewayModelAccessPoliciesCreated: true,
     annotationQueueAssignment: true,
     surveys: true,
     commentReactions: true,
@@ -3066,6 +3196,7 @@ await prisma.user.findMany({
     gatewaySpendLimitsOwned: true,
     gatewaySpendLimits: true,
     gatewayGuardrailAssignments: true,
+    gatewayModelAccessPolicyAssignments: true,
   },
 });
 ```
@@ -3236,7 +3367,9 @@ SELECT
   "public"."dashboard_widgets"."filters",
   "public"."dashboard_widgets"."chart_type"::text,
   "public"."dashboard_widgets"."chart_config",
-  "public"."dashboard_widgets"."min_version"
+  "public"."dashboard_widgets"."min_version",
+  "public"."dashboard_widgets"."definition",
+  "public"."dashboard_widgets"."revision"
 FROM
   "public"."dashboard_widgets"
 WHERE
@@ -3260,7 +3393,9 @@ SELECT
   "public"."dashboard_widgets"."filters",
   "public"."dashboard_widgets"."chart_type"::text,
   "public"."dashboard_widgets"."chart_config",
-  "public"."dashboard_widgets"."min_version"
+  "public"."dashboard_widgets"."min_version",
+  "public"."dashboard_widgets"."definition",
+  "public"."dashboard_widgets"."revision"
 FROM
   "public"."dashboard_widgets"
 WHERE
@@ -3565,6 +3700,23 @@ OFFSET
 -- params: ["<id of the rows above>","0"]
 
 SELECT
+  "public"."gateway_model_access_policies"."id",
+  "public"."gateway_model_access_policies"."organization_id",
+  "public"."gateway_model_access_policies"."name",
+  "public"."gateway_model_access_policies"."allowed_models",
+  "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."created_by",
+  "public"."gateway_model_access_policies"."created_at",
+  "public"."gateway_model_access_policies"."updated_at"
+FROM
+  "public"."gateway_model_access_policies"
+WHERE
+  "public"."gateway_model_access_policies"."created_by" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
   "public"."annotation_queue_assignments"."id",
   "public"."annotation_queue_assignments"."project_id",
   "public"."annotation_queue_assignments"."user_id",
@@ -3746,6 +3898,7 @@ SELECT
   "public"."role_assignments"."principal_id",
   "public"."role_assignments"."user_id",
   "public"."role_assignments"."api_key_id",
+  "public"."role_assignments"."group_id",
   "public"."role_assignments"."role_id",
   "public"."role_assignments"."system_role"::text,
   "public"."role_assignments"."expires_at",
@@ -3835,6 +3988,7 @@ SELECT
   "public"."gateway_spend_limits"."scope"::text,
   "public"."gateway_spend_limits"."api_key_id",
   "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
   "public"."gateway_spend_limits"."interval"::text,
   "public"."gateway_spend_limits"."limit_usd",
   "public"."gateway_spend_limits"."alert_thresholds",
@@ -3856,6 +4010,7 @@ SELECT
   "public"."gateway_spend_limits"."scope"::text,
   "public"."gateway_spend_limits"."api_key_id",
   "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
   "public"."gateway_spend_limits"."interval"::text,
   "public"."gateway_spend_limits"."limit_usd",
   "public"."gateway_spend_limits"."alert_thresholds",
@@ -3878,11 +4033,29 @@ SELECT
   "public"."gateway_guardrail_assignments"."scope"::text,
   "public"."gateway_guardrail_assignments"."api_key_id",
   "public"."gateway_guardrail_assignments"."user_id",
+  "public"."gateway_guardrail_assignments"."group_id",
   "public"."gateway_guardrail_assignments"."created_at"
 FROM
   "public"."gateway_guardrail_assignments"
 WHERE
   "public"."gateway_guardrail_assignments"."user_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."gateway_model_access_policy_assignments"."id",
+  "public"."gateway_model_access_policy_assignments"."policy_id",
+  "public"."gateway_model_access_policy_assignments"."organization_id",
+  "public"."gateway_model_access_policy_assignments"."scope"::text,
+  "public"."gateway_model_access_policy_assignments"."api_key_id",
+  "public"."gateway_model_access_policy_assignments"."user_id",
+  "public"."gateway_model_access_policy_assignments"."group_id",
+  "public"."gateway_model_access_policy_assignments"."created_at"
+FROM
+  "public"."gateway_model_access_policy_assignments"
+WHERE
+  "public"."gateway_model_access_policy_assignments"."user_id" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -4228,8 +4401,11 @@ Table `organizations`.
 - `id` ← [GatewaySpendLimit.organizationId](#model-GatewaySpendLimit) (one-to-many, on delete Cascade)
 - `id` ← [GatewayGuardrail.organizationId](#model-GatewayGuardrail) (one-to-many, on delete Cascade)
 - `id` ← [GatewayGuardrailAssignment.organizationId](#model-GatewayGuardrailAssignment) (one-to-many, on delete Cascade)
+- `id` ← [GatewayModelAccessPolicy.organizationId](#model-GatewayModelAccessPolicy) (one-to-many, on delete Cascade)
+- `id` ← [GatewayModelAccessPolicyAssignment.organizationId](#model-GatewayModelAccessPolicyAssignment) (one-to-many, on delete Cascade)
 - `id` ← [LlmApiKeys.organizationId](#model-LlmApiKeys) (one-to-many, on delete Cascade)
 - `id` ← [OrganizationMembership.orgId](#model-OrganizationMembership) (one-to-many, on delete Cascade)
+- `id` ← [Group.orgId](#model-Group) (one-to-many, on delete Cascade)
 - `id` ← [MembershipInvitation.orgId](#model-MembershipInvitation) (one-to-many, on delete Cascade)
 - `id` ← [Model.organizationId](#model-Model) (one-to-many, on delete Cascade)
 - `id` ← [VerifiedDomain.organizationId](#model-VerifiedDomain) (one-to-many, on delete Cascade)
@@ -4337,9 +4513,12 @@ await prisma.organization.findMany({
     gatewaySpendLimits: true,
     gatewayGuardrails: true,
     gatewayGuardrailAssignments: true,
+    gatewayModelAccessPolicies: true,
+    gatewayModelAccessPolicyAssignments: true,
     organizationLlmApiKeys: true,
     models: true,
     roleAssignments: true,
+    groups: true,
   },
 });
 ```
@@ -4542,6 +4721,7 @@ SELECT
   "public"."gateway_spend_limits"."scope"::text,
   "public"."gateway_spend_limits"."api_key_id",
   "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
   "public"."gateway_spend_limits"."interval"::text,
   "public"."gateway_spend_limits"."limit_usd",
   "public"."gateway_spend_limits"."alert_thresholds",
@@ -4586,11 +4766,46 @@ SELECT
   "public"."gateway_guardrail_assignments"."scope"::text,
   "public"."gateway_guardrail_assignments"."api_key_id",
   "public"."gateway_guardrail_assignments"."user_id",
+  "public"."gateway_guardrail_assignments"."group_id",
   "public"."gateway_guardrail_assignments"."created_at"
 FROM
   "public"."gateway_guardrail_assignments"
 WHERE
   "public"."gateway_guardrail_assignments"."organization_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."gateway_model_access_policies"."id",
+  "public"."gateway_model_access_policies"."organization_id",
+  "public"."gateway_model_access_policies"."name",
+  "public"."gateway_model_access_policies"."allowed_models",
+  "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."created_by",
+  "public"."gateway_model_access_policies"."created_at",
+  "public"."gateway_model_access_policies"."updated_at"
+FROM
+  "public"."gateway_model_access_policies"
+WHERE
+  "public"."gateway_model_access_policies"."organization_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."gateway_model_access_policy_assignments"."id",
+  "public"."gateway_model_access_policy_assignments"."policy_id",
+  "public"."gateway_model_access_policy_assignments"."organization_id",
+  "public"."gateway_model_access_policy_assignments"."scope"::text,
+  "public"."gateway_model_access_policy_assignments"."api_key_id",
+  "public"."gateway_model_access_policy_assignments"."user_id",
+  "public"."gateway_model_access_policy_assignments"."group_id",
+  "public"."gateway_model_access_policy_assignments"."created_at"
+FROM
+  "public"."gateway_model_access_policy_assignments"
+WHERE
+  "public"."gateway_model_access_policy_assignments"."organization_id" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -4652,6 +4867,7 @@ SELECT
   "public"."role_assignments"."principal_id",
   "public"."role_assignments"."user_id",
   "public"."role_assignments"."api_key_id",
+  "public"."role_assignments"."group_id",
   "public"."role_assignments"."role_id",
   "public"."role_assignments"."system_role"::text,
   "public"."role_assignments"."expires_at",
@@ -4662,6 +4878,22 @@ FROM
   "public"."role_assignments"
 WHERE
   "public"."role_assignments"."org_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+FROM
+  "public"."groups"
+WHERE
+  "public"."groups"."org_id" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -5172,6 +5404,7 @@ SELECT
   "public"."role_assignments"."principal_id",
   "public"."role_assignments"."user_id",
   "public"."role_assignments"."api_key_id",
+  "public"."role_assignments"."group_id",
   "public"."role_assignments"."role_id",
   "public"."role_assignments"."system_role"::text,
   "public"."role_assignments"."expires_at",
@@ -5896,7 +6129,9 @@ SELECT
   "public"."dashboard_widgets"."filters",
   "public"."dashboard_widgets"."chart_type"::text,
   "public"."dashboard_widgets"."chart_config",
-  "public"."dashboard_widgets"."min_version"
+  "public"."dashboard_widgets"."min_version",
+  "public"."dashboard_widgets"."definition",
+  "public"."dashboard_widgets"."revision"
 FROM
   "public"."dashboard_widgets"
 WHERE
@@ -6505,6 +6740,7 @@ Table `api_keys`.
 - `id` ← [GatewayApiKeyAssociation.apiKeyId](#model-GatewayApiKeyAssociation) (one-to-one, on delete Cascade)
 - `id` ← [GatewaySpendLimit.apiKeyId](#model-GatewaySpendLimit) (one-to-many, on delete Cascade)
 - `id` ← [GatewayGuardrailAssignment.apiKeyId](#model-GatewayGuardrailAssignment) (one-to-many, on delete Cascade)
+- `id` ← [GatewayModelAccessPolicyAssignment.apiKeyId](#model-GatewayModelAccessPolicyAssignment) (one-to-many, on delete Cascade)
 
 #### Definition
 
@@ -6636,6 +6872,7 @@ await prisma.apiKey.findMany({
     gatewayAssociation: true,
     gatewaySpendLimits: true,
     gatewayGuardrailAssignments: true,
+    gatewayModelAccessPolicyAssignments: true,
     roleAssignments: true,
   },
 });
@@ -6823,6 +7060,7 @@ SELECT
   "public"."gateway_spend_limits"."scope"::text,
   "public"."gateway_spend_limits"."api_key_id",
   "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
   "public"."gateway_spend_limits"."interval"::text,
   "public"."gateway_spend_limits"."limit_usd",
   "public"."gateway_spend_limits"."alert_thresholds",
@@ -6845,11 +7083,29 @@ SELECT
   "public"."gateway_guardrail_assignments"."scope"::text,
   "public"."gateway_guardrail_assignments"."api_key_id",
   "public"."gateway_guardrail_assignments"."user_id",
+  "public"."gateway_guardrail_assignments"."group_id",
   "public"."gateway_guardrail_assignments"."created_at"
 FROM
   "public"."gateway_guardrail_assignments"
 WHERE
   "public"."gateway_guardrail_assignments"."api_key_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."gateway_model_access_policy_assignments"."id",
+  "public"."gateway_model_access_policy_assignments"."policy_id",
+  "public"."gateway_model_access_policy_assignments"."organization_id",
+  "public"."gateway_model_access_policy_assignments"."scope"::text,
+  "public"."gateway_model_access_policy_assignments"."api_key_id",
+  "public"."gateway_model_access_policy_assignments"."user_id",
+  "public"."gateway_model_access_policy_assignments"."group_id",
+  "public"."gateway_model_access_policy_assignments"."created_at"
+FROM
+  "public"."gateway_model_access_policy_assignments"
+WHERE
+  "public"."gateway_model_access_policy_assignments"."api_key_id" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -6862,6 +7118,7 @@ SELECT
   "public"."role_assignments"."principal_id",
   "public"."role_assignments"."user_id",
   "public"."role_assignments"."api_key_id",
+  "public"."role_assignments"."group_id",
   "public"."role_assignments"."role_id",
   "public"."role_assignments"."system_role"::text,
   "public"."role_assignments"."expires_at",
@@ -7054,6 +7311,7 @@ Table `role_assignments`.
 | `principalId` (`principal_id`) | `String`                         | NOT NULL                                          |                      |             |
 | `userId` (`user_id`)           | `String`                         | NULL → [User.id](#model-User)                     |                      |             |
 | `apiKeyId` (`api_key_id`)      | `String`                         | NULL → [ApiKey.id](#model-ApiKey)                 |                      |             |
+| `groupId` (`group_id`)         | `String`                         | NULL → [Group.id](#model-Group)                   |                      |             |
 | `roleId` (`role_id`)           | `String`                         | NOT NULL                                          |                      |             |
 | `systemRole` (`system_role`)   | [`SystemRole`](#enum-SystemRole) | NOT NULL                                          |                      |             |
 | `expiresAt` (`expires_at`)     | `DateTime`                       | NULL                                              |                      |             |
@@ -7070,6 +7328,7 @@ Table `role_assignments`.
 - `@@index([principalId])`
 - `@@index([userId])`
 - `@@index([apiKeyId])`
+- `@@index([groupId])`
 - `@@index([tags])`
 - `@@unique([deprecatedPrincipalUserId, deprecatedOwnerOrgId, systemRole], map: "role_assignments_user_org_role_key")`
 - `@@unique([deprecatedPrincipalUserId, deprecatedOwnerProjectId, systemRole], map: "role_assignments_user_project_role_key")`
@@ -7083,6 +7342,7 @@ Table `role_assignments`.
 - `orgId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
 - `userId` → [User.id](#model-User) (many-to-one, on delete Cascade)
 - `apiKeyId` → [ApiKey.id](#model-ApiKey) (many-to-one, on delete Cascade)
+- `groupId` → [Group.id](#model-Group) (many-to-one, on delete Cascade)
 
 #### Definition
 
@@ -7095,6 +7355,7 @@ CREATE TABLE "role_assignments" (
     "principal_id" TEXT NOT NULL,
     "user_id" TEXT,
     "api_key_id" TEXT,
+    "group_id" TEXT,
     "role_id" TEXT NOT NULL,
     "system_role" "SystemRole" NOT NULL,
     "expires_at" TIMESTAMP(3),
@@ -7123,6 +7384,8 @@ CREATE INDEX "role_assignments_user_id_idx" ON "role_assignments"("user_id");
 
 CREATE INDEX "role_assignments_api_key_id_idx" ON "role_assignments"("api_key_id");
 
+CREATE INDEX "role_assignments_group_id_idx" ON "role_assignments"("group_id");
+
 CREATE INDEX "role_assignments_tags_idx" ON "role_assignments" USING GIN ("tags" array_ops);
 
 CREATE UNIQUE INDEX "role_assignments_user_org_role_key" ON "role_assignments"("principal_user_id", "owner_org_id", "system_role");
@@ -7142,6 +7405,8 @@ ALTER TABLE "role_assignments" ADD CONSTRAINT "role_assignments_org_id_fkey" FOR
 ALTER TABLE "role_assignments" ADD CONSTRAINT "role_assignments_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "role_assignments" ADD CONSTRAINT "role_assignments_api_key_id_fkey" FOREIGN KEY ("api_key_id") REFERENCES "api_keys"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "role_assignments" ADD CONSTRAINT "role_assignments_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "role_assignments" ADD CONSTRAINT "role_assignments_owner_org_id_fkey" FOREIGN KEY ("owner_org_id") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -7170,6 +7435,7 @@ SELECT
   "public"."role_assignments"."principal_id",
   "public"."role_assignments"."user_id",
   "public"."role_assignments"."api_key_id",
+  "public"."role_assignments"."group_id",
   "public"."role_assignments"."role_id",
   "public"."role_assignments"."system_role"::text,
   "public"."role_assignments"."expires_at",
@@ -7212,7 +7478,7 @@ FROM
 
 ```ts
 await prisma.roleAssignment.findMany({
-  include: { project: true, organization: true, user: true, apiKey: true },
+  include: { project: true, organization: true, user: true, apiKey: true, group: true },
 });
 ```
 
@@ -7225,6 +7491,7 @@ SELECT
   "public"."role_assignments"."principal_id",
   "public"."role_assignments"."user_id",
   "public"."role_assignments"."api_key_id",
+  "public"."role_assignments"."group_id",
   "public"."role_assignments"."role_id",
   "public"."role_assignments"."system_role"::text,
   "public"."role_assignments"."expires_at",
@@ -7329,6 +7596,22 @@ WHERE
 OFFSET
   $2
 -- params: ["<apiKeyId of the rows above>","0"]
+
+SELECT
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+FROM
+  "public"."groups"
+WHERE
+  "public"."groups"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<groupId of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -7346,6 +7629,7 @@ SELECT
   "public"."role_assignments"."principal_id",
   "public"."role_assignments"."user_id",
   "public"."role_assignments"."api_key_id",
+  "public"."role_assignments"."group_id",
   "public"."role_assignments"."role_id",
   "public"."role_assignments"."system_role"::text,
   "public"."role_assignments"."expires_at",
@@ -7413,6 +7697,7 @@ RETURNING
   "public"."role_assignments"."principal_id",
   "public"."role_assignments"."user_id",
   "public"."role_assignments"."api_key_id",
+  "public"."role_assignments"."group_id",
   "public"."role_assignments"."role_id",
   "public"."role_assignments"."system_role"::text,
   "public"."role_assignments"."expires_at",
@@ -7446,6 +7731,7 @@ RETURNING
   "public"."role_assignments"."principal_id",
   "public"."role_assignments"."user_id",
   "public"."role_assignments"."api_key_id",
+  "public"."role_assignments"."group_id",
   "public"."role_assignments"."role_id",
   "public"."role_assignments"."system_role"::text,
   "public"."role_assignments"."expires_at",
@@ -7476,6 +7762,7 @@ RETURNING
   "public"."role_assignments"."principal_id",
   "public"."role_assignments"."user_id",
   "public"."role_assignments"."api_key_id",
+  "public"."role_assignments"."group_id",
   "public"."role_assignments"."role_id",
   "public"."role_assignments"."system_role"::text,
   "public"."role_assignments"."expires_at",
@@ -8346,6 +8633,7 @@ Table `gateway_spend_limits`.
 | `scope`                                     | [`GatewaySpendLimitScope`](#enum-GatewaySpendLimitScope)       | NOT NULL                                          |                      |             |
 | `apiKeyId` (`api_key_id`)                   | `String`                                                       | NULL → [ApiKey.id](#model-ApiKey)                 |                      |             |
 | `userId` (`user_id`)                        | `String`                                                       | NULL → [User.id](#model-User)                     |                      |             |
+| `groupId` (`group_id`)                      | `String`                                                       | NULL → [Group.id](#model-Group)                   |                      |             |
 | `interval`                                  | [`GatewaySpendLimitInterval`](#enum-GatewaySpendLimitInterval) | NOT NULL                                          |                      |             |
 | `limitUsd` (`limit_usd`)                    | `Decimal`                                                      | NOT NULL                                          |                      |             |
 | `alertThresholds` (`alert_thresholds`)      | `Int[]`                                                        | NOT NULL                                          | `[100]`              |             |
@@ -8358,14 +8646,17 @@ Table `gateway_spend_limits`.
 
 - `@@index([organizationId])`
 - `@@index([userId])`
+- `@@index([groupId])`
 - `@@unique([apiKeyId, interval])`
 - `@@unique([organizationId, userId, interval])`
+- `@@unique([organizationId, groupId, scope])`
 
 #### References
 
 - `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
 - `apiKeyId` → [ApiKey.id](#model-ApiKey) (many-to-one, on delete Cascade)
 - `userId` → [User.id](#model-User) (many-to-one, on delete Cascade)
+- `groupId` → [Group.id](#model-Group) (many-to-one, on delete Cascade)
 - `ownerUserId` → [User.id](#model-User) (many-to-one, on delete SetNull)
 
 #### Referenced by
@@ -8381,6 +8672,7 @@ CREATE TABLE "gateway_spend_limits" (
     "scope" "GatewaySpendLimitScope" NOT NULL,
     "api_key_id" TEXT,
     "user_id" TEXT,
+    "group_id" TEXT,
     "interval" "GatewaySpendLimitInterval" NOT NULL,
     "limit_usd" DECIMAL(65,30) NOT NULL,
     "alert_thresholds" INTEGER[] DEFAULT ARRAY[100]::INTEGER[],
@@ -8396,15 +8688,21 @@ CREATE INDEX "gateway_spend_limits_organization_id_idx" ON "gateway_spend_limits
 
 CREATE INDEX "gateway_spend_limits_user_id_idx" ON "gateway_spend_limits"("user_id");
 
+CREATE INDEX "gateway_spend_limits_group_id_idx" ON "gateway_spend_limits"("group_id");
+
 CREATE UNIQUE INDEX "gateway_spend_limits_api_key_id_interval_key" ON "gateway_spend_limits"("api_key_id", "interval");
 
 CREATE UNIQUE INDEX "gateway_spend_limits_organization_id_user_id_interval_key" ON "gateway_spend_limits"("organization_id", "user_id", "interval");
+
+CREATE UNIQUE INDEX "gateway_spend_limits_organization_id_group_id_scope_key" ON "gateway_spend_limits"("organization_id", "group_id", "scope");
 
 ALTER TABLE "gateway_spend_limits" ADD CONSTRAINT "gateway_spend_limits_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "gateway_spend_limits" ADD CONSTRAINT "gateway_spend_limits_api_key_id_fkey" FOREIGN KEY ("api_key_id") REFERENCES "api_keys"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "gateway_spend_limits" ADD CONSTRAINT "gateway_spend_limits_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_spend_limits" ADD CONSTRAINT "gateway_spend_limits_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "gateway_spend_limits" ADD CONSTRAINT "gateway_spend_limits_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ```
@@ -8425,6 +8723,7 @@ SELECT
   "public"."gateway_spend_limits"."scope"::text,
   "public"."gateway_spend_limits"."api_key_id",
   "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
   "public"."gateway_spend_limits"."interval"::text,
   "public"."gateway_spend_limits"."limit_usd",
   "public"."gateway_spend_limits"."alert_thresholds",
@@ -8468,7 +8767,14 @@ FROM
 
 ```ts
 await prisma.gatewaySpendLimit.findMany({
-  include: { organization: true, apiKey: true, user: true, ownerUser: true, alerts: true },
+  include: {
+    organization: true,
+    apiKey: true,
+    user: true,
+    group: true,
+    ownerUser: true,
+    alerts: true,
+  },
 });
 ```
 
@@ -8479,6 +8785,7 @@ SELECT
   "public"."gateway_spend_limits"."scope"::text,
   "public"."gateway_spend_limits"."api_key_id",
   "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
   "public"."gateway_spend_limits"."interval"::text,
   "public"."gateway_spend_limits"."limit_usd",
   "public"."gateway_spend_limits"."alert_thresholds",
@@ -8567,6 +8874,22 @@ OFFSET
 -- params: ["<userId of the rows above>","0"]
 
 SELECT
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+FROM
+  "public"."groups"
+WHERE
+  "public"."groups"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<groupId of the rows above>","0"]
+
+SELECT
   "public"."users"."id",
   "public"."users"."name",
   "public"."users"."email",
@@ -8619,6 +8942,7 @@ SELECT
   "public"."gateway_spend_limits"."scope"::text,
   "public"."gateway_spend_limits"."api_key_id",
   "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
   "public"."gateway_spend_limits"."interval"::text,
   "public"."gateway_spend_limits"."limit_usd",
   "public"."gateway_spend_limits"."alert_thresholds",
@@ -8685,6 +9009,7 @@ RETURNING
   "public"."gateway_spend_limits"."scope"::text,
   "public"."gateway_spend_limits"."api_key_id",
   "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
   "public"."gateway_spend_limits"."interval"::text,
   "public"."gateway_spend_limits"."limit_usd",
   "public"."gateway_spend_limits"."alert_thresholds",
@@ -8717,6 +9042,7 @@ RETURNING
   "public"."gateway_spend_limits"."scope"::text,
   "public"."gateway_spend_limits"."api_key_id",
   "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
   "public"."gateway_spend_limits"."interval"::text,
   "public"."gateway_spend_limits"."limit_usd",
   "public"."gateway_spend_limits"."alert_thresholds",
@@ -8746,6 +9072,7 @@ RETURNING
   "public"."gateway_spend_limits"."scope"::text,
   "public"."gateway_spend_limits"."api_key_id",
   "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
   "public"."gateway_spend_limits"."interval"::text,
   "public"."gateway_spend_limits"."limit_usd",
   "public"."gateway_spend_limits"."alert_thresholds",
@@ -8887,6 +9214,7 @@ SELECT
   "public"."gateway_spend_limits"."scope"::text,
   "public"."gateway_spend_limits"."api_key_id",
   "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
   "public"."gateway_spend_limits"."interval"::text,
   "public"."gateway_spend_limits"."limit_usd",
   "public"."gateway_spend_limits"."alert_thresholds",
@@ -9244,6 +9572,7 @@ SELECT
   "public"."gateway_guardrail_assignments"."scope"::text,
   "public"."gateway_guardrail_assignments"."api_key_id",
   "public"."gateway_guardrail_assignments"."user_id",
+  "public"."gateway_guardrail_assignments"."group_id",
   "public"."gateway_guardrail_assignments"."created_at"
 FROM
   "public"."gateway_guardrail_assignments"
@@ -9420,6 +9749,7 @@ Table `gateway_guardrail_assignments`.
 | `scope`                              | [`GatewayGuardrailAssignmentScope`](#enum-GatewayGuardrailAssignmentScope) | NOT NULL                                                  |           |             |
 | `apiKeyId` (`api_key_id`)            | `String`                                                                   | NULL → [ApiKey.id](#model-ApiKey)                         |           |             |
 | `userId` (`user_id`)                 | `String`                                                                   | NULL → [User.id](#model-User)                             |           |             |
+| `groupId` (`group_id`)               | `String`                                                                   | NULL → [Group.id](#model-Group)                           |           |             |
 | `createdAt` (`created_at`)           | `DateTime`                                                                 | NOT NULL                                                  | `now()`   |             |
 
 #### Indexes
@@ -9427,6 +9757,7 @@ Table `gateway_guardrail_assignments`.
 - `@@index([organizationId, scope])`
 - `@@index([apiKeyId])`
 - `@@index([userId, organizationId])`
+- `@@index([groupId, organizationId])`
 
 #### References
 
@@ -9434,6 +9765,7 @@ Table `gateway_guardrail_assignments`.
 - `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
 - `apiKeyId` → [ApiKey.id](#model-ApiKey) (many-to-one, on delete Cascade)
 - `userId` → [User.id](#model-User) (many-to-one, on delete Cascade)
+- `groupId` → [Group.id](#model-Group) (many-to-one, on delete Cascade)
 
 #### Definition
 
@@ -9445,6 +9777,7 @@ CREATE TABLE "gateway_guardrail_assignments" (
     "scope" "GatewayGuardrailAssignmentScope" NOT NULL,
     "api_key_id" TEXT,
     "user_id" TEXT,
+    "group_id" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "gateway_guardrail_assignments_pkey" PRIMARY KEY ("id")
@@ -9456,6 +9789,8 @@ CREATE INDEX "gateway_guardrail_assignments_api_key_id_idx" ON "gateway_guardrai
 
 CREATE INDEX "gateway_guardrail_assignments_user_id_organization_id_idx" ON "gateway_guardrail_assignments"("user_id", "organization_id");
 
+CREATE INDEX "gateway_guardrail_assignments_group_id_organization_id_idx" ON "gateway_guardrail_assignments"("group_id", "organization_id");
+
 ALTER TABLE "gateway_guardrail_assignments" ADD CONSTRAINT "gateway_guardrail_assignments_guardrail_id_fkey" FOREIGN KEY ("guardrail_id") REFERENCES "gateway_guardrails"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "gateway_guardrail_assignments" ADD CONSTRAINT "gateway_guardrail_assignments_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -9463,6 +9798,8 @@ ALTER TABLE "gateway_guardrail_assignments" ADD CONSTRAINT "gateway_guardrail_as
 ALTER TABLE "gateway_guardrail_assignments" ADD CONSTRAINT "gateway_guardrail_assignments_api_key_id_fkey" FOREIGN KEY ("api_key_id") REFERENCES "api_keys"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "gateway_guardrail_assignments" ADD CONSTRAINT "gateway_guardrail_assignments_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_guardrail_assignments" ADD CONSTRAINT "gateway_guardrail_assignments_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ```
 
 <details>
@@ -9482,6 +9819,7 @@ SELECT
   "public"."gateway_guardrail_assignments"."scope"::text,
   "public"."gateway_guardrail_assignments"."api_key_id",
   "public"."gateway_guardrail_assignments"."user_id",
+  "public"."gateway_guardrail_assignments"."group_id",
   "public"."gateway_guardrail_assignments"."created_at"
 FROM
   "public"."gateway_guardrail_assignments"
@@ -9519,7 +9857,7 @@ FROM
 
 ```ts
 await prisma.gatewayGuardrailAssignment.findMany({
-  include: { guardrail: true, organization: true, apiKey: true, user: true },
+  include: { guardrail: true, organization: true, apiKey: true, user: true, group: true },
 });
 ```
 
@@ -9531,6 +9869,7 @@ SELECT
   "public"."gateway_guardrail_assignments"."scope"::text,
   "public"."gateway_guardrail_assignments"."api_key_id",
   "public"."gateway_guardrail_assignments"."user_id",
+  "public"."gateway_guardrail_assignments"."group_id",
   "public"."gateway_guardrail_assignments"."created_at"
 FROM
   "public"."gateway_guardrail_assignments"
@@ -9633,6 +9972,22 @@ WHERE
 OFFSET
   $2
 -- params: ["<userId of the rows above>","0"]
+
+SELECT
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+FROM
+  "public"."groups"
+WHERE
+  "public"."groups"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<groupId of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -9649,6 +10004,7 @@ SELECT
   "public"."gateway_guardrail_assignments"."scope"::text,
   "public"."gateway_guardrail_assignments"."api_key_id",
   "public"."gateway_guardrail_assignments"."user_id",
+  "public"."gateway_guardrail_assignments"."group_id",
   "public"."gateway_guardrail_assignments"."created_at"
 FROM
   "public"."gateway_guardrail_assignments"
@@ -9698,6 +10054,7 @@ RETURNING
   "public"."gateway_guardrail_assignments"."scope"::text,
   "public"."gateway_guardrail_assignments"."api_key_id",
   "public"."gateway_guardrail_assignments"."user_id",
+  "public"."gateway_guardrail_assignments"."group_id",
   "public"."gateway_guardrail_assignments"."created_at"
 -- params: ["<cuid(1)>","example","example","ORGANIZATION","<now()>"]
 ```
@@ -9729,6 +10086,7 @@ RETURNING
   "public"."gateway_guardrail_assignments"."scope"::text,
   "public"."gateway_guardrail_assignments"."api_key_id",
   "public"."gateway_guardrail_assignments"."user_id",
+  "public"."gateway_guardrail_assignments"."group_id",
   "public"."gateway_guardrail_assignments"."created_at"
 -- params: ["ORGANIZATION","example"]
 ```
@@ -9753,7 +10111,700 @@ RETURNING
   "public"."gateway_guardrail_assignments"."scope"::text,
   "public"."gateway_guardrail_assignments"."api_key_id",
   "public"."gateway_guardrail_assignments"."user_id",
+  "public"."gateway_guardrail_assignments"."group_id",
   "public"."gateway_guardrail_assignments"."created_at"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-GatewayModelAccessPolicy"></a>
+
+### GatewayModelAccessPolicy
+
+Table `gateway_model_access_policies`.
+
+![GatewayModelAccessPolicy and the models it relates to](tables/GatewayModelAccessPolicy.svg)
+
+| Field                                     | Type               | Constraints                                       | Default              | Description |
+| ----------------------------------------- | ------------------ | ------------------------------------------------- | -------------------- | ----------- |
+| `id`                                      | `String`           | PK NOT NULL                                       | `cuid(1)`            |             |
+| `organizationId` (`organization_id`)      | `String`           | NOT NULL → [Organization.id](#model-Organization) |                      |             |
+| `name`                                    | `String`           | NOT NULL                                          |                      |             |
+| `allowedModels` (`allowed_models`)        | `Json` `@db.JsonB` | NOT NULL                                          | `"[]"`               |             |
+| `onlyPricedModels` (`only_priced_models`) | `Boolean`          | NOT NULL                                          | `false`              |             |
+| `createdBy` (`created_by`)                | `String`           | NULL → [User.id](#model-User)                     |                      |             |
+| `createdAt` (`created_at`)                | `DateTime`         | NOT NULL                                          | `now()`              |             |
+| `updatedAt` (`updated_at`)                | `DateTime`         | NOT NULL                                          | `now()` `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([organizationId])`
+- `@@unique([organizationId, name])`
+
+#### References
+
+- `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
+- `createdBy` → [User.id](#model-User) (many-to-one, on delete SetNull)
+
+#### Referenced by
+
+- `id` ← [GatewayModelAccessPolicyAssignment.policyId](#model-GatewayModelAccessPolicyAssignment) (one-to-many, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "gateway_model_access_policies" (
+    "id" TEXT NOT NULL,
+    "organization_id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "allowed_models" JSONB NOT NULL DEFAULT '[]',
+    "only_priced_models" BOOLEAN NOT NULL DEFAULT false,
+    "created_by" TEXT,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "gateway_model_access_policies_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "gateway_model_access_policies_organization_id_idx" ON "gateway_model_access_policies"("organization_id");
+
+CREATE UNIQUE INDEX "gateway_model_access_policies_organization_id_name_key" ON "gateway_model_access_policies"("organization_id", "name");
+
+ALTER TABLE "gateway_model_access_policies" ADD CONSTRAINT "gateway_model_access_policies_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policies" ADD CONSTRAINT "gateway_model_access_policies_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.gatewayModelAccessPolicy.findMany();
+```
+
+```sql
+SELECT
+  "public"."gateway_model_access_policies"."id",
+  "public"."gateway_model_access_policies"."organization_id",
+  "public"."gateway_model_access_policies"."name",
+  "public"."gateway_model_access_policies"."allowed_models",
+  "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."created_by",
+  "public"."gateway_model_access_policies"."created_at",
+  "public"."gateway_model_access_policies"."updated_at"
+FROM
+  "public"."gateway_model_access_policies"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.gatewayModelAccessPolicy.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."gateway_model_access_policies"."id"
+    FROM
+      "public"."gateway_model_access_policies"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.gatewayModelAccessPolicy.findMany({
+  include: { organization: true, createdByUser: true, assignments: true },
+});
+```
+
+```sql
+SELECT
+  "public"."gateway_model_access_policies"."id",
+  "public"."gateway_model_access_policies"."organization_id",
+  "public"."gateway_model_access_policies"."name",
+  "public"."gateway_model_access_policies"."allowed_models",
+  "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."created_by",
+  "public"."gateway_model_access_policies"."created_at",
+  "public"."gateway_model_access_policies"."updated_at"
+FROM
+  "public"."gateway_model_access_policies"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."organizations"."id",
+  "public"."organizations"."name",
+  "public"."organizations"."created_at",
+  "public"."organizations"."updated_at",
+  "public"."organizations"."cloud_config",
+  "public"."organizations"."metadata",
+  "public"."organizations"."cloud_billing_cycle_anchor",
+  "public"."organizations"."cloud_billing_cycle_updated_at",
+  "public"."organizations"."cloud_current_cycle_usage",
+  "public"."organizations"."cloud_free_tier_usage_threshold_state",
+  "public"."organizations"."ai_features_enabled",
+  "public"."organizations"."ai_telemetry_enabled",
+  "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
+  "public"."organizations"."feature_flag_org_defaults",
+  "public"."organizations"."sfdc_org_id"
+FROM
+  "public"."organizations"
+WHERE
+  "public"."organizations"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organizationId of the rows above>","0"]
+
+SELECT
+  "public"."users"."id",
+  "public"."users"."name",
+  "public"."users"."email",
+  "public"."users"."email_verified",
+  "public"."users"."password",
+  "public"."users"."sessions_expired_at",
+  "public"."users"."image",
+  "public"."users"."admin",
+  "public"."users"."v4_beta_enabled",
+  "public"."users"."support_access",
+  "public"."users"."created_at",
+  "public"."users"."updated_at",
+  "public"."users"."feature_flags"
+FROM
+  "public"."users"
+WHERE
+  "public"."users"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<createdBy of the rows above>","0"]
+
+SELECT
+  "public"."gateway_model_access_policy_assignments"."id",
+  "public"."gateway_model_access_policy_assignments"."policy_id",
+  "public"."gateway_model_access_policy_assignments"."organization_id",
+  "public"."gateway_model_access_policy_assignments"."scope"::text,
+  "public"."gateway_model_access_policy_assignments"."api_key_id",
+  "public"."gateway_model_access_policy_assignments"."user_id",
+  "public"."gateway_model_access_policy_assignments"."group_id",
+  "public"."gateway_model_access_policy_assignments"."created_at"
+FROM
+  "public"."gateway_model_access_policy_assignments"
+WHERE
+  "public"."gateway_model_access_policy_assignments"."policy_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.gatewayModelAccessPolicy.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."gateway_model_access_policies"."id",
+  "public"."gateway_model_access_policies"."organization_id",
+  "public"."gateway_model_access_policies"."name",
+  "public"."gateway_model_access_policies"."allowed_models",
+  "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."created_by",
+  "public"."gateway_model_access_policies"."created_at",
+  "public"."gateway_model_access_policies"."updated_at"
+FROM
+  "public"."gateway_model_access_policies"
+WHERE
+  (
+    "public"."gateway_model_access_policies"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.gatewayModelAccessPolicy.create({
+  data: { organizationId: "example", name: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."gateway_model_access_policies" (
+    "id",
+    "organization_id",
+    "name",
+    "allowed_models",
+    "only_priced_models",
+    "created_at",
+    "updated_at"
+  )
+VALUES
+  ($1, $2, $3, $4, $5, $6, $7)
+RETURNING
+  "public"."gateway_model_access_policies"."id",
+  "public"."gateway_model_access_policies"."organization_id",
+  "public"."gateway_model_access_policies"."name",
+  "public"."gateway_model_access_policies"."allowed_models",
+  "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."created_by",
+  "public"."gateway_model_access_policies"."created_at",
+  "public"."gateway_model_access_policies"."updated_at"
+-- params: ["<cuid(1)>","example","example","[]",false,"<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.gatewayModelAccessPolicy.update({
+  where: { id: "example" },
+  data: { name: "example" },
+});
+```
+
+```sql
+UPDATE "public"."gateway_model_access_policies"
+SET
+  "name" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."gateway_model_access_policies"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."gateway_model_access_policies"."id",
+  "public"."gateway_model_access_policies"."organization_id",
+  "public"."gateway_model_access_policies"."name",
+  "public"."gateway_model_access_policies"."allowed_models",
+  "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."created_by",
+  "public"."gateway_model_access_policies"."created_at",
+  "public"."gateway_model_access_policies"."updated_at"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.gatewayModelAccessPolicy.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."gateway_model_access_policies"
+WHERE
+  (
+    "public"."gateway_model_access_policies"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."gateway_model_access_policies"."id",
+  "public"."gateway_model_access_policies"."organization_id",
+  "public"."gateway_model_access_policies"."name",
+  "public"."gateway_model_access_policies"."allowed_models",
+  "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."created_by",
+  "public"."gateway_model_access_policies"."created_at",
+  "public"."gateway_model_access_policies"."updated_at"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-GatewayModelAccessPolicyAssignment"></a>
+
+### GatewayModelAccessPolicyAssignment
+
+Table `gateway_model_access_policy_assignments`.
+
+![GatewayModelAccessPolicyAssignment and the models it relates to](tables/GatewayModelAccessPolicyAssignment.svg)
+
+| Field                                | Type                                                                           | Constraints                                                               | Default   | Description |
+| ------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- | --------- | ----------- |
+| `id`                                 | `String`                                                                       | PK NOT NULL                                                               | `cuid(1)` |             |
+| `policyId` (`policy_id`)             | `String`                                                                       | NOT NULL → [GatewayModelAccessPolicy.id](#model-GatewayModelAccessPolicy) |           |             |
+| `organizationId` (`organization_id`) | `String`                                                                       | NOT NULL → [Organization.id](#model-Organization)                         |           |             |
+| `scope`                              | [`GatewayModelAccessAssignmentScope`](#enum-GatewayModelAccessAssignmentScope) | NOT NULL                                                                  |           |             |
+| `apiKeyId` (`api_key_id`)            | `String`                                                                       | NULL → [ApiKey.id](#model-ApiKey)                                         |           |             |
+| `userId` (`user_id`)                 | `String`                                                                       | NULL → [User.id](#model-User)                                             |           |             |
+| `groupId` (`group_id`)               | `String`                                                                       | NULL → [Group.id](#model-Group)                                           |           |             |
+| `createdAt` (`created_at`)           | `DateTime`                                                                     | NOT NULL                                                                  | `now()`   |             |
+
+#### Indexes
+
+- `@@index([organizationId, policyId], map: "gateway_model_access_policy_assignments_org_policy_idx")`
+
+#### References
+
+- `policyId` → [GatewayModelAccessPolicy.id](#model-GatewayModelAccessPolicy) (many-to-one, on delete Cascade)
+- `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
+- `apiKeyId` → [ApiKey.id](#model-ApiKey) (many-to-one, on delete Cascade)
+- `userId` → [User.id](#model-User) (many-to-one, on delete Cascade)
+- `groupId` → [Group.id](#model-Group) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "gateway_model_access_policy_assignments" (
+    "id" TEXT NOT NULL,
+    "policy_id" TEXT NOT NULL,
+    "organization_id" TEXT NOT NULL,
+    "scope" "GatewayModelAccessAssignmentScope" NOT NULL,
+    "api_key_id" TEXT,
+    "user_id" TEXT,
+    "group_id" TEXT,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "gateway_model_access_policy_assignments_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "gateway_model_access_policy_assignments_org_policy_idx" ON "gateway_model_access_policy_assignments"("organization_id", "policy_id");
+
+ALTER TABLE "gateway_model_access_policy_assignments" ADD CONSTRAINT "gateway_model_access_policy_assignments_policy_id_fkey" FOREIGN KEY ("policy_id") REFERENCES "gateway_model_access_policies"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policy_assignments" ADD CONSTRAINT "gateway_model_access_policy_assignments_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policy_assignments" ADD CONSTRAINT "gateway_model_access_policy_assignments_api_key_id_fkey" FOREIGN KEY ("api_key_id") REFERENCES "api_keys"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policy_assignments" ADD CONSTRAINT "gateway_model_access_policy_assignments_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "gateway_model_access_policy_assignments" ADD CONSTRAINT "gateway_model_access_policy_assignments_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.gatewayModelAccessPolicyAssignment.findMany();
+```
+
+```sql
+SELECT
+  "public"."gateway_model_access_policy_assignments"."id",
+  "public"."gateway_model_access_policy_assignments"."policy_id",
+  "public"."gateway_model_access_policy_assignments"."organization_id",
+  "public"."gateway_model_access_policy_assignments"."scope"::text,
+  "public"."gateway_model_access_policy_assignments"."api_key_id",
+  "public"."gateway_model_access_policy_assignments"."user_id",
+  "public"."gateway_model_access_policy_assignments"."group_id",
+  "public"."gateway_model_access_policy_assignments"."created_at"
+FROM
+  "public"."gateway_model_access_policy_assignments"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.gatewayModelAccessPolicyAssignment.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."gateway_model_access_policy_assignments"."id"
+    FROM
+      "public"."gateway_model_access_policy_assignments"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.gatewayModelAccessPolicyAssignment.findMany({
+  include: { policy: true, organization: true, apiKey: true, user: true, group: true },
+});
+```
+
+```sql
+SELECT
+  "public"."gateway_model_access_policy_assignments"."id",
+  "public"."gateway_model_access_policy_assignments"."policy_id",
+  "public"."gateway_model_access_policy_assignments"."organization_id",
+  "public"."gateway_model_access_policy_assignments"."scope"::text,
+  "public"."gateway_model_access_policy_assignments"."api_key_id",
+  "public"."gateway_model_access_policy_assignments"."user_id",
+  "public"."gateway_model_access_policy_assignments"."group_id",
+  "public"."gateway_model_access_policy_assignments"."created_at"
+FROM
+  "public"."gateway_model_access_policy_assignments"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."gateway_model_access_policies"."id",
+  "public"."gateway_model_access_policies"."organization_id",
+  "public"."gateway_model_access_policies"."name",
+  "public"."gateway_model_access_policies"."allowed_models",
+  "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."created_by",
+  "public"."gateway_model_access_policies"."created_at",
+  "public"."gateway_model_access_policies"."updated_at"
+FROM
+  "public"."gateway_model_access_policies"
+WHERE
+  "public"."gateway_model_access_policies"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<policyId of the rows above>","0"]
+
+SELECT
+  "public"."organizations"."id",
+  "public"."organizations"."name",
+  "public"."organizations"."created_at",
+  "public"."organizations"."updated_at",
+  "public"."organizations"."cloud_config",
+  "public"."organizations"."metadata",
+  "public"."organizations"."cloud_billing_cycle_anchor",
+  "public"."organizations"."cloud_billing_cycle_updated_at",
+  "public"."organizations"."cloud_current_cycle_usage",
+  "public"."organizations"."cloud_free_tier_usage_threshold_state",
+  "public"."organizations"."ai_features_enabled",
+  "public"."organizations"."ai_telemetry_enabled",
+  "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
+  "public"."organizations"."feature_flag_org_defaults",
+  "public"."organizations"."sfdc_org_id"
+FROM
+  "public"."organizations"
+WHERE
+  "public"."organizations"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organizationId of the rows above>","0"]
+
+SELECT
+  "public"."api_keys"."id",
+  "public"."api_keys"."created_at",
+  "public"."api_keys"."note",
+  "public"."api_keys"."public_key",
+  "public"."api_keys"."hashed_secret_key",
+  "public"."api_keys"."fast_hashed_secret_key",
+  "public"."api_keys"."display_secret_key",
+  "public"."api_keys"."last_used_at",
+  "public"."api_keys"."expires_at",
+  "public"."api_keys"."is_in_app_agent_key",
+  "public"."api_keys"."project_id",
+  "public"."api_keys"."organization_id",
+  "public"."api_keys"."scope"::text,
+  "public"."api_keys"."created_by_user_id",
+  "public"."api_keys"."user_id",
+  "public"."api_keys"."created_by_api_key_id"
+FROM
+  "public"."api_keys"
+WHERE
+  "public"."api_keys"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<apiKeyId of the rows above>","0"]
+
+SELECT
+  "public"."users"."id",
+  "public"."users"."name",
+  "public"."users"."email",
+  "public"."users"."email_verified",
+  "public"."users"."password",
+  "public"."users"."sessions_expired_at",
+  "public"."users"."image",
+  "public"."users"."admin",
+  "public"."users"."v4_beta_enabled",
+  "public"."users"."support_access",
+  "public"."users"."created_at",
+  "public"."users"."updated_at",
+  "public"."users"."feature_flags"
+FROM
+  "public"."users"
+WHERE
+  "public"."users"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<userId of the rows above>","0"]
+
+SELECT
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+FROM
+  "public"."groups"
+WHERE
+  "public"."groups"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<groupId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.gatewayModelAccessPolicyAssignment.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."gateway_model_access_policy_assignments"."id",
+  "public"."gateway_model_access_policy_assignments"."policy_id",
+  "public"."gateway_model_access_policy_assignments"."organization_id",
+  "public"."gateway_model_access_policy_assignments"."scope"::text,
+  "public"."gateway_model_access_policy_assignments"."api_key_id",
+  "public"."gateway_model_access_policy_assignments"."user_id",
+  "public"."gateway_model_access_policy_assignments"."group_id",
+  "public"."gateway_model_access_policy_assignments"."created_at"
+FROM
+  "public"."gateway_model_access_policy_assignments"
+WHERE
+  (
+    "public"."gateway_model_access_policy_assignments"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.gatewayModelAccessPolicyAssignment.create({
+  data: { policyId: "example", organizationId: "example", scope: "ORGANIZATION" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."gateway_model_access_policy_assignments" (
+    "id",
+    "policy_id",
+    "organization_id",
+    "scope",
+    "created_at"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    CAST(
+      $4::text AS "public"."GatewayModelAccessAssignmentScope"
+    ),
+    $5
+  )
+RETURNING
+  "public"."gateway_model_access_policy_assignments"."id",
+  "public"."gateway_model_access_policy_assignments"."policy_id",
+  "public"."gateway_model_access_policy_assignments"."organization_id",
+  "public"."gateway_model_access_policy_assignments"."scope"::text,
+  "public"."gateway_model_access_policy_assignments"."api_key_id",
+  "public"."gateway_model_access_policy_assignments"."user_id",
+  "public"."gateway_model_access_policy_assignments"."group_id",
+  "public"."gateway_model_access_policy_assignments"."created_at"
+-- params: ["<cuid(1)>","example","example","ORGANIZATION","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.gatewayModelAccessPolicyAssignment.update({
+  where: { id: "example" },
+  data: { scope: "ORGANIZATION" },
+});
+```
+
+```sql
+UPDATE "public"."gateway_model_access_policy_assignments"
+SET
+  "scope" = CAST(
+    $1::text AS "public"."GatewayModelAccessAssignmentScope"
+  )
+WHERE
+  (
+    "public"."gateway_model_access_policy_assignments"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."gateway_model_access_policy_assignments"."id",
+  "public"."gateway_model_access_policy_assignments"."policy_id",
+  "public"."gateway_model_access_policy_assignments"."organization_id",
+  "public"."gateway_model_access_policy_assignments"."scope"::text,
+  "public"."gateway_model_access_policy_assignments"."api_key_id",
+  "public"."gateway_model_access_policy_assignments"."user_id",
+  "public"."gateway_model_access_policy_assignments"."group_id",
+  "public"."gateway_model_access_policy_assignments"."created_at"
+-- params: ["ORGANIZATION","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.gatewayModelAccessPolicyAssignment.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."gateway_model_access_policy_assignments"
+WHERE
+  (
+    "public"."gateway_model_access_policy_assignments"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."gateway_model_access_policy_assignments"."id",
+  "public"."gateway_model_access_policy_assignments"."policy_id",
+  "public"."gateway_model_access_policy_assignments"."organization_id",
+  "public"."gateway_model_access_policy_assignments"."scope"::text,
+  "public"."gateway_model_access_policy_assignments"."api_key_id",
+  "public"."gateway_model_access_policy_assignments"."user_id",
+  "public"."gateway_model_access_policy_assignments"."group_id",
+  "public"."gateway_model_access_policy_assignments"."created_at"
 -- params: ["example"]
 ```
 
@@ -11996,6 +13047,7 @@ Table `organization_memberships`.
 
 #### Referenced by
 
+- `id` ← [GroupMembership.orgMembershipId](#model-GroupMembership) (one-to-many, on delete Cascade)
 - `id` ← [ProjectMembership.orgMembershipId](#model-ProjectMembership) (one-to-many, on delete Cascade)
 
 #### Definition
@@ -12074,7 +13126,7 @@ FROM
 
 ```ts
 await prisma.organizationMembership.findMany({
-  include: { organization: true, user: true, ProjectMemberships: true },
+  include: { organization: true, user: true, ProjectMemberships: true, groupMemberships: true },
 });
 ```
 
@@ -12152,6 +13204,19 @@ FROM
   "public"."project_memberships"
 WHERE
   "public"."project_memberships"."org_membership_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."group_memberships"."id",
+  "public"."group_memberships"."group_id",
+  "public"."group_memberships"."org_membership_id",
+  "public"."group_memberships"."created_at"
+FROM
+  "public"."group_memberships"
+WHERE
+  "public"."group_memberships"."org_membership_id" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -12268,6 +13333,622 @@ RETURNING
   "public"."organization_memberships"."role"::text,
   "public"."organization_memberships"."created_at",
   "public"."organization_memberships"."updated_at"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-Group"></a>
+
+### Group
+
+Table `groups`.
+
+![Group and the models it relates to](tables/Group.svg)
+
+| Field                          | Type                               | Constraints                                       | Default              | Description |
+| ------------------------------ | ---------------------------------- | ------------------------------------------------- | -------------------- | ----------- |
+| `id`                           | `String`                           | PK NOT NULL                                       | `cuid(1)`            |             |
+| `orgId` (`org_id`)             | `String`                           | NOT NULL → [Organization.id](#model-Organization) |                      |             |
+| `displayName` (`display_name`) | `String`                           | NOT NULL                                          |                      |             |
+| `externalId` (`external_id`)   | `String`                           | NULL                                              |                      |             |
+| `source`                       | [`GroupSource`](#enum-GroupSource) | NOT NULL                                          |                      |             |
+| `createdAt` (`created_at`)     | `DateTime`                         | NOT NULL                                          | `now()`              |             |
+| `updatedAt` (`updated_at`)     | `DateTime`                         | NOT NULL                                          | `now()` `@updatedAt` |             |
+
+#### Indexes
+
+- `@@index([orgId, displayName])`
+
+#### References
+
+- `orgId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
+
+#### Referenced by
+
+- `id` ← [RoleAssignment.groupId](#model-RoleAssignment) (one-to-many, on delete Cascade)
+- `id` ← [GatewaySpendLimit.groupId](#model-GatewaySpendLimit) (one-to-many, on delete Cascade)
+- `id` ← [GatewayGuardrailAssignment.groupId](#model-GatewayGuardrailAssignment) (one-to-many, on delete Cascade)
+- `id` ← [GatewayModelAccessPolicyAssignment.groupId](#model-GatewayModelAccessPolicyAssignment) (one-to-many, on delete Cascade)
+- `id` ← [GroupMembership.groupId](#model-GroupMembership) (one-to-many, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "groups" (
+    "id" TEXT NOT NULL,
+    "org_id" TEXT NOT NULL,
+    "display_name" TEXT NOT NULL,
+    "external_id" TEXT,
+    "source" "GroupSource" NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "groups_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "groups_org_id_display_name_idx" ON "groups"("org_id", "display_name");
+
+ALTER TABLE "groups" ADD CONSTRAINT "groups_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.group.findMany();
+```
+
+```sql
+SELECT
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+FROM
+  "public"."groups"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.group.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."groups"."id"
+    FROM
+      "public"."groups"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.group.findMany({
+  include: {
+    organization: true,
+    members: true,
+    roleAssignments: true,
+    gatewaySpendLimits: true,
+    gatewayGuardrailAssignments: true,
+    gatewayModelAccessPolicyAssignments: true,
+  },
+});
+```
+
+```sql
+SELECT
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+FROM
+  "public"."groups"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."organizations"."id",
+  "public"."organizations"."name",
+  "public"."organizations"."created_at",
+  "public"."organizations"."updated_at",
+  "public"."organizations"."cloud_config",
+  "public"."organizations"."metadata",
+  "public"."organizations"."cloud_billing_cycle_anchor",
+  "public"."organizations"."cloud_billing_cycle_updated_at",
+  "public"."organizations"."cloud_current_cycle_usage",
+  "public"."organizations"."cloud_free_tier_usage_threshold_state",
+  "public"."organizations"."ai_features_enabled",
+  "public"."organizations"."ai_telemetry_enabled",
+  "public"."organizations"."access_audit_log_enabled",
+  "public"."organizations"."public_sharing_disabled",
+  "public"."organizations"."feature_flag_org_defaults",
+  "public"."organizations"."sfdc_org_id"
+FROM
+  "public"."organizations"
+WHERE
+  "public"."organizations"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<orgId of the rows above>","0"]
+
+SELECT
+  "public"."group_memberships"."id",
+  "public"."group_memberships"."group_id",
+  "public"."group_memberships"."org_membership_id",
+  "public"."group_memberships"."created_at"
+FROM
+  "public"."group_memberships"
+WHERE
+  "public"."group_memberships"."group_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."role_assignments"."id",
+  "public"."role_assignments"."owner_id",
+  "public"."role_assignments"."project_id",
+  "public"."role_assignments"."org_id",
+  "public"."role_assignments"."principal_id",
+  "public"."role_assignments"."user_id",
+  "public"."role_assignments"."api_key_id",
+  "public"."role_assignments"."group_id",
+  "public"."role_assignments"."role_id",
+  "public"."role_assignments"."system_role"::text,
+  "public"."role_assignments"."expires_at",
+  "public"."role_assignments"."tags",
+  "public"."role_assignments"."created_at",
+  "public"."role_assignments"."updated_at"
+FROM
+  "public"."role_assignments"
+WHERE
+  "public"."role_assignments"."group_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."gateway_spend_limits"."id",
+  "public"."gateway_spend_limits"."organization_id",
+  "public"."gateway_spend_limits"."scope"::text,
+  "public"."gateway_spend_limits"."api_key_id",
+  "public"."gateway_spend_limits"."user_id",
+  "public"."gateway_spend_limits"."group_id",
+  "public"."gateway_spend_limits"."interval"::text,
+  "public"."gateway_spend_limits"."limit_usd",
+  "public"."gateway_spend_limits"."alert_thresholds",
+  "public"."gateway_spend_limits"."counting_started_at",
+  "public"."gateway_spend_limits"."owner_user_id",
+  "public"."gateway_spend_limits"."created_at",
+  "public"."gateway_spend_limits"."updated_at"
+FROM
+  "public"."gateway_spend_limits"
+WHERE
+  "public"."gateway_spend_limits"."group_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."gateway_guardrail_assignments"."id",
+  "public"."gateway_guardrail_assignments"."guardrail_id",
+  "public"."gateway_guardrail_assignments"."organization_id",
+  "public"."gateway_guardrail_assignments"."scope"::text,
+  "public"."gateway_guardrail_assignments"."api_key_id",
+  "public"."gateway_guardrail_assignments"."user_id",
+  "public"."gateway_guardrail_assignments"."group_id",
+  "public"."gateway_guardrail_assignments"."created_at"
+FROM
+  "public"."gateway_guardrail_assignments"
+WHERE
+  "public"."gateway_guardrail_assignments"."group_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."gateway_model_access_policy_assignments"."id",
+  "public"."gateway_model_access_policy_assignments"."policy_id",
+  "public"."gateway_model_access_policy_assignments"."organization_id",
+  "public"."gateway_model_access_policy_assignments"."scope"::text,
+  "public"."gateway_model_access_policy_assignments"."api_key_id",
+  "public"."gateway_model_access_policy_assignments"."user_id",
+  "public"."gateway_model_access_policy_assignments"."group_id",
+  "public"."gateway_model_access_policy_assignments"."created_at"
+FROM
+  "public"."gateway_model_access_policy_assignments"
+WHERE
+  "public"."gateway_model_access_policy_assignments"."group_id" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.group.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+FROM
+  "public"."groups"
+WHERE
+  (
+    "public"."groups"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.group.create({ data: { orgId: "example", displayName: "example", source: "SCIM" } });
+```
+
+```sql
+INSERT INTO
+  "public"."groups" (
+    "id",
+    "org_id",
+    "display_name",
+    "source",
+    "created_at",
+    "updated_at"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    CAST($4::text AS "public"."GroupSource"),
+    $5,
+    $6
+  )
+RETURNING
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+-- params: ["<cuid(1)>","example","example","SCIM","<now()>","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.group.update({ where: { id: "example" }, data: { displayName: "example" } });
+```
+
+```sql
+UPDATE "public"."groups"
+SET
+  "display_name" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."groups"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+-- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.group.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."groups"
+WHERE
+  (
+    "public"."groups"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-GroupMembership"></a>
+
+### GroupMembership
+
+Table `group_memberships`.
+
+![GroupMembership and the models it relates to](tables/GroupMembership.svg)
+
+| Field                                   | Type       | Constraints                                                           | Default   | Description |
+| --------------------------------------- | ---------- | --------------------------------------------------------------------- | --------- | ----------- |
+| `id`                                    | `String`   | PK NOT NULL                                                           | `cuid(1)` |             |
+| `groupId` (`group_id`)                  | `String`   | NOT NULL → [Group.id](#model-Group)                                   |           |             |
+| `orgMembershipId` (`org_membership_id`) | `String`   | NOT NULL → [OrganizationMembership.id](#model-OrganizationMembership) |           |             |
+| `createdAt` (`created_at`)              | `DateTime` | NOT NULL                                                              | `now()`   |             |
+
+#### Indexes
+
+- `@@index([orgMembershipId])`
+- `@@unique([groupId, orgMembershipId])`
+
+#### References
+
+- `groupId` → [Group.id](#model-Group) (many-to-one, on delete Cascade)
+- `orgMembershipId` → [OrganizationMembership.id](#model-OrganizationMembership) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "group_memberships" (
+    "id" TEXT NOT NULL,
+    "group_id" TEXT NOT NULL,
+    "org_membership_id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "group_memberships_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "group_memberships_org_membership_id_idx" ON "group_memberships"("org_membership_id");
+
+CREATE UNIQUE INDEX "group_memberships_group_id_org_membership_id_key" ON "group_memberships"("group_id", "org_membership_id");
+
+ALTER TABLE "group_memberships" ADD CONSTRAINT "group_memberships_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "groups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "group_memberships" ADD CONSTRAINT "group_memberships_org_membership_id_fkey" FOREIGN KEY ("org_membership_id") REFERENCES "organization_memberships"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.groupMembership.findMany();
+```
+
+```sql
+SELECT
+  "public"."group_memberships"."id",
+  "public"."group_memberships"."group_id",
+  "public"."group_memberships"."org_membership_id",
+  "public"."group_memberships"."created_at"
+FROM
+  "public"."group_memberships"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.groupMembership.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."group_memberships"."id"
+    FROM
+      "public"."group_memberships"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.groupMembership.findMany({ include: { group: true, organizationMembership: true } });
+```
+
+```sql
+SELECT
+  "public"."group_memberships"."id",
+  "public"."group_memberships"."group_id",
+  "public"."group_memberships"."org_membership_id",
+  "public"."group_memberships"."created_at"
+FROM
+  "public"."group_memberships"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."groups"."id",
+  "public"."groups"."org_id",
+  "public"."groups"."display_name",
+  "public"."groups"."external_id",
+  "public"."groups"."source"::text,
+  "public"."groups"."created_at",
+  "public"."groups"."updated_at"
+FROM
+  "public"."groups"
+WHERE
+  "public"."groups"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<groupId of the rows above>","0"]
+
+SELECT
+  "public"."organization_memberships"."id",
+  "public"."organization_memberships"."org_id",
+  "public"."organization_memberships"."user_id",
+  "public"."organization_memberships"."role"::text,
+  "public"."organization_memberships"."created_at",
+  "public"."organization_memberships"."updated_at"
+FROM
+  "public"."organization_memberships"
+WHERE
+  "public"."organization_memberships"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<orgMembershipId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.groupMembership.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."group_memberships"."id",
+  "public"."group_memberships"."group_id",
+  "public"."group_memberships"."org_membership_id",
+  "public"."group_memberships"."created_at"
+FROM
+  "public"."group_memberships"
+WHERE
+  (
+    "public"."group_memberships"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.groupMembership.create({ data: { groupId: "example", orgMembershipId: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."group_memberships" (
+    "id",
+    "group_id",
+    "org_membership_id",
+    "created_at"
+  )
+VALUES
+  ($1, $2, $3, $4)
+RETURNING
+  "public"."group_memberships"."id",
+  "public"."group_memberships"."group_id",
+  "public"."group_memberships"."org_membership_id",
+  "public"."group_memberships"."created_at"
+-- params: ["<cuid(1)>","example","example","<now()>"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.groupMembership.update({
+  where: { id: "example" },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."group_memberships"
+SET
+  "created_at" = $1
+WHERE
+  (
+    "public"."group_memberships"."id" = $2
+    AND 1 = 1
+  )
+RETURNING
+  "public"."group_memberships"."id",
+  "public"."group_memberships"."group_id",
+  "public"."group_memberships"."org_membership_id",
+  "public"."group_memberships"."created_at"
+-- params: ["2026-01-01T00:00:00.000Z","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.groupMembership.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."group_memberships"
+WHERE
+  (
+    "public"."group_memberships"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."group_memberships"."id",
+  "public"."group_memberships"."group_id",
+  "public"."group_memberships"."org_membership_id",
+  "public"."group_memberships"."created_at"
 -- params: ["example"]
 ```
 
@@ -28528,6 +30209,8 @@ Table `dashboard_widgets`.
 | `chartType` (`chart_type`)     | [`DashboardWidgetChartType`](#enum-DashboardWidgetChartType) | NOT NULL                            |                      |             |
 | `chartConfig` (`chart_config`) | `Json`                                                       | NOT NULL                            |                      |             |
 | `minVersion` (`min_version`)   | `Int`                                                        | NOT NULL                            | `1`                  |             |
+| `definition`                   | `Json`                                                       | NULL                                |                      |             |
+| `revision`                     | `Int`                                                        | NOT NULL                            | `0`                  |             |
 
 #### References
 
@@ -28554,6 +30237,8 @@ CREATE TABLE "dashboard_widgets" (
     "chart_type" "DashboardWidgetChartType" NOT NULL,
     "chart_config" JSONB NOT NULL,
     "min_version" INTEGER NOT NULL DEFAULT 1,
+    "definition" JSONB,
+    "revision" INTEGER NOT NULL DEFAULT 0,
 
     CONSTRAINT "dashboard_widgets_pkey" PRIMARY KEY ("id")
 );
@@ -28590,7 +30275,9 @@ SELECT
   "public"."dashboard_widgets"."filters",
   "public"."dashboard_widgets"."chart_type"::text,
   "public"."dashboard_widgets"."chart_config",
-  "public"."dashboard_widgets"."min_version"
+  "public"."dashboard_widgets"."min_version",
+  "public"."dashboard_widgets"."definition",
+  "public"."dashboard_widgets"."revision"
 FROM
   "public"."dashboard_widgets"
 WHERE
@@ -28647,7 +30334,9 @@ SELECT
   "public"."dashboard_widgets"."filters",
   "public"."dashboard_widgets"."chart_type"::text,
   "public"."dashboard_widgets"."chart_config",
-  "public"."dashboard_widgets"."min_version"
+  "public"."dashboard_widgets"."min_version",
+  "public"."dashboard_widgets"."definition",
+  "public"."dashboard_widgets"."revision"
 FROM
   "public"."dashboard_widgets"
 WHERE
@@ -28742,7 +30431,9 @@ SELECT
   "public"."dashboard_widgets"."filters",
   "public"."dashboard_widgets"."chart_type"::text,
   "public"."dashboard_widgets"."chart_config",
-  "public"."dashboard_widgets"."min_version"
+  "public"."dashboard_widgets"."min_version",
+  "public"."dashboard_widgets"."definition",
+  "public"."dashboard_widgets"."revision"
 FROM
   "public"."dashboard_widgets"
 WHERE
@@ -28788,7 +30479,8 @@ INSERT INTO
     "filters",
     "chart_type",
     "chart_config",
-    "min_version"
+    "min_version",
+    "revision"
   )
 VALUES
   (
@@ -28803,7 +30495,8 @@ VALUES
     $9,
     CAST($10::text AS "public"."DashboardWidgetChartType"),
     $11,
-    $12
+    $12,
+    $13
   )
 RETURNING
   "public"."dashboard_widgets"."id",
@@ -28820,8 +30513,10 @@ RETURNING
   "public"."dashboard_widgets"."filters",
   "public"."dashboard_widgets"."chart_type"::text,
   "public"."dashboard_widgets"."chart_config",
-  "public"."dashboard_widgets"."min_version"
--- params: ["<cuid(1)>","<now()>","<now()>","example","example","TRACES","{}","{}","{}","LINE_TIME_SERIES","{}","1"]
+  "public"."dashboard_widgets"."min_version",
+  "public"."dashboard_widgets"."definition",
+  "public"."dashboard_widgets"."revision"
+-- params: ["<cuid(1)>","<now()>","<now()>","example","example","TRACES","{}","{}","{}","LINE_TIME_SERIES","{}","1","0"]
 ```
 
 **update**: Update a row
@@ -28858,7 +30553,9 @@ RETURNING
   "public"."dashboard_widgets"."filters",
   "public"."dashboard_widgets"."chart_type"::text,
   "public"."dashboard_widgets"."chart_config",
-  "public"."dashboard_widgets"."min_version"
+  "public"."dashboard_widgets"."min_version",
+  "public"."dashboard_widgets"."definition",
+  "public"."dashboard_widgets"."revision"
 -- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -28890,7 +30587,9 @@ RETURNING
   "public"."dashboard_widgets"."filters",
   "public"."dashboard_widgets"."chart_type"::text,
   "public"."dashboard_widgets"."chart_config",
-  "public"."dashboard_widgets"."min_version"
+  "public"."dashboard_widgets"."min_version",
+  "public"."dashboard_widgets"."definition",
+  "public"."dashboard_widgets"."revision"
 -- params: ["example"]
 ```
 
@@ -33482,6 +35181,229 @@ RETURNING
 
 </details>
 
+<a id="model-EncryptionKey"></a>
+
+### EncryptionKey
+
+Table `encryption_keys`.
+
+| Field                        | Type                                               | Constraints     | Default              | Description |
+| ---------------------------- | -------------------------------------------------- | --------------- | -------------------- | ----------- |
+| `id`                         | `String`                                           | PK NOT NULL     | `cuid(1)`            |             |
+| `createdAt` (`created_at`)   | `DateTime`                                         | NOT NULL        | `now()`              |             |
+| `updatedAt` (`updated_at`)   | `DateTime`                                         | NOT NULL        | `now()` `@updatedAt` |             |
+| `version`                    | `Int`                                              | UNIQUE NOT NULL |                      |             |
+| `wrappedKey` (`wrapped_key`) | `Bytes`                                            | NOT NULL        |                      |             |
+| `provider`                   | `String`                                           | NOT NULL        |                      |             |
+| `kekRef` (`kek_ref`)         | `String`                                           | NOT NULL        |                      |             |
+| `status`                     | [`EncryptionKeyStatus`](#enum-EncryptionKeyStatus) | NOT NULL        | `ACTIVE`             |             |
+
+#### Definition
+
+```sql
+CREATE TABLE "encryption_keys" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "version" INTEGER NOT NULL,
+    "wrapped_key" BYTEA NOT NULL,
+    "provider" TEXT NOT NULL,
+    "kek_ref" TEXT NOT NULL,
+    "status" "EncryptionKeyStatus" NOT NULL DEFAULT 'ACTIVE',
+
+    CONSTRAINT "encryption_keys_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "encryption_keys_version_key" ON "encryption_keys"("version");
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.encryptionKey.findMany();
+```
+
+```sql
+SELECT
+  "public"."encryption_keys"."id",
+  "public"."encryption_keys"."created_at",
+  "public"."encryption_keys"."updated_at",
+  "public"."encryption_keys"."version",
+  "public"."encryption_keys"."wrapped_key",
+  "public"."encryption_keys"."provider",
+  "public"."encryption_keys"."kek_ref",
+  "public"."encryption_keys"."status"::text
+FROM
+  "public"."encryption_keys"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.encryptionKey.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."encryption_keys"."id"
+    FROM
+      "public"."encryption_keys"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.encryptionKey.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."encryption_keys"."id",
+  "public"."encryption_keys"."created_at",
+  "public"."encryption_keys"."updated_at",
+  "public"."encryption_keys"."version",
+  "public"."encryption_keys"."wrapped_key",
+  "public"."encryption_keys"."provider",
+  "public"."encryption_keys"."kek_ref",
+  "public"."encryption_keys"."status"::text
+FROM
+  "public"."encryption_keys"
+WHERE
+  (
+    "public"."encryption_keys"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.encryptionKey.create({
+  data: {
+    version: 1,
+    wrappedKey: Uint8Array.from([1, 2, 3]),
+    provider: "example",
+    kekRef: "example",
+  },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."encryption_keys" (
+    "id",
+    "created_at",
+    "updated_at",
+    "version",
+    "wrapped_key",
+    "provider",
+    "kek_ref",
+    "status"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    CAST($8::text AS "public"."EncryptionKeyStatus")
+  )
+RETURNING
+  "public"."encryption_keys"."id",
+  "public"."encryption_keys"."created_at",
+  "public"."encryption_keys"."updated_at",
+  "public"."encryption_keys"."version",
+  "public"."encryption_keys"."wrapped_key",
+  "public"."encryption_keys"."provider",
+  "public"."encryption_keys"."kek_ref",
+  "public"."encryption_keys"."status"::text
+-- params: ["<cuid(1)>","<now()>","<now()>","1","AQID","example","example","ACTIVE"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.encryptionKey.update({
+  where: { id: "example" },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."encryption_keys"
+SET
+  "created_at" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."encryption_keys"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."encryption_keys"."id",
+  "public"."encryption_keys"."created_at",
+  "public"."encryption_keys"."updated_at",
+  "public"."encryption_keys"."version",
+  "public"."encryption_keys"."wrapped_key",
+  "public"."encryption_keys"."provider",
+  "public"."encryption_keys"."kek_ref",
+  "public"."encryption_keys"."status"::text
+-- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.encryptionKey.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."encryption_keys"
+WHERE
+  (
+    "public"."encryption_keys"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."encryption_keys"."id",
+  "public"."encryption_keys"."created_at",
+  "public"."encryption_keys"."updated_at",
+  "public"."encryption_keys"."version",
+  "public"."encryption_keys"."wrapped_key",
+  "public"."encryption_keys"."provider",
+  "public"."encryption_keys"."kek_ref",
+  "public"."encryption_keys"."status"::text
+-- params: ["example"]
+```
+
+</details>
+
 ## Enums
 
 <a id="enum-ApiKeyScope"></a>
@@ -33548,11 +35470,12 @@ CREATE TYPE "GatewayIngestionMode" AS ENUM ('none', 'usage', 'full');
 - `AZURE` (`azure`)
 - `GOOGLE_AI_STUDIO` (`google_ai_studio`)
 - `VERTEX` (`vertex`)
+- `ALIBABA_CLOUD` (`alibaba_cloud`)
 
 #### Definition
 
 ```sql
-CREATE TYPE "GatewayProvider" AS ENUM ('openai', 'anthropic', 'bedrock', 'openrouter', 'xai', 'vercel', 'azure', 'google_ai_studio', 'vertex');
+CREATE TYPE "GatewayProvider" AS ENUM ('openai', 'anthropic', 'bedrock', 'openrouter', 'xai', 'vercel', 'azure', 'google_ai_studio', 'vertex', 'alibaba_cloud');
 ```
 
 <a id="enum-GatewayConnectionStatus"></a>
@@ -33575,6 +35498,8 @@ CREATE TYPE "GatewayConnectionStatus" AS ENUM ('enabled', 'disabled', 'error');
 
 - `API_KEY`
 - `USER`
+- `GROUP`
+- `GROUP_MEMBER_DEFAULT`
 - `API_KEY_DEFAULT`
 - `USER_DEFAULT`
 - `ORGANIZATION`
@@ -33582,7 +35507,7 @@ CREATE TYPE "GatewayConnectionStatus" AS ENUM ('enabled', 'disabled', 'error');
 #### Definition
 
 ```sql
-CREATE TYPE "GatewaySpendLimitScope" AS ENUM ('API_KEY', 'USER', 'API_KEY_DEFAULT', 'USER_DEFAULT', 'ORGANIZATION');
+CREATE TYPE "GatewaySpendLimitScope" AS ENUM ('API_KEY', 'USER', 'GROUP', 'GROUP_MEMBER_DEFAULT', 'API_KEY_DEFAULT', 'USER_DEFAULT', 'ORGANIZATION');
 ```
 
 <a id="enum-GatewaySpendLimitInterval"></a>
@@ -33667,11 +35592,27 @@ CREATE TYPE "GatewayGuardrailScope" AS ENUM ('LAST_TURN', 'ENTIRE_INPUT', 'OUTPU
 - `ORGANIZATION`
 - `API_KEY`
 - `USER`
+- `GROUP`
 
 #### Definition
 
 ```sql
-CREATE TYPE "GatewayGuardrailAssignmentScope" AS ENUM ('ORGANIZATION', 'API_KEY', 'USER');
+CREATE TYPE "GatewayGuardrailAssignmentScope" AS ENUM ('ORGANIZATION', 'API_KEY', 'USER', 'GROUP');
+```
+
+<a id="enum-GatewayModelAccessAssignmentScope"></a>
+
+### GatewayModelAccessAssignmentScope
+
+- `ORGANIZATION`
+- `GROUP`
+- `USER`
+- `API_KEY`
+
+#### Definition
+
+```sql
+CREATE TYPE "GatewayModelAccessAssignmentScope" AS ENUM ('ORGANIZATION', 'GROUP', 'USER', 'API_KEY');
 ```
 
 <a id="enum-InAppAgentConversationVisibilityScope"></a>
@@ -33685,6 +35626,19 @@ CREATE TYPE "GatewayGuardrailAssignmentScope" AS ENUM ('ORGANIZATION', 'API_KEY'
 
 ```sql
 CREATE TYPE "InAppAgentConversationVisibilityScope" AS ENUM ('PERSONAL', 'PROJECT');
+```
+
+<a id="enum-GroupSource"></a>
+
+### GroupSource
+
+- `SCIM`
+- `MANUAL`
+
+#### Definition
+
+```sql
+CREATE TYPE "GroupSource" AS ENUM ('SCIM', 'MANUAL');
 ```
 
 <a id="enum-Role"></a>
@@ -34211,9 +36165,23 @@ Type `SurveyName`.
 
 - `ORG_ONBOARDING` (`org_onboarding`)
 - `USER_ONBOARDING` (`user_onboarding`)
+- `ORG_CANCELLATION` (`org_cancellation`)
 
 #### Definition
 
 ```sql
-CREATE TYPE "SurveyName" AS ENUM ('org_onboarding', 'user_onboarding');
+CREATE TYPE "SurveyName" AS ENUM ('org_onboarding', 'user_onboarding', 'org_cancellation');
+```
+
+<a id="enum-EncryptionKeyStatus"></a>
+
+### EncryptionKeyStatus
+
+- `ACTIVE`
+- `DECRYPT_ONLY`
+
+#### Definition
+
+```sql
+CREATE TYPE "EncryptionKeyStatus" AS ENUM ('ACTIVE', 'DECRYPT_ONLY');
 ```

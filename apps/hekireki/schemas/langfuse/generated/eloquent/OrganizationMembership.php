@@ -40,4 +40,9 @@ class OrganizationMembership extends \Illuminate\Database\Eloquent\Model
     {
         return $this->hasMany(ProjectMembership::class, 'org_membership_id');
     }
+
+    public function groupMemberships(): HasMany
+    {
+        return $this->hasMany(GroupMembership::class, 'org_membership_id');
+    }
 }

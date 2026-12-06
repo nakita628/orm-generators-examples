@@ -61,6 +61,7 @@ defmodule Shelf.User do
           asset_imports: [Shelf.AssetImport.t()],
           audit_assignments: [Shelf.AuditAssignment.t()],
           problem_reports: [Shelf.ProblemReport.t()],
+          resolved_problem_reports: [Shelf.ProblemReport.t()],
           audit_assets_scanned: [Shelf.AuditAsset.t()],
           audit_scans: [Shelf.AuditScan.t()],
           audit_images_uploaded: [Shelf.AuditImage.t()],
@@ -138,6 +139,7 @@ defmodule Shelf.User do
     has_many(:asset_imports, Shelf.AssetImport, foreign_key: :created_by_id, references: :id)
     has_many(:audit_assignments, Shelf.AuditAssignment, foreign_key: :user_id, references: :id)
     has_many(:problem_reports, Shelf.ProblemReport, foreign_key: :reporter_id, references: :id)
+    has_many(:resolved_problem_reports, Shelf.ProblemReport, foreign_key: :resolved_by_id, references: :id)
     has_many(:audit_assets_scanned, Shelf.AuditAsset, foreign_key: :scanned_by_id, references: :id)
     has_many(:audit_scans, Shelf.AuditScan, foreign_key: :scanned_by_id, references: :id)
     has_many(:audit_images_uploaded, Shelf.AuditImage, foreign_key: :uploaded_by_id, references: :id)

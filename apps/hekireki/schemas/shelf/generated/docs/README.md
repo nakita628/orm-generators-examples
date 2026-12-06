@@ -84,7 +84,7 @@ CREATE TYPE "RoleChangeSource" AS ENUM ('MANUAL', 'SSO');
 
 CREATE TYPE "ActivityEntity" AS ENUM ('ASSET', 'BOOKING', 'AUDIT', 'KIT', 'LOCATION', 'TEAM_MEMBER', 'CUSTODY', 'USER', 'ORGANIZATION');
 
-CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_DELETED', 'ASSET_PROBLEM_REPORTED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
+CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_DELETED', 'ASSET_PROBLEM_REPORTED', 'ASSET_PROBLEM_RESOLVED', 'ASSET_PROBLEM_REOPENED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
 
 CREATE TABLE "Image" (
     "id" TEXT NOT NULL,
@@ -387,6 +387,8 @@ CREATE TABLE "ProblemReport" (
     "assetId" TEXT NOT NULL,
     "organizationId" TEXT NOT NULL,
     "reporterId" TEXT,
+    "resolvedAt" TIMESTAMP(3),
+    "resolvedById" TEXT,
     "noteId" TEXT NOT NULL,
 
     CONSTRAINT "ProblemReport_pkey" PRIMARY KEY ("id")
@@ -1338,6 +1340,10 @@ CREATE INDEX "ProblemReport_organizationId_idx" ON "ProblemReport"("organization
 
 CREATE INDEX "ProblemReport_reporterId_idx" ON "ProblemReport"("reporterId");
 
+CREATE INDEX "ProblemReport_resolvedById_idx" ON "ProblemReport"("resolvedById");
+
+CREATE INDEX "ProblemReport_organizationId_createdAt_id_idx" ON "ProblemReport"("organizationId", "createdAt" DESC, "id" DESC);
+
 CREATE INDEX "Scan_qrId_idx" ON "Scan"("qrId");
 
 CREATE INDEX "Scan_userId_idx" ON "Scan"("userId");
@@ -1729,6 +1735,8 @@ ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_assetId_fkey" FOREIGN 
 ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_reporterId_fkey" FOREIGN KEY ("reporterId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_resolvedById_fkey" FOREIGN KEY ("resolvedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_noteId_fkey" FOREIGN KEY ("noteId") REFERENCES "Note"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -2539,6 +2547,7 @@ RETURNING
 - `id` ← [LocationNote.userId](#model-LocationNote) (one-to-many, on delete SetNull, on update Cascade)
 - `id` ← [Qr.userId](#model-Qr) (one-to-many, on delete SetNull, on update Cascade)
 - `id` ← [ProblemReport.reporterId](#model-ProblemReport) (one-to-many, on delete SetNull, on update Cascade)
+- `id` ← [ProblemReport.resolvedById](#model-ProblemReport) (one-to-many, on delete SetNull, on update Cascade)
 - `id` ← [Scan.userId](#model-Scan) (one-to-many, on delete SetNull)
 - `id` ← [Location.userId](#model-Location) (one-to-many, on delete Cascade, on update Cascade)
 - `id` ← [TeamMember.userId](#model-TeamMember) (one-to-many, on delete SetNull, on update Cascade)
@@ -2737,6 +2746,7 @@ await prisma.user.findMany({
     assetImports: true,
     auditAssignments: true,
     problemReports: true,
+    resolvedProblemReports: true,
     auditAssetsScanned: true,
     auditScans: true,
     auditImagesUploaded: true,
@@ -3473,11 +3483,32 @@ SELECT
   "public"."ProblemReport"."assetId",
   "public"."ProblemReport"."organizationId",
   "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."resolvedAt",
+  "public"."ProblemReport"."resolvedById",
   "public"."ProblemReport"."noteId"
 FROM
   "public"."ProblemReport"
 WHERE
   "public"."ProblemReport"."reporterId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."ProblemReport"."id",
+  "public"."ProblemReport"."content",
+  "public"."ProblemReport"."createdAt",
+  "public"."ProblemReport"."updatedAt",
+  "public"."ProblemReport"."assetId",
+  "public"."ProblemReport"."organizationId",
+  "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."resolvedAt",
+  "public"."ProblemReport"."resolvedById",
+  "public"."ProblemReport"."noteId"
+FROM
+  "public"."ProblemReport"
+WHERE
+  "public"."ProblemReport"."resolvedById" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -5167,6 +5198,8 @@ SELECT
   "public"."ProblemReport"."assetId",
   "public"."ProblemReport"."organizationId",
   "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."resolvedAt",
+  "public"."ProblemReport"."resolvedById",
   "public"."ProblemReport"."noteId"
 FROM
   "public"."ProblemReport"
@@ -8355,6 +8388,8 @@ SELECT
   "public"."ProblemReport"."assetId",
   "public"."ProblemReport"."organizationId",
   "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."resolvedAt",
+  "public"."ProblemReport"."resolvedById",
   "public"."ProblemReport"."noteId"
 FROM
   "public"."ProblemReport"
@@ -10492,6 +10527,8 @@ RETURNING
 | `assetId`        | `String`   | NOT NULL → [Asset.id](#model-Asset)               |              |             |
 | `organizationId` | `String`   | NOT NULL → [Organization.id](#model-Organization) |              |             |
 | `reporterId`     | `String`   | NULL → [User.id](#model-User)                     |              |             |
+| `resolvedAt`     | `DateTime` | NULL                                              |              |             |
+| `resolvedById`   | `String`   | NULL → [User.id](#model-User)                     |              |             |
 | `noteId`         | `String`   | UNIQUE NOT NULL → [Note.id](#model-Note)          |              |             |
 
 #### Indexes
@@ -10499,12 +10536,15 @@ RETURNING
 - `@@index([assetId])`
 - `@@index([organizationId])`
 - `@@index([reporterId])`
+- `@@index([resolvedById])`
+- `@@index([organizationId, createdAt, id])`
 
 #### References
 
 - `assetId` → [Asset.id](#model-Asset) (many-to-one, on delete Cascade, on update Cascade)
 - `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade, on update Cascade)
 - `reporterId` → [User.id](#model-User) (many-to-one, on delete SetNull, on update Cascade)
+- `resolvedById` → [User.id](#model-User) (many-to-one, on delete SetNull, on update Cascade)
 - `noteId` → [Note.id](#model-Note) (one-to-one, on delete Cascade, on update Cascade)
 
 #### Definition
@@ -10518,6 +10558,8 @@ CREATE TABLE "ProblemReport" (
     "assetId" TEXT NOT NULL,
     "organizationId" TEXT NOT NULL,
     "reporterId" TEXT,
+    "resolvedAt" TIMESTAMP(3),
+    "resolvedById" TEXT,
     "noteId" TEXT NOT NULL,
 
     CONSTRAINT "ProblemReport_pkey" PRIMARY KEY ("id")
@@ -10531,11 +10573,17 @@ CREATE INDEX "ProblemReport_organizationId_idx" ON "ProblemReport"("organization
 
 CREATE INDEX "ProblemReport_reporterId_idx" ON "ProblemReport"("reporterId");
 
+CREATE INDEX "ProblemReport_resolvedById_idx" ON "ProblemReport"("resolvedById");
+
+CREATE INDEX "ProblemReport_organizationId_createdAt_id_idx" ON "ProblemReport"("organizationId", "createdAt" DESC, "id" DESC);
+
 ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_assetId_fkey" FOREIGN KEY ("assetId") REFERENCES "Asset"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_reporterId_fkey" FOREIGN KEY ("reporterId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_resolvedById_fkey" FOREIGN KEY ("resolvedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "ProblemReport" ADD CONSTRAINT "ProblemReport_noteId_fkey" FOREIGN KEY ("noteId") REFERENCES "Note"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ```
@@ -10558,6 +10606,8 @@ SELECT
   "public"."ProblemReport"."assetId",
   "public"."ProblemReport"."organizationId",
   "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."resolvedAt",
+  "public"."ProblemReport"."resolvedById",
   "public"."ProblemReport"."noteId"
 FROM
   "public"."ProblemReport"
@@ -10595,7 +10645,7 @@ FROM
 
 ```ts
 await prisma.problemReport.findMany({
-  include: { asset: true, organization: true, reporter: true, note: true },
+  include: { asset: true, organization: true, reporter: true, resolvedBy: true, note: true },
 });
 ```
 
@@ -10608,6 +10658,8 @@ SELECT
   "public"."ProblemReport"."assetId",
   "public"."ProblemReport"."organizationId",
   "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."resolvedAt",
+  "public"."ProblemReport"."resolvedById",
   "public"."ProblemReport"."noteId"
 FROM
   "public"."ProblemReport"
@@ -10723,6 +10775,41 @@ OFFSET
 -- params: ["<reporterId of the rows above>","0"]
 
 SELECT
+  "public"."User"."id",
+  "public"."User"."email",
+  "public"."User"."username",
+  "public"."User"."firstName",
+  "public"."User"."lastName",
+  "public"."User"."displayName",
+  "public"."User"."profilePicture",
+  "public"."User"."usedFreeTrial",
+  "public"."User"."onboarded",
+  "public"."User"."customerId",
+  "public"."User"."sso",
+  "public"."User"."createdWithInvite",
+  "public"."User"."skipSubscriptionCheck",
+  "public"."User"."hasUnpaidInvoice",
+  "public"."User"."warnForNoPaymentMethod",
+  "public"."User"."lastSelectedOrganizationId",
+  "public"."User"."createdAt",
+  "public"."User"."updatedAt",
+  "public"."User"."deletedAt",
+  "public"."User"."lastMobileActiveAt",
+  "public"."User"."dateFormat"::text,
+  "public"."User"."timeFormat"::text,
+  "public"."User"."weekStart"::text,
+  "public"."User"."timeZone",
+  "public"."User"."tierId"::text,
+  "public"."User"."referralSource"
+FROM
+  "public"."User"
+WHERE
+  "public"."User"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<resolvedById of the rows above>","0"]
+
+SELECT
   "public"."Note"."id",
   "public"."Note"."content",
   "public"."Note"."type"::text,
@@ -10754,6 +10841,8 @@ SELECT
   "public"."ProblemReport"."assetId",
   "public"."ProblemReport"."organizationId",
   "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."resolvedAt",
+  "public"."ProblemReport"."resolvedById",
   "public"."ProblemReport"."noteId"
 FROM
   "public"."ProblemReport"
@@ -10798,6 +10887,8 @@ RETURNING
   "public"."ProblemReport"."assetId",
   "public"."ProblemReport"."organizationId",
   "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."resolvedAt",
+  "public"."ProblemReport"."resolvedById",
   "public"."ProblemReport"."noteId"
 -- params: ["<cuid(1)>","example","<now()>","<now()>","example","example","example"]
 ```
@@ -10826,6 +10917,8 @@ RETURNING
   "public"."ProblemReport"."assetId",
   "public"."ProblemReport"."organizationId",
   "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."resolvedAt",
+  "public"."ProblemReport"."resolvedById",
   "public"."ProblemReport"."noteId"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
@@ -10851,6 +10944,8 @@ RETURNING
   "public"."ProblemReport"."assetId",
   "public"."ProblemReport"."organizationId",
   "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."resolvedAt",
+  "public"."ProblemReport"."resolvedById",
   "public"."ProblemReport"."noteId"
 -- params: ["example"]
 ```
@@ -14130,6 +14225,8 @@ SELECT
   "public"."ProblemReport"."assetId",
   "public"."ProblemReport"."organizationId",
   "public"."ProblemReport"."reporterId",
+  "public"."ProblemReport"."resolvedAt",
+  "public"."ProblemReport"."resolvedById",
   "public"."ProblemReport"."noteId"
 FROM
   "public"."ProblemReport"
@@ -29788,6 +29885,8 @@ CREATE TYPE "ActivityEntity" AS ENUM ('ASSET', 'BOOKING', 'AUDIT', 'KIT', 'LOCAT
 - `ASSET_UNARCHIVED`
 - `ASSET_DELETED`
 - `ASSET_PROBLEM_REPORTED`
+- `ASSET_PROBLEM_RESOLVED`
+- `ASSET_PROBLEM_REOPENED`
 - `CUSTODY_ASSIGNED`
 - `CUSTODY_RELEASED`
 - `BOOKING_CREATED`
@@ -29828,5 +29927,5 @@ CREATE TYPE "ActivityEntity" AS ENUM ('ASSET', 'BOOKING', 'AUDIT', 'KIT', 'LOCAT
 #### Definition
 
 ```sql
-CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_DELETED', 'ASSET_PROBLEM_REPORTED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
+CREATE TYPE "ActivityAction" AS ENUM ('ASSET_CREATED', 'ASSET_NAME_CHANGED', 'ASSET_DESCRIPTION_CHANGED', 'ASSET_CATEGORY_CHANGED', 'ASSET_MODEL_CHANGED', 'ASSET_KIT_CHANGED', 'ASSET_LOCATION_CHANGED', 'ASSET_TAGS_CHANGED', 'ASSET_STATUS_CHANGED', 'ASSET_VALUATION_CHANGED', 'ASSET_QUANTITY_CHANGED', 'ASSET_MIN_QUANTITY_CHANGED', 'ASSET_CUSTOM_FIELD_CHANGED', 'ASSET_PREFERRED_BARCODE_CHANGED', 'ASSET_AVAILABLE_TO_BOOK_CHANGED', 'ASSET_ARCHIVED', 'ASSET_UNARCHIVED', 'ASSET_DELETED', 'ASSET_PROBLEM_REPORTED', 'ASSET_PROBLEM_RESOLVED', 'ASSET_PROBLEM_REOPENED', 'CUSTODY_ASSIGNED', 'CUSTODY_RELEASED', 'BOOKING_CREATED', 'BOOKING_STATUS_CHANGED', 'BOOKING_DATES_CHANGED', 'BOOKING_ASSETS_ADDED', 'BOOKING_ASSETS_REMOVED', 'BOOKING_CHECKED_OUT', 'BOOKING_CHECKED_IN', 'BOOKING_PARTIAL_CHECKIN', 'BOOKING_PARTIAL_CHECKOUT', 'BOOKING_CANCELLED', 'BOOKING_ARCHIVED', 'BOOKING_APPROVED', 'BOOKING_MODEL_REQUESTED', 'BOOKING_MODEL_REQUEST_CHANGED', 'BOOKING_MODEL_REQUEST_REMOVED', 'BOOKING_MODEL_REQUEST_FULFILLED', 'AUDIT_CREATED', 'AUDIT_STARTED', 'AUDIT_ASSETS_ADDED', 'AUDIT_ASSETS_REMOVED', 'AUDIT_ASSET_SCANNED', 'AUDIT_ASSET_SCAN_REMOVED', 'AUDIT_DUE_DATE_CHANGED', 'AUDIT_ASSIGNEE_ADDED', 'AUDIT_ASSIGNEE_REMOVED', 'AUDIT_UPDATED', 'AUDIT_COMPLETED', 'AUDIT_CANCELLED', 'AUDIT_ARCHIVED', 'LOCATION_CREATED', 'LOCATION_UPDATED', 'KIT_CREATED', 'KIT_UPDATED', 'ORGANIZATION_QR_ID_DISPLAY_PREFERENCE_CHANGED');
 ```

@@ -72,6 +72,7 @@ class LiteLLMBudgetTable(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
     updated_by: Mapped[str]
 
+    scopes: Mapped[list["LiteLLMBudgetScope"]] = relationship(passive_deletes="all", back_populates="budget")
     apps: Mapped[list["LiteLLMAppTable"]] = relationship(foreign_keys="LiteLLMAppTable.budget_id", back_populates="budget")
     app_groups: Mapped[list["LiteLLMAppGroupTable"]] = relationship(passive_deletes="all", back_populates="budget")
     app_group_org_budgets: Mapped[list["LiteLLMAppGroupCustomerOrgTable"]] = relationship(passive_deletes="all", back_populates="budget")
@@ -386,6 +387,7 @@ class LiteLLMAgentIdentity(Base):
     tenant_id: Mapped[str]
     client_id: Mapped[str]
     service_principal_id: Mapped[Optional[str]]
+    workload_principal_id: Mapped[Optional[str]]
     required_roles: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     required_scopes: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: ["user_impersonation"], server_default=text("ARRAY['user_impersonation']"))
     revision: Mapped[str] = mapped_column(default=lambda: str(uuid_mod.uuid4()))
@@ -393,6 +395,7 @@ class LiteLLMAgentIdentity(Base):
 
     __table_args__ = (
         Index("LiteLLM_AgentIdentity_provider_tenant_id_client_id_key", "provider", "tenant_id", "client_id", unique=True),
+        Index("LiteLLM_AgentIdentity_provider_tenant_workload_principal_key", "provider", "tenant_id", "workload_principal_id", unique=True),
         Index("LiteLLM_AgentIdentity_issuer_service_principal_id_key", "issuer", "service_principal_id", unique=True),
     )
 
@@ -654,6 +657,8 @@ class LiteLLMObjectPermissionTable(Base):
     mcp_toolsets: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     search_tools: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     mcp_tool_search_enabled: Mapped[Optional[bool]]
+    mcp_tool_search_ranking: Mapped[Optional[str]]
+    mcp_tool_search_embedding_model: Mapped[Optional[str]]
     skills: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     apps: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
 
@@ -712,6 +717,7 @@ class LiteLLMMCPServerTable(Base):
     oauth_passthrough: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     dcr_bridge: Mapped[Optional[bool]]
     per_server_oauth_discovery: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    forward_client_meta: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     is_byok: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     byok_description: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
     byok_api_key_help_url: Mapped[Optional[str]]
@@ -1031,10 +1037,32 @@ class LiteLLMConfig(Base):
     last_run_at: Mapped[Optional[datetime]]
     reload_revision: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
 
+class LiteLLMBudgetScope(Base):
+    __tablename__ = "LiteLLM_BudgetScope"
+
+    scope_id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
+    budget_id: Mapped[str] = mapped_column(ForeignKey("LiteLLM_BudgetTable.budget_id", ondelete="RESTRICT", onupdate="CASCADE", name="LiteLLM_BudgetScope_budget_id_fkey"))
+    anchor_type: Mapped[str]
+    anchor_id: Mapped[str]
+    match: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    group_by: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    created_by: Mapped[str]
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+    updated_by: Mapped[str]
+
+    __table_args__ = (
+        Index("LiteLLM_BudgetScope_anchor_type_anchor_id_idx", "anchor_type", "anchor_id"),
+        Index("LiteLLM_BudgetScope_budget_id_idx", "budget_id"),
+    )
+
+    budget: Mapped["LiteLLMBudgetTable"] = relationship(back_populates="scopes")
+
 class LiteLLMSpendLogs(Base):
     __tablename__ = "LiteLLM_SpendLogs"
 
     request_id: Mapped[str] = mapped_column(primary_key=True)
+    ai_tool: Mapped[Optional[str]]
     call_type: Mapped[str]
     api_key: Mapped[str] = mapped_column(default="", server_default=text("''"))
     spend: Mapped[float] = mapped_column(default=0, server_default=text("0"))
@@ -1218,6 +1246,15 @@ class LiteLLMDailyUserSpend(Base):
         Index("LiteLLM_DailyUserSpend_endpoint_idx", "endpoint"),
         Index("LiteLLM_DailyUserSpend_user_id_date_api_key_model_custom_ll_key", "user_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint", unique=True),
     )
+
+class LiteLLMProviderDailyBilledSpend(Base):
+    __tablename__ = "LiteLLM_ProviderDailyBilledSpend"
+
+    provider: Mapped[str] = mapped_column(primary_key=True)
+    date_: Mapped[str] = mapped_column("date", primary_key=True)
+    billed_spend: Mapped[float]
+    scope: Mapped[str]
+    fetched_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
 class LiteLLMDailyGlobalSpend(Base):
     __tablename__ = "LiteLLM_DailyGlobalSpend"
@@ -1433,6 +1470,8 @@ class LiteLLMDailyTeamSpend(Base):
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid_mod.uuid4()))
     team_id: Mapped[Optional[str]]
+    user_id: Mapped[str] = mapped_column(default="", server_default=text("''"))
+    ai_tool: Mapped[str] = mapped_column(default="", server_default=text("''"))
     date_: Mapped[str] = mapped_column("date")
     api_key: Mapped[str]
     model: Mapped[Optional[str]]
@@ -1468,7 +1507,7 @@ class LiteLLMDailyTeamSpend(Base):
         Index("LiteLLM_DailyTeamSpend_model_idx", "model"),
         Index("LiteLLM_DailyTeamSpend_mcp_namespaced_tool_name_idx", "mcp_namespaced_tool_name"),
         Index("LiteLLM_DailyTeamSpend_endpoint_idx", "endpoint"),
-        Index("LiteLLM_DailyTeamSpend_team_id_date_api_key_model_custom_ll_key", "team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint", unique=True),
+        Index("LiteLLM_DailyTeamSpend_dimensions_key", "team_id", "date", "api_key", "model", "custom_llm_provider", "mcp_namespaced_tool_name", "endpoint", "user_id", "ai_tool", unique=True),
     )
 
 class LiteLLMDailyTagSpend(Base):

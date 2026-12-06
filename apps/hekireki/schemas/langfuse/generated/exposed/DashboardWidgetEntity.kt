@@ -29,6 +29,8 @@ class DashboardWidgetEntity(
     var chartType by DashboardWidgetTable.chartType
     var chartConfig by DashboardWidgetTable.chartConfig
     var minVersion by DashboardWidgetTable.minVersion
+    var definition by DashboardWidgetTable.definition
+    var revision by DashboardWidgetTable.revision
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

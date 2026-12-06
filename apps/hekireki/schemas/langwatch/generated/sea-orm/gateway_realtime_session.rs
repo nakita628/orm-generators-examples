@@ -63,6 +63,8 @@ pub struct Model {
     pub reported_cost_nano_usd: i64,
     #[sea_orm(column_name = "reportCount", default_value = 0)]
     pub report_count: i32,
+    #[sea_orm(column_name = "erasurePending", default_value = false)]
+    pub erasure_pending: bool,
     #[sea_orm(
         column_name = "createdAt",
         column_type = "custom(\"timestamp(3)\")",

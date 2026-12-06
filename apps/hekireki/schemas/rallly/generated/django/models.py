@@ -303,6 +303,62 @@ class NonprofitApplication(models.Model):
         ]
 
 
+class Contact(models.Model):
+    """A person outside the space that its members invite to polls. One row per
+    address per space: the address book belongs to the space, not to the
+    member who added the contact.
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    space = models.ForeignKey("Space", on_delete=models.CASCADE, related_name="contacts", db_index=False)
+    email = NativeTextField(db_column_type="citext")
+    name = models.TextField(null=True)
+    source = models.TextField()
+    """How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations"""
+    created_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="created_contacts", null=True, db_index=False)
+    """The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them"""
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "contacts"
+        constraints = [
+            models.UniqueConstraint(fields=["space", "email"], name="contacts_space_id_email_key"),
+        ]
+        indexes = [
+            models.Index(fields=["created_by"]),
+        ]
+
+
+class ContactGroup(models.Model):
+    id = models.TextField(primary_key=True, default=cuid_str)
+    space = models.ForeignKey("Space", on_delete=models.CASCADE, related_name="contact_groups", db_index=False)
+    name = NativeTextField(db_column_type="citext")
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "contact_groups"
+        constraints = [
+            models.UniqueConstraint(fields=["space", "name"], name="contact_groups_space_id_name_key"),
+        ]
+
+
+class ContactGroupMember(models.Model):
+    pk = models.CompositePrimaryKey("group_id", "contact_id")
+    group = models.ForeignKey("ContactGroup", on_delete=models.CASCADE, related_name="members", db_index=False)
+    contact = models.ForeignKey("Contact", on_delete=models.CASCADE, related_name="groups", db_index=False)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
+
+    class Meta:
+        db_table = "contact_group_members"
+        indexes = [
+            models.Index(fields=["contact"]),
+        ]
+
+
 class QueuedEmail(models.Model):
     """An email waiting to be sent by the queue, one row per recipient. The
     email is built when it is sent, from the row its subject points at.
@@ -686,6 +742,8 @@ class PollInvite(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     poll = models.ForeignKey("Poll", on_delete=models.CASCADE, related_name="invites", db_index=False)
     email = NativeTextField(db_column_type="citext")
+    name = models.TextField(null=True)
+    """What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite"""
     token = models.TextField(unique=True)
     """Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access"""
     opened_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
@@ -864,6 +922,7 @@ class Space(models.Model):
     shared = models.BooleanField(default=False)
     nonprofit_discount_granted_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     api_poll_quota_override = models.IntegerField(null=True)
+    self_managed_participant_emails = models.BooleanField(default=False)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     objects = AutoNowQuerySet.as_manager()

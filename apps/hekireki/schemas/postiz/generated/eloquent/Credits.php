@@ -24,6 +24,8 @@ class Credits extends Model
         'organizationId',
         'credits',
         'type',
+        'mediaId',
+        'source',
     ];
 
     protected $attributes = [

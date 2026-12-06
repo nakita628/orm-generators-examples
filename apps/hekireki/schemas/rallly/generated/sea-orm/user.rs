@@ -87,6 +87,8 @@ pub enum Relation {
     PaymentMethods,
     #[sea_orm(has_many = "super::space_member_invite::Entity")]
     SpaceMemberInvites,
+    #[sea_orm(has_many = "super::contact::Entity")]
+    CreatedContacts,
     #[sea_orm(has_many = "super::nonprofit_application::Entity")]
     NonprofitApplications,
     #[sea_orm(has_many = "super::subscription::Entity")]
@@ -170,6 +172,12 @@ impl Related<super::payment_method::Entity> for Entity {
 impl Related<super::space_member_invite::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::SpaceMemberInvites.def()
+    }
+}
+
+impl Related<super::contact::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::CreatedContacts.def()
     }
 }
 

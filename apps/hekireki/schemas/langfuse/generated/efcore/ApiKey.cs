@@ -57,5 +57,7 @@ public partial class ApiKey
 
     public virtual ICollection<GatewayGuardrailAssignment> GatewayGuardrailAssignments { get; set; } = new List<GatewayGuardrailAssignment>();
 
+    public virtual ICollection<GatewayModelAccessPolicyAssignment> GatewayModelAccessPolicyAssignments { get; set; } = new List<GatewayModelAccessPolicyAssignment>();
+
     public virtual ICollection<RoleAssignment> RoleAssignments { get; set; } = new List<RoleAssignment>();
 }

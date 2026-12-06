@@ -1,6 +1,6 @@
 // AnythingLLM: AnythingLLM local AI workspace: users, workspaces, documents, chats, embeddings and agents, on SQLite.
 //
-// Imported from https://github.com/Mintplex-Labs/anything-llm/blob/4d09fa5f730698d39f1d783e47316744b260a700/server/prisma/schema.prisma
+// Imported from https://github.com/Mintplex-Labs/anything-llm/blob/758d816c9805a206d82df1b050a06020caad651b/server/prisma/schema.prisma
 // (MIT license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -110,6 +110,9 @@ model workspace_documents {
   lastUpdatedAt        DateTime              @default(now())
   workspace            workspaces            @relation(fields: [workspaceId], references: [id])
   document_sync_queues document_sync_queues?
+
+  @@index([workspaceId])
+  @@index([docpath])
 }
 
 model invites {
@@ -189,6 +192,8 @@ model document_vectors {
   vectorId      String
   createdAt     DateTime @default(now())
   lastUpdatedAt DateTime @default(now())
+
+  @@index([docId])
 }
 
 model workspaces {
@@ -266,6 +271,10 @@ model workspace_chats {
   feedbackScore   Boolean?
   memoryProcessed Boolean? @map("memory_processed")
   users           users?   @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([workspaceId, thread_id, api_session_id])
+  @@index([user_id, createdAt])
+  @@index([thread_id])
 }
 
 model workspace_agent_invocations {
@@ -292,6 +301,9 @@ model workspace_users {
   lastUpdatedAt DateTime   @default(now())
   workspaces    workspaces @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: Cascade)
   users         users      @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([workspace_id])
+  @@index([user_id])
 }
 
 model cache_data {
@@ -338,6 +350,9 @@ model embed_chats {
   createdAt              DateTime      @default(now())
   embed_config           embed_configs @relation(fields: [embed_id], references: [id], onDelete: Cascade)
   users                  users?        @relation(fields: [usersId], references: [id])
+
+  @@index([embed_id, session_id, createdAt])
+  @@index([embed_id, createdAt])
 }
 
 model event_logs {

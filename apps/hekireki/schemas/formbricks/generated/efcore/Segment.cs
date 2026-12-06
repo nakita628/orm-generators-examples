@@ -13,7 +13,8 @@ namespace Formbricks.Models;
 /// @property title - Display name of the segment
 /// @property filters - Rules defining the segment
 /// @property isPrivate - Whether the segment is private
-/// @property workspace - The workspace this segment belongs to
+/// @property directory - The contact directory this segment belongs to
+/// @property workspace - The workspace the segment was created in; never used for lookup or access
 /// </summary>
 public partial class Segment
 {
@@ -34,9 +35,13 @@ public partial class Segment
     /// </summary>
     public string Filters { get; set; } = "[]";
 
-    public virtual Workspace Workspace { get; set; } = null!;
+    public virtual Workspace? Workspace { get; set; }
 
-    public string WorkspaceId { get; set; } = null!;
+    public string? WorkspaceId { get; set; }
+
+    public virtual ContactDirectory? Directory { get; set; }
+
+    public string? DirectoryId { get; set; }
 
     public virtual ICollection<Survey> Surveys { get; set; } = new List<Survey>();
 }

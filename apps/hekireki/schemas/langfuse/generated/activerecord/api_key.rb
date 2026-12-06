@@ -21,5 +21,6 @@ class ApiKey < ApplicationRecord
                               inverse_of: :created_by_api_key, dependent: :nullify
   has_many :gateway_spend_limits, dependent: :destroy
   has_many :gateway_guardrail_assignments, dependent: :destroy
+  has_many :gateway_model_access_policy_assignments, dependent: :destroy
   has_many :role_assignments, dependent: :destroy
 end

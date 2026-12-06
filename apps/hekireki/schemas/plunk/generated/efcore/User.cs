@@ -23,6 +23,10 @@ public partial class User
 
     public virtual ICollection<Membership> Memberships { get; set; } = new List<Membership>();
 
+    public virtual ICollection<MfaFactor> MfaFactors { get; set; } = new List<MfaFactor>();
+
+    public virtual ICollection<MfaRecoveryCode> MfaRecoveryCodes { get; set; } = new List<MfaRecoveryCode>();
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

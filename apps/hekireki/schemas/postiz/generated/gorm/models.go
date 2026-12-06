@@ -562,6 +562,8 @@ type Credits struct {
 	CreatedAt      DateTime      `gorm:"column:createdAt;index:Credits_createdAt_idx;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
 	UpdatedAt      DateTime      `gorm:"column:updatedAt;type:timestamp(3);autoUpdateTime:false;not null" json:"updatedAt"`
 	Type           *string       `gorm:"column:type;default:'ai_images';not null" json:"type"`
+	MediaID        *string       `gorm:"column:mediaId" json:"mediaId"`
+	Source         *string       `gorm:"column:source" json:"source"`
 	Organization   *Organization `gorm:"belongsTo"`
 }
 
@@ -921,6 +923,7 @@ type Post struct {
 	ParentPostID               *string          `gorm:"column:parentPostId;index:Post_publishDate_state_deletedAt_parentPostId_integrationId_idx,priority:4;index:Post_parentPostId_idx" json:"parentPostId"`
 	ReleaseID                  *string          `gorm:"column:releaseId;index:Post_releaseId_idx" json:"releaseId"`
 	ReleaseURL                 *string          `gorm:"column:releaseURL" json:"releaseURL"`
+	PublishedAt                *DateTime        `gorm:"column:publishedAt;type:timestamp(3)" json:"publishedAt"`
 	AutomationID               *string          `gorm:"column:automationId" json:"automationId"`
 	Settings                   *string          `gorm:"column:settings" json:"settings"`
 	Image                      *string          `gorm:"column:image" json:"image"`

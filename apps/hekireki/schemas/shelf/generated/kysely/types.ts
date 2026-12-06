@@ -336,6 +336,8 @@ export type ActivityAction =
   | 'ASSET_UNARCHIVED'
   | 'ASSET_DELETED'
   | 'ASSET_PROBLEM_REPORTED'
+  | 'ASSET_PROBLEM_RESOLVED'
+  | 'ASSET_PROBLEM_REOPENED'
   | 'CUSTODY_ASSIGNED'
   | 'CUSTODY_RELEASED'
   | 'BOOKING_CREATED'
@@ -716,6 +718,8 @@ export interface ProblemReport {
   assetId: string
   organizationId: string
   reporterId: string | null
+  resolvedAt: Timestamp | null
+  resolvedById: string | null
   noteId: string
 }
 

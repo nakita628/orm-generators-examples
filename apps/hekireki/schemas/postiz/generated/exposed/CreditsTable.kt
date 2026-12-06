@@ -20,6 +20,8 @@ object CreditsTable : IdTable<String>("\"Credits\"") {
     val createdAt = pgTimestamp("createdAt", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val updatedAt = pgTimestamp("updatedAt", 3).clientDefault { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val type = text("type").default("ai_images")
+    val mediaId = text("mediaId").nullable()
+    val source1 = text("source").nullable()
     override val primaryKey = PrimaryKey(id, name = "\"Credits_pkey\"")
 
     init {

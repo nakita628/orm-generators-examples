@@ -128,6 +128,7 @@ erDiagram
         string schemaPass
         boolean v2Enabled
         provisionstate provisionState
+        string runtime "Where the project runs when not here: #quot;next#quot; is teable-next, which holds its data and code"
         datetime deletedTime
         datetime createdTime
         string createdBy

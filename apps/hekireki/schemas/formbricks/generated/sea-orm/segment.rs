@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 /// @property title - Display name of the segment
 /// @property filters - Rules defining the segment
 /// @property isPrivate - Whether the segment is private
-/// @property workspace - The workspace this segment belongs to
+/// @property directory - The contact directory this segment belongs to
+/// @property workspace - The workspace the segment was created in; never used for lookup or access
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "Segment")]
 pub struct Model {
@@ -34,7 +35,9 @@ pub struct Model {
     #[sea_orm(column_type = "JsonBinary", default_value = "[]")]
     pub filters: Json,
     #[sea_orm(column_name = "workspaceId", column_type = "Text")]
-    pub workspace_id: String,
+    pub workspace_id: Option<String>,
+    #[sea_orm(column_name = "directoryId", column_type = "Text")]
+    pub directory_id: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -43,10 +46,18 @@ pub enum Relation {
         belongs_to = "super::workspace::Entity",
         from = "Column::WorkspaceId",
         to = "super::workspace::Column::Id",
-        on_delete = "Cascade",
+        on_delete = "SetNull",
         fk_name = "Segment_workspaceId_fkey"
     )]
     Workspace,
+    #[sea_orm(
+        belongs_to = "super::contact_directory::Entity",
+        from = "Column::DirectoryId",
+        to = "super::contact_directory::Column::Id",
+        on_delete = "Cascade",
+        fk_name = "Segment_directoryId_fkey"
+    )]
+    Directory,
     #[sea_orm(has_many = "super::survey::Entity")]
     Surveys,
 }
@@ -54,6 +65,12 @@ pub enum Relation {
 impl Related<super::workspace::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Workspace.def()
+    }
+}
+
+impl Related<super::contact_directory::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Directory.def()
     }
 }
 

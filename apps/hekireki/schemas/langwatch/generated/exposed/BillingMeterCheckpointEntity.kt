@@ -17,6 +17,7 @@ class BillingMeterCheckpointEntity(
     var meter by BillingMeterCheckpointTable.meter
     var lastReportedTotal by BillingMeterCheckpointTable.lastReportedTotal
     var pendingReportedTotal by BillingMeterCheckpointTable.pendingReportedTotal
+    var pendingSince by BillingMeterCheckpointTable.pendingSince
     var consecutiveFailures by BillingMeterCheckpointTable.consecutiveFailures
     var lastCountedEventId by BillingMeterCheckpointTable.lastCountedEventId
     var updatedAt by BillingMeterCheckpointTable.updatedAt

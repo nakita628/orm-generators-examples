@@ -23,6 +23,9 @@ object BaseTable : IdTable<String>("base") {
     val v2Enabled = bool("v2_enabled").default(false)
     val provisionState =
         pgEnum("provision_state", "\"ProvisionState\"", ProvisionState.entries, ProvisionState::dbName).default(ProvisionState.READY)
+
+    /** Where the project runs when not here: "next" is teable-next, which holds its data and code */
+    val runtime = text("runtime").nullable()
     val deletedTime = pgTimestamp("deleted_time", 3).nullable()
     val createdTime = pgTimestamp("created_time", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val createdBy = text("created_by")

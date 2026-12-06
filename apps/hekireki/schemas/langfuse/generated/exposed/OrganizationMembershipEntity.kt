@@ -20,6 +20,7 @@ class OrganizationMembershipEntity(
     var createdAt by OrganizationMembershipTable.createdAt
     var updatedAt by OrganizationMembershipTable.updatedAt
     val projectMemberships by ProjectMembershipEntity referrersOn ProjectMembershipTable.orgMembershipId
+    val groupMemberships by GroupMembershipEntity referrersOn GroupMembershipTable.orgMembershipId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

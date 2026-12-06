@@ -25,6 +25,10 @@ pub struct Model {
     pub organization_id: String,
     #[sea_orm(column_name = "reporterId", column_type = "Text")]
     pub reporter_id: Option<String>,
+    #[sea_orm(column_name = "resolvedAt", column_type = "custom(\"timestamp(3)\")")]
+    pub resolved_at: Option<DateTime>,
+    #[sea_orm(column_name = "resolvedById", column_type = "Text")]
+    pub resolved_by_id: Option<String>,
     #[sea_orm(unique)]
     #[sea_orm(column_name = "noteId", column_type = "Text")]
     pub note_id: String,
@@ -59,6 +63,15 @@ pub enum Relation {
         fk_name = "ProblemReport_reporterId_fkey"
     )]
     Reporter,
+    #[sea_orm(
+        belongs_to = "super::user::Entity",
+        from = "Column::ResolvedById",
+        to = "super::user::Column::Id",
+        on_update = "Cascade",
+        on_delete = "SetNull",
+        fk_name = "ProblemReport_resolvedById_fkey"
+    )]
+    ResolvedBy,
     #[sea_orm(
         belongs_to = "super::note::Entity",
         from = "Column::NoteId",

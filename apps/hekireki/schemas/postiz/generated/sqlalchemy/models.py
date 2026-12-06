@@ -370,6 +370,8 @@ class Credits(Base):
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, onupdate=utc_now)
     type: Mapped[str] = mapped_column(default="ai_images", server_default=text("'ai_images'"))
+    media_id: Mapped[Optional[str]] = mapped_column("mediaId")
+    source: Mapped[Optional[str]]
 
     __table_args__ = (
         Index("Credits_organizationId_idx", "organizationId"),
@@ -592,6 +594,7 @@ class Post(Base):
     parent_post_id: Mapped[Optional[str]] = mapped_column("parentPostId", ForeignKey("Post.id", ondelete="SET NULL", onupdate="CASCADE", name="Post_parentPostId_fkey"))
     release_id: Mapped[Optional[str]] = mapped_column("releaseId")
     release_url: Mapped[Optional[str]] = mapped_column("releaseURL")
+    published_at: Mapped[Optional[datetime]] = mapped_column("publishedAt")
     automation_id: Mapped[Optional[str]] = mapped_column("automationId")
     settings: Mapped[Optional[str]]
     image: Mapped[Optional[str]]

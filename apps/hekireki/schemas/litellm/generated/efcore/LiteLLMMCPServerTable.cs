@@ -95,6 +95,8 @@ public partial class LiteLLMMCPServerTable
 
     public bool PerServerOauthDiscovery { get; set; } = false;
 
+    public bool ForwardClientMeta { get; set; } = false;
+
     public bool IsByok { get; set; } = false;
 
     public List<string>? ByokDescription { get; set; } = new List<string>();

@@ -22,6 +22,8 @@ class RoleAssignmentEntity(
     var user by UserEntity optionalReferencedOn RoleAssignmentTable.userId
     var apiKeyId by RoleAssignmentTable.apiKeyId
     var apiKey by ApiKeyEntity optionalReferencedOn RoleAssignmentTable.apiKeyId
+    var groupId by RoleAssignmentTable.groupId
+    var group by GroupEntity optionalReferencedOn RoleAssignmentTable.groupId
     var roleId by RoleAssignmentTable.roleId
     var systemRole by RoleAssignmentTable.systemRole
     var expiresAt by RoleAssignmentTable.expiresAt

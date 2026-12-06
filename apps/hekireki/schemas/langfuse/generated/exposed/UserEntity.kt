@@ -46,6 +46,7 @@ class UserEntity(
     val tracingReadinessCreated by TracingReadinessSettingsEntity optionalReferrersOn TracingReadinessSettingsTable.createdBy
     val tracingReadinessUpdated by TracingReadinessSettingsEntity optionalReferrersOn TracingReadinessSettingsTable.updatedBy
     val gatewayGuardrailsCreated by GatewayGuardrailEntity optionalReferrersOn GatewayGuardrailTable.createdBy
+    val gatewayModelAccessPoliciesCreated by GatewayModelAccessPolicyEntity optionalReferrersOn GatewayModelAccessPolicyTable.createdBy
     val annotationQueueAssignment by AnnotationQueueAssignmentEntity referrersOn AnnotationQueueAssignmentTable.userId
     val surveys by SurveyEntity optionalReferrersOn SurveyTable.userId
     val commentReactions by CommentReactionEntity referrersOn CommentReactionTable.userId
@@ -62,6 +63,8 @@ class UserEntity(
     val gatewaySpendLimitsOwned by GatewaySpendLimitEntity optionalReferrersOn GatewaySpendLimitTable.ownerUserId
     val gatewaySpendLimits by GatewaySpendLimitEntity optionalReferrersOn GatewaySpendLimitTable.userId
     val gatewayGuardrailAssignments by GatewayGuardrailAssignmentEntity optionalReferrersOn GatewayGuardrailAssignmentTable.userId
+    val gatewayModelAccessPolicyAssignments by GatewayModelAccessPolicyAssignmentEntity optionalReferrersOn
+        GatewayModelAccessPolicyAssignmentTable.userId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

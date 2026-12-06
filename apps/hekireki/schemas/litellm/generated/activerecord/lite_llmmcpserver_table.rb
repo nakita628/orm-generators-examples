@@ -23,6 +23,7 @@ class LiteLLMMCPServerTable < ApplicationRecord
   attribute :delegate_auth_to_upstream, default: false
   attribute :oauth_passthrough, default: false
   attribute :per_server_oauth_discovery, default: false
+  attribute :forward_client_meta, default: false
   attribute :is_byok, default: false
   attribute :byok_description, default: -> { [] }
   attribute :approval_status, default: "active"

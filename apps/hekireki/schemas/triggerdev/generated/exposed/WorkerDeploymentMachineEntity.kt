@@ -7,7 +7,7 @@ import org.jetbrains.exposed.v1.dao.EntityClass
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-/** The image of a machine from defineMachine() that a deployment built, and its microVM template */
+/** A named machine's image built by a deployment, and its microVM template */
 class WorkerDeploymentMachineEntity(
     id: EntityID<String>,
 ) : Entity<String>(id) {
@@ -16,7 +16,7 @@ class WorkerDeploymentMachineEntity(
     var deployment by WorkerDeploymentEntity referencedOn WorkerDeploymentMachineTable.deploymentId
     var deploymentId by WorkerDeploymentMachineTable.deploymentId
 
-    /** The id given to defineMachine(), e.g. "coding-box" */
+    /** The id given to machine(), e.g. "coding-box" */
     var machineId by WorkerDeploymentMachineTable.machineId
 
     /** Pinned by digest */

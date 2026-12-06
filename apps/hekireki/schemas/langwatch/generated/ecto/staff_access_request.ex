@@ -19,6 +19,14 @@ defmodule LangWatch.StaffAccessRequest do
           counterpart_organization_id: String.t() | nil,
           counterpart_organization_name: String.t() | nil,
           copy_grant: [String.t()],
+          subject_user_ids: [String.t()],
+          banned_domains: [String.t()],
+          plus_address_domains: [String.t()],
+          plus_address_change: String.t() | nil,
+          lease_minutes: integer() | nil,
+          feature_flag_key: String.t() | nil,
+          feature_flag_enabled: boolean() | nil,
+          feature_flag_organization_ids: [String.t()],
           reason: String.t(),
           code_challenge: String.t(),
           machine: String.t(),
@@ -57,6 +65,21 @@ defmodule LangWatch.StaffAccessRequest do
     field(:counterpart_organization_name, :string, source: :counterpartOrganizationName)
     # What a copy target may create, fixed when asked; shown, signed and enforced as stored.
     field(:copy_grant, {:array, :string}, source: :copyGrant)
+    # The people an `account:suspend` request names; the passkey signs them (ADR-209).
+    field(:subject_user_ids, {:array, :string}, source: :subjectUserIds)
+    # The domains a `signup:ban-domain` request names; the passkey signs them (ADR-218).
+    field(:banned_domains, {:array, :string}, source: :bannedDomains)
+    # The domains a `signup:allow-plus-domain` request names; the passkey signs them (ADR-221).
+    field(:plus_address_domains, {:array, :string}, source: :plusAddressDomains)
+    # `allow` or `remove`, only on a `signup:allow-plus-domain` request; signed (ADR-221).
+    field(:plus_address_change, :string, source: :plusAddressChange)
+    # How long an `ops:lease` lasts from its redeem; the passkey signs it (ADR-219).
+    field(:lease_minutes, :integer, source: :leaseMinutes)
+    # The flag a `platform:feature-flag-rule` request sets, the value, and the organizations it
+    # names; the passkey signs all three (ADR-222).
+    field(:feature_flag_key, :string, source: :featureFlagKey)
+    field(:feature_flag_enabled, :boolean, source: :featureFlagEnabled)
+    field(:feature_flag_organization_ids, {:array, :string}, source: :featureFlagOrganizationIds)
     field(:reason, :string)
     field(:code_challenge, :string, source: :codeChallenge)
     field(:machine, :string)

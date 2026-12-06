@@ -77,6 +77,8 @@ public partial class User
 
     public virtual ICollection<GatewayGuardrail> GatewayGuardrailsCreated { get; set; } = new List<GatewayGuardrail>();
 
+    public virtual ICollection<GatewayModelAccessPolicy> GatewayModelAccessPoliciesCreated { get; set; } = new List<GatewayModelAccessPolicy>();
+
     public virtual ICollection<AnnotationQueueAssignment> AnnotationQueueAssignment { get; set; } = new List<AnnotationQueueAssignment>();
 
     public virtual ICollection<Survey> Surveys { get; set; } = new List<Survey>();
@@ -108,4 +110,6 @@ public partial class User
     public virtual ICollection<GatewaySpendLimit> GatewaySpendLimits { get; set; } = new List<GatewaySpendLimit>();
 
     public virtual ICollection<GatewayGuardrailAssignment> GatewayGuardrailAssignments { get; set; } = new List<GatewayGuardrailAssignment>();
+
+    public virtual ICollection<GatewayModelAccessPolicyAssignment> GatewayModelAccessPolicyAssignments { get; set; } = new List<GatewayModelAccessPolicyAssignment>();
 }

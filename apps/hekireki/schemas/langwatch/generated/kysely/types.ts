@@ -386,6 +386,14 @@ export interface User {
   updatedAt: Generated<Timestamp>
   lastLoginAt: Timestamp | null
   deactivatedAt: Timestamp | null
+  /**
+   * Who minted the account, as a ledger actor's string (`system:scim` for a directory push);
+   * NULL when the mint named nobody. The inbox rule exempts directory accounts (ADR-221 v11).
+   */
+  createdBy: string | null
+  /** Set while an account suspension holds the account: no path but lifting it reactivates (ADR-209). */
+  suspensionHeldAt: Timestamp | null
+  suspensionHeldBy: string | null
   lastHomePath: string | null
   tracesExplorerTourDismissedAt: Timestamp | null
   /**
@@ -1977,6 +1985,12 @@ export interface Project {
    */
   legacyApiKeyLastUsedAt: Timestamp | null
   /**
+   * SHA-256 hex digest of a live legacy `apiKey`, the column the door looks the key up by; NULL
+   * for a revoked key and for a row an older release wrote. Spec:
+   * modules/project/specs/legacy-key-hash-lookup.feature
+   */
+  apiKeyHash: string | null
+  /**
    * Random per-project secret whose SHA-256 digest is this project's LangWatchQL
    * SQL tenant capability in ClickHouse. Deliberately NOT the API key: the
    * credential a caller authenticates with and the capability the database
@@ -2547,6 +2561,57 @@ export interface InsightDailyScheduleProjection {
   projectionVersion: string
 }
 
+/**
+ * A daily insights schedule's last run that started, folded from its run events (modules/insight,
+ * ADR-004): in flight until it settles, then the last run: its start and how it ended.
+ */
+export interface InsightRunInFlightProjection {
+  /** The schedule id, which is also its aggregate id. */
+  id: string
+  projectId: string
+  /** The last run that started, its Langy conversation and when. NULL until one started. */
+  runId: string | null
+  conversationId: string | null
+  startedAt: number | null
+  /** The last run that settled, started or not, and how it ended. NULL until one did. */
+  lastSettledRunId: string | null
+  lastRunAt: number | null
+  /** filed | nothing | failed | skipped */
+  lastRunOutcome: string | null
+  lastRunReason: string | null
+  lastRunFiled: number | null
+  /** How many insights the run found still true and renewed. */
+  lastRunRenewed: number | null
+  lastRunConversationId: string | null
+  /**
+   * The newest run the row took, started or settled: its id, its slot and when it started
+   * (NULL on a run that did not carry it). An older run's event leaves the row. NULL until one.
+   */
+  newestRunId: string | null
+  newestRunSlot: number | null
+  newestRunSince: number | null
+  /**
+   * The last settled run's slot and when it started (NULL on a run that did not carry it). An
+   * outcome of a run older than it leaves the row. NULL until one settled.
+   */
+  lastSettledRunSlot: number | null
+  lastSettledRunSince: number | null
+  /** When the last settled run's turn started. NULL on a run that never started. */
+  lastSettledRunStartedAt: number | null
+  /**
+   * The run a newer run's start took the place of before it settled, and when its turn
+   * started, so its own outcome still reads its start. NULL until a start took one's place.
+   */
+  overtakenRunId: string | null
+  overtakenRunStartedAt: number | null
+  createdAt: number
+  updatedAt: number
+  occurredAt: number
+  acceptedAt: number
+  lastEventId: string
+  projectionVersion: string
+}
+
 export interface SavedView {
   id: string
   projectId: string
@@ -2913,6 +2978,8 @@ export interface ModelProvider {
   disabledAt: Timestamp | null
   createdAt: Generated<Timestamp>
   updatedAt: Generated<Timestamp>
+  lineageUserId: string | null
+  lineageApiKeyId: string | null
   organizationId: string
 }
 
@@ -3354,6 +3421,36 @@ export interface TraceEditOverlay {
   patch: unknown
   createdById: string | null
   updatedById: string | null
+  createdAt: Generated<Timestamp>
+  updatedAt: Generated<Timestamp>
+}
+
+/**
+ * The `trace_erasure` aggregate's Postgres projection (ADR-217): one GDPR erasure request, who
+ * asked, for whom, which projects and how far each owner got, folded from the request's events.
+ * It holds no trace content.
+ */
+export interface TraceErasureRequest {
+  id: string
+  organizationId: string
+  requestedByUserId: string
+  reference: string | null
+  subjectKind: string
+  subjectUserId: string | null
+  source: string
+  projectIds: string[]
+  traceCount: number
+  erasedTraceCount: Generated<number>
+  status: string
+  progress: unknown
+  timeline: unknown
+  requestedAt: Timestamp
+  erasingStartedAt: Timestamp | null
+  finishedAt: Timestamp | null
+  lastAppliedEventId: string
+  lastAcceptedAt: ColumnType<string, bigint | number | string, bigint | number | string>
+  lastOccurredAt: ColumnType<string, bigint | number | string, bigint | number | string>
+  projectionVersion: string
   createdAt: Generated<Timestamp>
   updatedAt: Generated<Timestamp>
 }
@@ -4064,6 +4161,14 @@ export interface ApiKey {
    * sign-out filters by the indexed `userId` first.
    */
   createdByBrowserSessionId: string | null
+  /**
+   * The person this key descends from, written once at creation: its owner, else the person of
+   * the key or session that created it. Resolution refuses the key while that person is out of
+   * standing (ADR-210). NULL on keys written before it and on keys nobody asked for.
+   */
+  lineageUserId: string | null
+  /** The API key whose request created this one, else the CLI parent; never cascades (ADR-210). */
+  lineageApiKeyId: string | null
   createdAt: Generated<Timestamp>
   updatedAt: Generated<Timestamp>
 }
@@ -4297,6 +4402,7 @@ export interface BillingMeterCheckpoint {
   meter: Generated<string>
   lastReportedTotal: Generated<number>
   pendingReportedTotal: number | null
+  pendingSince: Timestamp | null
   consecutiveFailures: Generated<number>
   lastCountedEventId: string | null
   updatedAt: Timestamp
@@ -4335,6 +4441,8 @@ export interface VirtualKey {
   licenseInstanceId: string | null
   licenseExpiresAt: Timestamp | null
   licenseId: string | null
+  lineageUserId: string | null
+  lineageApiKeyId: string | null
 }
 
 export interface VirtualKeyScope {
@@ -5323,6 +5431,7 @@ export interface GatewayRealtimeSession {
     ColumnType<string, bigint | number | string, bigint | number | string>
   >
   reportCount: Generated<number>
+  erasurePending: Generated<boolean>
   createdAt: Generated<Timestamp>
   updatedAt: Generated<Timestamp>
 }
@@ -6182,6 +6291,23 @@ export interface StaffAccessRequest {
   counterpartOrganizationName: string | null
   /** What a copy target may create, fixed when asked; shown, signed and enforced as stored. */
   copyGrant: Generated<string[]>
+  /** The people an `account:suspend` request names; the passkey signs them (ADR-209). */
+  subjectUserIds: Generated<string[]>
+  /** The domains a `signup:ban-domain` request names; the passkey signs them (ADR-218). */
+  bannedDomains: Generated<string[]>
+  /** The domains a `signup:allow-plus-domain` request names; the passkey signs them (ADR-221). */
+  plusAddressDomains: Generated<string[]>
+  /** `allow` or `remove`, only on a `signup:allow-plus-domain` request; signed (ADR-221). */
+  plusAddressChange: string | null
+  /** How long an `ops:lease` lasts from its redeem; the passkey signs it (ADR-219). */
+  leaseMinutes: number | null
+  /**
+   * The flag a `platform:feature-flag-rule` request sets, the value, and the organizations it
+   * names; the passkey signs all three (ADR-222).
+   */
+  featureFlagKey: string | null
+  featureFlagEnabled: boolean | null
+  featureFlagOrganizationIds: Generated<string[]>
   reason: string
   codeChallenge: string
   machine: string
@@ -6321,6 +6447,89 @@ export interface StaffAccessCopyLedger {
   createdAt: Generated<Timestamp>
 }
 
+/**
+ * One suspension of one person (account-suspension module, ADR-209): what it changed, so a rerun
+ * finishes it and an unsuspend gives back exactly what it took. At most one open row per person
+ * (a partial unique index in the migration).
+ */
+export interface AccountSuspension {
+  id: string
+  userId: string
+  /** suspending, active, failed (out of sweep retries), lifting or lifted. */
+  status: string
+  reason: string
+  /** Who ran it: { kind: "operator" | "agent", operatorUserId, requesterId?, requestId? }. */
+  actor: unknown
+  /** The steps the last run could not finish; empty once every step is done. */
+  failedSteps: Generated<string[]>
+  /** Sweep reruns since the last operator run; at 5 the suspension is failed. */
+  retries: Generated<number>
+  /** When the last run ended, or a sweep claimed a rerun. */
+  lastRunAt: Timestamp | null
+  /** What the runs changed, summed. */
+  counts: unknown
+  /** Organizations shared with another enabled member, left for a person. */
+  needsHuman: Generated<unknown>
+  /** Whether the account was already retired before the suspension, so a lift leaves it so. */
+  wasDeactivated: Generated<boolean>
+  /** Memberships this suspension disabled, written before each change; a lift re-enables these. */
+  disabledOrganizationIds: Generated<string[]>
+  /** Projects whose workflow runners this suspension stopped. */
+  stoppedProjectIds: Generated<string[]>
+  suspendedAt: Generated<Timestamp>
+  updatedAt: Timestamp
+  liftedAt: Timestamp | null
+  liftedByUserId: string | null
+  liftReason: string | null
+  /** The lift attempt that may finish the row; a newer attempt overtakes it (ADR-209). */
+  liftAttemptId: string | null
+}
+
+/**
+ * A sign-up email domain a platform operator banned (ADR-218): it and every subdomain are refused
+ * at sign-up as a throwaway address. Platform-wide; owned by the organization module.
+ */
+export interface BannedEmailDomain {
+  id: string
+  /** Lowercase, no leading `@` or dot, at least two labels. */
+  domain: string
+  reason: string | null
+  /** The operator who banned it, or who approved the agent that did. */
+  bannedById: string
+  /** `ops` (the Ops screen) or `agent` (an approved staff access session). */
+  via: Generated<string>
+  /** The staff access request an agent's ban ran under. */
+  staffAccessRequestId: string | null
+  createdAt: Generated<Timestamp>
+}
+
+/** The email domains that allow plus-addressed sign-ups (ADR-221); organization owns it. */
+export interface PlusAddressDomain {
+  id: string
+  /** Lowercase ASCII, no leading `@` or dot, at least two labels. */
+  domain: string
+  reason: string | null
+  /** The operator who allowed it, or who approved the agent that did; null for the seed. */
+  allowedById: string | null
+  /** `ops` (the Ops screen), `agent` (an approved staff access session) or `seed` (migration). */
+  via: Generated<string>
+  /** The staff access request an agent's change ran under. */
+  staffAccessRequestId: string | null
+  createdAt: Generated<Timestamp>
+}
+
+/**
+ * Strict batches routed to the PII redaction model, per UTC day, organization and outcome, owned
+ * by data-privacy: "ok" or "held" when the model answered, else the reason it fell back to Presidio.
+ */
+export interface PiiRedactionDailyOutcome {
+  day: Timestamp
+  organizationId: string
+  outcome: string
+  batches: Generated<number>
+  updatedAt: Timestamp
+}
+
 export interface DB {
   Account: Account
   AccountCredential: AccountCredential
@@ -6391,6 +6600,7 @@ export interface DB {
   InsightProjection: InsightProjection
   InsightReaderProjection: InsightReaderProjection
   InsightDailyScheduleProjection: InsightDailyScheduleProjection
+  InsightRunInFlightProjection: InsightRunInFlightProjection
   SavedView: SavedView
   CustomGraph: CustomGraph
   BatchEvaluation: BatchEvaluation
@@ -6427,6 +6637,7 @@ export interface DB {
   ShareLink: ShareLink
   PinnedTrace: PinnedTrace
   TraceEditOverlay: TraceEditOverlay
+  TraceErasureRequest: TraceErasureRequest
   TraceIngestSourceBilling: TraceIngestSourceBilling
   TracePlanLimitRefusal: TracePlanLimitRefusal
   RetentionPolicy: RetentionPolicy
@@ -6565,4 +6776,8 @@ export interface DB {
   DigestSend: DigestSend
   DigestSettings: DigestSettings
   StaffAccessCopyLedger: StaffAccessCopyLedger
+  AccountSuspension: AccountSuspension
+  BannedEmailDomain: BannedEmailDomain
+  PlusAddressDomain: PlusAddressDomain
+  PiiRedactionDailyOutcome: PiiRedactionDailyOutcome
 }

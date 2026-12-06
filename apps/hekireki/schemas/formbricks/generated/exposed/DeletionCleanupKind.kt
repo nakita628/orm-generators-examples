@@ -8,4 +8,5 @@ enum class DeletionCleanupKind(
     STORAGE_FILES("storageFiles"),
     STORAGE_SURVEY_FOLDER("storageSurveyFolder"),
     HUB_RESPONSE_OUTCOME("hubResponseOutcome"),
+    HUB_TENANT("hubTenant"),
 }

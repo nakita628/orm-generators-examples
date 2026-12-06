@@ -35,12 +35,15 @@ export type GatewayProvider =
   | 'azure'
   | 'google_ai_studio'
   | 'vertex'
+  | 'alibaba_cloud'
 
 export type GatewayConnectionStatus = 'enabled' | 'disabled' | 'error'
 
 export type GatewaySpendLimitScope =
   | 'API_KEY'
   | 'USER'
+  | 'GROUP'
+  | 'GROUP_MEMBER_DEFAULT'
   | 'API_KEY_DEFAULT'
   | 'USER_DEFAULT'
   | 'ORGANIZATION'
@@ -65,9 +68,13 @@ export type GatewayGuardrailScope =
   | 'LAST_TURN_AND_OUTPUT'
   | 'ENTIRE_INPUT_AND_OUTPUT'
 
-export type GatewayGuardrailAssignmentScope = 'ORGANIZATION' | 'API_KEY' | 'USER'
+export type GatewayGuardrailAssignmentScope = 'ORGANIZATION' | 'API_KEY' | 'USER' | 'GROUP'
+
+export type GatewayModelAccessAssignmentScope = 'ORGANIZATION' | 'GROUP' | 'USER' | 'API_KEY'
 
 export type InAppAgentConversationVisibilityScope = 'PERSONAL' | 'PROJECT'
+
+export type GroupSource = 'SCIM' | 'MANUAL'
 
 export type Role = 'OWNER' | 'ADMIN' | 'MEMBER' | 'VIEWER' | 'NONE' | 'AI_GATEWAY'
 
@@ -178,7 +185,9 @@ export type MonitorSeverity = 'PAUSED' | 'UNKNOWN' | 'NO_DATA' | 'OK' | 'WARNING
 
 export type MonitorStatus = 'PAUSED' | 'ACTIVE' | 'ERROR_BAD_QUERY'
 
-export type SurveyName = 'org_onboarding' | 'user_onboarding'
+export type SurveyName = 'org_onboarding' | 'user_onboarding' | 'org_cancellation'
+
+export type EncryptionKeyStatus = 'ACTIVE' | 'DECRYPT_ONLY'
 
 export interface Account {
   id: string
@@ -287,6 +296,7 @@ export interface RoleAssignment {
   principal_id: string
   user_id: string | null
   api_key_id: string | null
+  group_id: string | null
   role_id: string
   system_role: SystemRole
   expires_at: Timestamp | null
@@ -335,6 +345,7 @@ export interface GatewaySpendLimit {
   scope: GatewaySpendLimitScope
   api_key_id: string | null
   user_id: string | null
+  group_id: string | null
   interval: GatewaySpendLimitInterval
   limit_usd: string
   alert_thresholds: Generated<number[]>
@@ -379,6 +390,29 @@ export interface GatewayGuardrailAssignment {
   scope: GatewayGuardrailAssignmentScope
   api_key_id: string | null
   user_id: string | null
+  group_id: string | null
+  created_at: Generated<Timestamp>
+}
+
+export interface GatewayModelAccessPolicy {
+  id: string
+  organization_id: string
+  name: string
+  allowed_models: Generated<unknown>
+  only_priced_models: Generated<boolean>
+  created_by: string | null
+  created_at: Generated<Timestamp>
+  updated_at: Generated<Timestamp>
+}
+
+export interface GatewayModelAccessPolicyAssignment {
+  id: string
+  policy_id: string
+  organization_id: string
+  scope: GatewayModelAccessAssignmentScope
+  api_key_id: string | null
+  user_id: string | null
+  group_id: string | null
   created_at: Generated<Timestamp>
 }
 
@@ -474,6 +508,23 @@ export interface OrganizationMembership {
   role: Role
   created_at: Generated<Timestamp>
   updated_at: Generated<Timestamp>
+}
+
+export interface Group {
+  id: string
+  org_id: string
+  display_name: string
+  external_id: string | null
+  source: GroupSource
+  created_at: Generated<Timestamp>
+  updated_at: Generated<Timestamp>
+}
+
+export interface GroupMembership {
+  id: string
+  group_id: string
+  org_membership_id: string
+  created_at: Generated<Timestamp>
 }
 
 export interface ProjectMembership {
@@ -1196,6 +1247,8 @@ export interface DashboardWidget {
   chart_type: DashboardWidgetChartType
   chart_config: unknown
   min_version: Generated<number>
+  definition: unknown
+  revision: Generated<number>
 }
 
 export interface TableViewPreset {
@@ -1384,6 +1437,17 @@ export interface TopicClusteringRun {
   batch_action_id: string | null
 }
 
+export interface EncryptionKey {
+  id: string
+  created_at: Generated<Timestamp>
+  updated_at: Generated<Timestamp>
+  version: number
+  wrapped_key: Buffer
+  provider: string
+  kek_ref: string
+  status: Generated<EncryptionKeyStatus>
+}
+
 export interface DB {
   Account: Account
   Session: Session
@@ -1400,6 +1464,8 @@ export interface DB {
   gateway_spend_limit_alerts: GatewaySpendLimitAlert
   gateway_guardrails: GatewayGuardrail
   gateway_guardrail_assignments: GatewayGuardrailAssignment
+  gateway_model_access_policies: GatewayModelAccessPolicy
+  gateway_model_access_policy_assignments: GatewayModelAccessPolicyAssignment
   in_app_agent_conversations: InAppAgentConversation
   in_app_agent_events: InAppAgentEvent
   in_app_agent_runs: InAppAgentRun
@@ -1407,6 +1473,8 @@ export interface DB {
   background_migrations: BackgroundMigration
   llm_api_keys: LlmApiKeys
   organization_memberships: OrganizationMembership
+  groups: Group
+  group_memberships: GroupMembership
   project_memberships: ProjectMembership
   membership_invitations: MembershipInvitation
   trace_sessions: TraceSession
@@ -1474,4 +1542,5 @@ export interface DB {
   surveys: Survey
   cloud_spend_alerts: CloudSpendAlert
   topic_clustering_runs: TopicClusteringRun
+  encryption_keys: EncryptionKey
 }

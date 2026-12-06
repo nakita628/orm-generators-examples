@@ -87,6 +87,14 @@ pub struct Model {
     /// sign-out filters by the indexed `userId` first.
     #[sea_orm(column_name = "createdByBrowserSessionId", column_type = "Text")]
     pub created_by_browser_session_id: Option<String>,
+    /// The person this key descends from, written once at creation: its owner, else the person of
+    /// the key or session that created it. Resolution refuses the key while that person is out of
+    /// standing (ADR-210). NULL on keys written before it and on keys nobody asked for.
+    #[sea_orm(column_name = "lineageUserId", column_type = "Text")]
+    pub lineage_user_id: Option<String>,
+    /// The API key whose request created this one, else the CLI parent; never cascades (ADR-210).
+    #[sea_orm(column_name = "lineageApiKeyId", column_type = "Text")]
+    pub lineage_api_key_id: Option<String>,
     #[sea_orm(
         column_name = "createdAt",
         column_type = "custom(\"timestamp(3)\")",

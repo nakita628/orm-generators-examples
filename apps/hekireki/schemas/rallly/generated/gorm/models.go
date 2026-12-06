@@ -116,6 +116,107 @@ func (m *NonprofitApplication) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
+// A person outside the space that its members invite to polls. One row per
+// address per space: the address book belongs to the space, not to the
+// member who added the contact.
+type Contact struct {
+	ID      string  `gorm:"column:id;primaryKey" json:"id"`
+	SpaceID string  `gorm:"column:space_id;uniqueIndex:contacts_space_id_email_key,priority:1;not null" json:"space_id"`
+	Email   string  `gorm:"column:email;uniqueIndex:contacts_space_id_email_key,priority:2;not null" json:"email"`
+	Name    *string `gorm:"column:name" json:"name"`
+	// How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations
+	Source string `gorm:"column:source;not null" json:"source"`
+	// The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them
+	CreatedByID *string              `gorm:"column:created_by_id;index:contacts_created_by_id_idx" json:"created_by_id"`
+	CreatedAt   DateTime             `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt   DateTime             `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	Space       *Space               `gorm:"belongsTo"`
+	CreatedBy   *User                `gorm:"foreignKey:CreatedByID;belongsTo"`
+	Groups      []ContactGroupMember `gorm:"foreignKey:ContactID;constraint:contact_group_members_contact_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (Contact) TableName() string {
+	return "contacts"
+}
+
+func (m *Contact) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*Contact) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type ContactGroup struct {
+	ID        string               `gorm:"column:id;primaryKey" json:"id"`
+	SpaceID   string               `gorm:"column:space_id;uniqueIndex:contact_groups_space_id_name_key,priority:1;not null" json:"space_id"`
+	Name      string               `gorm:"column:name;uniqueIndex:contact_groups_space_id_name_key,priority:2;not null" json:"name"`
+	CreatedAt DateTime             `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt DateTime             `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	Space     *Space               `gorm:"belongsTo"`
+	Members   []ContactGroupMember `gorm:"foreignKey:GroupID;constraint:contact_group_members_group_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (ContactGroup) TableName() string {
+	return "contact_groups"
+}
+
+func (m *ContactGroup) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*ContactGroup) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+type ContactGroupMember struct {
+	GroupID   string        `gorm:"column:group_id;primaryKey" json:"group_id"`
+	ContactID string        `gorm:"column:contact_id;primaryKey;index:contact_group_members_contact_id_idx" json:"contact_id"`
+	CreatedAt DateTime      `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	Group     *ContactGroup `gorm:"foreignKey:GroupID;belongsTo"`
+	Contact   *Contact      `gorm:"belongsTo"`
+}
+
+func (ContactGroupMember) TableName() string {
+	return "contact_group_members"
+}
+
+func (m *ContactGroupMember) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
 // An email waiting to be sent by the queue, one row per recipient. The
 // email is built when it is sent, from the row its subject points at.
 type QueuedEmail struct {
@@ -787,6 +888,8 @@ type PollInvite struct {
 	ID     string `gorm:"column:id;primaryKey" json:"id"`
 	PollID string `gorm:"column:poll_id;uniqueIndex:poll_invites_poll_id_email_key,priority:1;not null" json:"poll_id"`
 	Email  string `gorm:"column:email;uniqueIndex:poll_invites_poll_id_email_key,priority:2;not null" json:"email"`
+	// What the host calls the invitee, to prefill their response. Replaced on reactivation, so it is always the name of the latest invite
+	Name *string `gorm:"column:name" json:"name"`
 	// Per invitee link. App minted, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet) — no schema default, so forgetting to mint fails loudly. Rotated on reactivation so a revoked (possibly leaked) token never regains access
 	Token      string    `gorm:"column:token;uniqueIndex:poll_invites_token_key;not null" json:"token"`
 	OpenedAt   *DateTime `gorm:"column:opened_at;type:timestamp(3)" json:"opened_at"`
@@ -1108,33 +1211,36 @@ func (*SpaceUsage) BeforeUpdate(tx *gorm.DB) error {
 }
 
 type Space struct {
-	ID                         string                 `gorm:"column:id;primaryKey" json:"id"`
-	Name                       string                 `gorm:"column:name;not null" json:"name"`
-	Image                      *string                `gorm:"column:image" json:"image"`
-	OwnerID                    string                 `gorm:"column:owner_id;index:spaces_owner_id_idx;not null" json:"owner_id"`
-	Tier                       string                 `gorm:"column:tier;default:'hobby';not null" json:"tier"`
-	SpaceType                  *string                `gorm:"column:space_type" json:"space_type"`
-	Industry                   *string                `gorm:"column:industry" json:"industry"`
-	PrimaryColor               *string                `gorm:"column:primary_color" json:"primary_color"`
-	ShowBranding               bool                   `gorm:"column:show_branding;default:false;not null" json:"show_branding"`
-	HideAttribution            bool                   `gorm:"column:hide_attribution;default:false;not null" json:"hide_attribution"`
-	Shared                     bool                   `gorm:"column:shared;default:false;not null" json:"shared"`
-	NonprofitDiscountGrantedAt *DateTime              `gorm:"column:nonprofit_discount_granted_at;type:timestamp(3)" json:"nonprofit_discount_granted_at"`
-	APIPollQuotaOverride       *int                   `gorm:"column:api_poll_quota_override;size:32" json:"api_poll_quota_override"`
-	CreatedAt                  DateTime               `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt                  DateTime               `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
-	Owner                      *User                  `gorm:"foreignKey:OwnerID;belongsTo"`
-	Polls                      []Poll                 `gorm:"foreignKey:SpaceID;constraint:polls_space_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
-	ScheduledEvents            []ScheduledEvent       `gorm:"foreignKey:SpaceID;constraint:scheduled_events_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	EventTypes                 []EventType            `gorm:"foreignKey:SpaceID;constraint:event_types_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Sheets                     []Sheet                `gorm:"foreignKey:SpaceID;constraint:sheets_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Subscriptions              []Subscription         `gorm:"foreignKey:SpaceID;constraint:subscriptions_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Members                    []SpaceMember          `gorm:"foreignKey:SpaceID;constraint:space_members_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	MemberInvites              []SpaceMemberInvite    `gorm:"foreignKey:SpaceID;constraint:space_member_invites_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	APIKeys                    []SpaceAPIKey          `gorm:"foreignKey:SpaceID;constraint:space_api_keys_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	NonprofitApplications      []NonprofitApplication `gorm:"foreignKey:SpaceID;constraint:nonprofit_applications_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Webhooks                   []SpaceWebhook         `gorm:"foreignKey:SpaceID;constraint:space_webhooks_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Usage                      []SpaceUsage           `gorm:"foreignKey:SpaceID;constraint:space_usage_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ID                           string                 `gorm:"column:id;primaryKey" json:"id"`
+	Name                         string                 `gorm:"column:name;not null" json:"name"`
+	Image                        *string                `gorm:"column:image" json:"image"`
+	OwnerID                      string                 `gorm:"column:owner_id;index:spaces_owner_id_idx;not null" json:"owner_id"`
+	Tier                         string                 `gorm:"column:tier;default:'hobby';not null" json:"tier"`
+	SpaceType                    *string                `gorm:"column:space_type" json:"space_type"`
+	Industry                     *string                `gorm:"column:industry" json:"industry"`
+	PrimaryColor                 *string                `gorm:"column:primary_color" json:"primary_color"`
+	ShowBranding                 bool                   `gorm:"column:show_branding;default:false;not null" json:"show_branding"`
+	HideAttribution              bool                   `gorm:"column:hide_attribution;default:false;not null" json:"hide_attribution"`
+	Shared                       bool                   `gorm:"column:shared;default:false;not null" json:"shared"`
+	NonprofitDiscountGrantedAt   *DateTime              `gorm:"column:nonprofit_discount_granted_at;type:timestamp(3)" json:"nonprofit_discount_granted_at"`
+	APIPollQuotaOverride         *int                   `gorm:"column:api_poll_quota_override;size:32" json:"api_poll_quota_override"`
+	SelfManagedParticipantEmails bool                   `gorm:"column:self_managed_participant_emails;default:false;not null" json:"self_managed_participant_emails"`
+	CreatedAt                    DateTime               `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt                    DateTime               `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	Owner                        *User                  `gorm:"foreignKey:OwnerID;belongsTo"`
+	Polls                        []Poll                 `gorm:"foreignKey:SpaceID;constraint:polls_space_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
+	ScheduledEvents              []ScheduledEvent       `gorm:"foreignKey:SpaceID;constraint:scheduled_events_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	EventTypes                   []EventType            `gorm:"foreignKey:SpaceID;constraint:event_types_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Sheets                       []Sheet                `gorm:"foreignKey:SpaceID;constraint:sheets_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Subscriptions                []Subscription         `gorm:"foreignKey:SpaceID;constraint:subscriptions_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Members                      []SpaceMember          `gorm:"foreignKey:SpaceID;constraint:space_members_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	MemberInvites                []SpaceMemberInvite    `gorm:"foreignKey:SpaceID;constraint:space_member_invites_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	APIKeys                      []SpaceAPIKey          `gorm:"foreignKey:SpaceID;constraint:space_api_keys_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	NonprofitApplications        []NonprofitApplication `gorm:"foreignKey:SpaceID;constraint:nonprofit_applications_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Webhooks                     []SpaceWebhook         `gorm:"foreignKey:SpaceID;constraint:space_webhooks_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Usage                        []SpaceUsage           `gorm:"foreignKey:SpaceID;constraint:space_usage_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Contacts                     []Contact              `gorm:"foreignKey:SpaceID;constraint:contacts_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ContactGroups                []ContactGroup         `gorm:"foreignKey:SpaceID;constraint:contact_groups_space_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Space) TableName() string {
@@ -1458,6 +1564,7 @@ type User struct {
 	Participants                 []Participant                `gorm:"foreignKey:UserID;constraint:participants_user_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	PaymentMethods               []PaymentMethod              `gorm:"foreignKey:UserID;constraint:payment_methods_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	SpaceMemberInvites           []SpaceMemberInvite          `gorm:"foreignKey:InviterID;constraint:space_member_invites_inviter_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	CreatedContacts              []Contact                    `gorm:"foreignKey:CreatedByID;constraint:contacts_created_by_id_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	NonprofitApplications        []NonprofitApplication       `gorm:"foreignKey:UserID;constraint:nonprofit_applications_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Subscriptions                []Subscription               `gorm:"foreignKey:UserID;constraint:subscriptions_user_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Spaces                       []Space                      `gorm:"foreignKey:OwnerID;constraint:spaces_owner_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`

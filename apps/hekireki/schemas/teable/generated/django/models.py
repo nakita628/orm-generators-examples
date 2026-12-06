@@ -337,6 +337,8 @@ class Base(models.Model):
     schema_pass = models.TextField(null=True)
     v2_enabled = models.BooleanField(default=False)
     provision_state = models.TextField(choices=ProvisionState.choices, default=ProvisionState.ready)
+    runtime = models.TextField(null=True)
+    """Where the project runs when not here: "next" is teable-next, which holds its data and code"""
     deleted_time = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     created_time = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds)
     created_by = models.TextField()

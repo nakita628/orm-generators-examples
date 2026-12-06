@@ -529,6 +529,8 @@ export const credits = pgTable(
       .$defaultFn(utcNow),
     updatedAt: timestamp('updatedAt', { precision: 3 }).notNull().$onUpdate(utcNow),
     type: text('type').notNull().default('ai_images'),
+    mediaId: text('mediaId'),
+    source: text('source'),
   },
   (table) => [
     index('Credits_organizationId_idx').on(table.organizationId),
@@ -849,6 +851,7 @@ export const post = pgTable(
     parentPostId: text('parentPostId'),
     releaseId: text('releaseId'),
     releaseURL: text('releaseURL'),
+    publishedAt: timestamp('publishedAt', { precision: 3 }),
     automationId: text('automationId'),
     settings: text('settings'),
     image: text('image'),

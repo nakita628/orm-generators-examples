@@ -23,6 +23,13 @@ class ProjectEntity(
     var legacyApiKeyLastUsedAt by ProjectTable.legacyApiKeyLastUsedAt
 
     /**
+     * SHA-256 hex digest of a live legacy `apiKey`, the column the door looks the key up by; NULL
+     * for a revoked key and for a row an older release wrote. Spec:
+     * modules/project/specs/legacy-key-hash-lookup.feature
+     */
+    var apiKeyHash by ProjectTable.apiKeyHash
+
+    /**
      * Random per-project secret whose SHA-256 digest is this project's LangWatchQL
      * SQL tenant capability in ClickHouse. Deliberately NOT the API key: the
      * credential a caller authenticates with and the capability the database

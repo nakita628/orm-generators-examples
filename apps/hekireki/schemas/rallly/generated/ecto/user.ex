@@ -37,6 +37,7 @@ defmodule Rallly.User do
           participants: [Rallly.Participant.t()],
           payment_methods: [Rallly.PaymentMethod.t()],
           space_member_invites: [Rallly.SpaceMemberInvite.t()],
+          created_contacts: [Rallly.Contact.t()],
           nonprofit_applications: [Rallly.NonprofitApplication.t()],
           subscriptions: [Rallly.Subscription.t()],
           spaces: [Rallly.Space.t()],
@@ -83,6 +84,7 @@ defmodule Rallly.User do
     has_many(:participants, Rallly.Participant, foreign_key: :user_id, references: :id)
     has_many(:payment_methods, Rallly.PaymentMethod, foreign_key: :user_id, references: :id)
     has_many(:space_member_invites, Rallly.SpaceMemberInvite, foreign_key: :inviter_id, references: :id)
+    has_many(:created_contacts, Rallly.Contact, foreign_key: :created_by_id, references: :id)
     has_many(:nonprofit_applications, Rallly.NonprofitApplication, foreign_key: :user_id, references: :id)
     has_many(:subscriptions, Rallly.Subscription, foreign_key: :user_id, references: :id)
     has_many(:spaces, Rallly.Space, foreign_key: :owner_id, references: :id)

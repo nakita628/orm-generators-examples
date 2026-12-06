@@ -30,6 +30,7 @@ defmodule LiteLLM.LiteLLMBudgetTable do
           updated_by: String.t(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
+          scopes: [LiteLLM.LiteLLMBudgetScope.t()],
           apps: [LiteLLM.LiteLLMAppTable.t()],
           app_groups: [LiteLLM.LiteLLMAppGroupTable.t()],
           app_group_org_budgets: [LiteLLM.LiteLLMAppGroupCustomerOrgTable.t()],
@@ -79,6 +80,7 @@ defmodule LiteLLM.LiteLLMBudgetTable do
     field(:temp_budget_expiry, LiteLLM.PrismaDateTime)
     field(:created_by, :string)
     field(:updated_by, :string)
+    has_many(:scopes, LiteLLM.LiteLLMBudgetScope, foreign_key: :budget_id)
     has_many(:apps, LiteLLM.LiteLLMAppTable, foreign_key: :budget_id)
     has_many(:app_groups, LiteLLM.LiteLLMAppGroupTable, foreign_key: :budget_id)
     has_many(:app_group_org_budgets, LiteLLM.LiteLLMAppGroupCustomerOrgTable, foreign_key: :budget_id)

@@ -325,6 +325,8 @@ export const base = pgTable(
     schemaPass: text('schema_pass'),
     v2Enabled: boolean('v2_enabled').notNull().default(false),
     provisionState: provisionStateEnum('provision_state').notNull().default('ready'),
+    /** Where the project runs when not here: "next" is teable-next, which holds its data and code */
+    runtime: text('runtime'),
     deletedTime: timestamp('deleted_time', { precision: 3 }),
     createdTime: timestamp('created_time', { precision: 3 })
       .notNull()

@@ -603,6 +603,7 @@ export const oAuthClient = pgTable(
     selfReportedName: text('selfReportedName'),
     redirectUris: text('redirectUris').array(),
     dedupeKey: text('dedupeKey'),
+    familyKey: text('familyKey'),
     metadataExpiresAt: timestamp('metadataExpiresAt', { precision: 3 }),
     lastUsedAt: timestamp('lastUsedAt', { precision: 3 }),
     createdAt: timestamp('createdAt', { precision: 3 })
@@ -1066,6 +1067,10 @@ export const runtimeEnvironment = pgTable(
     uniqueIndex('RuntimeEnvironment_apiKey_key').on(table.apiKey),
     uniqueIndex('RuntimeEnvironment_pkApiKey_key').on(table.pkApiKey),
     index('RuntimeEnvironment_parentEnvironmentId_idx').on(table.parentEnvironmentId),
+    index('RuntimeEnvironment_parentEnvironmentId_branchName_idx').on(
+      table.parentEnvironmentId,
+      table.branchName,
+    ),
     index('RuntimeEnvironment_projectId_idx').on(table.projectId),
     index('RuntimeEnvironment_organizationId_idx').on(table.organizationId),
     uniqueIndex('RuntimeEnvironment_projectId_slug_orgMemberId_key').on(
@@ -3771,7 +3776,7 @@ export const workerDeployment = pgTable(
   ],
 )
 
-/** The image of a machine from defineMachine() that a deployment built, and its microVM template */
+/** A named machine's image built by a deployment, and its microVM template */
 export const workerDeploymentMachine = pgTable(
   'WorkerDeploymentMachine',
   {
@@ -3779,7 +3784,7 @@ export const workerDeploymentMachine = pgTable(
       .primaryKey()
       .$defaultFn(() => cuid()),
     deploymentId: text('deploymentId').notNull(),
-    /** The id given to defineMachine(), e.g. "coding-box" */
+    /** The id given to machine(), e.g. "coding-box" */
     machineId: text('machineId').notNull(),
     /** Pinned by digest */
     imageReference: text('imageReference').notNull(),

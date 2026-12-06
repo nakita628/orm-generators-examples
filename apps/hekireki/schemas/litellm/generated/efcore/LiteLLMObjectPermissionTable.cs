@@ -30,6 +30,10 @@ public partial class LiteLLMObjectPermissionTable
 
     public bool? McpToolSearchEnabled { get; set; }
 
+    public string? McpToolSearchRanking { get; set; }
+
+    public string? McpToolSearchEmbeddingModel { get; set; }
+
     public List<string>? Skills { get; set; } = new List<string>();
 
     public List<string>? Apps { get; set; } = new List<string>();

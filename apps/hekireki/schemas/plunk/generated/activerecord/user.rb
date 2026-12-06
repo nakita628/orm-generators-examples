@@ -12,4 +12,6 @@ class User < ApplicationRecord
   validates :email, presence: true, uniqueness: true
 
   has_many :memberships, foreign_key: "userId", inverse_of: :user, dependent: :restrict_with_error
+  has_many :mfa_factors, foreign_key: "userId", inverse_of: :user, dependent: :destroy
+  has_many :mfa_recovery_codes, foreign_key: "userId", inverse_of: :user, dependent: :destroy
 end

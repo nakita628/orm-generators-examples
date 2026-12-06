@@ -3,6 +3,7 @@ class GatewayRealtimeSession < ApplicationRecord
 
   attribute :reportedCostNanoUsd, default: 0
   attribute :reportCount, default: 0
+  attribute :erasurePending, default: false
   alias_attribute :created_at, :createdAt
   alias_attribute :updated_at, :updatedAt
 

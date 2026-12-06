@@ -70,6 +70,10 @@ pub struct Model {
         default_expr = "Expr::current_timestamp()"
     )]
     pub updated_at: DateTime,
+    #[sea_orm(column_name = "lineageUserId", column_type = "Text")]
+    pub lineage_user_id: Option<String>,
+    #[sea_orm(column_name = "lineageApiKeyId", column_type = "Text")]
+    pub lineage_api_key_id: Option<String>,
     #[sea_orm(column_name = "organizationId", column_type = "Text")]
     pub organization_id: String,
 }

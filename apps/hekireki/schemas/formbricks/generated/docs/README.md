@@ -86,9 +86,11 @@ CREATE TYPE "FeedbackSourceElementScope" AS ENUM ('all', 'specific');
 
 CREATE TYPE "HubFieldType" AS ENUM ('text', 'categorical', 'nps', 'csat', 'ces', 'rating', 'number', 'boolean', 'date');
 
-CREATE TYPE "DeletionCleanupKind" AS ENUM ('hubSurvey', 'hubResponses', 'storageFiles', 'storageSurveyFolder', 'hubResponseOutcome');
+CREATE TYPE "DeletionCleanupKind" AS ENUM ('hubSurvey', 'hubResponses', 'storageFiles', 'storageSurveyFolder', 'hubResponseOutcome', 'hubTenant');
 
 CREATE TYPE "AttachmentExportStatus" AS ENUM ('queued', 'running', 'completed', 'failed', 'expired');
+
+CREATE TYPE "ContactDirectoryMatchingKey" AS ENUM ('email', 'userId');
 
 CREATE TYPE "DashboardViewerAccessJoin" AS ENUM ('all', 'any');
 
@@ -263,7 +265,8 @@ CREATE TABLE "ContactAttributeKey" (
     "description" TEXT,
     "type" "ContactAttributeType" NOT NULL DEFAULT 'custom',
     "dataType" "ContactAttributeDataType" NOT NULL DEFAULT 'string',
-    "workspaceId" TEXT NOT NULL,
+    "workspaceId" TEXT,
+    "directoryId" TEXT,
 
     CONSTRAINT "ContactAttributeKey_pkey" PRIMARY KEY ("id")
 );
@@ -272,7 +275,8 @@ CREATE TABLE "Contact" (
     "id" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
-    "workspaceId" TEXT NOT NULL,
+    "workspaceId" TEXT,
+    "directoryId" TEXT,
 
     CONSTRAINT "Contact_pkey" PRIMARY KEY ("id")
 );
@@ -503,6 +507,7 @@ CREATE TABLE "Workspace" (
     "customHeadScripts" TEXT,
     "customCss" JSONB,
     "customCssPrevious" JSONB,
+    "contactDirectoryId" TEXT,
 
     CONSTRAINT "Workspace_pkey" PRIMARY KEY ("id")
 );
@@ -897,7 +902,8 @@ CREATE TABLE "Segment" (
     "description" TEXT,
     "isPrivate" BOOLEAN NOT NULL DEFAULT true,
     "filters" JSONB NOT NULL DEFAULT '[]',
-    "workspaceId" TEXT NOT NULL,
+    "workspaceId" TEXT,
+    "directoryId" TEXT,
 
     CONSTRAINT "Segment_pkey" PRIMARY KEY ("id")
 );
@@ -1068,8 +1074,8 @@ CREATE TABLE "DeletionCleanup" (
     "updated_at" TIMESTAMP(3) NOT NULL,
     "kind" "DeletionCleanupKind" NOT NULL,
     "organizationId" TEXT NOT NULL,
-    "workspaceId" TEXT NOT NULL,
-    "surveyId" TEXT NOT NULL,
+    "workspaceId" TEXT,
+    "surveyId" TEXT,
     "tenantIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "responseIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "fileKeys" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -1145,6 +1151,18 @@ CREATE TABLE "FeedbackSourceFieldMapping" (
     "static_value" TEXT,
 
     CONSTRAINT "FeedbackSourceFieldMapping_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "ContactDirectory" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "name" TEXT NOT NULL,
+    "matchingKey" "ContactDirectoryMatchingKey" NOT NULL,
+    "isArchived" BOOLEAN NOT NULL DEFAULT false,
+    "organizationId" TEXT NOT NULL,
+
+    CONSTRAINT "ContactDirectory_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "FeedbackDirectory" (
@@ -1482,7 +1500,11 @@ CREATE INDEX "ContactAttributeKey_workspaceId_created_at_idx" ON "ContactAttribu
 
 CREATE UNIQUE INDEX "ContactAttributeKey_key_workspaceId_key" ON "ContactAttributeKey"("key", "workspaceId");
 
+CREATE UNIQUE INDEX "ContactAttributeKey_directoryId_key_key" ON "ContactAttributeKey"("directoryId", "key");
+
 CREATE INDEX "Contact_workspaceId_idx" ON "Contact"("workspaceId");
+
+CREATE INDEX "Contact_directoryId_idx" ON "Contact"("directoryId");
 
 CREATE UNIQUE INDEX "Response_displayId_key" ON "Response"("displayId");
 
@@ -1549,6 +1571,8 @@ CREATE UNIQUE INDEX "Integration_type_workspaceId_key" ON "Integration"("type", 
 CREATE UNIQUE INDEX "DataMigration_name_key" ON "DataMigration"("name");
 
 CREATE UNIQUE INDEX "Workspace_legacyEnvironmentId_key" ON "Workspace"("legacyEnvironmentId");
+
+CREATE INDEX "Workspace_contactDirectoryId_idx" ON "Workspace"("contactDirectoryId");
 
 CREATE UNIQUE INDEX "Workspace_organizationId_name_key" ON "Workspace"("organizationId", "name");
 
@@ -1656,6 +1680,8 @@ CREATE INDEX "Segment_workspaceId_idx" ON "Segment"("workspaceId");
 
 CREATE UNIQUE INDEX "Segment_workspaceId_title_key" ON "Segment"("workspaceId", "title");
 
+CREATE UNIQUE INDEX "Segment_directoryId_title_key" ON "Segment"("directoryId", "title");
+
 CREATE UNIQUE INDEX "Language_workspaceId_code_key" ON "Language"("workspaceId", "code");
 
 CREATE INDEX "SurveyLanguage_surveyId_idx" ON "SurveyLanguage"("surveyId");
@@ -1731,6 +1757,8 @@ CREATE INDEX "FeedbackSourceFormbricksMapping_surveyId_idx" ON "FeedbackSourceFo
 CREATE UNIQUE INDEX "FeedbackSourceFormbricksMapping_workspaceId_feedbackSourceId_su" ON "FeedbackSourceFormbricksMapping"("workspaceId", "feedback_source_id", "surveyId", "elementId");
 
 CREATE UNIQUE INDEX "FeedbackSourceFieldMapping_workspaceId_feedbackSourceId_sourceF" ON "FeedbackSourceFieldMapping"("workspaceId", "feedback_source_id", "source_field_id", "target_field_id");
+
+CREATE UNIQUE INDEX "ContactDirectory_organizationId_name_key" ON "ContactDirectory"("organizationId", "name");
 
 CREATE UNIQUE INDEX "FeedbackDirectory_organizationId_name_key" ON "FeedbackDirectory"("organizationId", "name");
 
@@ -1832,9 +1860,13 @@ ALTER TABLE "ContactAttribute" ADD CONSTRAINT "ContactAttribute_attributeKeyId_f
 
 ALTER TABLE "ContactAttribute" ADD CONSTRAINT "ContactAttribute_contactId_fkey" FOREIGN KEY ("contactId") REFERENCES "Contact"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-ALTER TABLE "ContactAttributeKey" ADD CONSTRAINT "ContactAttributeKey_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ContactAttributeKey" ADD CONSTRAINT "ContactAttributeKey_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
-ALTER TABLE "Contact" ADD CONSTRAINT "Contact_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ContactAttributeKey" ADD CONSTRAINT "ContactAttributeKey_directoryId_fkey" FOREIGN KEY ("directoryId") REFERENCES "ContactDirectory"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "Contact" ADD CONSTRAINT "Contact_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "Contact" ADD CONSTRAINT "Contact_directoryId_fkey" FOREIGN KEY ("directoryId") REFERENCES "ContactDirectory"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "Response" ADD CONSTRAINT "Response_surveyId_fkey" FOREIGN KEY ("surveyId") REFERENCES "Survey"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -1881,6 +1913,8 @@ ALTER TABLE "ActionClass" ADD CONSTRAINT "ActionClass_workspaceId_fkey" FOREIGN 
 ALTER TABLE "Integration" ADD CONSTRAINT "Integration_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "Workspace" ADD CONSTRAINT "Workspace_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "Workspace" ADD CONSTRAINT "Workspace_contactDirectoryId_fkey" FOREIGN KEY ("contactDirectoryId") REFERENCES "ContactDirectory"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "OrganizationBilling" ADD CONSTRAINT "OrganizationBilling_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -1954,7 +1988,9 @@ ALTER TABLE "oauthClientResource" ADD CONSTRAINT "oauthClientResource_resourceId
 
 ALTER TABLE "PasswordResetToken" ADD CONSTRAINT "PasswordResetToken_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-ALTER TABLE "Segment" ADD CONSTRAINT "Segment_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "Segment" ADD CONSTRAINT "Segment_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "Segment" ADD CONSTRAINT "Segment_directoryId_fkey" FOREIGN KEY ("directoryId") REFERENCES "ContactDirectory"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "Language" ADD CONSTRAINT "Language_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -2028,6 +2064,8 @@ ALTER TABLE "FeedbackSourceFormbricksMapping" ADD CONSTRAINT "FeedbackSourceForm
 
 ALTER TABLE "FeedbackSourceFieldMapping" ADD CONSTRAINT "FeedbackSourceFieldMapping_feedbackSourceId_workspaceId_fkey" FOREIGN KEY ("feedback_source_id", "workspaceId") REFERENCES "FeedbackSource"("id", "workspaceId") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "ContactDirectory" ADD CONSTRAINT "ContactDirectory_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "FeedbackDirectory" ADD CONSTRAINT "FeedbackDirectory_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "FeedbackDirectoryViewerCondition" ADD CONSTRAINT "FeedbackDirectoryViewerCondition_feedbackDirectoryId_fkey" FOREIGN KEY ("feedbackDirectoryId") REFERENCES "FeedbackDirectory"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -2100,8 +2138,8 @@ ALTER TABLE "WorkflowSecret" ADD CONSTRAINT "WorkflowSecret_workflowId_workspace
 | [OutboundEmailAuditErasureIntent](#model-OutboundEmailAuditErasureIntent)   | `OutboundEmailAuditErasureIntent`  | Holds an account erasure request across an in-flight email send. The address is never stored. The user id is removed once deletion is confirmed; one-way recovery keys expire after 90 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [Webhook](#model-Webhook)                                                   | `Webhook`                          | Represents a webhook endpoint for receiving survey-related events. Webhooks can be configured to receive notifications about response creation, updates, and completion. @property id - Unique identifier for the webhook @property name - Optional display name for the webhook @property url - The endpoint URL where events will be sent @property source - Origin of the webhook (user, zapier, make, etc.) @property workspace - Associated workspace @property triggers - Types of events that trigger this webhook @property surveyIds - List of surveys this webhook is monitoring                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [ContactAttribute](#model-ContactAttribute)                                 | `ContactAttribute`                 | Represents an attribute value associated with a contact. Used to store custom properties and characteristics of contacts. @property id - Unique identifier for the attribute @property attributeKey - Reference to the attribute definition @property contact - The contact this attribute belongs to @property value - The string value of the attribute (used for string type + backwards compatibility) @property valueNumber - Native numeric storage for number type attributes @property valueDate - Native date storage for date type attributes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| [ContactAttributeKey](#model-ContactAttributeKey)                           | `ContactAttributeKey`              | Defines the possible attributes that can be assigned to contacts. Acts as a schema for contact attributes within a workspace. @property id - Unique identifier for the attribute key @property isUnique - Whether the attribute must have unique values across contacts @property key - The attribute identifier used in the system @property name - Display name for the attribute @property type - Whether this is a default or custom attribute @property dataType - The data type of the attribute (string, number, date) @property workspace - The workspace this attribute belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| [Contact](#model-Contact)                                                   | `Contact`                          | Represents a person or user who can receive and respond to surveys. Contacts are workspace-specific and can have multiple attributes and responses. @property id - Unique identifier for the contact @property workspace - The workspace this contact belongs to @property responses - Survey responses from this contact @property attributes - Custom attributes associated with this contact @property displays - Record of surveys shown to this contact                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [ContactAttributeKey](#model-ContactAttributeKey)                           | `ContactAttributeKey`              | Defines the possible attributes that can be assigned to contacts. Acts as a schema for contact attributes within a workspace. @property id - Unique identifier for the attribute key @property isUnique - Whether the attribute must have unique values across contacts @property key - The attribute identifier used in the system @property name - Display name for the attribute @property type - Whether this is a default or custom attribute @property dataType - The data type of the attribute (string, number, date) @property directory - The contact directory this attribute key belongs to @property workspace - The workspace the key was created from; never used for lookup or access                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [Contact](#model-Contact)                                                   | `Contact`                          | Represents a person or user who can receive and respond to surveys. Contacts belong to a contact directory and can have multiple attributes and responses. @property id - Unique identifier for the contact @property directory - The contact directory this contact belongs to @property workspace - The workspace the contact was created from; never used for lookup or access @property responses - Survey responses from this contact @property attributes - Custom attributes associated with this contact @property displays - Record of surveys shown to this contact                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | [Response](#model-Response)                                                 | `Response`                         | Stores a user's response to a survey, including their answers and metadata. Each response is linked to a specific survey and optionally to a contact. @property id - Unique identifier for the response @property finished - Whether the survey was completed @property survey - The associated survey @property contact - The optional contact who provided the response @property data - JSON object containing the actual response data @property variables - Custom variables used in the response @property ttc - Time to completion metrics @property meta - Additional metadata about the response                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [Tag](#model-Tag)                                                           | `Tag`                              | Represents a label that can be applied to survey responses. Used for categorizing and organizing responses within a workspace. @property id - Unique identifier for the tag @property name - Display name of the tag @property responses - Survey responses tagged with this label @property workspace - The workspace this tag belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [TagsOnResponses](#model-TagsOnResponses)                                   | `TagsOnResponses`                  | Junction table linking tags to responses. Enables many-to-many relationship between tags and responses. @property response - The tagged response @property tag - The tag applied to the response                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -2143,7 +2181,7 @@ ALTER TABLE "WorkflowSecret" ADD CONSTRAINT "WorkflowSecret_workflowId_workspace
 | [PasswordResetToken](#model-PasswordResetToken)                             | `PasswordResetToken`               | Stores the active password reset token for a user. Tokens are opaque, hashed at rest, revocable, and single-use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | [User](#model-User)                                                         | `User`                             | Represents a user in the Formbricks system. Central model for user authentication and profile management. @property id - Unique identifier for the user @property name - Display name of the user @property email - User's email address @property twoFactorEnabled - Whether 2FA is active @property memberships - Organizations the user belongs to @property notificationSettings - User's notification preferences                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [InstanceSetup](#model-InstanceSetup)                                       | `InstanceSetup`                    | Singleton row recording that the instance's initial setup has happened (ENG-7313). "Fresh instance" used to be derived from `user.count() === 0`, which re-arms the unauthenticated administrator sign-up whenever the last user deletes their account. Once this row exists the instance is never fresh again, whatever the user count. The fixed `id` is what keeps it a singleton: a second insert collides on the primary key.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| [Segment](#model-Segment)                                                   | `Segment`                          | Defines a segment of contacts based on attributes. Used for targeting surveys to specific user groups. @property id - Unique identifier for the segment @property title - Display name of the segment @property filters - Rules defining the segment @property isPrivate - Whether the segment is private @property workspace - The workspace this segment belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [Segment](#model-Segment)                                                   | `Segment`                          | Defines a segment of contacts based on attributes. Used for targeting surveys to specific user groups. @property id - Unique identifier for the segment @property title - Display name of the segment @property filters - Rules defining the segment @property isPrivate - Whether the segment is private @property directory - The contact directory this segment belongs to @property workspace - The workspace the segment was created in; never used for lookup or access                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | [Language](#model-Language)                                                 | `Language`                         | Represents a supported language in the system. Used for multilingual survey support. @property id - Unique identifier for the language @property code - Language code (e.g., 'en-US') @property alias - Optional friendly name @property workspace - The workspace this language is enabled for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | [SurveyLanguage](#model-SurveyLanguage)                                     | `SurveyLanguage`                   | Links surveys to their supported languages. Manages which languages are available for each survey. @property language - The supported language @property survey - The associated survey @property default - Whether this is the default language @property enabled - Whether this language is currently active                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | [EmbeddedData](#model-EmbeddedData)                                         | `EmbeddedData`                     | Defines one Embedded Data field: the extra context stored on a response that isn't an answer to a question (brand, plan, page type, a computed score, ...). A field is either **local** — used by a single survey, which is how existing variables and hidden fields are migrated — or **shared**, meaning it is part of the workspace library and can be linked by many surveys. There is no stored flag for that: `surveyId` is the owner and `key` is the library name, so a local field has `surveyId` set and `key` null, and a shared field the other way round. Deriving it rather than storing a boolean removes a column that could drift out of step with the two fields it stands for. @property key - Library name, unique per workspace and immutable. Null for local fields @property name - Human-readable display label @property source - Where the value comes from (computed \| ingested). `reserved` is part of the shared enum but never stored as a row: those fields are a static catalog in code @property dataType - Declared value type, used for coercion at ingest @property defaultValue - Initial value (computed) or fallback when nothing arrives (ingested) @property locked - Ingested only: ignore external writes and use the default instead @property survey - The owning survey for a local field; cascades so nothing is orphaned |
@@ -2163,6 +2201,7 @@ ALTER TABLE "WorkflowSecret" ADD CONSTRAINT "WorkflowSecret_workflowId_workspace
 | [FeedbackSource](#model-FeedbackSource)                                     | `FeedbackSource`                   | A feedback source — connects external data into Unify Feedback for record creation. Naming note: "FeedbackSource" is the Unify Feedback domain term; the word "Connector" is reserved for the Workflows domain (see docs/development/standards/practices/naming-conventions.mdx). @property id - Unique identifier for the feedback source @property name - Display name for the feedback source @property type - Type of feedback source (formbricks_survey, csv, …) @property status - Current state of the feedback source (active, paused, error) @property workspace - The workspace this feedback source belongs to @property feedbackDirectory - Hub directory the feedback source writes into @property formbricksMappings - Element mappings for Formbricks feedback sources @property fieldMappings - Field mappings for other feedback source types                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | [FeedbackSourceFormbricksMapping](#model-FeedbackSourceFormbricksMapping)   | `FeedbackSourceFormbricksMapping`  | Maps survey elements to Hub FeedbackRecords for Formbricks feedback sources. Each row represents one element that will create FeedbackRecords when answered. @property id - Unique identifier for the mapping @property feedbackSource - The parent feedback source @property survey - The survey containing the element @property elementId - The element ID within the survey (from blocks[].elements[].id) @property hubFieldType - The field_type to use in Hub (text, nps, rating, etc.) @property customFieldLabel - Optional override for the element headline as field_label in Hub                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | [FeedbackSourceFieldMapping](#model-FeedbackSourceFieldMapping)             | `FeedbackSourceFieldMapping`       | Generic field mapping for non-Formbricks feedback sources (CSV today; webhook/email/slack later). Maps source fields to Hub FeedbackRecord fields. @property id - Unique identifier for the mapping @property feedbackSource - The parent feedback source @property sourceFieldId - Field path for webhook (e.g., "user.id"), column name for CSV @property targetFieldId - Hub field (collected_at, field_id, value_text, etc.) @property staticValue - If set, use this value instead of reading from sourceFieldId                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [ContactDirectory](#model-ContactDirectory)                                 | `ContactDirectory`                 | An organization-level home for contacts, their attribute keys and segments. Workspaces link to one directory (or none); several workspaces can share one. @property name - Required, unique per organization. The 6.3 migration names each directory after its workspace. @property matchingKey - How a contact is matched: email or userId. Chosen at creation, never changed. @property isArchived - An archived directory has no workspaces and keeps its contacts out of view. Only an explicit archive sets it; an active directory may have no workspaces (ADR 0064). @property workspaces - Workspaces that use this directory. Removing or deleting the last one leaves the directory active.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | [FeedbackDirectory](#model-FeedbackDirectory)                               | `FeedbackDirectory`                | Represents a feedback directory (Hub tenant) owned by an organization. Directories group feedback data and are assigned to workspaces for access control. @property id - Unique identifier for the directory @property name - Display name of the directory @property isArchived - Soft delete flag @property organization - The parent organization @property workspaces - Workspaces assigned to this directory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [FeedbackDirectoryViewerCondition](#model-FeedbackDirectoryViewerCondition) | `FeedbackDirectoryViewerCondition` | One condition of a Feedback Dataset's Dashboard Viewer access: the record field `field` equals one of the viewer's values for the Member attribute (ADR-0061). `field` names a string field of the Feedback Record itself or an embedded-data key. A key in use cannot be deleted (`onDelete: Restrict`). @property field - A Feedback Record string field id, or `ed:<key>` for an embedded-data key @property attributeKey - The Member attribute matched against; null means the built-in Email                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [FeedbackDirectoryWorkspace](#model-FeedbackDirectoryWorkspace)             | `FeedbackDirectoryWorkspace`       | Links feedback directories to workspaces (workspaces). Manages which workspaces can access a given directory. @property feedbackDirectory - The directory being accessed @property workspace - The workspace receiving access                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -2224,6 +2263,7 @@ ALTER TABLE "WorkflowSecret" ADD CONSTRAINT "WorkflowSecret_workflowId_workspace
 | [HubFieldType](#enum-HubFieldType)                                     | `HubFieldType`                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [DeletionCleanupKind](#enum-DeletionCleanupKind)                       | `DeletionCleanupKind`            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [AttachmentExportStatus](#enum-AttachmentExportStatus)                 | `AttachmentExportStatus`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [ContactDirectoryMatchingKey](#enum-ContactDirectoryMatchingKey)       | `ContactDirectoryMatchingKey`    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [DashboardViewerAccessJoin](#enum-DashboardViewerAccessJoin)           | `DashboardViewerAccessJoin`      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [RetentionEntity](#enum-RetentionEntity)                               | `RetentionEntity`                | Data retention (ENG-3697). The kind of data a policy governs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [RetentionSurveyCondition](#enum-RetentionSurveyCondition)             | `RetentionSurveyCondition`       | The surveys policy's conditions. Every ticked one must hold, and they share the policy's period.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -2470,7 +2510,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -4742,7 +4783,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -5046,7 +5088,8 @@ SELECT
   "public"."ContactAttributeKey"."description",
   "public"."ContactAttributeKey"."type"::text,
   "public"."ContactAttributeKey"."dataType"::text,
-  "public"."ContactAttributeKey"."workspaceId"
+  "public"."ContactAttributeKey"."workspaceId",
+  "public"."ContactAttributeKey"."directoryId"
 FROM
   "public"."ContactAttributeKey"
 WHERE
@@ -5059,7 +5102,8 @@ SELECT
   "public"."Contact"."id",
   "public"."Contact"."created_at",
   "public"."Contact"."updated_at",
-  "public"."Contact"."workspaceId"
+  "public"."Contact"."workspaceId",
+  "public"."Contact"."directoryId"
 FROM
   "public"."Contact"
 WHERE
@@ -5202,31 +5246,35 @@ Acts as a schema for contact attributes within a workspace.
 @property name - Display name for the attribute
 @property type - Whether this is a default or custom attribute
 @property dataType - The data type of the attribute (string, number, date)
-@property workspace - The workspace this attribute belongs to
+@property directory - The contact directory this attribute key belongs to
+@property workspace - The workspace the key was created from; never used for lookup or access
 
 ![ContactAttributeKey and the models it relates to](tables/ContactAttributeKey.svg)
 
-| Field                      | Type                                                         | Constraints                                 | Default      | Description |
-| -------------------------- | ------------------------------------------------------------ | ------------------------------------------- | ------------ | ----------- |
-| `id`                       | `String`                                                     | PK NOT NULL                                 | `cuid(1)`    |             |
-| `createdAt` (`created_at`) | `DateTime`                                                   | NOT NULL                                    | `now()`      |             |
-| `updatedAt` (`updated_at`) | `DateTime`                                                   | NOT NULL                                    | `@updatedAt` |             |
-| `isUnique`                 | `Boolean`                                                    | NOT NULL                                    | `false`      |             |
-| `key`                      | `String`                                                     | NOT NULL                                    |              |             |
-| `name`                     | `String`                                                     | NULL                                        |              |             |
-| `description`              | `String`                                                     | NULL                                        |              |             |
-| `type`                     | [`ContactAttributeType`](#enum-ContactAttributeType)         | NOT NULL                                    | `custom`     |             |
-| `dataType`                 | [`ContactAttributeDataType`](#enum-ContactAttributeDataType) | NOT NULL                                    | `string`     |             |
-| `workspaceId`              | `String`                                                     | NOT NULL → [Workspace.id](#model-Workspace) |              |             |
+| Field                      | Type                                                         | Constraints                                           | Default      | Description |
+| -------------------------- | ------------------------------------------------------------ | ----------------------------------------------------- | ------------ | ----------- |
+| `id`                       | `String`                                                     | PK NOT NULL                                           | `cuid(1)`    |             |
+| `createdAt` (`created_at`) | `DateTime`                                                   | NOT NULL                                              | `now()`      |             |
+| `updatedAt` (`updated_at`) | `DateTime`                                                   | NOT NULL                                              | `@updatedAt` |             |
+| `isUnique`                 | `Boolean`                                                    | NOT NULL                                              | `false`      |             |
+| `key`                      | `String`                                                     | NOT NULL                                              |              |             |
+| `name`                     | `String`                                                     | NULL                                                  |              |             |
+| `description`              | `String`                                                     | NULL                                                  |              |             |
+| `type`                     | [`ContactAttributeType`](#enum-ContactAttributeType)         | NOT NULL                                              | `custom`     |             |
+| `dataType`                 | [`ContactAttributeDataType`](#enum-ContactAttributeDataType) | NOT NULL                                              | `string`     |             |
+| `workspaceId`              | `String`                                                     | NULL → [Workspace.id](#model-Workspace)               |              |             |
+| `directoryId`              | `String`                                                     | NULL → [ContactDirectory.id](#model-ContactDirectory) |              |             |
 
 #### Indexes
 
 - `@@index([workspaceId, createdAt])`
 - `@@unique([key, workspaceId])`
+- `@@unique([directoryId, key])`
 
 #### References
 
-- `workspaceId` → [Workspace.id](#model-Workspace) (many-to-one, on delete Cascade)
+- `workspaceId` → [Workspace.id](#model-Workspace) (many-to-one, on delete SetNull)
+- `directoryId` → [ContactDirectory.id](#model-ContactDirectory) (many-to-one, on delete Cascade)
 
 #### Referenced by
 
@@ -5246,7 +5294,8 @@ CREATE TABLE "ContactAttributeKey" (
     "description" TEXT,
     "type" "ContactAttributeType" NOT NULL DEFAULT 'custom',
     "dataType" "ContactAttributeDataType" NOT NULL DEFAULT 'string',
-    "workspaceId" TEXT NOT NULL,
+    "workspaceId" TEXT,
+    "directoryId" TEXT,
 
     CONSTRAINT "ContactAttributeKey_pkey" PRIMARY KEY ("id")
 );
@@ -5255,7 +5304,11 @@ CREATE INDEX "ContactAttributeKey_workspaceId_created_at_idx" ON "ContactAttribu
 
 CREATE UNIQUE INDEX "ContactAttributeKey_key_workspaceId_key" ON "ContactAttributeKey"("key", "workspaceId");
 
-ALTER TABLE "ContactAttributeKey" ADD CONSTRAINT "ContactAttributeKey_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+CREATE UNIQUE INDEX "ContactAttributeKey_directoryId_key_key" ON "ContactAttributeKey"("directoryId", "key");
+
+ALTER TABLE "ContactAttributeKey" ADD CONSTRAINT "ContactAttributeKey_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "ContactAttributeKey" ADD CONSTRAINT "ContactAttributeKey_directoryId_fkey" FOREIGN KEY ("directoryId") REFERENCES "ContactDirectory"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ```
 
 <details>
@@ -5278,7 +5331,8 @@ SELECT
   "public"."ContactAttributeKey"."description",
   "public"."ContactAttributeKey"."type"::text,
   "public"."ContactAttributeKey"."dataType"::text,
-  "public"."ContactAttributeKey"."workspaceId"
+  "public"."ContactAttributeKey"."workspaceId",
+  "public"."ContactAttributeKey"."directoryId"
 FROM
   "public"."ContactAttributeKey"
 WHERE
@@ -5315,7 +5369,7 @@ FROM
 
 ```ts
 await prisma.contactAttributeKey.findMany({
-  include: { workspace: true, attributes: true, attributeFilters: true },
+  include: { workspace: true, directory: true, attributes: true, attributeFilters: true },
 });
 ```
 
@@ -5330,7 +5384,8 @@ SELECT
   "public"."ContactAttributeKey"."description",
   "public"."ContactAttributeKey"."type"::text,
   "public"."ContactAttributeKey"."dataType"::text,
-  "public"."ContactAttributeKey"."workspaceId"
+  "public"."ContactAttributeKey"."workspaceId",
+  "public"."ContactAttributeKey"."directoryId"
 FROM
   "public"."ContactAttributeKey"
 WHERE
@@ -5360,7 +5415,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -5368,6 +5424,22 @@ WHERE
 OFFSET
   $2
 -- params: ["<workspaceId of the rows above>","0"]
+
+SELECT
+  "public"."ContactDirectory"."id",
+  "public"."ContactDirectory"."created_at",
+  "public"."ContactDirectory"."updated_at",
+  "public"."ContactDirectory"."name",
+  "public"."ContactDirectory"."matchingKey"::text,
+  "public"."ContactDirectory"."isArchived",
+  "public"."ContactDirectory"."organizationId"
+FROM
+  "public"."ContactDirectory"
+WHERE
+  "public"."ContactDirectory"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<directoryId of the rows above>","0"]
 
 SELECT
   "public"."ContactAttribute"."id",
@@ -5420,7 +5492,8 @@ SELECT
   "public"."ContactAttributeKey"."description",
   "public"."ContactAttributeKey"."type"::text,
   "public"."ContactAttributeKey"."dataType"::text,
-  "public"."ContactAttributeKey"."workspaceId"
+  "public"."ContactAttributeKey"."workspaceId",
+  "public"."ContactAttributeKey"."directoryId"
 FROM
   "public"."ContactAttributeKey"
 WHERE
@@ -5438,7 +5511,7 @@ OFFSET
 **create**: Create a row
 
 ```ts
-await prisma.contactAttributeKey.create({ data: { key: "example", workspaceId: "example" } });
+await prisma.contactAttributeKey.create({ data: { key: "example" } });
 ```
 
 ```sql
@@ -5450,8 +5523,7 @@ INSERT INTO
     "isUnique",
     "key",
     "type",
-    "dataType",
-    "workspaceId"
+    "dataType"
   )
 VALUES
   (
@@ -5461,8 +5533,7 @@ VALUES
     $4,
     $5,
     CAST($6::text AS "public"."ContactAttributeType"),
-    CAST($7::text AS "public"."ContactAttributeDataType"),
-    $8
+    CAST($7::text AS "public"."ContactAttributeDataType")
   )
 RETURNING
   "public"."ContactAttributeKey"."id",
@@ -5474,8 +5545,9 @@ RETURNING
   "public"."ContactAttributeKey"."description",
   "public"."ContactAttributeKey"."type"::text,
   "public"."ContactAttributeKey"."dataType"::text,
-  "public"."ContactAttributeKey"."workspaceId"
--- params: ["<cuid(1)>","<now()>","<now()>",false,"example","custom","string","example"]
+  "public"."ContactAttributeKey"."workspaceId",
+  "public"."ContactAttributeKey"."directoryId"
+-- params: ["<cuid(1)>","<now()>","<now()>",false,"example","custom","string"]
 ```
 
 **update**: Update a row
@@ -5507,7 +5579,8 @@ RETURNING
   "public"."ContactAttributeKey"."description",
   "public"."ContactAttributeKey"."type"::text,
   "public"."ContactAttributeKey"."dataType"::text,
-  "public"."ContactAttributeKey"."workspaceId"
+  "public"."ContactAttributeKey"."workspaceId",
+  "public"."ContactAttributeKey"."directoryId"
 -- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -5534,7 +5607,8 @@ RETURNING
   "public"."ContactAttributeKey"."description",
   "public"."ContactAttributeKey"."type"::text,
   "public"."ContactAttributeKey"."dataType"::text,
-  "public"."ContactAttributeKey"."workspaceId"
+  "public"."ContactAttributeKey"."workspaceId",
+  "public"."ContactAttributeKey"."directoryId"
 -- params: ["example"]
 ```
 
@@ -5545,30 +5619,34 @@ RETURNING
 ### Contact
 
 Represents a person or user who can receive and respond to surveys.
-Contacts are workspace-specific and can have multiple attributes and responses.
+Contacts belong to a contact directory and can have multiple attributes and responses.
 
 @property id - Unique identifier for the contact
-@property workspace - The workspace this contact belongs to
+@property directory - The contact directory this contact belongs to
+@property workspace - The workspace the contact was created from; never used for lookup or access
 @property responses - Survey responses from this contact
 @property attributes - Custom attributes associated with this contact
 @property displays - Record of surveys shown to this contact
 
 ![Contact and the models it relates to](tables/Contact.svg)
 
-| Field                      | Type       | Constraints                                 | Default      | Description |
-| -------------------------- | ---------- | ------------------------------------------- | ------------ | ----------- |
-| `id`                       | `String`   | PK NOT NULL                                 | `cuid(1)`    |             |
-| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                    | `now()`      |             |
-| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL                                    | `@updatedAt` |             |
-| `workspaceId`              | `String`   | NOT NULL → [Workspace.id](#model-Workspace) |              |             |
+| Field                      | Type       | Constraints                                           | Default      | Description |
+| -------------------------- | ---------- | ----------------------------------------------------- | ------------ | ----------- |
+| `id`                       | `String`   | PK NOT NULL                                           | `cuid(1)`    |             |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                              | `now()`      |             |
+| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL                                              | `@updatedAt` |             |
+| `workspaceId`              | `String`   | NULL → [Workspace.id](#model-Workspace)               |              |             |
+| `directoryId`              | `String`   | NULL → [ContactDirectory.id](#model-ContactDirectory) |              |             |
 
 #### Indexes
 
 - `@@index([workspaceId])`
+- `@@index([directoryId])`
 
 #### References
 
-- `workspaceId` → [Workspace.id](#model-Workspace) (many-to-one, on delete Cascade)
+- `workspaceId` → [Workspace.id](#model-Workspace) (many-to-one, on delete SetNull)
+- `directoryId` → [ContactDirectory.id](#model-ContactDirectory) (many-to-one, on delete Cascade)
 
 #### Referenced by
 
@@ -5583,14 +5661,19 @@ CREATE TABLE "Contact" (
     "id" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
-    "workspaceId" TEXT NOT NULL,
+    "workspaceId" TEXT,
+    "directoryId" TEXT,
 
     CONSTRAINT "Contact_pkey" PRIMARY KEY ("id")
 );
 
 CREATE INDEX "Contact_workspaceId_idx" ON "Contact"("workspaceId");
 
-ALTER TABLE "Contact" ADD CONSTRAINT "Contact_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+CREATE INDEX "Contact_directoryId_idx" ON "Contact"("directoryId");
+
+ALTER TABLE "Contact" ADD CONSTRAINT "Contact_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "Contact" ADD CONSTRAINT "Contact_directoryId_fkey" FOREIGN KEY ("directoryId") REFERENCES "ContactDirectory"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ```
 
 <details>
@@ -5607,7 +5690,8 @@ SELECT
   "public"."Contact"."id",
   "public"."Contact"."created_at",
   "public"."Contact"."updated_at",
-  "public"."Contact"."workspaceId"
+  "public"."Contact"."workspaceId",
+  "public"."Contact"."directoryId"
 FROM
   "public"."Contact"
 WHERE
@@ -5644,7 +5728,7 @@ FROM
 
 ```ts
 await prisma.contact.findMany({
-  include: { workspace: true, responses: true, attributes: true, displays: true },
+  include: { workspace: true, directory: true, responses: true, attributes: true, displays: true },
 });
 ```
 
@@ -5653,7 +5737,8 @@ SELECT
   "public"."Contact"."id",
   "public"."Contact"."created_at",
   "public"."Contact"."updated_at",
-  "public"."Contact"."workspaceId"
+  "public"."Contact"."workspaceId",
+  "public"."Contact"."directoryId"
 FROM
   "public"."Contact"
 WHERE
@@ -5683,7 +5768,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -5691,6 +5777,22 @@ WHERE
 OFFSET
   $2
 -- params: ["<workspaceId of the rows above>","0"]
+
+SELECT
+  "public"."ContactDirectory"."id",
+  "public"."ContactDirectory"."created_at",
+  "public"."ContactDirectory"."updated_at",
+  "public"."ContactDirectory"."name",
+  "public"."ContactDirectory"."matchingKey"::text,
+  "public"."ContactDirectory"."isArchived",
+  "public"."ContactDirectory"."organizationId"
+FROM
+  "public"."ContactDirectory"
+WHERE
+  "public"."ContactDirectory"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<directoryId of the rows above>","0"]
 
 SELECT
   "public"."Response"."id",
@@ -5764,7 +5866,8 @@ SELECT
   "public"."Contact"."id",
   "public"."Contact"."created_at",
   "public"."Contact"."updated_at",
-  "public"."Contact"."workspaceId"
+  "public"."Contact"."workspaceId",
+  "public"."Contact"."directoryId"
 FROM
   "public"."Contact"
 WHERE
@@ -5782,20 +5885,21 @@ OFFSET
 **create**: Create a row
 
 ```ts
-await prisma.contact.create({ data: { workspaceId: "example" } });
+await prisma.contact.create({ data: {} });
 ```
 
 ```sql
 INSERT INTO
-  "public"."Contact" ("id", "created_at", "updated_at", "workspaceId")
+  "public"."Contact" ("id", "created_at", "updated_at")
 VALUES
-  ($1, $2, $3, $4)
+  ($1, $2, $3)
 RETURNING
   "public"."Contact"."id",
   "public"."Contact"."created_at",
   "public"."Contact"."updated_at",
-  "public"."Contact"."workspaceId"
--- params: ["<cuid(1)>","<now()>","<now()>","example"]
+  "public"."Contact"."workspaceId",
+  "public"."Contact"."directoryId"
+-- params: ["<cuid(1)>","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -5821,7 +5925,8 @@ RETURNING
   "public"."Contact"."id",
   "public"."Contact"."created_at",
   "public"."Contact"."updated_at",
-  "public"."Contact"."workspaceId"
+  "public"."Contact"."workspaceId",
+  "public"."Contact"."directoryId"
 -- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -5842,7 +5947,8 @@ RETURNING
   "public"."Contact"."id",
   "public"."Contact"."created_at",
   "public"."Contact"."updated_at",
-  "public"."Contact"."workspaceId"
+  "public"."Contact"."workspaceId",
+  "public"."Contact"."directoryId"
 -- params: ["example"]
 ```
 
@@ -6138,7 +6244,8 @@ SELECT
   "public"."Contact"."id",
   "public"."Contact"."created_at",
   "public"."Contact"."updated_at",
-  "public"."Contact"."workspaceId"
+  "public"."Contact"."workspaceId",
+  "public"."Contact"."directoryId"
 FROM
   "public"."Contact"
 WHERE
@@ -6541,7 +6648,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -7077,7 +7185,8 @@ SELECT
   "public"."Contact"."id",
   "public"."Contact"."created_at",
   "public"."Contact"."updated_at",
-  "public"."Contact"."workspaceId"
+  "public"."Contact"."workspaceId",
+  "public"."Contact"."directoryId"
 FROM
   "public"."Contact"
 WHERE
@@ -7672,7 +7781,8 @@ SELECT
   "public"."ContactAttributeKey"."description",
   "public"."ContactAttributeKey"."type"::text,
   "public"."ContactAttributeKey"."dataType"::text,
-  "public"."ContactAttributeKey"."workspaceId"
+  "public"."ContactAttributeKey"."workspaceId",
+  "public"."ContactAttributeKey"."directoryId"
 FROM
   "public"."ContactAttributeKey"
 WHERE
@@ -8293,7 +8403,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -8460,7 +8571,8 @@ SELECT
   "public"."Segment"."description",
   "public"."Segment"."isPrivate",
   "public"."Segment"."filters",
-  "public"."Segment"."workspaceId"
+  "public"."Segment"."workspaceId",
+  "public"."Segment"."directoryId"
 FROM
   "public"."Segment"
 WHERE
@@ -10142,7 +10254,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -10448,7 +10561,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -10762,51 +10876,54 @@ Each organization can have multiple workspaces to separate different application
 
 ![Workspace and the models it relates to](tables/Workspace.svg)
 
-| Field                      | Type                                       | Constraints                                       | Default                            | Description                                                                                                                                                                             |
-| -------------------------- | ------------------------------------------ | ------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                       | `String`                                   | PK NOT NULL                                       | `cuid(1)`                          |                                                                                                                                                                                         |
-| `createdAt` (`created_at`) | `DateTime`                                 | NOT NULL                                          | `now()`                            |                                                                                                                                                                                         |
-| `updatedAt` (`updated_at`) | `DateTime`                                 | NOT NULL                                          | `@updatedAt`                       |                                                                                                                                                                                         |
-| `name`                     | `String`                                   | NOT NULL                                          |                                    |                                                                                                                                                                                         |
-| `legacyEnvironmentId`      | `String`                                   | UNIQUE NULL                                       |                                    |                                                                                                                                                                                         |
-| `organizationId`           | `String`                                   | NOT NULL → [Organization.id](#model-Organization) |                                    |                                                                                                                                                                                         |
-| `styling`                  | `Json`                                     | NOT NULL                                          | `"{\"allowStyleOverwrite\":true}"` | [Styling]                                                                                                                                                                               |
-| `config`                   | `Json`                                     | NOT NULL                                          | `"{}"`                             | [WorkspaceConfig]                                                                                                                                                                       |
-| `recontactDays`            | `Int`                                      | NOT NULL                                          | `7`                                |                                                                                                                                                                                         |
-| `linkSurveyBranding`       | `Boolean`                                  | NOT NULL                                          | `true`                             |                                                                                                                                                                                         |
-| `inAppSurveyBranding`      | `Boolean`                                  | NOT NULL                                          | `true`                             |                                                                                                                                                                                         |
-| `placement`                | [`WidgetPlacement`](#enum-WidgetPlacement) | NOT NULL                                          | `bottomRight`                      |                                                                                                                                                                                         |
-| `clickOutsideClose`        | `Boolean`                                  | NOT NULL                                          | `true`                             |                                                                                                                                                                                         |
-| `overlay`                  | [`SurveyOverlay`](#enum-SurveyOverlay)     | NOT NULL                                          | `none`                             |                                                                                                                                                                                         |
-| `overlayColor`             | `String`                                   | NULL                                              |                                    | Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`.                                                                                           |
-| `overlayOpacity`           | `Int`                                      | NULL                                              |                                    |                                                                                                                                                                                         |
-| `logo`                     | `Json`                                     | NULL                                              |                                    | [Logo]                                                                                                                                                                                  |
-| `appSetupCompleted`        | `Boolean`                                  | NOT NULL                                          | `false`                            |                                                                                                                                                                                         |
-| `customHeadScripts`        | `String`                                   | NULL                                              |                                    |                                                                                                                                                                                         |
-| `customCss`                | `Json`                                     | NULL                                              |                                    | [CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service.                                                                                             |
-| `customCssPrevious`        | `Json`                                     | NULL                                              |                                    | [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by submitting its source again through the current processor and authorization checks. |
+| Field                      | Type                                       | Constraints                                           | Default                            | Description                                                                                                                                                                             |
+| -------------------------- | ------------------------------------------ | ----------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | `String`                                   | PK NOT NULL                                           | `cuid(1)`                          |                                                                                                                                                                                         |
+| `createdAt` (`created_at`) | `DateTime`                                 | NOT NULL                                              | `now()`                            |                                                                                                                                                                                         |
+| `updatedAt` (`updated_at`) | `DateTime`                                 | NOT NULL                                              | `@updatedAt`                       |                                                                                                                                                                                         |
+| `name`                     | `String`                                   | NOT NULL                                              |                                    |                                                                                                                                                                                         |
+| `legacyEnvironmentId`      | `String`                                   | UNIQUE NULL                                           |                                    |                                                                                                                                                                                         |
+| `organizationId`           | `String`                                   | NOT NULL → [Organization.id](#model-Organization)     |                                    |                                                                                                                                                                                         |
+| `styling`                  | `Json`                                     | NOT NULL                                              | `"{\"allowStyleOverwrite\":true}"` | [Styling]                                                                                                                                                                               |
+| `config`                   | `Json`                                     | NOT NULL                                              | `"{}"`                             | [WorkspaceConfig]                                                                                                                                                                       |
+| `recontactDays`            | `Int`                                      | NOT NULL                                              | `7`                                |                                                                                                                                                                                         |
+| `linkSurveyBranding`       | `Boolean`                                  | NOT NULL                                              | `true`                             |                                                                                                                                                                                         |
+| `inAppSurveyBranding`      | `Boolean`                                  | NOT NULL                                              | `true`                             |                                                                                                                                                                                         |
+| `placement`                | [`WidgetPlacement`](#enum-WidgetPlacement) | NOT NULL                                              | `bottomRight`                      |                                                                                                                                                                                         |
+| `clickOutsideClose`        | `Boolean`                                  | NOT NULL                                              | `true`                             |                                                                                                                                                                                         |
+| `overlay`                  | [`SurveyOverlay`](#enum-SurveyOverlay)     | NOT NULL                                              | `none`                             |                                                                                                                                                                                         |
+| `overlayColor`             | `String`                                   | NULL                                                  |                                    | Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`.                                                                                           |
+| `overlayOpacity`           | `Int`                                      | NULL                                                  |                                    |                                                                                                                                                                                         |
+| `logo`                     | `Json`                                     | NULL                                                  |                                    | [Logo]                                                                                                                                                                                  |
+| `appSetupCompleted`        | `Boolean`                                  | NOT NULL                                              | `false`                            |                                                                                                                                                                                         |
+| `customHeadScripts`        | `String`                                   | NULL                                                  |                                    |                                                                                                                                                                                         |
+| `customCss`                | `Json`                                     | NULL                                                  |                                    | [CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service.                                                                                             |
+| `customCssPrevious`        | `Json`                                     | NULL                                                  |                                    | [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by submitting its source again through the current processor and authorization checks. |
+| `contactDirectoryId`       | `String`                                   | NULL → [ContactDirectory.id](#model-ContactDirectory) |                                    |                                                                                                                                                                                         |
 
 #### Indexes
 
+- `@@index([contactDirectoryId])`
 - `@@unique([organizationId, name])`
 
 #### References
 
 - `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
+- `contactDirectoryId` → [ContactDirectory.id](#model-ContactDirectory) (many-to-one, on delete SetNull)
 
 #### Referenced by
 
 - `id` ← [Creative.workspaceId](#model-Creative) (one-to-many, on delete Cascade)
 - `id` ← [Webhook.workspaceId](#model-Webhook) (one-to-many, on delete Cascade)
-- `id` ← [ContactAttributeKey.workspaceId](#model-ContactAttributeKey) (one-to-many, on delete Cascade)
-- `id` ← [Contact.workspaceId](#model-Contact) (one-to-many, on delete Cascade)
+- `id` ← [ContactAttributeKey.workspaceId](#model-ContactAttributeKey) (one-to-many, on delete SetNull)
+- `id` ← [Contact.workspaceId](#model-Contact) (one-to-many, on delete SetNull)
 - `id` ← [Tag.workspaceId](#model-Tag) (one-to-many, on delete Cascade)
 - `id` ← [Survey.workspaceId](#model-Survey) (one-to-many, on delete Cascade)
 - `id` ← [ActionClass.workspaceId](#model-ActionClass) (one-to-many, on delete Cascade)
 - `id` ← [Integration.workspaceId](#model-Integration) (one-to-many, on delete Cascade)
 - `id` ← [ApiKeyWorkspace.workspaceId](#model-ApiKeyWorkspace) (one-to-many, on delete Cascade)
 - `id` ← [McpGrantWorkspace.workspaceId](#model-McpGrantWorkspace) (one-to-many, on delete Cascade)
-- `id` ← [Segment.workspaceId](#model-Segment) (one-to-many, on delete Cascade)
+- `id` ← [Segment.workspaceId](#model-Segment) (one-to-many, on delete SetNull)
 - `id` ← [Language.workspaceId](#model-Language) (one-to-many, on delete Cascade)
 - `id` ← [EmbeddedData.workspaceId](#model-EmbeddedData) (one-to-many, on delete Cascade)
 - `id` ← [WorkspaceTeam.workspaceId](#model-WorkspaceTeam) (one-to-many, on delete Cascade)
@@ -10844,15 +10961,20 @@ CREATE TABLE "Workspace" (
     "customHeadScripts" TEXT,
     "customCss" JSONB,
     "customCssPrevious" JSONB,
+    "contactDirectoryId" TEXT,
 
     CONSTRAINT "Workspace_pkey" PRIMARY KEY ("id")
 );
 
 CREATE UNIQUE INDEX "Workspace_legacyEnvironmentId_key" ON "Workspace"("legacyEnvironmentId");
 
+CREATE INDEX "Workspace_contactDirectoryId_idx" ON "Workspace"("contactDirectoryId");
+
 CREATE UNIQUE INDEX "Workspace_organizationId_name_key" ON "Workspace"("organizationId", "name");
 
 ALTER TABLE "Workspace" ADD CONSTRAINT "Workspace_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "Workspace" ADD CONSTRAINT "Workspace_contactDirectoryId_fkey" FOREIGN KEY ("contactDirectoryId") REFERENCES "ContactDirectory"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ```
 
 <details>
@@ -10886,7 +11008,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -10934,6 +11057,7 @@ await prisma.workspace.findMany({
     embeddedFieldLabels: true,
     creatives: true,
     attachmentExports: true,
+    contactDirectory: true,
     surveys: true,
     contacts: true,
     actionClasses: true,
@@ -10973,7 +11097,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -11170,6 +11295,22 @@ OFFSET
 -- params: ["<id of the rows above>","0"]
 
 SELECT
+  "public"."ContactDirectory"."id",
+  "public"."ContactDirectory"."created_at",
+  "public"."ContactDirectory"."updated_at",
+  "public"."ContactDirectory"."name",
+  "public"."ContactDirectory"."matchingKey"::text,
+  "public"."ContactDirectory"."isArchived",
+  "public"."ContactDirectory"."organizationId"
+FROM
+  "public"."ContactDirectory"
+WHERE
+  "public"."ContactDirectory"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<contactDirectoryId of the rows above>","0"]
+
+SELECT
   "public"."Survey"."id",
   "public"."Survey"."hiddenFields",
   "public"."Survey"."variables",
@@ -11238,7 +11379,8 @@ SELECT
   "public"."Contact"."id",
   "public"."Contact"."created_at",
   "public"."Contact"."updated_at",
-  "public"."Contact"."workspaceId"
+  "public"."Contact"."workspaceId",
+  "public"."Contact"."directoryId"
 FROM
   "public"."Contact"
 WHERE
@@ -11275,7 +11417,8 @@ SELECT
   "public"."ContactAttributeKey"."description",
   "public"."ContactAttributeKey"."type"::text,
   "public"."ContactAttributeKey"."dataType"::text,
-  "public"."ContactAttributeKey"."workspaceId"
+  "public"."ContactAttributeKey"."workspaceId",
+  "public"."ContactAttributeKey"."directoryId"
 FROM
   "public"."ContactAttributeKey"
 WHERE
@@ -11325,7 +11468,8 @@ SELECT
   "public"."Segment"."description",
   "public"."Segment"."isPrivate",
   "public"."Segment"."filters",
-  "public"."Segment"."workspaceId"
+  "public"."Segment"."workspaceId",
+  "public"."Segment"."directoryId"
 FROM
   "public"."Segment"
 WHERE
@@ -11477,7 +11621,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -11554,7 +11699,8 @@ RETURNING
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 -- params: ["<cuid(1)>","<now()>","<now()>","example","example","{\"allowStyleOverwrite\":true}","{}","7",true,true,"bottomRight",true,"none",false]
 ```
 
@@ -11598,7 +11744,8 @@ RETURNING
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 -- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -11636,7 +11783,8 @@ RETURNING
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 -- params: ["example"]
 ```
 
@@ -11681,6 +11829,7 @@ supports multiple organizations with multi-tenancy.
 - `id` ← [ApiKey.organizationId](#model-ApiKey) (one-to-many, on delete Cascade)
 - `id` ← [McpGrantOrganization.organizationId](#model-McpGrantOrganization) (one-to-many, on delete Cascade)
 - `id` ← [Team.organizationId](#model-Team) (one-to-many, on delete Cascade)
+- `id` ← [ContactDirectory.organizationId](#model-ContactDirectory) (one-to-many, on delete Cascade)
 - `id` ← [FeedbackDirectory.organizationId](#model-FeedbackDirectory) (one-to-many, on delete Cascade)
 - `id` ← [RetentionPolicy.organizationId](#model-RetentionPolicy) (one-to-many, on delete Cascade)
 - `id` ← [RetentionExemption.organizationId](#model-RetentionExemption) (one-to-many, on delete Cascade)
@@ -11765,6 +11914,7 @@ await prisma.organization.findMany({
     teams: true,
     apiKeys: true,
     feedbackDirectories: true,
+    contactDirectories: true,
     retentionPolicies: true,
     retentionExemptions: true,
     retentionRuns: true,
@@ -11826,7 +11976,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -11915,6 +12066,22 @@ FROM
   "public"."FeedbackDirectory"
 WHERE
   "public"."FeedbackDirectory"."organizationId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."ContactDirectory"."id",
+  "public"."ContactDirectory"."created_at",
+  "public"."ContactDirectory"."updated_at",
+  "public"."ContactDirectory"."name",
+  "public"."ContactDirectory"."matchingKey"::text,
+  "public"."ContactDirectory"."isArchived",
+  "public"."ContactDirectory"."organizationId"
+FROM
+  "public"."ContactDirectory"
+WHERE
+  "public"."ContactDirectory"."organizationId" IN ($1)
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
@@ -14420,7 +14587,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -18499,7 +18667,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -20814,29 +20983,33 @@ Used for targeting surveys to specific user groups.
 @property title - Display name of the segment
 @property filters - Rules defining the segment
 @property isPrivate - Whether the segment is private
-@property workspace - The workspace this segment belongs to
+@property directory - The contact directory this segment belongs to
+@property workspace - The workspace the segment was created in; never used for lookup or access
 
 ![Segment and the models it relates to](tables/Segment.svg)
 
-| Field                      | Type       | Constraints                                 | Default      | Description     |
-| -------------------------- | ---------- | ------------------------------------------- | ------------ | --------------- |
-| `id`                       | `String`   | PK NOT NULL                                 | `cuid(1)`    |                 |
-| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                    | `now()`      |                 |
-| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL                                    | `@updatedAt` |                 |
-| `title`                    | `String`   | NOT NULL                                    |              |                 |
-| `description`              | `String`   | NULL                                        |              |                 |
-| `isPrivate`                | `Boolean`  | NOT NULL                                    | `true`       |                 |
-| `filters`                  | `Json`     | NOT NULL                                    | `"[]"`       | [SegmentFilter] |
-| `workspaceId`              | `String`   | NOT NULL → [Workspace.id](#model-Workspace) |              |                 |
+| Field                      | Type       | Constraints                                           | Default      | Description     |
+| -------------------------- | ---------- | ----------------------------------------------------- | ------------ | --------------- |
+| `id`                       | `String`   | PK NOT NULL                                           | `cuid(1)`    |                 |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                              | `now()`      |                 |
+| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL                                              | `@updatedAt` |                 |
+| `title`                    | `String`   | NOT NULL                                              |              |                 |
+| `description`              | `String`   | NULL                                                  |              |                 |
+| `isPrivate`                | `Boolean`  | NOT NULL                                              | `true`       |                 |
+| `filters`                  | `Json`     | NOT NULL                                              | `"[]"`       | [SegmentFilter] |
+| `workspaceId`              | `String`   | NULL → [Workspace.id](#model-Workspace)               |              |                 |
+| `directoryId`              | `String`   | NULL → [ContactDirectory.id](#model-ContactDirectory) |              |                 |
 
 #### Indexes
 
 - `@@index([workspaceId])`
 - `@@unique([workspaceId, title])`
+- `@@unique([directoryId, title])`
 
 #### References
 
-- `workspaceId` → [Workspace.id](#model-Workspace) (many-to-one, on delete Cascade)
+- `workspaceId` → [Workspace.id](#model-Workspace) (many-to-one, on delete SetNull)
+- `directoryId` → [ContactDirectory.id](#model-ContactDirectory) (many-to-one, on delete Cascade)
 
 #### Referenced by
 
@@ -20853,7 +21026,8 @@ CREATE TABLE "Segment" (
     "description" TEXT,
     "isPrivate" BOOLEAN NOT NULL DEFAULT true,
     "filters" JSONB NOT NULL DEFAULT '[]',
-    "workspaceId" TEXT NOT NULL,
+    "workspaceId" TEXT,
+    "directoryId" TEXT,
 
     CONSTRAINT "Segment_pkey" PRIMARY KEY ("id")
 );
@@ -20862,7 +21036,11 @@ CREATE INDEX "Segment_workspaceId_idx" ON "Segment"("workspaceId");
 
 CREATE UNIQUE INDEX "Segment_workspaceId_title_key" ON "Segment"("workspaceId", "title");
 
-ALTER TABLE "Segment" ADD CONSTRAINT "Segment_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+CREATE UNIQUE INDEX "Segment_directoryId_title_key" ON "Segment"("directoryId", "title");
+
+ALTER TABLE "Segment" ADD CONSTRAINT "Segment_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "Segment" ADD CONSTRAINT "Segment_directoryId_fkey" FOREIGN KEY ("directoryId") REFERENCES "ContactDirectory"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ```
 
 <details>
@@ -20883,7 +21061,8 @@ SELECT
   "public"."Segment"."description",
   "public"."Segment"."isPrivate",
   "public"."Segment"."filters",
-  "public"."Segment"."workspaceId"
+  "public"."Segment"."workspaceId",
+  "public"."Segment"."directoryId"
 FROM
   "public"."Segment"
 WHERE
@@ -20919,7 +21098,7 @@ FROM
 **findMany**: Every row with its relations
 
 ```ts
-await prisma.segment.findMany({ include: { workspace: true, surveys: true } });
+await prisma.segment.findMany({ include: { workspace: true, directory: true, surveys: true } });
 ```
 
 ```sql
@@ -20931,7 +21110,8 @@ SELECT
   "public"."Segment"."description",
   "public"."Segment"."isPrivate",
   "public"."Segment"."filters",
-  "public"."Segment"."workspaceId"
+  "public"."Segment"."workspaceId",
+  "public"."Segment"."directoryId"
 FROM
   "public"."Segment"
 WHERE
@@ -20961,7 +21141,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -20969,6 +21150,22 @@ WHERE
 OFFSET
   $2
 -- params: ["<workspaceId of the rows above>","0"]
+
+SELECT
+  "public"."ContactDirectory"."id",
+  "public"."ContactDirectory"."created_at",
+  "public"."ContactDirectory"."updated_at",
+  "public"."ContactDirectory"."name",
+  "public"."ContactDirectory"."matchingKey"::text,
+  "public"."ContactDirectory"."isArchived",
+  "public"."ContactDirectory"."organizationId"
+FROM
+  "public"."ContactDirectory"
+WHERE
+  "public"."ContactDirectory"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<directoryId of the rows above>","0"]
 
 SELECT
   "public"."Survey"."id",
@@ -21051,7 +21248,8 @@ SELECT
   "public"."Segment"."description",
   "public"."Segment"."isPrivate",
   "public"."Segment"."filters",
-  "public"."Segment"."workspaceId"
+  "public"."Segment"."workspaceId",
+  "public"."Segment"."directoryId"
 FROM
   "public"."Segment"
 WHERE
@@ -21069,7 +21267,7 @@ OFFSET
 **create**: Create a row
 
 ```ts
-await prisma.segment.create({ data: { title: "example", workspaceId: "example" } });
+await prisma.segment.create({ data: { title: "example" } });
 ```
 
 ```sql
@@ -21080,11 +21278,10 @@ INSERT INTO
     "updated_at",
     "title",
     "isPrivate",
-    "filters",
-    "workspaceId"
+    "filters"
   )
 VALUES
-  ($1, $2, $3, $4, $5, $6, $7)
+  ($1, $2, $3, $4, $5, $6)
 RETURNING
   "public"."Segment"."id",
   "public"."Segment"."created_at",
@@ -21093,8 +21290,9 @@ RETURNING
   "public"."Segment"."description",
   "public"."Segment"."isPrivate",
   "public"."Segment"."filters",
-  "public"."Segment"."workspaceId"
--- params: ["<cuid(1)>","<now()>","<now()>","example",true,"[]","example"]
+  "public"."Segment"."workspaceId",
+  "public"."Segment"."directoryId"
+-- params: ["<cuid(1)>","<now()>","<now()>","example",true,"[]"]
 ```
 
 **update**: Update a row
@@ -21124,7 +21322,8 @@ RETURNING
   "public"."Segment"."description",
   "public"."Segment"."isPrivate",
   "public"."Segment"."filters",
-  "public"."Segment"."workspaceId"
+  "public"."Segment"."workspaceId",
+  "public"."Segment"."directoryId"
 -- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -21149,7 +21348,8 @@ RETURNING
   "public"."Segment"."description",
   "public"."Segment"."isPrivate",
   "public"."Segment"."filters",
-  "public"."Segment"."workspaceId"
+  "public"."Segment"."workspaceId",
+  "public"."Segment"."directoryId"
 -- params: ["example"]
 ```
 
@@ -21304,7 +21504,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -22015,7 +22216,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -23535,7 +23737,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -23864,7 +24067,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -24221,7 +24425,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -24506,7 +24711,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -25594,21 +25800,21 @@ storage files that can't be removed inside the database transaction. A row is wr
 transaction as the delete, so a delete that commits always gets its cleanup and one that rolls back
 queues nothing. A worker drains it with retries, never giving up, and deletes each row once done.
 
-| Field                      | Type                                               | Constraints | Default      | Description                                                                                              |
-| -------------------------- | -------------------------------------------------- | ----------- | ------------ | -------------------------------------------------------------------------------------------------------- |
-| `id`                       | `String`                                           | PK NOT NULL | `cuid(2)`    |                                                                                                          |
-| `createdAt` (`created_at`) | `DateTime`                                         | NOT NULL    | `now()`      |                                                                                                          |
-| `updatedAt` (`updated_at`) | `DateTime`                                         | NOT NULL    | `@updatedAt` |                                                                                                          |
-| `kind`                     | [`DeletionCleanupKind`](#enum-DeletionCleanupKind) | NOT NULL    |              |                                                                                                          |
-| `organizationId`           | `String`                                           | NOT NULL    |              | Scoping and logs. Not foreign keys: the rows they name are usually gone already.                         |
-| `workspaceId`              | `String`                                           | NOT NULL    |              |                                                                                                          |
-| `surveyId`                 | `String`                                           | NOT NULL    |              |                                                                                                          |
-| `tenantIds`                | `String[]`                                         | NOT NULL    | `[]`         | Hub kinds: the organisation's feedback directories, read inside the delete's transaction.                |
-| `responseIds`              | `String[]`                                         | NOT NULL    | `[]`         | `hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response. |
-| `fileKeys`                 | `String[]`                                         | NOT NULL    | `[]`         | `storageFiles`: the object keys or URLs to delete.                                                       |
-| `attempts`                 | `Int`                                              | NOT NULL    | `0`          |                                                                                                          |
-| `nextAttemptAt`            | `DateTime`                                         | NOT NULL    | `now()`      | Not drained before this, so a late pipeline write can't slip in behind a survey's cleanup.               |
-| `lastError`                | `String`                                           | NULL        |              | The last failure: a short code and message, never record or file content.                                |
+| Field                      | Type                                               | Constraints | Default      | Description                                                                                                         |
+| -------------------------- | -------------------------------------------------- | ----------- | ------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | `String`                                           | PK NOT NULL | `cuid(2)`    |                                                                                                                     |
+| `createdAt` (`created_at`) | `DateTime`                                         | NOT NULL    | `now()`      |                                                                                                                     |
+| `updatedAt` (`updated_at`) | `DateTime`                                         | NOT NULL    | `@updatedAt` |                                                                                                                     |
+| `kind`                     | [`DeletionCleanupKind`](#enum-DeletionCleanupKind) | NOT NULL    |              |                                                                                                                     |
+| `organizationId`           | `String`                                           | NOT NULL    |              | Scoping and logs. Not foreign keys: the rows they name are usually gone already.                                    |
+| `workspaceId`              | `String`                                           | NULL        |              | Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK).               |
+| `surveyId`                 | `String`                                           | NULL        |              | Set for every kind but `hubTenant` (the table's CHECK).                                                             |
+| `tenantIds`                | `String[]`                                         | NOT NULL    | `[]`         | Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`: exactly one. |
+| `responseIds`              | `String[]`                                         | NOT NULL    | `[]`         | `hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response.            |
+| `fileKeys`                 | `String[]`                                         | NOT NULL    | `[]`         | `storageFiles`: the object keys or URLs to delete.                                                                  |
+| `attempts`                 | `Int`                                              | NOT NULL    | `0`          |                                                                                                                     |
+| `nextAttemptAt`            | `DateTime`                                         | NOT NULL    | `now()`      | Not drained before this, so a late pipeline write can't slip in behind a survey's cleanup.                          |
+| `lastError`                | `String`                                           | NULL        |              | The last failure: a short code and message, never record or file content.                                           |
 
 #### Indexes
 
@@ -25624,8 +25830,8 @@ CREATE TABLE "DeletionCleanup" (
     "updated_at" TIMESTAMP(3) NOT NULL,
     "kind" "DeletionCleanupKind" NOT NULL,
     "organizationId" TEXT NOT NULL,
-    "workspaceId" TEXT NOT NULL,
-    "surveyId" TEXT NOT NULL,
+    "workspaceId" TEXT,
+    "surveyId" TEXT,
     "tenantIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "responseIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "fileKeys" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -25735,14 +25941,7 @@ OFFSET
 **create**: Create a row
 
 ```ts
-await prisma.deletionCleanup.create({
-  data: {
-    kind: "hubSurvey",
-    organizationId: "example",
-    workspaceId: "example",
-    surveyId: "example",
-  },
-});
+await prisma.deletionCleanup.create({ data: { kind: "hubSurvey", organizationId: "example" } });
 ```
 
 ```sql
@@ -25753,8 +25952,6 @@ INSERT INTO
     "updated_at",
     "kind",
     "organizationId",
-    "workspaceId",
-    "surveyId",
     "tenantIds",
     "responseIds",
     "fileKeys",
@@ -25772,9 +25969,7 @@ VALUES
     $7,
     $8,
     $9,
-    $10,
-    $11,
-    $12
+    $10
   )
 RETURNING
   "public"."DeletionCleanup"."id",
@@ -25790,7 +25985,7 @@ RETURNING
   "public"."DeletionCleanup"."attempts",
   "public"."DeletionCleanup"."nextAttemptAt",
   "public"."DeletionCleanup"."lastError"
--- params: ["<cuid(2)>","<now()>","<now()>","hubSurvey","example","example","example",[],[],[],"0","<now()>"]
+-- params: ["<cuid(2)>","<now()>","<now()>","hubSurvey","example",[],[],[],"0","<now()>"]
 ```
 
 **update**: Update a row
@@ -26144,7 +26339,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -26577,7 +26773,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -27483,6 +27680,376 @@ RETURNING
 
 </details>
 
+<a id="model-ContactDirectory"></a>
+
+### ContactDirectory
+
+An organization-level home for contacts, their attribute keys and segments. Workspaces link to one
+directory (or none); several workspaces can share one.
+
+@property name - Required, unique per organization. The 6.3 migration names each directory after its
+workspace.
+@property matchingKey - How a contact is matched: email or userId. Chosen at creation, never changed.
+@property isArchived - An archived directory has no workspaces and keeps its contacts out of view. Only
+an explicit archive sets it; an active directory may have no workspaces (ADR 0064).
+@property workspaces - Workspaces that use this directory. Removing or deleting the last one leaves the
+directory active.
+
+![ContactDirectory and the models it relates to](tables/ContactDirectory.svg)
+
+| Field                      | Type                                                               | Constraints                                       | Default      | Description |
+| -------------------------- | ------------------------------------------------------------------ | ------------------------------------------------- | ------------ | ----------- |
+| `id`                       | `String`                                                           | PK NOT NULL                                       | `cuid(1)`    |             |
+| `createdAt` (`created_at`) | `DateTime`                                                         | NOT NULL                                          | `now()`      |             |
+| `updatedAt` (`updated_at`) | `DateTime`                                                         | NOT NULL                                          | `@updatedAt` |             |
+| `name`                     | `String`                                                           | NOT NULL                                          |              |             |
+| `matchingKey`              | [`ContactDirectoryMatchingKey`](#enum-ContactDirectoryMatchingKey) | NOT NULL                                          |              |             |
+| `isArchived`               | `Boolean`                                                          | NOT NULL                                          | `false`      |             |
+| `organizationId`           | `String`                                                           | NOT NULL → [Organization.id](#model-Organization) |              |             |
+
+#### Indexes
+
+- `@@unique([organizationId, name])`
+
+#### References
+
+- `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
+
+#### Referenced by
+
+- `id` ← [ContactAttributeKey.directoryId](#model-ContactAttributeKey) (one-to-many, on delete Cascade)
+- `id` ← [Contact.directoryId](#model-Contact) (one-to-many, on delete Cascade)
+- `id` ← [Workspace.contactDirectoryId](#model-Workspace) (one-to-many, on delete SetNull)
+- `id` ← [Segment.directoryId](#model-Segment) (one-to-many, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "ContactDirectory" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "name" TEXT NOT NULL,
+    "matchingKey" "ContactDirectoryMatchingKey" NOT NULL,
+    "isArchived" BOOLEAN NOT NULL DEFAULT false,
+    "organizationId" TEXT NOT NULL,
+
+    CONSTRAINT "ContactDirectory_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "ContactDirectory_organizationId_name_key" ON "ContactDirectory"("organizationId", "name");
+
+ALTER TABLE "ContactDirectory" ADD CONSTRAINT "ContactDirectory_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.contactDirectory.findMany();
+```
+
+```sql
+SELECT
+  "public"."ContactDirectory"."id",
+  "public"."ContactDirectory"."created_at",
+  "public"."ContactDirectory"."updated_at",
+  "public"."ContactDirectory"."name",
+  "public"."ContactDirectory"."matchingKey"::text,
+  "public"."ContactDirectory"."isArchived",
+  "public"."ContactDirectory"."organizationId"
+FROM
+  "public"."ContactDirectory"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.contactDirectory.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."ContactDirectory"."id"
+    FROM
+      "public"."ContactDirectory"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.contactDirectory.findMany({
+  include: {
+    organization: true,
+    workspaces: true,
+    contacts: true,
+    attributeKeys: true,
+    segments: true,
+  },
+});
+```
+
+```sql
+SELECT
+  "public"."ContactDirectory"."id",
+  "public"."ContactDirectory"."created_at",
+  "public"."ContactDirectory"."updated_at",
+  "public"."ContactDirectory"."name",
+  "public"."ContactDirectory"."matchingKey"::text,
+  "public"."ContactDirectory"."isArchived",
+  "public"."ContactDirectory"."organizationId"
+FROM
+  "public"."ContactDirectory"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Organization"."id",
+  "public"."Organization"."created_at",
+  "public"."Organization"."updated_at",
+  "public"."Organization"."name",
+  "public"."Organization"."whitelabel",
+  "public"."Organization"."isAISmartToolsEnabled",
+  "public"."Organization"."displayTimeZone"
+FROM
+  "public"."Organization"
+WHERE
+  "public"."Organization"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organizationId of the rows above>","0"]
+
+SELECT
+  "public"."Workspace"."id",
+  "public"."Workspace"."created_at",
+  "public"."Workspace"."updated_at",
+  "public"."Workspace"."name",
+  "public"."Workspace"."legacyEnvironmentId",
+  "public"."Workspace"."organizationId",
+  "public"."Workspace"."styling",
+  "public"."Workspace"."config",
+  "public"."Workspace"."recontactDays",
+  "public"."Workspace"."linkSurveyBranding",
+  "public"."Workspace"."inAppSurveyBranding",
+  "public"."Workspace"."placement"::text,
+  "public"."Workspace"."clickOutsideClose",
+  "public"."Workspace"."overlay"::text,
+  "public"."Workspace"."overlayColor",
+  "public"."Workspace"."overlayOpacity",
+  "public"."Workspace"."logo",
+  "public"."Workspace"."appSetupCompleted",
+  "public"."Workspace"."customHeadScripts",
+  "public"."Workspace"."customCss",
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
+FROM
+  "public"."Workspace"
+WHERE
+  "public"."Workspace"."contactDirectoryId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."Contact"."id",
+  "public"."Contact"."created_at",
+  "public"."Contact"."updated_at",
+  "public"."Contact"."workspaceId",
+  "public"."Contact"."directoryId"
+FROM
+  "public"."Contact"
+WHERE
+  "public"."Contact"."directoryId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."ContactAttributeKey"."id",
+  "public"."ContactAttributeKey"."created_at",
+  "public"."ContactAttributeKey"."updated_at",
+  "public"."ContactAttributeKey"."isUnique",
+  "public"."ContactAttributeKey"."key",
+  "public"."ContactAttributeKey"."name",
+  "public"."ContactAttributeKey"."description",
+  "public"."ContactAttributeKey"."type"::text,
+  "public"."ContactAttributeKey"."dataType"::text,
+  "public"."ContactAttributeKey"."workspaceId",
+  "public"."ContactAttributeKey"."directoryId"
+FROM
+  "public"."ContactAttributeKey"
+WHERE
+  "public"."ContactAttributeKey"."directoryId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."Segment"."id",
+  "public"."Segment"."created_at",
+  "public"."Segment"."updated_at",
+  "public"."Segment"."title",
+  "public"."Segment"."description",
+  "public"."Segment"."isPrivate",
+  "public"."Segment"."filters",
+  "public"."Segment"."workspaceId",
+  "public"."Segment"."directoryId"
+FROM
+  "public"."Segment"
+WHERE
+  "public"."Segment"."directoryId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.contactDirectory.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."ContactDirectory"."id",
+  "public"."ContactDirectory"."created_at",
+  "public"."ContactDirectory"."updated_at",
+  "public"."ContactDirectory"."name",
+  "public"."ContactDirectory"."matchingKey"::text,
+  "public"."ContactDirectory"."isArchived",
+  "public"."ContactDirectory"."organizationId"
+FROM
+  "public"."ContactDirectory"
+WHERE
+  (
+    "public"."ContactDirectory"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.contactDirectory.create({
+  data: { name: "example", matchingKey: "email", organizationId: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."ContactDirectory" (
+    "id",
+    "created_at",
+    "updated_at",
+    "name",
+    "matchingKey",
+    "isArchived",
+    "organizationId"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    CAST(
+      $5::text AS "public"."ContactDirectoryMatchingKey"
+    ),
+    $6,
+    $7
+  )
+RETURNING
+  "public"."ContactDirectory"."id",
+  "public"."ContactDirectory"."created_at",
+  "public"."ContactDirectory"."updated_at",
+  "public"."ContactDirectory"."name",
+  "public"."ContactDirectory"."matchingKey"::text,
+  "public"."ContactDirectory"."isArchived",
+  "public"."ContactDirectory"."organizationId"
+-- params: ["<cuid(1)>","<now()>","<now()>","example","email",false,"example"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.contactDirectory.update({
+  where: { id: "example" },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."ContactDirectory"
+SET
+  "created_at" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."ContactDirectory"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."ContactDirectory"."id",
+  "public"."ContactDirectory"."created_at",
+  "public"."ContactDirectory"."updated_at",
+  "public"."ContactDirectory"."name",
+  "public"."ContactDirectory"."matchingKey"::text,
+  "public"."ContactDirectory"."isArchived",
+  "public"."ContactDirectory"."organizationId"
+-- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.contactDirectory.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."ContactDirectory"
+WHERE
+  (
+    "public"."ContactDirectory"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."ContactDirectory"."id",
+  "public"."ContactDirectory"."created_at",
+  "public"."ContactDirectory"."updated_at",
+  "public"."ContactDirectory"."name",
+  "public"."ContactDirectory"."matchingKey"::text,
+  "public"."ContactDirectory"."isArchived",
+  "public"."ContactDirectory"."organizationId"
+-- params: ["example"]
+```
+
+</details>
+
 <a id="model-FeedbackDirectory"></a>
 
 ### FeedbackDirectory
@@ -28262,7 +28829,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -31336,7 +31904,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -32211,7 +32780,8 @@ SELECT
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
   "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious"
+  "public"."Workspace"."customCssPrevious",
+  "public"."Workspace"."contactDirectoryId"
 FROM
   "public"."Workspace"
 WHERE
@@ -33955,11 +34525,12 @@ CREATE TYPE "HubFieldType" AS ENUM ('text', 'categorical', 'nps', 'csat', 'ces',
 - `storageFiles`
 - `storageSurveyFolder`
 - `hubResponseOutcome`
+- `hubTenant`
 
 #### Definition
 
 ```sql
-CREATE TYPE "DeletionCleanupKind" AS ENUM ('hubSurvey', 'hubResponses', 'storageFiles', 'storageSurveyFolder', 'hubResponseOutcome');
+CREATE TYPE "DeletionCleanupKind" AS ENUM ('hubSurvey', 'hubResponses', 'storageFiles', 'storageSurveyFolder', 'hubResponseOutcome', 'hubTenant');
 ```
 
 <a id="enum-AttachmentExportStatus"></a>
@@ -33976,6 +34547,19 @@ CREATE TYPE "DeletionCleanupKind" AS ENUM ('hubSurvey', 'hubResponses', 'storage
 
 ```sql
 CREATE TYPE "AttachmentExportStatus" AS ENUM ('queued', 'running', 'completed', 'failed', 'expired');
+```
+
+<a id="enum-ContactDirectoryMatchingKey"></a>
+
+### ContactDirectoryMatchingKey
+
+- `email`
+- `userId`
+
+#### Definition
+
+```sql
+CREATE TYPE "ContactDirectoryMatchingKey" AS ENUM ('email', 'userId');
 ```
 
 <a id="enum-DashboardViewerAccessJoin"></a>

@@ -152,6 +152,11 @@ class User extends \Illuminate\Database\Eloquent\Model
         return $this->hasMany(GatewayGuardrail::class, 'created_by');
     }
 
+    public function gatewayModelAccessPoliciesCreated(): HasMany
+    {
+        return $this->hasMany(GatewayModelAccessPolicy::class, 'created_by');
+    }
+
     public function annotationQueueAssignment(): HasMany
     {
         return $this->hasMany(AnnotationQueueAssignment::class, 'user_id');
@@ -230,5 +235,10 @@ class User extends \Illuminate\Database\Eloquent\Model
     public function gatewayGuardrailAssignments(): HasMany
     {
         return $this->hasMany(GatewayGuardrailAssignment::class, 'user_id');
+    }
+
+    public function gatewayModelAccessPolicyAssignments(): HasMany
+    {
+        return $this->hasMany(GatewayModelAccessPolicyAssignment::class, 'user_id');
     }
 }

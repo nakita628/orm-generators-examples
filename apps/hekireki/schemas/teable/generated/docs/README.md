@@ -143,6 +143,7 @@ CREATE TABLE "base" (
     "schema_pass" TEXT,
     "v2_enabled" BOOLEAN NOT NULL DEFAULT false,
     "provision_state" "ProvisionState" NOT NULL DEFAULT 'ready',
+    "runtime" TEXT,
     "deleted_time" TIMESTAMP(3),
     "created_time" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "created_by" TEXT NOT NULL,
@@ -1692,6 +1693,7 @@ SELECT
   "public"."base"."schema_pass",
   "public"."base"."v2_enabled",
   "public"."base"."provision_state"::text,
+  "public"."base"."runtime",
   "public"."base"."deleted_time",
   "public"."base"."created_time",
   "public"."base"."created_by",
@@ -3291,6 +3293,7 @@ SELECT
   "public"."base"."schema_pass",
   "public"."base"."v2_enabled",
   "public"."base"."provision_state"::text,
+  "public"."base"."runtime",
   "public"."base"."deleted_time",
   "public"."base"."created_time",
   "public"."base"."created_by",
@@ -3715,21 +3718,22 @@ Table `base`.
 
 ![Base and the models it relates to](tables/Base.svg)
 
-| Field                                     | Type                                     | Constraints                         | Default      | Description |
-| ----------------------------------------- | ---------------------------------------- | ----------------------------------- | ------------ | ----------- |
-| `id`                                      | `String`                                 | PK NOT NULL                         | `cuid(1)`    |             |
-| `spaceId` (`space_id`)                    | `String`                                 | NOT NULL → [Space.id](#model-Space) |              |             |
-| `name`                                    | `String`                                 | NULL                                |              |             |
-| `order`                                   | `Float`                                  | NOT NULL                            |              |             |
-| `icon`                                    | `String`                                 | NULL                                |              |             |
-| `schemaPass` (`schema_pass`)              | `String`                                 | NULL                                |              |             |
-| `v2Enabled` (`v2_enabled`)                | `Boolean`                                | NOT NULL                            | `false`      |             |
-| `provisionState` (`provision_state`)      | [`ProvisionState`](#enum-ProvisionState) | NOT NULL                            | `ready`      |             |
-| `deletedTime` (`deleted_time`)            | `DateTime`                               | NULL                                |              |             |
-| `createdTime` (`created_time`)            | `DateTime`                               | NOT NULL                            | `now()`      |             |
-| `createdBy` (`created_by`)                | `String`                                 | NOT NULL                            |              |             |
-| `lastModifiedBy` (`last_modified_by`)     | `String`                                 | NULL                                |              |             |
-| `lastModifiedTime` (`last_modified_time`) | `DateTime`                               | NULL                                | `@updatedAt` |             |
+| Field                                     | Type                                     | Constraints                         | Default      | Description                                                                                |
+| ----------------------------------------- | ---------------------------------------- | ----------------------------------- | ------------ | ------------------------------------------------------------------------------------------ |
+| `id`                                      | `String`                                 | PK NOT NULL                         | `cuid(1)`    |                                                                                            |
+| `spaceId` (`space_id`)                    | `String`                                 | NOT NULL → [Space.id](#model-Space) |              |                                                                                            |
+| `name`                                    | `String`                                 | NULL                                |              |                                                                                            |
+| `order`                                   | `Float`                                  | NOT NULL                            |              |                                                                                            |
+| `icon`                                    | `String`                                 | NULL                                |              |                                                                                            |
+| `schemaPass` (`schema_pass`)              | `String`                                 | NULL                                |              |                                                                                            |
+| `v2Enabled` (`v2_enabled`)                | `Boolean`                                | NOT NULL                            | `false`      |                                                                                            |
+| `provisionState` (`provision_state`)      | [`ProvisionState`](#enum-ProvisionState) | NOT NULL                            | `ready`      |                                                                                            |
+| `runtime`                                 | `String`                                 | NULL                                |              | Where the project runs when not here: "next" is teable-next, which holds its data and code |
+| `deletedTime` (`deleted_time`)            | `DateTime`                               | NULL                                |              |                                                                                            |
+| `createdTime` (`created_time`)            | `DateTime`                               | NOT NULL                            | `now()`      |                                                                                            |
+| `createdBy` (`created_by`)                | `String`                                 | NOT NULL                            |              |                                                                                            |
+| `lastModifiedBy` (`last_modified_by`)     | `String`                                 | NULL                                |              |                                                                                            |
+| `lastModifiedTime` (`last_modified_time`) | `DateTime`                               | NULL                                | `@updatedAt` |                                                                                            |
 
 #### Indexes
 
@@ -3758,6 +3762,7 @@ CREATE TABLE "base" (
     "schema_pass" TEXT,
     "v2_enabled" BOOLEAN NOT NULL DEFAULT false,
     "provision_state" "ProvisionState" NOT NULL DEFAULT 'ready',
+    "runtime" TEXT,
     "deleted_time" TIMESTAMP(3),
     "created_time" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "created_by" TEXT NOT NULL,
@@ -3793,6 +3798,7 @@ SELECT
   "public"."base"."schema_pass",
   "public"."base"."v2_enabled",
   "public"."base"."provision_state"::text,
+  "public"."base"."runtime",
   "public"."base"."deleted_time",
   "public"."base"."created_time",
   "public"."base"."created_by",
@@ -3848,6 +3854,7 @@ SELECT
   "public"."base"."schema_pass",
   "public"."base"."v2_enabled",
   "public"."base"."provision_state"::text,
+  "public"."base"."runtime",
   "public"."base"."deleted_time",
   "public"."base"."created_time",
   "public"."base"."created_by",
@@ -3965,6 +3972,7 @@ SELECT
   "public"."base"."schema_pass",
   "public"."base"."v2_enabled",
   "public"."base"."provision_state"::text,
+  "public"."base"."runtime",
   "public"."base"."deleted_time",
   "public"."base"."created_time",
   "public"."base"."created_by",
@@ -4022,6 +4030,7 @@ RETURNING
   "public"."base"."schema_pass",
   "public"."base"."v2_enabled",
   "public"."base"."provision_state"::text,
+  "public"."base"."runtime",
   "public"."base"."deleted_time",
   "public"."base"."created_time",
   "public"."base"."created_by",
@@ -4055,6 +4064,7 @@ RETURNING
   "public"."base"."schema_pass",
   "public"."base"."v2_enabled",
   "public"."base"."provision_state"::text,
+  "public"."base"."runtime",
   "public"."base"."deleted_time",
   "public"."base"."created_time",
   "public"."base"."created_by",
@@ -4085,6 +4095,7 @@ RETURNING
   "public"."base"."schema_pass",
   "public"."base"."v2_enabled",
   "public"."base"."provision_state"::text,
+  "public"."base"."runtime",
   "public"."base"."deleted_time",
   "public"."base"."created_time",
   "public"."base"."created_by",
@@ -4286,6 +4297,7 @@ SELECT
   "public"."base"."schema_pass",
   "public"."base"."v2_enabled",
   "public"."base"."provision_state"::text,
+  "public"."base"."runtime",
   "public"."base"."deleted_time",
   "public"."base"."created_time",
   "public"."base"."created_by",
@@ -17954,6 +17966,7 @@ SELECT
   "public"."base"."schema_pass",
   "public"."base"."v2_enabled",
   "public"."base"."provision_state"::text,
+  "public"."base"."runtime",
   "public"."base"."deleted_time",
   "public"."base"."created_time",
   "public"."base"."created_by",

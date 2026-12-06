@@ -39,11 +39,27 @@ pub struct Model {
 pub enum Relation {
     #[sea_orm(has_many = "super::membership::Entity")]
     Memberships,
+    #[sea_orm(has_many = "super::mfa_factor::Entity")]
+    MfaFactors,
+    #[sea_orm(has_many = "super::mfa_recovery_code::Entity")]
+    MfaRecoveryCodes,
 }
 
 impl Related<super::membership::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Memberships.def()
+    }
+}
+
+impl Related<super::mfa_factor::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::MfaFactors.def()
+    }
+}
+
+impl Related<super::mfa_recovery_code::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::MfaRecoveryCodes.def()
     }
 }
 

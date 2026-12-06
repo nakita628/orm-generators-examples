@@ -24,4 +24,6 @@ public partial class OrganizationMembership
     public DateTime UpdatedAt { get; set; }
 
     public virtual ICollection<ProjectMembership> ProjectMemberships { get; set; } = new List<ProjectMembership>();
+
+    public virtual ICollection<GroupMembership> GroupMemberships { get; set; } = new List<GroupMembership>();
 }

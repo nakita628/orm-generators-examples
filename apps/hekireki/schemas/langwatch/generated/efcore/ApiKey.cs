@@ -102,6 +102,18 @@ public partial class ApiKey
     /// </summary>
     public string? CreatedByBrowserSessionId { get; set; }
 
+    /// <summary>
+    /// The person this key descends from, written once at creation: its owner, else the person of
+    /// the key or session that created it. Resolution refuses the key while that person is out of
+    /// standing (ADR-210). NULL on keys written before it and on keys nobody asked for.
+    /// </summary>
+    public string? LineageUserId { get; set; }
+
+    /// <summary>
+    /// The API key whose request created this one, else the CLI parent; never cascades (ADR-210).
+    /// </summary>
+    public string? LineageApiKeyId { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

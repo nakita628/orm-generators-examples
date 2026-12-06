@@ -3,6 +3,8 @@ class LiteLLMDailyTeamSpend < ApplicationRecord
   self.implicit_order_column = "created_at"
 
   attribute :id, default: -> { SecureRandom.uuid }
+  attribute :user_id, default: ""
+  attribute :ai_tool, default: ""
   attribute :prompt_tokens, default: 0
   attribute :completion_tokens, default: 0
   attribute :cache_read_input_tokens, default: 0
@@ -23,7 +25,7 @@ class LiteLLMDailyTeamSpend < ApplicationRecord
   attribute :ptu_flat_cost, default: 0
 
   validates :team_id,
-            uniqueness: { scope: %i[date api_key model custom_llm_provider mcp_namespaced_tool_name endpoint], conditions: -> { where.not(model: nil).where.not(custom_llm_provider: nil).where.not(mcp_namespaced_tool_name: nil).where.not(endpoint: nil) }, allow_nil: true }
+            uniqueness: { scope: %i[date api_key model custom_llm_provider mcp_namespaced_tool_name endpoint user_id ai_tool], conditions: -> { where.not(model: nil).where.not(custom_llm_provider: nil).where.not(mcp_namespaced_tool_name: nil).where.not(endpoint: nil) }, allow_nil: true }
   validates :date, presence: true
   validates :api_key, presence: true
 end

@@ -35,6 +35,7 @@ class GatewayRealtimeSessionEntity(
     var lastReportAt by GatewayRealtimeSessionTable.lastReportAt
     var reportedCostNanoUsd by GatewayRealtimeSessionTable.reportedCostNanoUsd
     var reportCount by GatewayRealtimeSessionTable.reportCount
+    var erasurePending by GatewayRealtimeSessionTable.erasurePending
     var createdAt by GatewayRealtimeSessionTable.createdAt
     var updatedAt by GatewayRealtimeSessionTable.updatedAt
 

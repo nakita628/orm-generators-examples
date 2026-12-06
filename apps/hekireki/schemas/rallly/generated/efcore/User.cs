@@ -69,6 +69,8 @@ public partial class User
 
     public virtual ICollection<SpaceMemberInvite> SpaceMemberInvites { get; set; } = new List<SpaceMemberInvite>();
 
+    public virtual ICollection<Contact> CreatedContacts { get; set; } = new List<Contact>();
+
     public virtual ICollection<NonprofitApplication> NonprofitApplications { get; set; } = new List<NonprofitApplication>();
 
     public virtual ICollection<Subscription> Subscriptions { get; set; } = new List<Subscription>();

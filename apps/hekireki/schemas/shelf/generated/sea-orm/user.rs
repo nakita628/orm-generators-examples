@@ -166,8 +166,18 @@ pub enum Relation {
     AssetImports,
     #[sea_orm(has_many = "super::audit_assignment::Entity")]
     AuditAssignments,
-    #[sea_orm(has_many = "super::problem_report::Entity")]
+    #[sea_orm(
+        has_many = "super::problem_report::Entity",
+        from = "Column::Id",
+        to = "super::problem_report::Column::ReporterId"
+    )]
     ProblemReports,
+    #[sea_orm(
+        has_many = "super::problem_report::Entity",
+        from = "Column::Id",
+        to = "super::problem_report::Column::ResolvedById"
+    )]
+    ResolvedProblemReports,
     #[sea_orm(has_many = "super::audit_asset::Entity")]
     AuditAssetsScanned,
     #[sea_orm(has_many = "super::audit_scan::Entity")]

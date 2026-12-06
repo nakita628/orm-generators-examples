@@ -9,6 +9,7 @@ object PrismaSchema {
         listOf(
             "CREATE TYPE \"ProjectDisabledReason\" AS ENUM ('PAYMENT_FAILED', 'EMAIL_REPUTATION', 'PHISHING_DETECTED', 'CARD_VERIFICATION_FAILED', 'CARD_VERIFICATION_REQUIRED', 'MANUAL')",
             "CREATE TYPE \"CardVerificationStatus\" AS ENUM ('PENDING', 'VERIFIED', 'REQUIRES_ACTION', 'FAILED')",
+            "CREATE TYPE \"MfaFactorType\" AS ENUM ('TOTP')",
             "CREATE TYPE \"AuthMethod\" AS ENUM ('PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH')",
             "CREATE TYPE \"Role\" AS ENUM ('OWNER', 'ADMIN', 'MEMBER')",
             "CREATE TYPE \"TemplateType\" AS ENUM ('TRANSACTIONAL', 'MARKETING', 'HEADLESS')",
@@ -26,6 +27,8 @@ object PrismaSchema {
     val tables: List<Table> =
         listOf(
             UserTable,
+            MfaFactorTable,
+            MfaRecoveryCodeTable,
             ProjectTable,
             MembershipTable,
             DomainTable,

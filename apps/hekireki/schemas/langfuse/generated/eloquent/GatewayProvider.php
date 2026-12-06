@@ -13,4 +13,5 @@ enum GatewayProvider: string
     case AZURE = 'azure';
     case GOOGLE_AI_STUDIO = 'google_ai_studio';
     case VERTEX = 'vertex';
+    case ALIBABA_CLOUD = 'alibaba_cloud';
 }

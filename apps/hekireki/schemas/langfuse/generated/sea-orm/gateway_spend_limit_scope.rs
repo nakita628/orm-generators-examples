@@ -12,6 +12,10 @@ pub enum GatewaySpendLimitScope {
     ApiKey,
     #[sea_orm(string_value = "USER")]
     User,
+    #[sea_orm(string_value = "GROUP")]
+    Group,
+    #[sea_orm(string_value = "GROUP_MEMBER_DEFAULT")]
+    GroupMemberDefault,
     #[sea_orm(string_value = "API_KEY_DEFAULT")]
     ApiKeyDefault,
     #[sea_orm(string_value = "USER_DEFAULT")]

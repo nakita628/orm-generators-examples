@@ -208,6 +208,8 @@ export interface Credits {
   createdAt: Generated<Timestamp>
   updatedAt: Timestamp
   type: Generated<string>
+  mediaId: string | null
+  source: string | null
 }
 
 export interface Clipping {
@@ -339,6 +341,7 @@ export interface Post {
   parentPostId: string | null
   releaseId: string | null
   releaseURL: string | null
+  publishedAt: Timestamp | null
   automationId: string | null
   settings: string | null
   image: string | null

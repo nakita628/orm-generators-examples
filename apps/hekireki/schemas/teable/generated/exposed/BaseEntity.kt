@@ -19,6 +19,9 @@ class BaseEntity(
     var schemaPass by BaseTable.schemaPass
     var v2Enabled by BaseTable.v2Enabled
     var provisionState by BaseTable.provisionState
+
+    /** Where the project runs when not here: "next" is teable-next, which holds its data and code */
+    var runtime by BaseTable.runtime
     var deletedTime by BaseTable.deletedTime
     var createdTime by BaseTable.createdTime
     var createdBy by BaseTable.createdBy

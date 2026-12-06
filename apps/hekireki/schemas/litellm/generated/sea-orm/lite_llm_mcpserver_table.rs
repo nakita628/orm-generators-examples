@@ -101,6 +101,8 @@ pub struct Model {
     #[sea_orm(default_value = false)]
     pub per_server_oauth_discovery: bool,
     #[sea_orm(default_value = false)]
+    pub forward_client_meta: bool,
+    #[sea_orm(default_value = false)]
     pub is_byok: bool,
     #[sea_orm(column_type = "Array(RcOrArc::new(ColumnType::Text))")]
     pub byok_description: Vec<String>,
