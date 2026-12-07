@@ -2,7 +2,7 @@
 
 ![ER diagram](er.svg)
 
-[Permission](#permission) · [Group](#group) · [ContentType](#contenttype) · [Session](#session) · [UserSocialAuth](#usersocialauth) · [Nonce](#nonce) · [Association](#association) · [Code](#code) · [Partial](#partial) · [taggit.Tag](#taggittag) · [taggit.TaggedItem](#taggittaggeditem) · [Constance](#constance) · [LogEntry](#logentry) · [SolarSchedule](#solarschedule) · [IntervalSchedule](#intervalschedule) · [ClockedSchedule](#clockedschedule) · [CrontabSchedule](#crontabschedule) · [PeriodicTasks](#periodictasks) · [PeriodicTask](#periodictask) · [TaskResult](#taskresult) · [ChordCounter](#chordcounter) · [GroupResult](#groupresult) · [ProviderNetwork](#providernetwork) · [Provider](#provider) · [CircuitType](#circuittype) · [Circuit](#circuit) · [CircuitTermination](#circuittermination) · [CloudAccount](#cloudaccount) · [CloudResourceType](#cloudresourcetype) · [CloudNetwork](#cloudnetwork) · [CloudNetworkPrefixAssignment](#cloudnetworkprefixassignment) · [CloudService](#cloudservice) · [CloudServiceNetworkAssignment](#cloudservicenetworkassignment) · [RegularExpressionValidationRule](#regularexpressionvalidationrule) · [MinMaxValidationRule](#minmaxvalidationrule) · [RequiredValidationRule](#requiredvalidationrule) · [UniqueValidationRule](#uniquevalidationrule) · [DataCompliance](#datacompliance) · [ConsolePort](#consoleport) · [ConsoleServerPort](#consoleserverport) · [PowerPort](#powerport) · [PowerOutlet](#poweroutlet) · [Interface](#interface) · [InterfaceRedundancyGroup](#interfaceredundancygroup) · [InterfaceRedundancyGroupAssociation](#interfaceredundancygroupassociation) · [FrontPort](#frontport) · [RearPort](#rearport) · [DeviceBay](#devicebay) · [InventoryItem](#inventoryitem) · [ModuleBay](#modulebay) · [CableType](#cabletype) · [Cable](#cable) · [CableToCableTermination](#cabletocabletermination) · [CablePath](#cablepath) · [ConsolePortTemplate](#consoleporttemplate) · [ConsoleServerPortTemplate](#consoleserverporttemplate) · [PowerPortTemplate](#powerporttemplate) · [PowerOutletTemplate](#poweroutlettemplate) · [InterfaceTemplate](#interfacetemplate) · [FrontPortTemplate](#frontporttemplate) · [RearPortTemplate](#rearporttemplate) · [DeviceBayTemplate](#devicebaytemplate) · [ModuleBayTemplate](#modulebaytemplate) · [Manufacturer](#manufacturer) · [DeviceFamily](#devicefamily) · [DeviceTypeToSoftwareImageFile](#devicetypetosoftwareimagefile) · [DeviceType](#devicetype) · [Platform](#platform) · [Device](#device) · [DeviceClusterAssignment](#deviceclusterassignment) · [VirtualChassis](#virtualchassis) · [DeviceRedundancyGroup](#deviceredundancygroup) · [SoftwareImageFile](#softwareimagefile) · [SoftwareVersion](#softwareversion) · [Controller](#controller) · [ControllerManagedDeviceGroup](#controllermanageddevicegroup) · [ModuleFamily](#modulefamily) · [ModuleType](#moduletype) · [Module](#module) · [VirtualDeviceContext](#virtualdevicecontext) · [InterfaceVDCAssignment](#interfacevdcassignment) · [LocationType](#locationtype) · [Location](#location) · [PowerPanel](#powerpanel) · [PowerFeed](#powerfeed) · [RackGroup](#rackgroup) · [Rack](#rack) · [RackReservation](#rackreservation) · [ObjectChange](#objectchange) · [ComputedField](#computedfield) · [CustomField](#customfield) · [CustomFieldChoice](#customfieldchoice) · [Relationship](#relationship) · [RelationshipAssociation](#relationshipassociation) · [extras.Tag](#extrastag) · [extras.TaggedItem](#extrastaggeditem) · [ApprovalWorkflowDefinition](#approvalworkflowdefinition) · [ApprovalWorkflowStageDefinition](#approvalworkflowstagedefinition) · [ApprovalWorkflow](#approvalworkflow) · [ApprovalWorkflowStage](#approvalworkflowstage) · [ApprovalWorkflowStageResponse](#approvalworkflowstageresponse) · [Role](#role) · [Status](#status) · [Contact](#contact) · [Team](#team) · [ContactAssociation](#contactassociation) · [GitRepository](#gitrepository) · [DynamicGroup](#dynamicgroup) · [DynamicGroupMembership](#dynamicgroupmembership) · [StaticGroupAssociation](#staticgroupassociation) · [Job](#job) · [JobHook](#jobhook) · [JobLogEntry](#joblogentry) · [JobQueue](#jobqueue) · [JobQueueAssignment](#jobqueueassignment) · [JobResult](#jobresult) · [JobConsoleEntry](#jobconsoleentry) · [JobButton](#jobbutton) · [ScheduledJobs](#scheduledjobs) · [ScheduledJob](#scheduledjob) · [MetadataType](#metadatatype) · [MetadataChoice](#metadatachoice) · [ObjectMetadata](#objectmetadata) · [ConfigContext](#configcontext) · [ConfigContextSchema](#configcontextschema) · [CustomLink](#customlink) · [ExportTemplate](#exporttemplate) · [ExternalIntegration](#externalintegration) · [FileAttachment](#fileattachment) · [FileProxy](#fileproxy) · [GraphQLQuery](#graphqlquery) · [HealthCheckTestModel](#healthchecktestmodel) · [ImageAttachment](#imageattachment) · [Note](#note) · [SavedView](#savedview) · [UserSavedViewAssociation](#usersavedviewassociation) · [Webhook](#webhook) · [Secret](#secret) · [SecretsGroup](#secretsgroup) · [SecretsGroupAssociation](#secretsgroupassociation) · [Namespace](#namespace) · [VRF](#vrf) · [VRFDeviceAssignment](#vrfdeviceassignment) · [VRFPrefixAssignment](#vrfprefixassignment) · [RouteTarget](#routetarget) · [RIR](#rir) · [Prefix](#prefix) · [PrefixLocationAssignment](#prefixlocationassignment) · [IPAddress](#ipaddress) · [IPAddressToInterface](#ipaddresstointerface) · [IPAddressRange](#ipaddressrange) · [VLANGroup](#vlangroup) · [VLAN](#vlan) · [VLANLocationAssignment](#vlanlocationassignment) · [Service](#service) · [VirtualServer](#virtualserver) · [LoadBalancerPool](#loadbalancerpool) · [LoadBalancerPoolMember](#loadbalancerpoolmember) · [HealthCheckMonitor](#healthcheckmonitor) · [CertificateProfile](#certificateprofile) · [VirtualServerCertificateProfileAssignment](#virtualservercertificateprofileassignment) · [LoadBalancerPoolMemberCertificateProfileAssignment](#loadbalancerpoolmembercertificateprofileassignment) · [TenantGroup](#tenantgroup) · [Tenant](#tenant) · [User](#user) · [Token](#token) · [ObjectPermission](#objectpermission) · [ClusterType](#clustertype) · [ClusterGroup](#clustergroup) · [Cluster](#cluster) · [VirtualMachine](#virtualmachine) · [VMInterface](#vminterface) · [VPNProfile](#vpnprofile) · [VPNPhase1Policy](#vpnphase1policy) · [VPNPhase2Policy](#vpnphase2policy) · [VPNProfilePhase1PolicyAssignment](#vpnprofilephase1policyassignment) · [VPNProfilePhase2PolicyAssignment](#vpnprofilephase2policyassignment) · [VPN](#vpn) · [VPNTunnel](#vpntunnel) · [VPNTunnelEndpoint](#vpntunnelendpoint) · [VPNTermination](#vpntermination) · [SupportedDataRate](#supporteddatarate) · [RadioProfile](#radioprofile) · [WirelessNetwork](#wirelessnetwork) · [ControllerManagedDeviceGroupWirelessNetworkAssignment](#controllermanageddevicegroupwirelessnetworkassignment) · [ControllerManagedDeviceGroupRadioProfileAssignment](#controllermanageddevicegroupradioprofileassignment) · [Request](#request) · [Response](#response) · [SQLQuery](#sqlquery) · [Profile](#profile)
+[Permission](#permission) · [Group](#group) · [ContentType](#contenttype) · [Session](#session) · [UserSocialAuth](#usersocialauth) · [Nonce](#nonce) · [Association](#association) · [Code](#code) · [Partial](#partial) · [taggit.Tag](#taggittag) · [taggit.TaggedItem](#taggittaggeditem) · [Constance](#constance) · [LogEntry](#logentry) · [SolarSchedule](#solarschedule) · [IntervalSchedule](#intervalschedule) · [ClockedSchedule](#clockedschedule) · [CrontabSchedule](#crontabschedule) · [PeriodicTasks](#periodictasks) · [PeriodicTask](#periodictask) · [TaskResult](#taskresult) · [ChordCounter](#chordcounter) · [GroupResult](#groupresult) · [ProviderNetwork](#providernetwork) · [Provider](#provider) · [CircuitType](#circuittype) · [Circuit](#circuit) · [CircuitTermination](#circuittermination) · [CloudAccount](#cloudaccount) · [CloudResourceType](#cloudresourcetype) · [CloudNetwork](#cloudnetwork) · [CloudNetworkPrefixAssignment](#cloudnetworkprefixassignment) · [CloudService](#cloudservice) · [CloudServiceNetworkAssignment](#cloudservicenetworkassignment) · [RegularExpressionValidationRule](#regularexpressionvalidationrule) · [MinMaxValidationRule](#minmaxvalidationrule) · [RequiredValidationRule](#requiredvalidationrule) · [UniqueValidationRule](#uniquevalidationrule) · [DataCompliance](#datacompliance) · [ConsolePort](#consoleport) · [ConsoleServerPort](#consoleserverport) · [PowerPort](#powerport) · [PowerOutlet](#poweroutlet) · [Interface](#interface) · [InterfaceRedundancyGroup](#interfaceredundancygroup) · [InterfaceRedundancyGroupAssociation](#interfaceredundancygroupassociation) · [FrontPort](#frontport) · [RearPort](#rearport) · [DeviceBay](#devicebay) · [InventoryItem](#inventoryitem) · [ModuleBay](#modulebay) · [CableType](#cabletype) · [Cable](#cable) · [CableToCableTermination](#cabletocabletermination) · [CablePath](#cablepath) · [ConsolePortTemplate](#consoleporttemplate) · [ConsoleServerPortTemplate](#consoleserverporttemplate) · [PowerPortTemplate](#powerporttemplate) · [PowerOutletTemplate](#poweroutlettemplate) · [InterfaceTemplate](#interfacetemplate) · [FrontPortTemplate](#frontporttemplate) · [RearPortTemplate](#rearporttemplate) · [DeviceBayTemplate](#devicebaytemplate) · [ModuleBayTemplate](#modulebaytemplate) · [Manufacturer](#manufacturer) · [DeviceFamily](#devicefamily) · [DeviceTypeToSoftwareImageFile](#devicetypetosoftwareimagefile) · [DeviceType](#devicetype) · [Platform](#platform) · [Device](#device) · [DeviceClusterAssignment](#deviceclusterassignment) · [VirtualChassis](#virtualchassis) · [DeviceRedundancyGroup](#deviceredundancygroup) · [SoftwareImageFile](#softwareimagefile) · [SoftwareVersion](#softwareversion) · [Controller](#controller) · [ControllerManagedDeviceGroup](#controllermanageddevicegroup) · [ModuleFamily](#modulefamily) · [ModuleType](#moduletype) · [Module](#module) · [VirtualDeviceContext](#virtualdevicecontext) · [InterfaceVDCAssignment](#interfacevdcassignment) · [LocationType](#locationtype) · [Location](#location) · [PowerPanel](#powerpanel) · [PowerFeed](#powerfeed) · [RackGroup](#rackgroup) · [Rack](#rack) · [RackReservation](#rackreservation) · [ObjectChange](#objectchange) · [ComputedField](#computedfield) · [CustomField](#customfield) · [CustomFieldChoice](#customfieldchoice) · [Relationship](#relationship) · [RelationshipAssociation](#relationshipassociation) · [extras.Tag](#extrastag) · [extras.TaggedItem](#extrastaggeditem) · [ApprovalWorkflowDefinition](#approvalworkflowdefinition) · [ApprovalWorkflowStageDefinition](#approvalworkflowstagedefinition) · [ApprovalWorkflow](#approvalworkflow) · [ApprovalWorkflowStage](#approvalworkflowstage) · [ApprovalWorkflowStageResponse](#approvalworkflowstageresponse) · [ArchivedObjectChange](#archivedobjectchange) · [ArchivedJobResult](#archivedjobresult) · [ArchivedJobLogEntry](#archivedjoblogentry) · [ArchivedJobConsoleEntry](#archivedjobconsoleentry) · [Role](#role) · [Status](#status) · [Contact](#contact) · [Team](#team) · [ContactAssociation](#contactassociation) · [GitRepository](#gitrepository) · [DynamicGroup](#dynamicgroup) · [DynamicGroupMembership](#dynamicgroupmembership) · [StaticGroupAssociation](#staticgroupassociation) · [Job](#job) · [JobHook](#jobhook) · [JobLogEntry](#joblogentry) · [JobQueue](#jobqueue) · [JobQueueAssignment](#jobqueueassignment) · [JobResult](#jobresult) · [JobConsoleEntry](#jobconsoleentry) · [JobButton](#jobbutton) · [ScheduledJobs](#scheduledjobs) · [ScheduledJob](#scheduledjob) · [MetadataType](#metadatatype) · [MetadataChoice](#metadatachoice) · [ObjectMetadata](#objectmetadata) · [ConfigContext](#configcontext) · [ConfigContextSchema](#configcontextschema) · [CustomLink](#customlink) · [ExportTemplate](#exporttemplate) · [ExternalIntegration](#externalintegration) · [FileAttachment](#fileattachment) · [FileProxy](#fileproxy) · [GraphQLQuery](#graphqlquery) · [HealthCheckTestModel](#healthchecktestmodel) · [ImageAttachment](#imageattachment) · [Note](#note) · [SavedView](#savedview) · [UserSavedViewAssociation](#usersavedviewassociation) · [Webhook](#webhook) · [Secret](#secret) · [SecretsGroup](#secretsgroup) · [SecretsGroupAssociation](#secretsgroupassociation) · [Namespace](#namespace) · [VRF](#vrf) · [VRFDeviceAssignment](#vrfdeviceassignment) · [VRFPrefixAssignment](#vrfprefixassignment) · [RouteTarget](#routetarget) · [RIR](#rir) · [Prefix](#prefix) · [PrefixLocationAssignment](#prefixlocationassignment) · [IPAddress](#ipaddress) · [IPAddressToInterface](#ipaddresstointerface) · [IPAddressRange](#ipaddressrange) · [VLANGroup](#vlangroup) · [VLAN](#vlan) · [VLANLocationAssignment](#vlanlocationassignment) · [Service](#service) · [VirtualServer](#virtualserver) · [LoadBalancerPool](#loadbalancerpool) · [LoadBalancerPoolMember](#loadbalancerpoolmember) · [HealthCheckMonitor](#healthcheckmonitor) · [CertificateProfile](#certificateprofile) · [VirtualServerCertificateProfileAssignment](#virtualservercertificateprofileassignment) · [LoadBalancerPoolMemberCertificateProfileAssignment](#loadbalancerpoolmembercertificateprofileassignment) · [TenantGroup](#tenantgroup) · [Tenant](#tenant) · [User](#user) · [Token](#token) · [ObjectPermission](#objectpermission) · [ClusterType](#clustertype) · [ClusterGroup](#clustergroup) · [Cluster](#cluster) · [VirtualMachine](#virtualmachine) · [VMInterface](#vminterface) · [VPNProfile](#vpnprofile) · [VPNPhase1Policy](#vpnphase1policy) · [VPNPhase2Policy](#vpnphase2policy) · [VPNProfilePhase1PolicyAssignment](#vpnprofilephase1policyassignment) · [VPNProfilePhase2PolicyAssignment](#vpnprofilephase2policyassignment) · [VPN](#vpn) · [VPNTunnel](#vpntunnel) · [VPNTunnelEndpoint](#vpntunnelendpoint) · [VPNTermination](#vpntermination) · [SupportedDataRate](#supporteddatarate) · [RadioProfile](#radioprofile) · [WirelessNetwork](#wirelessnetwork) · [ControllerManagedDeviceGroupWirelessNetworkAssignment](#controllermanageddevicegroupwirelessnetworkassignment) · [ControllerManagedDeviceGroupRadioProfileAssignment](#controllermanageddevicegroupradioprofileassignment) · [Request](#request) · [Response](#response) · [SQLQuery](#sqlquery) · [Profile](#profile)
 
 <details>
 <summary>The whole schema as SQL</summary>
@@ -148,7 +148,7 @@ CREATE TABLE "dcim_devicefamily" ("id" uuid NOT NULL PRIMARY KEY, "created" time
 
 CREATE TABLE "dcim_devicetypetosoftwareimagefile" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "device_type_id" uuid NOT NULL, "software_image_file_id" uuid NOT NULL);
 
-CREATE TABLE "dcim_devicetype" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "manufacturer_id" uuid NOT NULL, "device_family_id" uuid NULL, "model" varchar(255) NOT NULL, "part_number" varchar(255) NOT NULL, "u_height" smallint NOT NULL CHECK ("u_height" >= 0), "is_full_depth" boolean NOT NULL, "subdevice_role" varchar(50) NOT NULL, "front_image" varchar(100) NOT NULL, "rear_image" varchar(100) NOT NULL, "comments" text NOT NULL);
+CREATE TABLE "dcim_devicetype" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "manufacturer_id" uuid NOT NULL, "device_family_id" uuid NULL, "model" varchar(255) NOT NULL, "part_number" varchar(255) NOT NULL, "u_height" smallint NOT NULL CHECK ("u_height" >= 0), "is_full_depth" boolean NOT NULL, "depth" smallint NULL CHECK ("depth" >= 0), "depth_unit" varchar(50) NOT NULL, "weight" numeric(8, 2) NULL, "weight_unit" varchar(50) NOT NULL, "subdevice_role" varchar(50) NOT NULL, "front_image" varchar(100) NOT NULL, "rear_image" varchar(100) NOT NULL, "comments" text NOT NULL);
 
 CREATE TABLE "dcim_platform" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "name" varchar(255) NOT NULL UNIQUE, "manufacturer_id" uuid NULL, "network_driver" varchar(255) NOT NULL, "napalm_driver" varchar(255) NOT NULL, "napalm_args" jsonb NULL, "description" varchar(255) NOT NULL);
 
@@ -172,7 +172,7 @@ CREATE TABLE "dcim_controllermanageddevicegroup" ("id" uuid NOT NULL PRIMARY KEY
 
 CREATE TABLE "dcim_modulefamily" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "name" varchar(255) NOT NULL UNIQUE, "description" varchar(255) NOT NULL);
 
-CREATE TABLE "dcim_moduletype" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "manufacturer_id" uuid NOT NULL, "module_family_id" uuid NULL, "model" varchar(255) NOT NULL, "part_number" varchar(255) NOT NULL, "front_image" varchar(100) NOT NULL, "rear_image" varchar(100) NOT NULL, "comments" text NOT NULL);
+CREATE TABLE "dcim_moduletype" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "manufacturer_id" uuid NOT NULL, "module_family_id" uuid NULL, "model" varchar(255) NOT NULL, "part_number" varchar(255) NOT NULL, "weight" numeric(8, 2) NULL, "weight_unit" varchar(50) NOT NULL, "front_image" varchar(100) NOT NULL, "rear_image" varchar(100) NOT NULL, "comments" text NOT NULL);
 
 CREATE TABLE "dcim_module" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "module_type_id" uuid NOT NULL, "parent_module_bay_id" uuid NULL UNIQUE, "status_id" uuid NOT NULL, "role_id" uuid NULL, "tenant_id" uuid NULL, "serial" varchar(255) NULL, "asset_tag" varchar(255) NULL UNIQUE, "location_id" uuid NULL, CONSTRAINT "dcim_module_module_type_serial_unique" UNIQUE ("module_type_id", "serial"));
 
@@ -196,7 +196,7 @@ CREATE TABLE "dcim_rack" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp wi
 
 CREATE TABLE "dcim_rackreservation" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "rack_id" uuid NOT NULL, "units" jsonb NOT NULL, "tenant_id" uuid NULL, "user_id" uuid NOT NULL, "description" varchar(255) NOT NULL);
 
-CREATE TABLE "extras_objectchange" ("id" uuid NOT NULL PRIMARY KEY, "time" timestamp with time zone NOT NULL, "user_id" uuid NULL, "user_name" varchar(150) NOT NULL, "request_id" uuid NOT NULL, "action" varchar(50) NOT NULL, "changed_object_type_id" integer NULL, "changed_object_id" uuid NOT NULL, "change_context" varchar(50) NOT NULL, "change_context_detail" varchar(400) NOT NULL, "related_object_type_id" integer NULL, "related_object_id" uuid NULL, "object_repr" varchar(200) NOT NULL, "object_data" jsonb NOT NULL, "object_data_v2" jsonb NULL);
+CREATE TABLE "extras_objectchange" ("id" uuid NOT NULL PRIMARY KEY, "time" timestamp with time zone NOT NULL, "user_id" uuid NULL, "user_name" varchar(150) NOT NULL, "request_id" uuid NOT NULL, "action" varchar(50) NOT NULL, "changed_object_type_id" integer NULL, "changed_object_id" uuid NOT NULL, "change_context" varchar(50) NOT NULL, "change_context_detail" varchar(400) NOT NULL, "related_object_type_id" integer NULL, "related_object_id" uuid NULL, "object_repr" varchar(200) NOT NULL, "object_data" jsonb NULL, "object_data_v2" jsonb NULL);
 
 CREATE TABLE "extras_computedfield" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "content_type_id" integer NOT NULL, "key" varchar(255) NOT NULL UNIQUE, "output_type" varchar(50) NOT NULL, "grouping" varchar(255) NOT NULL, "label" varchar(255) NOT NULL, "description" varchar(255) NOT NULL, "template" text NOT NULL, "fallback_value" varchar(500) NOT NULL, "weight" smallint NOT NULL CHECK ("weight" >= 0), "advanced_ui" boolean NOT NULL);
 
@@ -226,6 +226,14 @@ CREATE TABLE "extras_approvalworkflowstage" ("id" uuid NOT NULL PRIMARY KEY, "cr
 
 CREATE TABLE "extras_approvaluserresponse" ("id" uuid NOT NULL PRIMARY KEY, "approval_workflow_stage_id" uuid NOT NULL, "user_id" uuid NOT NULL, "comments" varchar(255) NOT NULL, "state" varchar(255) NOT NULL, "last_updated" timestamp with time zone NULL);
 
+CREATE TABLE "extras_archivedobjectchange" ("id" uuid NOT NULL PRIMARY KEY, "time" timestamp with time zone NOT NULL, "user_id" uuid NULL, "user_name" varchar(150) NOT NULL, "request_id" uuid NOT NULL, "action" varchar(50) NOT NULL, "changed_object_type_id" integer NULL, "changed_object_id" uuid NOT NULL, "change_context" varchar(50) NOT NULL, "change_context_detail" varchar(400) NOT NULL, "related_object_type_id" integer NULL, "related_object_id" uuid NULL, "object_repr" varchar(200) NOT NULL, "object_data" jsonb NULL, "object_data_v2" jsonb NULL);
+
+CREATE TABLE "extras_archivedjobresult" ("id" uuid NOT NULL PRIMARY KEY, "_custom_field_data" jsonb NOT NULL, "job_model_id" uuid NULL, "name" varchar(255) NOT NULL, "task_name" varchar(255) NULL, "date_created" timestamp with time zone NOT NULL, "date_started" timestamp with time zone NULL, "date_done" timestamp with time zone NULL, "user_id" uuid NULL, "user_name" varchar(150) NOT NULL, "status" varchar(30) NOT NULL, "result" jsonb NULL, "worker" varchar(100) NULL, "task_args" jsonb NOT NULL, "task_kwargs" jsonb NOT NULL, "celery_kwargs" jsonb NOT NULL, "traceback" text NULL, "meta" jsonb NULL, "scheduled_job_id" uuid NULL, "debug_log_count" integer NULL CHECK ("debug_log_count" >= 0), "success_log_count" integer NULL CHECK ("success_log_count" >= 0), "info_log_count" integer NULL CHECK ("info_log_count" >= 0), "warning_log_count" integer NULL CHECK ("warning_log_count" >= 0), "error_log_count" integer NULL CHECK ("error_log_count" >= 0), "canceled_by_id" uuid NULL, "canceled_by_user_name" varchar(150) NOT NULL, "cancel_type" varchar(30) NOT NULL, "date_canceled" timestamp with time zone NULL);
+
+CREATE TABLE "extras_archivedjoblogentry" ("id" uuid NOT NULL PRIMARY KEY, "job_result_id" uuid NOT NULL, "log_level" varchar(32) NOT NULL, "grouping" varchar(100) NOT NULL, "message" text NOT NULL, "created" timestamp with time zone NOT NULL, "log_object" varchar(200) NOT NULL, "absolute_url" varchar(255) NOT NULL);
+
+CREATE TABLE "extras_archivedjobconsoleentry" ("id" uuid NOT NULL PRIMARY KEY, "job_result_id" uuid NOT NULL, "timestamp" timestamp with time zone NOT NULL, "output_type" varchar(10) NOT NULL, "text" text NOT NULL);
+
 CREATE TABLE "extras_role" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "name" varchar(255) NOT NULL UNIQUE, "color" varchar(6) NOT NULL, "description" varchar(255) NOT NULL, "weight" smallint NULL CHECK ("weight" >= 0));
 
 CREATE TABLE "extras_role_content_types" ("id" bigint NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "role_id" uuid NOT NULL, "contenttype_id" integer NOT NULL);
@@ -252,7 +260,7 @@ CREATE TABLE "extras_staticgroupassociation" ("id" uuid NOT NULL PRIMARY KEY, "c
 
 CREATE TABLE "extras_job" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "module_name" varchar(100) NOT NULL, "job_class_name" varchar(100) NOT NULL, "grouping" varchar(255) NOT NULL, "name" varchar(100) NOT NULL UNIQUE, "description" text NOT NULL, "installed" boolean NOT NULL, "enabled" boolean NOT NULL, "is_job_hook_receiver" boolean NOT NULL, "is_job_button_receiver" boolean NOT NULL, "has_sensitive_variables" boolean NOT NULL, "is_singleton" boolean NOT NULL, "console_log_default" boolean NOT NULL, "hidden" boolean NOT NULL, "dryrun_default" boolean NOT NULL, "read_only" boolean NOT NULL, "soft_time_limit" double precision NOT NULL, "time_limit" double precision NOT NULL, "supports_dryrun" boolean NOT NULL, "default_job_queue_id" uuid NOT NULL, "grouping_override" boolean NOT NULL, "name_override" boolean NOT NULL, "console_log_default_override" boolean NOT NULL, "description_override" boolean NOT NULL, "dryrun_default_override" boolean NOT NULL, "hidden_override" boolean NOT NULL, "soft_time_limit_override" boolean NOT NULL, "time_limit_override" boolean NOT NULL, "has_sensitive_variables_override" boolean NOT NULL, "job_queues_override" boolean NOT NULL, "default_job_queue_override" boolean NOT NULL, "is_singleton_override" boolean NOT NULL);
 
-CREATE TABLE "extras_jobhook" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "enabled" boolean NOT NULL, "job_id" uuid NOT NULL, "name" varchar(255) NOT NULL UNIQUE, "type_create" boolean NOT NULL, "type_delete" boolean NOT NULL, "type_update" boolean NOT NULL);
+CREATE TABLE "extras_jobhook" ("id" uuid NOT NULL PRIMARY KEY, "conditions" jsonb NOT NULL, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "_custom_field_data" jsonb NOT NULL, "enabled" boolean NOT NULL, "job_id" uuid NOT NULL, "name" varchar(255) NOT NULL UNIQUE, "type_create" boolean NOT NULL, "type_delete" boolean NOT NULL, "type_update" boolean NOT NULL);
 
 CREATE TABLE "extras_jobhook_content_types" ("id" bigint NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "jobhook_id" uuid NOT NULL, "contenttype_id" integer NOT NULL);
 
@@ -332,7 +340,7 @@ CREATE TABLE "extras_savedview" ("id" uuid NOT NULL PRIMARY KEY, "created" times
 
 CREATE TABLE "extras_usersavedviewassociation" ("id" uuid NOT NULL PRIMARY KEY, "saved_view_id" uuid NOT NULL, "user_id" uuid NOT NULL, "view_name" varchar(255) NOT NULL);
 
-CREATE TABLE "extras_webhook" ("id" uuid NOT NULL PRIMARY KEY, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "name" varchar(255) NOT NULL UNIQUE, "type_create" boolean NOT NULL, "type_update" boolean NOT NULL, "type_delete" boolean NOT NULL, "payload_url" varchar(500) NOT NULL, "enabled" boolean NOT NULL, "http_method" varchar(30) NOT NULL, "http_content_type" varchar(255) NOT NULL, "additional_headers" text NOT NULL, "body_template" text NOT NULL, "secret" varchar(255) NOT NULL, "ssl_verification" boolean NOT NULL, "ca_file_path" varchar(4096) NOT NULL);
+CREATE TABLE "extras_webhook" ("id" uuid NOT NULL PRIMARY KEY, "conditions" jsonb NOT NULL, "created" timestamp with time zone NULL, "last_updated" timestamp with time zone NULL, "name" varchar(255) NOT NULL UNIQUE, "type_create" boolean NOT NULL, "type_update" boolean NOT NULL, "type_delete" boolean NOT NULL, "payload_url" varchar(500) NOT NULL, "enabled" boolean NOT NULL, "http_method" varchar(30) NOT NULL, "http_content_type" varchar(255) NOT NULL, "additional_headers" text NOT NULL, "body_template" text NOT NULL, "secret" varchar(255) NOT NULL, "ssl_verification" boolean NOT NULL, "ca_file_path" varchar(4096) NOT NULL);
 
 CREATE TABLE "extras_webhook_content_types" ("id" bigint NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "webhook_id" uuid NOT NULL, "contenttype_id" integer NOT NULL);
 
@@ -1770,6 +1778,50 @@ CREATE INDEX "extras_approvaluserresponse_approval_workflow_stage_id_ee56bc0c" O
 
 CREATE INDEX "extras_approvaluserresponse_user_id_13bb9039" ON "extras_approvaluserresponse" ("user_id");
 
+CREATE INDEX "extras_archivedobjectchange_time_a3d37f58" ON "extras_archivedobjectchange" ("time");
+
+CREATE INDEX "extras_archivedobjectchange_user_name_f7e4ad86" ON "extras_archivedobjectchange" ("user_name");
+
+CREATE INDEX "extras_archivedobjectchange_user_name_f7e4ad86_like" ON "extras_archivedobjectchange" ("user_name" varchar_pattern_ops);
+
+CREATE INDEX "extras_archivedobjectchange_request_id_16b8dbf8" ON "extras_archivedobjectchange" ("request_id");
+
+CREATE INDEX "extras_aoc_changed_obj_idx" ON "extras_archivedobjectchange" ("changed_object_type_id", "changed_object_id");
+
+CREATE INDEX "extras_aoc_related_obj_idx" ON "extras_archivedobjectchange" ("related_object_type_id", "related_object_id");
+
+CREATE INDEX "extras_archivedjobresult_job_model_id_e2258a8a" ON "extras_archivedjobresult" ("job_model_id");
+
+CREATE INDEX "extras_archivedjobresult_name_13f23c9a" ON "extras_archivedjobresult" ("name");
+
+CREATE INDEX "extras_archivedjobresult_name_13f23c9a_like" ON "extras_archivedjobresult" ("name" varchar_pattern_ops);
+
+CREATE INDEX "extras_archivedjobresult_date_created_4bd31cec" ON "extras_archivedjobresult" ("date_created");
+
+CREATE INDEX "extras_archivedjobresult_date_done_b7d77036" ON "extras_archivedjobresult" ("date_done");
+
+CREATE INDEX "extras_archivedjobresult_user_name_069efca7" ON "extras_archivedjobresult" ("user_name");
+
+CREATE INDEX "extras_archivedjobresult_user_name_069efca7_like" ON "extras_archivedjobresult" ("user_name" varchar_pattern_ops);
+
+CREATE INDEX "extras_ajr_statrcreate_idx" ON "extras_archivedjobresult" ("status", "date_created" DESC);
+
+ALTER TABLE "extras_archivedjoblogentry" ADD CONSTRAINT "extras_archivedjoblo_job_result_id_f1766671_fk_extras_ar" FOREIGN KEY ("job_result_id") REFERENCES "extras_archivedjobresult" ("id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "extras_archivedjoblogentry_job_result_id_f1766671" ON "extras_archivedjoblogentry" ("job_result_id");
+
+CREATE INDEX "extras_archivedjoblogentry_created_9da2bed3" ON "extras_archivedjoblogentry" ("created");
+
+CREATE INDEX "extras_ajoblog_jr_created_idx" ON "extras_archivedjoblogentry" ("job_result_id", "created");
+
+ALTER TABLE "extras_archivedjobconsoleentry" ADD CONSTRAINT "extras_archivedjobco_job_result_id_9dd64aee_fk_extras_ar" FOREIGN KEY ("job_result_id") REFERENCES "extras_archivedjobresult" ("id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "extras_archivedjobconsoleentry_job_result_id_9dd64aee" ON "extras_archivedjobconsoleentry" ("job_result_id");
+
+CREATE INDEX "extras_archivedjobconsoleentry_timestamp_2be6e6e5" ON "extras_archivedjobconsoleentry" ("timestamp");
+
+CREATE INDEX "extras_ajobconsole_jr_ts_idx" ON "extras_archivedjobconsoleentry" ("job_result_id", "timestamp");
+
 CREATE INDEX "extras_role_name_fa7c1d4b_like" ON "extras_role" ("name" varchar_pattern_ops);
 
 ALTER TABLE "extras_role_content_types" ADD CONSTRAINT "extras_role_content_types_role_id_contenttype_id_ff2e3d23_uniq" UNIQUE ("role_id", "contenttype_id");
@@ -2012,9 +2064,15 @@ CREATE INDEX "extras_jr_statrcreate_idx" ON "extras_jobresult" ("status", "date_
 
 CREATE INDEX "extras_jr_statrdone_idx" ON "extras_jobresult" ("status", "date_done" DESC);
 
+CREATE INDEX "extras_jr_jobrcreate_idx" ON "extras_jobresult" ("job_model_id", "date_created" DESC);
+
 ALTER TABLE "extras_jobconsoleentry" ADD CONSTRAINT "extras_jobconsoleent_job_result_id_5c27d716_fk_extras_jo" FOREIGN KEY ("job_result_id") REFERENCES "extras_jobresult" ("id") DEFERRABLE INITIALLY DEFERRED;
 
 CREATE INDEX "extras_jobconsoleentry_job_result_id_5c27d716" ON "extras_jobconsoleentry" ("job_result_id");
+
+CREATE INDEX "extras_jobconsoleentry_timestamp_36adba30" ON "extras_jobconsoleentry" ("timestamp");
+
+CREATE INDEX "extras_jobconsole_jr_ts_idx" ON "extras_jobconsoleentry" ("job_result_id", "timestamp");
 
 ALTER TABLE "extras_jobbutton" ADD CONSTRAINT "extras_jobbutton_job_id_710e013a_fk_extras_job_id" FOREIGN KEY ("job_id") REFERENCES "extras_job" ("id") DEFERRABLE INITIALLY DEFERRED;
 
@@ -4585,6 +4643,10 @@ Relations:
 - `object_id` → [ApprovalWorkflow](#approvalworkflow).`id` where `content_type_id` is ApprovalWorkflow (generic, `ApprovalWorkflow.associated_data_compliance`)
 - `object_id` → [ApprovalWorkflowStage](#approvalworkflowstage).`id` where `content_type_id` is ApprovalWorkflowStage (generic, `ApprovalWorkflowStage.associated_data_compliance`)
 - `object_id` → [ApprovalWorkflowStageResponse](#approvalworkflowstageresponse).`id` where `content_type_id` is ApprovalWorkflowStageResponse (generic, `ApprovalWorkflowStageResponse.associated_data_compliance`)
+- `object_id` → [ArchivedObjectChange](#archivedobjectchange).`id` where `content_type_id` is ArchivedObjectChange (generic, `ArchivedObjectChange.associated_data_compliance`)
+- `object_id` → [ArchivedJobResult](#archivedjobresult).`id` where `content_type_id` is ArchivedJobResult (generic, `ArchivedJobResult.associated_data_compliance`)
+- `object_id` → [ArchivedJobLogEntry](#archivedjoblogentry).`id` where `content_type_id` is ArchivedJobLogEntry (generic, `ArchivedJobLogEntry.associated_data_compliance`)
+- `object_id` → [ArchivedJobConsoleEntry](#archivedjobconsoleentry).`id` where `content_type_id` is ArchivedJobConsoleEntry (generic, `ArchivedJobConsoleEntry.associated_data_compliance`)
 - `object_id` → [Role](#role).`id` where `content_type_id` is Role (generic, `Role.associated_data_compliance`)
 - `object_id` → [Status](#status).`id` where `content_type_id` is Status (generic, `Status.associated_data_compliance`)
 - `object_id` → [Contact](#contact).`id` where `content_type_id` is Contact (generic, `Contact.associated_data_compliance`)
@@ -6248,6 +6310,10 @@ DeviceType) are automatically created as well.
 | `part_number` | `CharField` | `varchar(255)` |  |  |  | Discrete part number (optional) |
 | `u_height` | `PositiveSmallIntegerField` | `smallint` |  |  | `1` |  |
 | `is_full_depth` | `BooleanField` | `boolean` |  |  | `True` | Device consumes both front and rear rack faces |
+| `depth` | `PositiveSmallIntegerField` | `smallint` | yes |  |  | Physical depth of the device |
+| `depth_unit` | `DeviceTypeDepthUnit` | `varchar(50)` |  |  |  |  |
+| `weight` | `DecimalField(8, 2)` | `numeric(8, 2)` | yes |  |  | Physical weight of the device |
+| `weight_unit` | `DeviceTypeWeightUnit` | `varchar(50)` |  |  |  |  |
 | `subdevice_role` | `DeviceTypeSubdeviceRole` | `varchar(50)` |  |  |  | Parent devices house child devices in device bays. Leave blank if this device type is neither a parent nor a child. |
 | `front_image` | `ImageField` | `varchar(100)` |  |  |  |  |
 | `rear_image` | `ImageField` | `varchar(100)` |  |  |  |  |
@@ -6906,6 +6972,8 @@ objects (as defined by the ModuleType) are automatically created as well.
 | `module_family_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
 | `model` | `CharField` | `varchar(255)` |  |  |  |  |
 | `part_number` | `CharField` | `varchar(255)` |  |  |  | Discrete part number (optional) |
+| `weight` | `DecimalField(8, 2)` | `numeric(8, 2)` | yes |  |  | Physical weight of the module |
+| `weight_unit` | `ModuleTypeWeightUnit` | `varchar(50)` |  |  |  |  |
 | `front_image` | `ImageField` | `varchar(100)` |  |  |  |  |
 | `rear_image` | `ImageField` | `varchar(100)` |  |  |  |  |
 | `comments` | `TextField` | `text` |  |  |  |  |
@@ -7561,7 +7629,7 @@ parent device. This will ensure changes made to component models appear in the p
 | `related_object_type_id` | `ForeignKey` | `integer` | yes | FK |  |  |
 | `related_object_id` | `UUIDField` | `uuid` | yes |  |  |  |
 | `object_repr` | `CharField` | `varchar(200)` |  |  |  |  |
-| `object_data` | `JSONField` | `jsonb` |  |  |  |  |
+| `object_data` | `JSONField` | `jsonb` | yes |  |  |  |
 | `object_data_v2` | `JSONField` | `jsonb` | yes |  |  |  |
 
 Indexes:
@@ -8474,6 +8542,172 @@ Relations:
 - `associated_object_metadata` ← [ObjectMetadata](#objectmetadata), by `assigned_object_type_id` + `assigned_object_id` (generic relation)
 - `associated_data_compliance` ← [DataCompliance](#datacompliance), by `content_type_id` + `object_id` (generic relation)
 
+## ArchivedObjectChange
+
+Table `extras_archivedobjectchange`, app `extras`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+An ObjectChange model that has been Archived.
+
+![ArchivedObjectChange and the models it relates to](tables/ArchivedObjectChange.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | `UUIDField` | `uuid` |  | PK | `uuid4()` |  |
+| `time` | `DateTimeField` | `timestamp with time zone` |  |  |  |  |
+| `user_id` | `UUIDField` | `uuid` | yes |  |  |  |
+| `user_name` | `CharField` | `varchar(150)` |  |  |  |  |
+| `request_id` | `UUIDField` | `uuid` |  |  |  |  |
+| `action` | `ArchivedObjectChangeAction` | `varchar(50)` |  |  |  |  |
+| `changed_object_type_id` | `IntegerField` | `integer` | yes |  |  |  |
+| `changed_object_id` | `UUIDField` | `uuid` |  |  |  |  |
+| `change_context` | `ArchivedObjectChangeChangeContext` | `varchar(50)` |  |  |  |  |
+| `change_context_detail` | `CharField` | `varchar(400)` |  |  |  |  |
+| `related_object_type_id` | `IntegerField` | `integer` | yes |  |  |  |
+| `related_object_id` | `UUIDField` | `uuid` | yes |  |  |  |
+| `object_repr` | `CharField` | `varchar(200)` |  |  |  |  |
+| `object_data` | `JSONField` | `jsonb` | yes |  |  |  |
+| `object_data_v2` | `JSONField` | `jsonb` | yes |  |  |  |
+
+Indexes:
+
+- index `extras_archivedobjectchange_time_a3d37f58` on `time`
+- index `extras_archivedobjectchange_user_name_f7e4ad86` on `user_name`
+- index `extras_archivedobjectchange_user_name_f7e4ad86_like` on `user_name` (`varchar_pattern_ops`)
+- index `extras_archivedobjectchange_request_id_16b8dbf8` on `request_id`
+- index `extras_aoc_changed_obj_idx` on `changed_object_type_id`, `changed_object_id`
+- index `extras_aoc_related_obj_idx` on `related_object_type_id`, `related_object_id`
+
+Relations:
+
+- `associated_object_metadata` ← [ObjectMetadata](#objectmetadata), by `assigned_object_type_id` + `assigned_object_id` (generic relation)
+- `associated_data_compliance` ← [DataCompliance](#datacompliance), by `content_type_id` + `object_id` (generic relation)
+
+## ArchivedJobResult
+
+Table `extras_archivedjobresult`, app `extras`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+Columns from `CustomFieldModel` (abstract): `_custom_field_data`.
+
+Archived copy of a `JobResult`.
+
+![ArchivedJobResult and the models it relates to](tables/ArchivedJobResult.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | `UUIDField` | `uuid` |  | PK | `uuid4()` |  |
+| `_custom_field_data` | `JSONField` | `jsonb` |  |  | `dict()` |  |
+| `job_model_id` | `UUIDField` | `uuid` | yes |  |  |  |
+| `name` | `CharField` | `varchar(255)` |  |  |  |  |
+| `task_name` | `CharField` | `varchar(255)` | yes |  |  | Registered name of the Celery task for this job. Internal use only. |
+| `date_created` | `DateTimeField` | `timestamp with time zone` |  |  |  |  |
+| `date_started` | `DateTimeField` | `timestamp with time zone` | yes |  |  |  |
+| `date_done` | `DateTimeField` | `timestamp with time zone` | yes |  |  |  |
+| `user_id` | `UUIDField` | `uuid` | yes |  |  |  |
+| `user_name` | `CharField` | `varchar(150)` |  |  | `''` |  |
+| `status` | `ArchivedJobResultStatus` | `varchar(30)` |  |  | `'PENDING'` | Current state of the Job being run |
+| `result` | `JSONField` | `jsonb` | yes |  |  | The data returned by the task |
+| `worker` | `CharField` | `varchar(100)` | yes |  | `None` |  |
+| `task_args` | `JSONField` | `jsonb` |  |  | `list()` |  |
+| `task_kwargs` | `JSONField` | `jsonb` |  |  | `dict()` |  |
+| `celery_kwargs` | `JSONField` | `jsonb` |  |  | `dict()` |  |
+| `traceback` | `TextField` | `text` | yes |  |  |  |
+| `meta` | `JSONField` | `jsonb` | yes |  | `None` |  |
+| `scheduled_job_id` | `UUIDField` | `uuid` | yes |  |  |  |
+| `debug_log_count` | `PositiveIntegerField` | `integer` | yes |  |  |  |
+| `success_log_count` | `PositiveIntegerField` | `integer` | yes |  |  |  |
+| `info_log_count` | `PositiveIntegerField` | `integer` | yes |  |  |  |
+| `warning_log_count` | `PositiveIntegerField` | `integer` | yes |  |  |  |
+| `error_log_count` | `PositiveIntegerField` | `integer` | yes |  |  |  |
+| `canceled_by_id` | `UUIDField` | `uuid` | yes |  |  |  |
+| `canceled_by_user_name` | `CharField` | `varchar(150)` |  |  |  |  |
+| `cancel_type` | `ArchivedJobResultCancelType` | `varchar(30)` |  |  |  | Cancel type of the Job being canceled |
+| `date_canceled` | `DateTimeField` | `timestamp with time zone` | yes |  |  | Timestamp at which the job was canceled |
+
+Indexes:
+
+- index `extras_archivedjobresult_job_model_id_e2258a8a` on `job_model_id`
+- index `extras_archivedjobresult_name_13f23c9a` on `name`
+- index `extras_archivedjobresult_name_13f23c9a_like` on `name` (`varchar_pattern_ops`)
+- index `extras_archivedjobresult_date_created_4bd31cec` on `date_created`
+- index `extras_archivedjobresult_date_done_b7d77036` on `date_done`
+- index `extras_archivedjobresult_user_name_069efca7` on `user_name`
+- index `extras_archivedjobresult_user_name_069efca7_like` on `user_name` (`varchar_pattern_ops`)
+- index `extras_ajr_statrcreate_idx` on `status`, `date_created` desc
+
+Relations:
+
+- `associated_object_metadata` ← [ObjectMetadata](#objectmetadata), by `assigned_object_type_id` + `assigned_object_id` (generic relation)
+- `associated_data_compliance` ← [DataCompliance](#datacompliance), by `content_type_id` + `object_id` (generic relation)
+- [ArchivedJobLogEntry](#archivedjoblogentry).`job_result_id` → `id`, on delete cascade
+- [ArchivedJobConsoleEntry](#archivedjobconsoleentry).`job_result_id` → `id`, on delete cascade
+
+## ArchivedJobLogEntry
+
+Table `extras_archivedjoblogentry`, app `extras`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+Archived copy of a `JobLogEntry`.
+
+![ArchivedJobLogEntry and the models it relates to](tables/ArchivedJobLogEntry.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | `UUIDField` | `uuid` |  | PK | `uuid4()` |  |
+| `job_result_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `log_level` | `ArchivedJobLogEntryLogLevel` | `varchar(32)` |  |  | `'info'` |  |
+| `grouping` | `CharField` | `varchar(100)` |  |  | `'main'` |  |
+| `message` | `TextField` | `text` |  |  |  |  |
+| `created` | `DateTimeField` | `timestamp with time zone` |  |  |  |  |
+| `log_object` | `CharField` | `varchar(200)` |  |  | `''` |  |
+| `absolute_url` | `CharField` | `varchar(255)` |  |  | `''` |  |
+
+Indexes:
+
+- index `extras_archivedjoblogentry_job_result_id_f1766671` on `job_result_id`
+- index `extras_archivedjoblogentry_created_9da2bed3` on `created`
+- index `extras_ajoblog_jr_created_idx` on `job_result_id`, `created`
+
+Relations:
+
+- `job_result_id` → [ArchivedJobResult](#archivedjobresult).`id`, on delete cascade
+- `associated_object_metadata` ← [ObjectMetadata](#objectmetadata), by `assigned_object_type_id` + `assigned_object_id` (generic relation)
+- `associated_data_compliance` ← [DataCompliance](#datacompliance), by `content_type_id` + `object_id` (generic relation)
+
+## ArchivedJobConsoleEntry
+
+Table `extras_archivedjobconsoleentry`, app `extras`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+Archived copy of a `JobConsoleEntry`.
+
+![ArchivedJobConsoleEntry and the models it relates to](tables/ArchivedJobConsoleEntry.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | `UUIDField` | `uuid` |  | PK | `uuid4()` |  |
+| `job_result_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `timestamp` | `DateTimeField` | `timestamp with time zone` |  |  |  | Timestamp when this output has been produced / received |
+| `output_type` | `ArchivedJobConsoleEntryOutputType` | `varchar(10)` |  |  | `'output'` | Type of the output (e.g. stdout, stderr, output) |
+| `text` | `TextField` | `text` |  |  |  | Actual line of output data |
+
+Indexes:
+
+- index `extras_archivedjobconsoleentry_job_result_id_9dd64aee` on `job_result_id`
+- index `extras_archivedjobconsoleentry_timestamp_2be6e6e5` on `timestamp`
+- index `extras_ajobconsole_jr_ts_idx` on `job_result_id`, `timestamp`
+
+Relations:
+
+- `job_result_id` → [ArchivedJobResult](#archivedjobresult).`id`, on delete cascade
+- `associated_object_metadata` ← [ObjectMetadata](#objectmetadata), by `assigned_object_type_id` + `assigned_object_id` (generic relation)
+- `associated_data_compliance` ← [DataCompliance](#datacompliance), by `content_type_id` + `object_id` (generic relation)
+
 ## Role
 
 Table `extras_role`, app `extras`.
@@ -9254,6 +9488,8 @@ Relations:
 
 Table `extras_jobhook`, app `extras`.
 
+Columns from `ConditionsMixin` (abstract): `conditions`.
+
 Columns from `ChangeLoggedModel` (abstract): `created`, `last_updated`.
 
 Columns from `CustomFieldModel` (abstract): `_custom_field_data`.
@@ -9268,6 +9504,7 @@ deleted in Nautobot. Each job hook can be limited to firing only on certain acti
 | Column | Field | Type | Null | Key | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | `UUIDField` | `uuid` |  | PK | `uuid4()` |  |
+| `conditions` | `ConditionsField` | `jsonb` |  |  | `list()` | An ordered list of condition rows, all of which must pass. An empty list means every change of the selected object type(s) passes. |
 | `created` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
 | `last_updated` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
 | `_custom_field_data` | `JSONField` | `jsonb` |  |  | `dict()` |  |
@@ -9465,6 +9702,7 @@ Indexes:
 - index `extras_jr_rdone_idx` on `date_done` desc
 - index `extras_jr_statrcreate_idx` on `status`, `date_created` desc
 - index `extras_jr_statrdone_idx` on `status`, `date_done` desc
+- index `extras_jr_jobrcreate_idx` on `job_model_id`, `date_created` desc
 
 Relations:
 
@@ -9502,6 +9740,8 @@ simulate tail behavior by periodically reading from this collection.
 Indexes:
 
 - index `extras_jobconsoleentry_job_result_id_5c27d716` on `job_result_id`
+- index `extras_jobconsoleentry_timestamp_36adba30` on `timestamp`
+- index `extras_jobconsole_jr_ts_idx` on `job_result_id`, `timestamp`
 
 Relations:
 
@@ -9828,6 +10068,10 @@ Relations:
 - `assigned_object_id` → [ApprovalWorkflow](#approvalworkflow).`id` where `assigned_object_type_id` is ApprovalWorkflow (generic, `ApprovalWorkflow.associated_object_metadata`)
 - `assigned_object_id` → [ApprovalWorkflowStage](#approvalworkflowstage).`id` where `assigned_object_type_id` is ApprovalWorkflowStage (generic, `ApprovalWorkflowStage.associated_object_metadata`)
 - `assigned_object_id` → [ApprovalWorkflowStageResponse](#approvalworkflowstageresponse).`id` where `assigned_object_type_id` is ApprovalWorkflowStageResponse (generic, `ApprovalWorkflowStageResponse.associated_object_metadata`)
+- `assigned_object_id` → [ArchivedObjectChange](#archivedobjectchange).`id` where `assigned_object_type_id` is ArchivedObjectChange (generic, `ArchivedObjectChange.associated_object_metadata`)
+- `assigned_object_id` → [ArchivedJobResult](#archivedjobresult).`id` where `assigned_object_type_id` is ArchivedJobResult (generic, `ArchivedJobResult.associated_object_metadata`)
+- `assigned_object_id` → [ArchivedJobLogEntry](#archivedjoblogentry).`id` where `assigned_object_type_id` is ArchivedJobLogEntry (generic, `ArchivedJobLogEntry.associated_object_metadata`)
+- `assigned_object_id` → [ArchivedJobConsoleEntry](#archivedjobconsoleentry).`id` where `assigned_object_type_id` is ArchivedJobConsoleEntry (generic, `ArchivedJobConsoleEntry.associated_object_metadata`)
 - `assigned_object_id` → [Role](#role).`id` where `assigned_object_type_id` is Role (generic, `Role.associated_object_metadata`)
 - `assigned_object_id` → [Status](#status).`id` where `assigned_object_type_id` is Status (generic, `Status.associated_object_metadata`)
 - `assigned_object_id` → [Contact](#contact).`id` where `assigned_object_type_id` is Contact (generic, `Contact.associated_object_metadata`)
@@ -10043,8 +10287,8 @@ The link text and URL fields accept Jinja2 template code to be rendered with an 
 | `text` | `CharField` | `varchar(500)` |  |  |  | Jinja2 template code for link text. Reference the object as <code>{{ obj }}</code> such as <code>{{ obj.platform.name }}</code>. Links which render as empty text will not be displayed. |
 | `target_url` | `CharField` | `varchar(500)` |  |  |  | Jinja2 template code for link URL. Reference the object as <code>{{ obj }}</code> such as <code>{{ obj.platform.name }}</code>. |
 | `weight` | `PositiveSmallIntegerField` | `smallint` |  |  | `100` |  |
-| `group_name` | `CharField` | `varchar(255)` |  |  |  | Links with the same group will appear as a dropdown menu |
-| `button_class` | `CustomLinkButtonClass` | `varchar(30)` |  |  | `'default'` | The class of the first link in a group will be used for the dropdown button |
+| `group_name` | `CharField` | `varchar(255)` |  |  |  | Links with the same group will appear together in a dropdown menu |
+| `button_class` | `CustomLinkButtonClass` | `varchar(30)` |  |  | `'default'` | The class of the standalone link button, or of the link's entry in a combined dropdown menu. When only a single group applies to an object, the class of its first link will be used for the dropdown button. |
 | `new_window` | `BooleanField` | `boolean` |  |  |  | Force link to open in a new window |
 
 Indexes:
@@ -10415,6 +10659,8 @@ Table `extras_webhook`, app `extras`.
 
 Columns from `ChangeLoggedModel` (abstract): `created`, `last_updated`.
 
+Columns from `ConditionsMixin` (abstract): `conditions`.
+
 Columns from `BaseModel` (abstract): `id`.
 
 A Webhook defines a request that will be sent to a remote application when an object is created, updated, and/or
@@ -10426,6 +10672,7 @@ Each Webhook can be limited to firing only on certain actions or certain object 
 | Column | Field | Type | Null | Key | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | `UUIDField` | `uuid` |  | PK | `uuid4()` |  |
+| `conditions` | `ConditionsField` | `jsonb` |  |  | `list()` | An ordered list of condition rows, all of which must pass. An empty list means every change of the selected object type(s) passes. |
 | `created` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
 | `last_updated` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
 | `name` | `CharField` | `varchar(255)` |  | unique |  |  |
@@ -14802,6 +15049,22 @@ Relations:
 | Fiber Optic | `Splice` | `splice` |
 | Other | `Other` | `other` |
 
+## DeviceTypeDepthUnit
+
+| Name | Stored as |
+| --- | --- |
+| `Millimeters` | `mm` |
+| `Inches` | `in` |
+
+## DeviceTypeWeightUnit
+
+| Name | Stored as |
+| --- | --- |
+| `Kilograms` | `kg` |
+| `Grams` | `g` |
+| `Pounds` | `lb` |
+| `Ounces` | `oz` |
+
 ## DeviceTypeSubdeviceRole
 
 | Name | Stored as |
@@ -14838,6 +15101,15 @@ Relations:
 | `SHA3` | `sha3` |
 | `BLAKE2` | `blake2` |
 | `BLAKE3` | `blake3` |
+
+## ModuleTypeWeightUnit
+
+| Name | Stored as |
+| --- | --- |
+| `Kilograms` | `kg` |
+| `Grams` | `g` |
+| `Pounds` | `lb` |
+| `Ounces` | `oz` |
 
 ## LocationTimeZone
 
@@ -15624,6 +15896,64 @@ Relations:
 | `Denied` | `Denied` |
 | `Canceled` | `Canceled` |
 | `Comment` | `Comment` |
+
+## ArchivedObjectChangeAction
+
+| Name | Stored as |
+| --- | --- |
+| `Created` | `create` |
+| `Updated` | `update` |
+| `Deleted` | `delete` |
+
+## ArchivedObjectChangeChangeContext
+
+| Name | Stored as |
+| --- | --- |
+| `Web` | `web` |
+| `Job` | `job` |
+| `Job hook` | `job-hook` |
+| `ORM` | `orm` |
+| `Unknown` | `unknown` |
+
+## ArchivedJobResultStatus
+
+| Name | Stored as |
+| --- | --- |
+| `FAILURE` | `FAILURE` |
+| `PENDING` | `PENDING` |
+| `RECEIVED` | `RECEIVED` |
+| `RETRY` | `RETRY` |
+| `REVOKED` | `REVOKED` |
+| `STARTED` | `STARTED` |
+| `SUCCESS` | `SUCCESS` |
+
+## ArchivedJobResultCancelType
+
+| Name | Stored as |
+| --- | --- |
+| `Terminated` | `terminated` |
+| `Reaped` | `reaped` |
+| `Abandoned` | `abandoned` |
+
+## ArchivedJobLogEntryLogLevel
+
+| Name | Stored as |
+| --- | --- |
+| `Debug` | `debug` |
+| `Info` | `info` |
+| `Success` | `success` |
+| `Warning` | `warning` |
+| `Failure` | `failure` |
+| `Error` | `error` |
+| `Critical` | `critical` |
+
+## ArchivedJobConsoleEntryOutputType
+
+| Name | Stored as |
+| --- | --- |
+| `Output` | `output` |
+| `Standard output` | `stdout` |
+| `Standard error` | `stderr` |
 
 ## DynamicGroupGroupType
 

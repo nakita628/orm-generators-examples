@@ -1787,6 +1787,18 @@ Enum RearPortTemplateType {
   "other" [note: 'group: Other']
 }
 
+Enum DeviceTypeDepthUnit {
+  "mm"
+  "in"
+}
+
+Enum DeviceTypeWeightUnit {
+  "kg"
+  "g"
+  "lb"
+  "oz"
+}
+
 Enum DeviceTypeSubdeviceRole {
   "parent"
   "child"
@@ -1814,6 +1826,13 @@ Enum SoftwareImageFileHashingAlgorithm {
   "sha3"
   "blake2"
   "blake3"
+}
+
+Enum ModuleTypeWeightUnit {
+  "kg"
+  "g"
+  "lb"
+  "oz"
 }
 
 Enum LocationTimeZone {
@@ -2558,6 +2577,52 @@ Enum ApprovalWorkflowStageResponseState {
   "Denied"
   "Canceled"
   "Comment"
+}
+
+Enum ArchivedObjectChangeAction {
+  "create"
+  "update"
+  "delete"
+}
+
+Enum ArchivedObjectChangeChangeContext {
+  "web"
+  "job"
+  "job-hook"
+  "orm"
+  "unknown"
+}
+
+Enum ArchivedJobResultStatus {
+  "FAILURE"
+  "PENDING"
+  "RECEIVED"
+  "RETRY"
+  "REVOKED"
+  "STARTED"
+  "SUCCESS"
+}
+
+Enum ArchivedJobResultCancelType {
+  "terminated"
+  "reaped"
+  "abandoned"
+}
+
+Enum ArchivedJobLogEntryLogLevel {
+  "debug"
+  "info"
+  "success"
+  "warning"
+  "failure"
+  "error"
+  "critical"
+}
+
+Enum ArchivedJobConsoleEntryOutputType {
+  "output"
+  "stdout"
+  "stderr"
 }
 
 Enum DynamicGroupGroupType {
@@ -4410,7 +4475,7 @@ Table data_validation_datacompliance {
   compliance_class_name varchar(255) [not null]
   last_validation_date "timestamp with time zone" [not null, note: 'default in Python: now()']
   content_type_id integer [not null]
-  object_id uuid [not null, note: 'validated_object: with content_type_id, a generic foreign key to a row of any model (from ProviderNetwork.associated_data_compliance, Provider.associated_data_compliance, CircuitType.associated_data_compliance, Circuit.associated_data_compliance, CircuitTermination.associated_data_compliance, CloudAccount.associated_data_compliance, CloudResourceType.associated_data_compliance, CloudNetwork.associated_data_compliance, CloudNetworkPrefixAssignment.associated_data_compliance, CloudService.associated_data_compliance, CloudServiceNetworkAssignment.associated_data_compliance, RegularExpressionValidationRule.associated_data_compliance, MinMaxValidationRule.associated_data_compliance, RequiredValidationRule.associated_data_compliance, UniqueValidationRule.associated_data_compliance, DataCompliance.associated_data_compliance, ConsolePort.associated_data_compliance, ConsoleServerPort.associated_data_compliance, PowerPort.associated_data_compliance, PowerOutlet.associated_data_compliance, Interface.associated_data_compliance, InterfaceRedundancyGroup.associated_data_compliance, InterfaceRedundancyGroupAssociation.associated_data_compliance, FrontPort.associated_data_compliance, RearPort.associated_data_compliance, DeviceBay.associated_data_compliance, InventoryItem.associated_data_compliance, ModuleBay.associated_data_compliance, CableType.associated_data_compliance, Cable.associated_data_compliance, CableToCableTermination.associated_data_compliance, CablePath.associated_data_compliance, ConsolePortTemplate.associated_data_compliance, ConsoleServerPortTemplate.associated_data_compliance, PowerPortTemplate.associated_data_compliance, PowerOutletTemplate.associated_data_compliance, InterfaceTemplate.associated_data_compliance, FrontPortTemplate.associated_data_compliance, RearPortTemplate.associated_data_compliance, DeviceBayTemplate.associated_data_compliance, ModuleBayTemplate.associated_data_compliance, Manufacturer.associated_data_compliance, DeviceFamily.associated_data_compliance, DeviceTypeToSoftwareImageFile.associated_data_compliance, DeviceType.associated_data_compliance, Platform.associated_data_compliance, Device.associated_data_compliance, DeviceClusterAssignment.associated_data_compliance, VirtualChassis.associated_data_compliance, DeviceRedundancyGroup.associated_data_compliance, SoftwareImageFile.associated_data_compliance, SoftwareVersion.associated_data_compliance, Controller.associated_data_compliance, ControllerManagedDeviceGroup.associated_data_compliance, ModuleFamily.associated_data_compliance, ModuleType.associated_data_compliance, Module.associated_data_compliance, VirtualDeviceContext.associated_data_compliance, InterfaceVDCAssignment.associated_data_compliance, LocationType.associated_data_compliance, Location.associated_data_compliance, PowerPanel.associated_data_compliance, PowerFeed.associated_data_compliance, RackGroup.associated_data_compliance, Rack.associated_data_compliance, RackReservation.associated_data_compliance, ObjectChange.associated_data_compliance, ComputedField.associated_data_compliance, CustomField.associated_data_compliance, CustomFieldChoice.associated_data_compliance, Relationship.associated_data_compliance, RelationshipAssociation.associated_data_compliance, extras.Tag.associated_data_compliance, extras.TaggedItem.associated_data_compliance, ApprovalWorkflowDefinition.associated_data_compliance, ApprovalWorkflowStageDefinition.associated_data_compliance, ApprovalWorkflow.associated_data_compliance, ApprovalWorkflowStage.associated_data_compliance, ApprovalWorkflowStageResponse.associated_data_compliance, Role.associated_data_compliance, Status.associated_data_compliance, Contact.associated_data_compliance, Team.associated_data_compliance, ContactAssociation.associated_data_compliance, GitRepository.associated_data_compliance, DynamicGroup.associated_data_compliance, DynamicGroupMembership.associated_data_compliance, StaticGroupAssociation.associated_data_compliance, Job.associated_data_compliance, JobHook.associated_data_compliance, JobLogEntry.associated_data_compliance, JobQueue.associated_data_compliance, JobQueueAssignment.associated_data_compliance, JobResult.associated_data_compliance, JobConsoleEntry.associated_data_compliance, JobButton.associated_data_compliance, ScheduledJob.associated_data_compliance, MetadataType.associated_data_compliance, MetadataChoice.associated_data_compliance, ObjectMetadata.associated_data_compliance, ConfigContext.associated_data_compliance, ConfigContextSchema.associated_data_compliance, CustomLink.associated_data_compliance, ExportTemplate.associated_data_compliance, ExternalIntegration.associated_data_compliance, FileAttachment.associated_data_compliance, FileProxy.associated_data_compliance, GraphQLQuery.associated_data_compliance, HealthCheckTestModel.associated_data_compliance, ImageAttachment.associated_data_compliance, Note.associated_data_compliance, SavedView.associated_data_compliance, UserSavedViewAssociation.associated_data_compliance, Webhook.associated_data_compliance, Secret.associated_data_compliance, SecretsGroup.associated_data_compliance, SecretsGroupAssociation.associated_data_compliance, Namespace.associated_data_compliance, VRF.associated_data_compliance, VRFDeviceAssignment.associated_data_compliance, VRFPrefixAssignment.associated_data_compliance, RouteTarget.associated_data_compliance, RIR.associated_data_compliance, Prefix.associated_data_compliance, PrefixLocationAssignment.associated_data_compliance, IPAddress.associated_data_compliance, IPAddressToInterface.associated_data_compliance, IPAddressRange.associated_data_compliance, VLANGroup.associated_data_compliance, VLAN.associated_data_compliance, VLANLocationAssignment.associated_data_compliance, Service.associated_data_compliance, VirtualServer.associated_data_compliance, LoadBalancerPool.associated_data_compliance, LoadBalancerPoolMember.associated_data_compliance, HealthCheckMonitor.associated_data_compliance, CertificateProfile.associated_data_compliance, VirtualServerCertificateProfileAssignment.associated_data_compliance, LoadBalancerPoolMemberCertificateProfileAssignment.associated_data_compliance, TenantGroup.associated_data_compliance, Tenant.associated_data_compliance, User.associated_data_compliance, Token.associated_data_compliance, ObjectPermission.associated_data_compliance, ClusterType.associated_data_compliance, ClusterGroup.associated_data_compliance, Cluster.associated_data_compliance, VirtualMachine.associated_data_compliance, VMInterface.associated_data_compliance, VPNProfile.associated_data_compliance, VPNPhase1Policy.associated_data_compliance, VPNPhase2Policy.associated_data_compliance, VPNProfilePhase1PolicyAssignment.associated_data_compliance, VPNProfilePhase2PolicyAssignment.associated_data_compliance, VPN.associated_data_compliance, VPNTunnel.associated_data_compliance, VPNTunnelEndpoint.associated_data_compliance, VPNTermination.associated_data_compliance, SupportedDataRate.associated_data_compliance, RadioProfile.associated_data_compliance, WirelessNetwork.associated_data_compliance, ControllerManagedDeviceGroupWirelessNetworkAssignment.associated_data_compliance, ControllerManagedDeviceGroupRadioProfileAssignment.associated_data_compliance)']
+  object_id uuid [not null, note: 'validated_object: with content_type_id, a generic foreign key to a row of any model (from ProviderNetwork.associated_data_compliance, Provider.associated_data_compliance, CircuitType.associated_data_compliance, Circuit.associated_data_compliance, CircuitTermination.associated_data_compliance, CloudAccount.associated_data_compliance, CloudResourceType.associated_data_compliance, CloudNetwork.associated_data_compliance, CloudNetworkPrefixAssignment.associated_data_compliance, CloudService.associated_data_compliance, CloudServiceNetworkAssignment.associated_data_compliance, RegularExpressionValidationRule.associated_data_compliance, MinMaxValidationRule.associated_data_compliance, RequiredValidationRule.associated_data_compliance, UniqueValidationRule.associated_data_compliance, DataCompliance.associated_data_compliance, ConsolePort.associated_data_compliance, ConsoleServerPort.associated_data_compliance, PowerPort.associated_data_compliance, PowerOutlet.associated_data_compliance, Interface.associated_data_compliance, InterfaceRedundancyGroup.associated_data_compliance, InterfaceRedundancyGroupAssociation.associated_data_compliance, FrontPort.associated_data_compliance, RearPort.associated_data_compliance, DeviceBay.associated_data_compliance, InventoryItem.associated_data_compliance, ModuleBay.associated_data_compliance, CableType.associated_data_compliance, Cable.associated_data_compliance, CableToCableTermination.associated_data_compliance, CablePath.associated_data_compliance, ConsolePortTemplate.associated_data_compliance, ConsoleServerPortTemplate.associated_data_compliance, PowerPortTemplate.associated_data_compliance, PowerOutletTemplate.associated_data_compliance, InterfaceTemplate.associated_data_compliance, FrontPortTemplate.associated_data_compliance, RearPortTemplate.associated_data_compliance, DeviceBayTemplate.associated_data_compliance, ModuleBayTemplate.associated_data_compliance, Manufacturer.associated_data_compliance, DeviceFamily.associated_data_compliance, DeviceTypeToSoftwareImageFile.associated_data_compliance, DeviceType.associated_data_compliance, Platform.associated_data_compliance, Device.associated_data_compliance, DeviceClusterAssignment.associated_data_compliance, VirtualChassis.associated_data_compliance, DeviceRedundancyGroup.associated_data_compliance, SoftwareImageFile.associated_data_compliance, SoftwareVersion.associated_data_compliance, Controller.associated_data_compliance, ControllerManagedDeviceGroup.associated_data_compliance, ModuleFamily.associated_data_compliance, ModuleType.associated_data_compliance, Module.associated_data_compliance, VirtualDeviceContext.associated_data_compliance, InterfaceVDCAssignment.associated_data_compliance, LocationType.associated_data_compliance, Location.associated_data_compliance, PowerPanel.associated_data_compliance, PowerFeed.associated_data_compliance, RackGroup.associated_data_compliance, Rack.associated_data_compliance, RackReservation.associated_data_compliance, ObjectChange.associated_data_compliance, ComputedField.associated_data_compliance, CustomField.associated_data_compliance, CustomFieldChoice.associated_data_compliance, Relationship.associated_data_compliance, RelationshipAssociation.associated_data_compliance, extras.Tag.associated_data_compliance, extras.TaggedItem.associated_data_compliance, ApprovalWorkflowDefinition.associated_data_compliance, ApprovalWorkflowStageDefinition.associated_data_compliance, ApprovalWorkflow.associated_data_compliance, ApprovalWorkflowStage.associated_data_compliance, ApprovalWorkflowStageResponse.associated_data_compliance, ArchivedObjectChange.associated_data_compliance, ArchivedJobResult.associated_data_compliance, ArchivedJobLogEntry.associated_data_compliance, ArchivedJobConsoleEntry.associated_data_compliance, Role.associated_data_compliance, Status.associated_data_compliance, Contact.associated_data_compliance, Team.associated_data_compliance, ContactAssociation.associated_data_compliance, GitRepository.associated_data_compliance, DynamicGroup.associated_data_compliance, DynamicGroupMembership.associated_data_compliance, StaticGroupAssociation.associated_data_compliance, Job.associated_data_compliance, JobHook.associated_data_compliance, JobLogEntry.associated_data_compliance, JobQueue.associated_data_compliance, JobQueueAssignment.associated_data_compliance, JobResult.associated_data_compliance, JobConsoleEntry.associated_data_compliance, JobButton.associated_data_compliance, ScheduledJob.associated_data_compliance, MetadataType.associated_data_compliance, MetadataChoice.associated_data_compliance, ObjectMetadata.associated_data_compliance, ConfigContext.associated_data_compliance, ConfigContextSchema.associated_data_compliance, CustomLink.associated_data_compliance, ExportTemplate.associated_data_compliance, ExternalIntegration.associated_data_compliance, FileAttachment.associated_data_compliance, FileProxy.associated_data_compliance, GraphQLQuery.associated_data_compliance, HealthCheckTestModel.associated_data_compliance, ImageAttachment.associated_data_compliance, Note.associated_data_compliance, SavedView.associated_data_compliance, UserSavedViewAssociation.associated_data_compliance, Webhook.associated_data_compliance, Secret.associated_data_compliance, SecretsGroup.associated_data_compliance, SecretsGroupAssociation.associated_data_compliance, Namespace.associated_data_compliance, VRF.associated_data_compliance, VRFDeviceAssignment.associated_data_compliance, VRFPrefixAssignment.associated_data_compliance, RouteTarget.associated_data_compliance, RIR.associated_data_compliance, Prefix.associated_data_compliance, PrefixLocationAssignment.associated_data_compliance, IPAddress.associated_data_compliance, IPAddressToInterface.associated_data_compliance, IPAddressRange.associated_data_compliance, VLANGroup.associated_data_compliance, VLAN.associated_data_compliance, VLANLocationAssignment.associated_data_compliance, Service.associated_data_compliance, VirtualServer.associated_data_compliance, LoadBalancerPool.associated_data_compliance, LoadBalancerPoolMember.associated_data_compliance, HealthCheckMonitor.associated_data_compliance, CertificateProfile.associated_data_compliance, VirtualServerCertificateProfileAssignment.associated_data_compliance, LoadBalancerPoolMemberCertificateProfileAssignment.associated_data_compliance, TenantGroup.associated_data_compliance, Tenant.associated_data_compliance, User.associated_data_compliance, Token.associated_data_compliance, ObjectPermission.associated_data_compliance, ClusterType.associated_data_compliance, ClusterGroup.associated_data_compliance, Cluster.associated_data_compliance, VirtualMachine.associated_data_compliance, VMInterface.associated_data_compliance, VPNProfile.associated_data_compliance, VPNPhase1Policy.associated_data_compliance, VPNPhase2Policy.associated_data_compliance, VPNProfilePhase1PolicyAssignment.associated_data_compliance, VPNProfilePhase2PolicyAssignment.associated_data_compliance, VPN.associated_data_compliance, VPNTunnel.associated_data_compliance, VPNTunnelEndpoint.associated_data_compliance, VPNTermination.associated_data_compliance, SupportedDataRate.associated_data_compliance, RadioProfile.associated_data_compliance, WirelessNetwork.associated_data_compliance, ControllerManagedDeviceGroupWirelessNetworkAssignment.associated_data_compliance, ControllerManagedDeviceGroupRadioProfileAssignment.associated_data_compliance)']
   validated_object_str varchar(255) [default: '', not null]
   validated_attribute varchar(255) [default: '', not null]
   validated_attribute_value varchar(255) [default: '', not null]
@@ -5412,6 +5477,10 @@ Table dcim_devicetype {
   part_number varchar(255) [not null, note: 'Discrete part number (optional)']
   u_height smallint [default: 1, not null]
   is_full_depth boolean [default: true, not null, note: 'Device consumes both front and rear rack faces']
+  depth smallint [note: 'Physical depth of the device']
+  depth_unit DeviceTypeDepthUnit [not null]
+  weight "numeric(8, 2)" [note: 'Physical weight of the device']
+  weight_unit DeviceTypeWeightUnit [not null]
   subdevice_role DeviceTypeSubdeviceRole [not null, note: 'Parent devices house child devices in device bays. Leave blank if this device type is neither a parent nor a child.']
   front_image varchar(100) [not null]
   rear_image varchar(100) [not null]
@@ -5782,6 +5851,8 @@ Table dcim_moduletype {
   module_family_id uuid
   model varchar(255) [not null]
   part_number varchar(255) [not null, note: 'Discrete part number (optional)']
+  weight "numeric(8, 2)" [note: 'Physical weight of the module']
+  weight_unit ModuleTypeWeightUnit [not null]
   front_image varchar(100) [not null]
   rear_image varchar(100) [not null]
   comments text [not null]
@@ -6188,7 +6259,7 @@ Table extras_objectchange {
   related_object_type_id integer
   related_object_id uuid [note: 'related_object: with related_object_type_id, a generic foreign key to a row of any model']
   object_repr varchar(200) [not null]
-  object_data jsonb [not null]
+  object_data jsonb
   object_data_v2 jsonb
 
   indexes {
@@ -6515,6 +6586,124 @@ Table extras_approvaluserresponse {
 Columns from BaseModel (abstract): id.'''
 }
 
+Table extras_archivedobjectchange {
+  id uuid [pk, note: 'default in Python: uuid4()']
+  time "timestamp with time zone" [not null]
+  user_id uuid
+  user_name varchar(150) [not null]
+  request_id uuid [not null]
+  action ArchivedObjectChangeAction [not null]
+  changed_object_type_id integer
+  changed_object_id uuid [not null]
+  change_context ArchivedObjectChangeChangeContext [not null]
+  change_context_detail varchar(400) [not null]
+  related_object_type_id integer
+  related_object_id uuid
+  object_repr varchar(200) [not null]
+  object_data jsonb
+  object_data_v2 jsonb
+
+  indexes {
+    (time) [name: 'extras_archivedobjectchange_time_a3d37f58']
+    (user_name) [name: 'extras_archivedobjectchange_user_name_f7e4ad86']
+    (user_name) [name: 'extras_archivedobjectchange_user_name_f7e4ad86_like', note: 'varchar_pattern_ops']
+    (request_id) [name: 'extras_archivedobjectchange_request_id_16b8dbf8']
+    (changed_object_type_id, changed_object_id) [name: 'extras_aoc_changed_obj_idx']
+    (related_object_type_id, related_object_id) [name: 'extras_aoc_related_obj_idx']
+  }
+
+  Note: '''An ObjectChange model that has been Archived.
+
+Columns from BaseModel (abstract): id.'''
+}
+
+Table extras_archivedjobresult {
+  id uuid [pk, note: 'default in Python: uuid4()']
+  _custom_field_data jsonb [not null, note: 'default in Python: dict()']
+  job_model_id uuid
+  name varchar(255) [not null]
+  task_name varchar(255) [note: 'Registered name of the Celery task for this job. Internal use only.']
+  date_created "timestamp with time zone" [not null]
+  date_started "timestamp with time zone"
+  date_done "timestamp with time zone"
+  user_id uuid
+  user_name varchar(150) [default: '', not null]
+  status ArchivedJobResultStatus [default: 'PENDING', not null, note: 'Current state of the Job being run']
+  result jsonb [note: 'The data returned by the task']
+  worker varchar(100) [default: null]
+  task_args jsonb [not null, note: 'default in Python: list()']
+  task_kwargs jsonb [not null, note: 'default in Python: dict()']
+  celery_kwargs jsonb [not null, note: 'default in Python: dict()']
+  traceback text
+  meta jsonb [default: null]
+  scheduled_job_id uuid
+  debug_log_count integer
+  success_log_count integer
+  info_log_count integer
+  warning_log_count integer
+  error_log_count integer
+  canceled_by_id uuid
+  canceled_by_user_name varchar(150) [not null]
+  cancel_type ArchivedJobResultCancelType [not null, note: 'Cancel type of the Job being canceled']
+  date_canceled "timestamp with time zone" [note: 'Timestamp at which the job was canceled']
+
+  indexes {
+    (job_model_id) [name: 'extras_archivedjobresult_job_model_id_e2258a8a']
+    (name) [name: 'extras_archivedjobresult_name_13f23c9a']
+    (name) [name: 'extras_archivedjobresult_name_13f23c9a_like', note: 'varchar_pattern_ops']
+    (date_created) [name: 'extras_archivedjobresult_date_created_4bd31cec']
+    (date_done) [name: 'extras_archivedjobresult_date_done_b7d77036']
+    (user_name) [name: 'extras_archivedjobresult_user_name_069efca7']
+    (user_name) [name: 'extras_archivedjobresult_user_name_069efca7_like', note: 'varchar_pattern_ops']
+    (status, date_created) [name: 'extras_ajr_statrcreate_idx', note: 'descending: date_created']
+  }
+
+  Note: '''Archived copy of a `JobResult`.
+
+Columns from BaseModel (abstract): id.
+
+Columns from CustomFieldModel (abstract): _custom_field_data.'''
+}
+
+Table extras_archivedjoblogentry {
+  id uuid [pk, note: 'default in Python: uuid4()']
+  job_result_id uuid [not null]
+  log_level ArchivedJobLogEntryLogLevel [default: 'info', not null]
+  grouping varchar(100) [default: 'main', not null]
+  message text [not null]
+  created "timestamp with time zone" [not null]
+  log_object varchar(200) [default: '', not null]
+  absolute_url varchar(255) [default: '', not null]
+
+  indexes {
+    (job_result_id) [name: 'extras_archivedjoblogentry_job_result_id_f1766671']
+    (created) [name: 'extras_archivedjoblogentry_created_9da2bed3']
+    (job_result_id, created) [name: 'extras_ajoblog_jr_created_idx']
+  }
+
+  Note: '''Archived copy of a `JobLogEntry`.
+
+Columns from BaseModel (abstract): id.'''
+}
+
+Table extras_archivedjobconsoleentry {
+  id uuid [pk, note: 'default in Python: uuid4()']
+  job_result_id uuid [not null]
+  timestamp "timestamp with time zone" [not null, note: 'Timestamp when this output has been produced / received']
+  output_type ArchivedJobConsoleEntryOutputType [default: 'output', not null, note: 'Type of the output (e.g. stdout, stderr, output)']
+  text text [not null, note: 'Actual line of output data']
+
+  indexes {
+    (job_result_id) [name: 'extras_archivedjobconsoleentry_job_result_id_9dd64aee']
+    (timestamp) [name: 'extras_archivedjobconsoleentry_timestamp_2be6e6e5']
+    (job_result_id, timestamp) [name: 'extras_ajobconsole_jr_ts_idx']
+  }
+
+  Note: '''Archived copy of a `JobConsoleEntry`.
+
+Columns from BaseModel (abstract): id.'''
+}
+
 Table extras_role {
   id uuid [pk, note: 'default in Python: uuid4()']
   created "timestamp with time zone" [note: 'default in Python: now()']
@@ -6820,6 +7009,7 @@ Columns from BaseModel (abstract): id.'''
 
 Table extras_jobhook {
   id uuid [pk, note: 'default in Python: uuid4()']
+  conditions jsonb [not null, note: 'An ordered list of condition rows, all of which must pass. An empty list means every change of the selected object type(s) passes.. default in Python: list()']
   created "timestamp with time zone" [note: 'default in Python: now()']
   last_updated "timestamp with time zone" [note: 'default in Python: now()']
   _custom_field_data jsonb [not null, note: 'default in Python: dict()']
@@ -6837,6 +7027,8 @@ Table extras_jobhook {
 
   Note: '''A job hook defines a request that will trigger a job hook receiver when an object is created, updated, and/or
 deleted in Nautobot. Each job hook can be limited to firing only on certain actions or certain object types.
+
+Columns from ConditionsMixin (abstract): conditions.
 
 Columns from ChangeLoggedModel (abstract): created, last_updated.
 
@@ -6955,6 +7147,7 @@ Table extras_jobresult {
     (date_done) [name: 'extras_jr_rdone_idx', note: 'descending: date_done']
     (status, date_created) [name: 'extras_jr_statrcreate_idx', note: 'descending: date_created']
     (status, date_done) [name: 'extras_jr_statrdone_idx', note: 'descending: date_done']
+    (job_model_id, date_created) [name: 'extras_jr_jobrcreate_idx', note: 'descending: date_created']
   }
 
   Note: '''This model stores the results from running a Job.
@@ -6973,6 +7166,8 @@ Table extras_jobconsoleentry {
 
   indexes {
     (job_result_id) [name: 'extras_jobconsoleentry_job_result_id_5c27d716']
+    (timestamp) [name: 'extras_jobconsoleentry_timestamp_36adba30']
+    (job_result_id, timestamp) [name: 'extras_jobconsole_jr_ts_idx']
   }
 
   Note: '''Stores console logs of a particular job execution.
@@ -7127,7 +7322,7 @@ Table extras_objectmetadata {
   scoped_fields jsonb [not null, note: 'List of scoped fields, only direct fields on the model']
   _value jsonb [note: 'Relevant data value to an object field or a set of object fields']
   assigned_object_type_id integer [not null]
-  assigned_object_id uuid [not null, note: 'assigned_object: with assigned_object_type_id, a generic foreign key to a row of any model (from ProviderNetwork.associated_object_metadata, Provider.associated_object_metadata, CircuitType.associated_object_metadata, Circuit.associated_object_metadata, CircuitTermination.associated_object_metadata, CloudAccount.associated_object_metadata, CloudResourceType.associated_object_metadata, CloudNetwork.associated_object_metadata, CloudNetworkPrefixAssignment.associated_object_metadata, CloudService.associated_object_metadata, CloudServiceNetworkAssignment.associated_object_metadata, RegularExpressionValidationRule.associated_object_metadata, MinMaxValidationRule.associated_object_metadata, RequiredValidationRule.associated_object_metadata, UniqueValidationRule.associated_object_metadata, DataCompliance.associated_object_metadata, ConsolePort.associated_object_metadata, ConsoleServerPort.associated_object_metadata, PowerPort.associated_object_metadata, PowerOutlet.associated_object_metadata, Interface.associated_object_metadata, InterfaceRedundancyGroup.associated_object_metadata, InterfaceRedundancyGroupAssociation.associated_object_metadata, FrontPort.associated_object_metadata, RearPort.associated_object_metadata, DeviceBay.associated_object_metadata, InventoryItem.associated_object_metadata, ModuleBay.associated_object_metadata, CableType.associated_object_metadata, Cable.associated_object_metadata, CableToCableTermination.associated_object_metadata, CablePath.associated_object_metadata, ConsolePortTemplate.associated_object_metadata, ConsoleServerPortTemplate.associated_object_metadata, PowerPortTemplate.associated_object_metadata, PowerOutletTemplate.associated_object_metadata, InterfaceTemplate.associated_object_metadata, FrontPortTemplate.associated_object_metadata, RearPortTemplate.associated_object_metadata, DeviceBayTemplate.associated_object_metadata, ModuleBayTemplate.associated_object_metadata, Manufacturer.associated_object_metadata, DeviceFamily.associated_object_metadata, DeviceTypeToSoftwareImageFile.associated_object_metadata, DeviceType.associated_object_metadata, Platform.associated_object_metadata, Device.associated_object_metadata, DeviceClusterAssignment.associated_object_metadata, VirtualChassis.associated_object_metadata, DeviceRedundancyGroup.associated_object_metadata, SoftwareImageFile.associated_object_metadata, SoftwareVersion.associated_object_metadata, Controller.associated_object_metadata, ControllerManagedDeviceGroup.associated_object_metadata, ModuleFamily.associated_object_metadata, ModuleType.associated_object_metadata, Module.associated_object_metadata, VirtualDeviceContext.associated_object_metadata, InterfaceVDCAssignment.associated_object_metadata, LocationType.associated_object_metadata, Location.associated_object_metadata, PowerPanel.associated_object_metadata, PowerFeed.associated_object_metadata, RackGroup.associated_object_metadata, Rack.associated_object_metadata, RackReservation.associated_object_metadata, ObjectChange.associated_object_metadata, ComputedField.associated_object_metadata, CustomField.associated_object_metadata, CustomFieldChoice.associated_object_metadata, Relationship.associated_object_metadata, RelationshipAssociation.associated_object_metadata, extras.Tag.associated_object_metadata, extras.TaggedItem.associated_object_metadata, ApprovalWorkflowDefinition.associated_object_metadata, ApprovalWorkflowStageDefinition.associated_object_metadata, ApprovalWorkflow.associated_object_metadata, ApprovalWorkflowStage.associated_object_metadata, ApprovalWorkflowStageResponse.associated_object_metadata, Role.associated_object_metadata, Status.associated_object_metadata, Contact.associated_object_metadata, Team.associated_object_metadata, ContactAssociation.associated_object_metadata, GitRepository.associated_object_metadata, DynamicGroup.associated_object_metadata, DynamicGroupMembership.associated_object_metadata, StaticGroupAssociation.associated_object_metadata, Job.associated_object_metadata, JobHook.associated_object_metadata, JobLogEntry.associated_object_metadata, JobQueue.associated_object_metadata, JobQueueAssignment.associated_object_metadata, JobResult.associated_object_metadata, JobConsoleEntry.associated_object_metadata, JobButton.associated_object_metadata, ScheduledJob.associated_object_metadata, MetadataType.associated_object_metadata, MetadataChoice.associated_object_metadata, ObjectMetadata.associated_object_metadata, ConfigContext.associated_object_metadata, ConfigContextSchema.associated_object_metadata, CustomLink.associated_object_metadata, ExportTemplate.associated_object_metadata, ExternalIntegration.associated_object_metadata, FileAttachment.associated_object_metadata, FileProxy.associated_object_metadata, GraphQLQuery.associated_object_metadata, HealthCheckTestModel.associated_object_metadata, ImageAttachment.associated_object_metadata, Note.associated_object_metadata, SavedView.associated_object_metadata, UserSavedViewAssociation.associated_object_metadata, Webhook.associated_object_metadata, Secret.associated_object_metadata, SecretsGroup.associated_object_metadata, SecretsGroupAssociation.associated_object_metadata, Namespace.associated_object_metadata, VRF.associated_object_metadata, VRFDeviceAssignment.associated_object_metadata, VRFPrefixAssignment.associated_object_metadata, RouteTarget.associated_object_metadata, RIR.associated_object_metadata, Prefix.associated_object_metadata, PrefixLocationAssignment.associated_object_metadata, IPAddress.associated_object_metadata, IPAddressToInterface.associated_object_metadata, IPAddressRange.associated_object_metadata, VLANGroup.associated_object_metadata, VLAN.associated_object_metadata, VLANLocationAssignment.associated_object_metadata, Service.associated_object_metadata, VirtualServer.associated_object_metadata, LoadBalancerPool.associated_object_metadata, LoadBalancerPoolMember.associated_object_metadata, HealthCheckMonitor.associated_object_metadata, CertificateProfile.associated_object_metadata, VirtualServerCertificateProfileAssignment.associated_object_metadata, LoadBalancerPoolMemberCertificateProfileAssignment.associated_object_metadata, TenantGroup.associated_object_metadata, Tenant.associated_object_metadata, User.associated_object_metadata, Token.associated_object_metadata, ObjectPermission.associated_object_metadata, ClusterType.associated_object_metadata, ClusterGroup.associated_object_metadata, Cluster.associated_object_metadata, VirtualMachine.associated_object_metadata, VMInterface.associated_object_metadata, VPNProfile.associated_object_metadata, VPNPhase1Policy.associated_object_metadata, VPNPhase2Policy.associated_object_metadata, VPNProfilePhase1PolicyAssignment.associated_object_metadata, VPNProfilePhase2PolicyAssignment.associated_object_metadata, VPN.associated_object_metadata, VPNTunnel.associated_object_metadata, VPNTunnelEndpoint.associated_object_metadata, VPNTermination.associated_object_metadata, SupportedDataRate.associated_object_metadata, RadioProfile.associated_object_metadata, WirelessNetwork.associated_object_metadata, ControllerManagedDeviceGroupWirelessNetworkAssignment.associated_object_metadata, ControllerManagedDeviceGroupRadioProfileAssignment.associated_object_metadata)']
+  assigned_object_id uuid [not null, note: 'assigned_object: with assigned_object_type_id, a generic foreign key to a row of any model (from ProviderNetwork.associated_object_metadata, Provider.associated_object_metadata, CircuitType.associated_object_metadata, Circuit.associated_object_metadata, CircuitTermination.associated_object_metadata, CloudAccount.associated_object_metadata, CloudResourceType.associated_object_metadata, CloudNetwork.associated_object_metadata, CloudNetworkPrefixAssignment.associated_object_metadata, CloudService.associated_object_metadata, CloudServiceNetworkAssignment.associated_object_metadata, RegularExpressionValidationRule.associated_object_metadata, MinMaxValidationRule.associated_object_metadata, RequiredValidationRule.associated_object_metadata, UniqueValidationRule.associated_object_metadata, DataCompliance.associated_object_metadata, ConsolePort.associated_object_metadata, ConsoleServerPort.associated_object_metadata, PowerPort.associated_object_metadata, PowerOutlet.associated_object_metadata, Interface.associated_object_metadata, InterfaceRedundancyGroup.associated_object_metadata, InterfaceRedundancyGroupAssociation.associated_object_metadata, FrontPort.associated_object_metadata, RearPort.associated_object_metadata, DeviceBay.associated_object_metadata, InventoryItem.associated_object_metadata, ModuleBay.associated_object_metadata, CableType.associated_object_metadata, Cable.associated_object_metadata, CableToCableTermination.associated_object_metadata, CablePath.associated_object_metadata, ConsolePortTemplate.associated_object_metadata, ConsoleServerPortTemplate.associated_object_metadata, PowerPortTemplate.associated_object_metadata, PowerOutletTemplate.associated_object_metadata, InterfaceTemplate.associated_object_metadata, FrontPortTemplate.associated_object_metadata, RearPortTemplate.associated_object_metadata, DeviceBayTemplate.associated_object_metadata, ModuleBayTemplate.associated_object_metadata, Manufacturer.associated_object_metadata, DeviceFamily.associated_object_metadata, DeviceTypeToSoftwareImageFile.associated_object_metadata, DeviceType.associated_object_metadata, Platform.associated_object_metadata, Device.associated_object_metadata, DeviceClusterAssignment.associated_object_metadata, VirtualChassis.associated_object_metadata, DeviceRedundancyGroup.associated_object_metadata, SoftwareImageFile.associated_object_metadata, SoftwareVersion.associated_object_metadata, Controller.associated_object_metadata, ControllerManagedDeviceGroup.associated_object_metadata, ModuleFamily.associated_object_metadata, ModuleType.associated_object_metadata, Module.associated_object_metadata, VirtualDeviceContext.associated_object_metadata, InterfaceVDCAssignment.associated_object_metadata, LocationType.associated_object_metadata, Location.associated_object_metadata, PowerPanel.associated_object_metadata, PowerFeed.associated_object_metadata, RackGroup.associated_object_metadata, Rack.associated_object_metadata, RackReservation.associated_object_metadata, ObjectChange.associated_object_metadata, ComputedField.associated_object_metadata, CustomField.associated_object_metadata, CustomFieldChoice.associated_object_metadata, Relationship.associated_object_metadata, RelationshipAssociation.associated_object_metadata, extras.Tag.associated_object_metadata, extras.TaggedItem.associated_object_metadata, ApprovalWorkflowDefinition.associated_object_metadata, ApprovalWorkflowStageDefinition.associated_object_metadata, ApprovalWorkflow.associated_object_metadata, ApprovalWorkflowStage.associated_object_metadata, ApprovalWorkflowStageResponse.associated_object_metadata, ArchivedObjectChange.associated_object_metadata, ArchivedJobResult.associated_object_metadata, ArchivedJobLogEntry.associated_object_metadata, ArchivedJobConsoleEntry.associated_object_metadata, Role.associated_object_metadata, Status.associated_object_metadata, Contact.associated_object_metadata, Team.associated_object_metadata, ContactAssociation.associated_object_metadata, GitRepository.associated_object_metadata, DynamicGroup.associated_object_metadata, DynamicGroupMembership.associated_object_metadata, StaticGroupAssociation.associated_object_metadata, Job.associated_object_metadata, JobHook.associated_object_metadata, JobLogEntry.associated_object_metadata, JobQueue.associated_object_metadata, JobQueueAssignment.associated_object_metadata, JobResult.associated_object_metadata, JobConsoleEntry.associated_object_metadata, JobButton.associated_object_metadata, ScheduledJob.associated_object_metadata, MetadataType.associated_object_metadata, MetadataChoice.associated_object_metadata, ObjectMetadata.associated_object_metadata, ConfigContext.associated_object_metadata, ConfigContextSchema.associated_object_metadata, CustomLink.associated_object_metadata, ExportTemplate.associated_object_metadata, ExternalIntegration.associated_object_metadata, FileAttachment.associated_object_metadata, FileProxy.associated_object_metadata, GraphQLQuery.associated_object_metadata, HealthCheckTestModel.associated_object_metadata, ImageAttachment.associated_object_metadata, Note.associated_object_metadata, SavedView.associated_object_metadata, UserSavedViewAssociation.associated_object_metadata, Webhook.associated_object_metadata, Secret.associated_object_metadata, SecretsGroup.associated_object_metadata, SecretsGroupAssociation.associated_object_metadata, Namespace.associated_object_metadata, VRF.associated_object_metadata, VRFDeviceAssignment.associated_object_metadata, VRFPrefixAssignment.associated_object_metadata, RouteTarget.associated_object_metadata, RIR.associated_object_metadata, Prefix.associated_object_metadata, PrefixLocationAssignment.associated_object_metadata, IPAddress.associated_object_metadata, IPAddressToInterface.associated_object_metadata, IPAddressRange.associated_object_metadata, VLANGroup.associated_object_metadata, VLAN.associated_object_metadata, VLANLocationAssignment.associated_object_metadata, Service.associated_object_metadata, VirtualServer.associated_object_metadata, LoadBalancerPool.associated_object_metadata, LoadBalancerPoolMember.associated_object_metadata, HealthCheckMonitor.associated_object_metadata, CertificateProfile.associated_object_metadata, VirtualServerCertificateProfileAssignment.associated_object_metadata, LoadBalancerPoolMemberCertificateProfileAssignment.associated_object_metadata, TenantGroup.associated_object_metadata, Tenant.associated_object_metadata, User.associated_object_metadata, Token.associated_object_metadata, ObjectPermission.associated_object_metadata, ClusterType.associated_object_metadata, ClusterGroup.associated_object_metadata, Cluster.associated_object_metadata, VirtualMachine.associated_object_metadata, VMInterface.associated_object_metadata, VPNProfile.associated_object_metadata, VPNPhase1Policy.associated_object_metadata, VPNPhase2Policy.associated_object_metadata, VPNProfilePhase1PolicyAssignment.associated_object_metadata, VPNProfilePhase2PolicyAssignment.associated_object_metadata, VPN.associated_object_metadata, VPNTunnel.associated_object_metadata, VPNTunnelEndpoint.associated_object_metadata, VPNTermination.associated_object_metadata, SupportedDataRate.associated_object_metadata, RadioProfile.associated_object_metadata, WirelessNetwork.associated_object_metadata, ControllerManagedDeviceGroupWirelessNetworkAssignment.associated_object_metadata, ControllerManagedDeviceGroupRadioProfileAssignment.associated_object_metadata)']
 
   indexes {
     (metadata_type_id) [name: 'extras_objectmetadata_metadata_type_id_2d962b1c']
@@ -7207,8 +7402,8 @@ Table extras_customlink {
   text varchar(500) [not null, note: 'Jinja2 template code for link text. Reference the object as <code>{{ obj }}</code> such as <code>{{ obj.platform.name }}</code>. Links which render as empty text will not be displayed.']
   target_url varchar(500) [not null, note: 'Jinja2 template code for link URL. Reference the object as <code>{{ obj }}</code> such as <code>{{ obj.platform.name }}</code>.']
   weight smallint [default: 100, not null]
-  group_name varchar(255) [not null, note: 'Links with the same group will appear as a dropdown menu']
-  button_class CustomLinkButtonClass [default: 'default', not null, note: 'The class of the first link in a group will be used for the dropdown button']
+  group_name varchar(255) [not null, note: 'Links with the same group will appear together in a dropdown menu']
+  button_class CustomLinkButtonClass [default: 'default', not null, note: 'The class of the standalone link button, or of the link\'s entry in a combined dropdown menu. When only a single group applies to an object, the class of its first link will be used for the dropdown button.']
   new_window boolean [not null, note: 'Force link to open in a new window']
 
   indexes {
@@ -7432,6 +7627,7 @@ Table extras_usersavedviewassociation {
 
 Table extras_webhook {
   id uuid [pk, note: 'default in Python: uuid4()']
+  conditions jsonb [not null, note: 'An ordered list of condition rows, all of which must pass. An empty list means every change of the selected object type(s) passes.. default in Python: list()']
   created "timestamp with time zone" [note: 'default in Python: now()']
   last_updated "timestamp with time zone" [note: 'default in Python: now()']
   name varchar(255) [unique, not null]
@@ -7457,6 +7653,8 @@ delete in Nautobot. The request will contain a representation of the object, whi
 Each Webhook can be limited to firing only on certain actions or certain object types.
 
 Columns from ChangeLoggedModel (abstract): created, last_updated.
+
+Columns from ConditionsMixin (abstract): conditions.
 
 Columns from BaseModel (abstract): id.'''
 }
@@ -9428,6 +9626,10 @@ Ref extras_approvalworkflowstage_approval_workflow_stage_definition_id_fk: extra
 Ref extras_approvaluserresponse_approval_workflow_stage_id_fk: extras_approvaluserresponse.approval_workflow_stage_id > extras_approvalworkflowstage.id [delete: cascade]
 
 Ref extras_approvaluserresponse_user_id_fk: extras_approvaluserresponse.user_id > auth_user.id [delete: cascade]
+
+Ref extras_archivedjoblogentry_job_result_id_fk: extras_archivedjoblogentry.job_result_id > extras_archivedjobresult.id [delete: cascade]
+
+Ref extras_archivedjobconsoleentry_job_result_id_fk: extras_archivedjobconsoleentry.job_result_id > extras_archivedjobresult.id [delete: cascade]
 
 Table extras_role_content_types {
   id bigint [pk, increment]

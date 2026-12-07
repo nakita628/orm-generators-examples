@@ -807,7 +807,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "djangoer" },
     { name = "openedx-core", version = "0.36.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "openedx-core", version = "1.32.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "openedx-core", version = "1.32.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 
 [package.metadata]
@@ -939,7 +939,7 @@ wheels = [
 
 [[package]]
 name = "openedx-core"
-version = "1.32.1"
+version = "1.32.3"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -958,9 +958,9 @@ dependencies = [
     { name = "rules" },
     { name = "tomlkit" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/41/ba/3b7b4ba1b4b3d19ef2da6a94b768d8525042bd11d07face270b0f5fcc54b/openedx_core-1.32.1.tar.gz", hash = "sha256:a02da9bd81a5a70188a6aeb0a851693633b268f4b88cae1f3365bf50e96d3d6b", size = 1156197, upload-time = "2026-12-04T23:31:48.76Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/09/e3/5303649fef683c0a4672f6ced6a869e77708b2611d2ff91bc01bba837c1a/openedx_core-1.32.3.tar.gz", hash = "sha256:e03eade38a2914c2fe3fc6276595d4a1ebba9bf95a91288a08b063daa733a087", size = 1164377, upload-time = "2026-12-07T06:38:48.741Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f1/f9/318e106e3141ca7792394e33882a97ff0935b38d0484de2b41eb10e7cb91/openedx_core-1.32.1-py3-none-any.whl", hash = "sha256:0adbf357bc742b1dfac593f5ef2c72f29e4836bff1ed06a266b880c5a1d7e182", size = 446743, upload-time = "2026-12-04T23:31:46.911Z" },
+    { url = "https://files.pythonhosted.org/packages/7f/1d/a7800c1f7fd68763d284c2aef37379bfe3f5aeaeb34a6382fa848c5cd490/openedx_core-1.32.3-py3-none-any.whl", hash = "sha256:850bc336740d41d1bfca96f426c83fb155b3051d9491d52d817c11b5bc5b5d7d", size = 447526, upload-time = "2026-12-07T06:38:47.267Z" },
 ]
 
 [[package]]
@@ -1582,15 +1582,15 @@ wheels = [
 
 [[package]]
 name = "uvicorn"
-version = "0.55.0"
+version = "0.56.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "h11" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/60/32/ed1b49f4eca183639f1048bc48494c8e24386c865dce1357cd108d5871ea/uvicorn-0.55.0.tar.gz", hash = "sha256:b65ae5f0f30cdcbc26a104b93d7d19723aa5f46fec3915a6c247d5795449331c", size = 114540, upload-time = "2026-11-28T13:03:51.048Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b5/ed/e5edf642fd8ce51f4695d71ce6ac8a3396bf04ddc0c58fa1e88979096117/uvicorn-0.56.0.tar.gz", hash = "sha256:060a22a20146effda0dc29a84b500504a5645f357b796f2e53c075b39c3ca440", size = 116944, upload-time = "2026-12-07T13:56:52.882Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d2/05/3f8e143f2180eb21ed5e28b3c319143960c797c68852744c4d9116480928/uvicorn-0.55.0-py3-none-any.whl", hash = "sha256:bee604c5af6e15fb0584913c632b222c09db1048c26fc05053203207c4b9e37d", size = 87457, upload-time = "2026-11-28T13:03:49.635Z" },
+    { url = "https://files.pythonhosted.org/packages/89/03/e02c59c64b5e225d7a277e10586ac3e60ddb3c9ee839ce201313520d914a/uvicorn-0.56.0-py3-none-any.whl", hash = "sha256:978b4f27e7959078085df9213cc290aa1e3eb03de47dbee9dc3522dbd861827d", size = 88595, upload-time = "2026-12-07T13:56:51.747Z" },
 ]
 
 [[package]]

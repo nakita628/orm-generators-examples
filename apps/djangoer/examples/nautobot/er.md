@@ -689,6 +689,16 @@ erDiagram
     auth_user ||--o{ extras_approvaluserresponse : "(id) - (user_id)"
     extras_approvaluserresponse ||..o{ extras_objectmetadata : "(id) - (assigned_object_id)"
     extras_approvaluserresponse ||..o{ data_validation_datacompliance : "(id) - (object_id)"
+    extras_archivedobjectchange ||..o{ extras_objectmetadata : "(id) - (assigned_object_id)"
+    extras_archivedobjectchange ||..o{ data_validation_datacompliance : "(id) - (object_id)"
+    extras_archivedjobresult ||..o{ extras_objectmetadata : "(id) - (assigned_object_id)"
+    extras_archivedjobresult ||..o{ data_validation_datacompliance : "(id) - (object_id)"
+    extras_archivedjobresult ||--o{ extras_archivedjoblogentry : "(id) - (job_result_id)"
+    extras_archivedjoblogentry ||..o{ extras_objectmetadata : "(id) - (assigned_object_id)"
+    extras_archivedjoblogentry ||..o{ data_validation_datacompliance : "(id) - (object_id)"
+    extras_archivedjobresult ||--o{ extras_archivedjobconsoleentry : "(id) - (job_result_id)"
+    extras_archivedjobconsoleentry ||..o{ extras_objectmetadata : "(id) - (assigned_object_id)"
+    extras_archivedjobconsoleentry ||..o{ data_validation_datacompliance : "(id) - (object_id)"
     extras_role }o--o{ django_content_type : "(content_types) - (roles)"
     extras_role ||..o{ extras_contactassociation : "(id) - (associated_object_id)"
     extras_role ||..o{ extras_staticgroupassociation : "(id) - (associated_object_id)"
@@ -2071,6 +2081,10 @@ erDiagram
         CharField part_number "Discrete part number (optional)"
         PositiveSmallIntegerField u_height
         BooleanField is_full_depth "Device consumes both front and rear rack faces"
+        PositiveSmallIntegerField depth "Physical depth of the device"
+        DeviceTypeDepthUnit depth_unit
+        DecimalField weight "Physical weight of the device"
+        DeviceTypeWeightUnit weight_unit
         DeviceTypeSubdeviceRole subdevice_role "Parent devices house child devices in device bays. Leave blank if this device type is neither a parent nor a child."
         ImageField front_image
         ImageField rear_image
@@ -2225,6 +2239,8 @@ erDiagram
         ForeignKey module_family_id FK
         CharField model
         CharField part_number "Discrete part number (optional)"
+        DecimalField weight "Physical weight of the module"
+        ModuleTypeWeightUnit weight_unit
         ImageField front_image
         ImageField rear_image
         TextField comments
@@ -2531,6 +2547,70 @@ erDiagram
         ApprovalWorkflowStageResponseState state "User response to this approval workflow stage instance. Eligible values are: Pending, Comment, Approved, Denied."
         DateTimeField last_updated
     }
+    extras_archivedobjectchange {
+        UUIDField id PK
+        DateTimeField time
+        UUIDField user_id
+        CharField user_name
+        UUIDField request_id
+        ArchivedObjectChangeAction action
+        IntegerField changed_object_type_id
+        UUIDField changed_object_id
+        ArchivedObjectChangeChangeContext change_context
+        CharField change_context_detail
+        IntegerField related_object_type_id
+        UUIDField related_object_id
+        CharField object_repr
+        JSONField object_data
+        JSONField object_data_v2
+    }
+    extras_archivedjobresult {
+        UUIDField id PK
+        JSONField _custom_field_data
+        UUIDField job_model_id
+        CharField name
+        CharField task_name "Registered name of the Celery task for this job. Internal use only."
+        DateTimeField date_created
+        DateTimeField date_started
+        DateTimeField date_done
+        UUIDField user_id
+        CharField user_name
+        ArchivedJobResultStatus status "Current state of the Job being run"
+        JSONField result "The data returned by the task"
+        CharField worker
+        JSONField task_args
+        JSONField task_kwargs
+        JSONField celery_kwargs
+        TextField traceback
+        JSONField meta
+        UUIDField scheduled_job_id
+        PositiveIntegerField debug_log_count
+        PositiveIntegerField success_log_count
+        PositiveIntegerField info_log_count
+        PositiveIntegerField warning_log_count
+        PositiveIntegerField error_log_count
+        UUIDField canceled_by_id
+        CharField canceled_by_user_name
+        ArchivedJobResultCancelType cancel_type "Cancel type of the Job being canceled"
+        DateTimeField date_canceled "Timestamp at which the job was canceled"
+    }
+    extras_archivedjoblogentry {
+        UUIDField id PK
+        ForeignKey job_result_id FK
+        ArchivedJobLogEntryLogLevel log_level
+        CharField grouping
+        TextField message
+        DateTimeField created
+        CharField log_object
+        CharField absolute_url
+    }
+    extras_archivedjobconsoleentry {
+        UUIDField id PK
+        ForeignKey job_result_id FK
+        DateTimeField timestamp "Timestamp when this output has been produced / received"
+        ArchivedJobConsoleEntryOutputType output_type "Type of the output (e.g. stdout, stderr, output)"
+        TextField text "Actual line of output data"
+    }
     extras_role {
         UUIDField id PK
         DateTimeField created
@@ -2664,6 +2744,7 @@ erDiagram
     }
     extras_jobhook {
         UUIDField id PK
+        ConditionsField conditions "An ordered list of condition rows, all of which must pass. An empty list means every change of the selected object type(s) passes."
         DateTimeField created
         DateTimeField last_updated
         JSONField _custom_field_data
@@ -2845,8 +2926,8 @@ erDiagram
         CharField text "Jinja2 template code for link text. Reference the object as <code>{{ obj }}</code> such as <code>{{ obj.platform.name }}</code>. Links which render as empty text will not be displayed."
         CharField target_url "Jinja2 template code for link URL. Reference the object as <code>{{ obj }}</code> such as <code>{{ obj.platform.name }}</code>."
         PositiveSmallIntegerField weight
-        CharField group_name "Links with the same group will appear as a dropdown menu"
-        CustomLinkButtonClass button_class "The class of the first link in a group will be used for the dropdown button"
+        CharField group_name "Links with the same group will appear together in a dropdown menu"
+        CustomLinkButtonClass button_class "The class of the standalone link button, or of the link's entry in a combined dropdown menu. When only a single group applies to an object, the class of its first link will be used for the dropdown button."
         BooleanField new_window "Force link to open in a new window"
     }
     extras_exporttemplate {
@@ -2943,6 +3024,7 @@ erDiagram
     }
     extras_webhook {
         UUIDField id PK
+        ConditionsField conditions "An ordered list of condition rows, all of which must pass. An empty list means every change of the selected object type(s) passes."
         DateTimeField created
         DateTimeField last_updated
         CharField name UK
