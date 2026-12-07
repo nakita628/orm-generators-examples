@@ -281,7 +281,12 @@ export const promptScopeEnum = pgEnum('PromptScope', ['ORGANIZATION', 'PROJECT']
 
 export const virtualKeyStatusEnum = pgEnum('VirtualKeyStatus', ['ACTIVE', 'DISABLED', 'REVOKED'])
 
-export const virtualKeyPurposeEnum = pgEnum('VirtualKeyPurpose', ['USER', 'LANGY', 'CONNECT'])
+export const virtualKeyPurposeEnum = pgEnum('VirtualKeyPurpose', [
+  'USER',
+  'LANGY',
+  'CONNECT',
+  'LANGWATCH_MODELS',
+])
 
 export const gatewayProviderRotationPolicyEnum = pgEnum('GatewayProviderRotationPolicy', ['MANUAL'])
 
@@ -7839,6 +7844,7 @@ export const virtualKey = pgTable(
     licenseId: text('licenseId'),
     lineageUserId: text('lineageUserId'),
     lineageApiKeyId: text('lineageApiKeyId'),
+    providerCredential: jsonb('providerCredential'),
   },
   (table) => [
     uniqueIndex('VirtualKey_licenseTokenHash_key').on(table.licenseTokenHash),
@@ -9455,6 +9461,13 @@ export const bugReport = pgTable(
     cliVersion: text('cliVersion'),
     linkedProjectId: text('linkedProjectId'),
     metadata: jsonb('metadata'),
+    /** Intake screening: "ok" or "suspicious"; null on reports filed before screening. */
+    screeningVerdict: text('screeningVerdict'),
+    screeningReasons: text('screeningReasons').array().default([]),
+    /** A hash of the caller's rate-limit bucket, never the address. */
+    callerBucket: text('callerBucket'),
+    /** A hash of the title's shape (case, digits, punctuation and spacing collapsed). */
+    titleFingerprint: text('titleFingerprint'),
   },
   (table) => [index('BugReport_createdAt_idx').on(table.createdAt)],
 )

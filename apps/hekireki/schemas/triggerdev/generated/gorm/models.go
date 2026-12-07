@@ -828,15 +828,19 @@ type APIKey struct {
 	PresetID             *string            `gorm:"column:preset_id" json:"preset_id"`
 	Scopes               ScalarList[string] `gorm:"column:scopes;type:text[]" json:"scopes"`
 	// CIDR ranges this key may be used from. Empty means any IP.
-	AllowedIPRanges    ScalarList[string]  `gorm:"column:allowed_ip_ranges;type:text[]" json:"allowed_ip_ranges"`
-	LastUsedAt         *DateTime           `gorm:"column:last_used_at;type:timestamp(3)" json:"last_used_at"`
-	LastUsedIP         *string             `gorm:"column:last_used_ip" json:"last_used_ip"`
-	RevokedAt          *DateTime           `gorm:"column:revoked_at;index:api_keys_runtime_environment_id_revoked_at_created_at_idx,priority:2;index:api_keys_env_issued_by_revoked_at_created_at_idx,priority:3;type:timestamp(3)" json:"revoked_at"`
-	ExpiresAt          *DateTime           `gorm:"column:expires_at;type:timestamp(3)" json:"expires_at"`
-	UpdatedAt          DateTime            `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
-	CreatedAt          DateTime            `gorm:"column:created_at;index:api_keys_runtime_environment_id_revoked_at_created_at_idx,priority:3,sort:desc;index:api_keys_env_issued_by_revoked_at_created_at_idx,priority:4,sort:desc;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	RuntimeEnvironment *RuntimeEnvironment `gorm:"belongsTo"`
-	CreatedBy          *User               `gorm:"foreignKey:CreatedByUserID;belongsTo"`
+	AllowedIPRanges ScalarList[string] `gorm:"column:allowed_ip_ranges;type:text[]" json:"allowed_ip_ranges"`
+	LastUsedAt      *DateTime          `gorm:"column:last_used_at;type:timestamp(3)" json:"last_used_at"`
+	LastUsedIP      *string            `gorm:"column:last_used_ip" json:"last_used_ip"`
+	RevokedAt       *DateTime          `gorm:"column:revoked_at;index:api_keys_runtime_environment_id_revoked_at_created_at_idx,priority:2;index:api_keys_env_issued_by_revoked_at_created_at_idx,priority:3;type:timestamp(3)" json:"revoked_at"`
+	ExpiresAt       *DateTime          `gorm:"column:expires_at;type:timestamp(3)" json:"expires_at"`
+	// Set when the key is known to be compromised. A quarantined key can only trigger
+	// tasks, and stops working entirely at `quarantineExpiresAt`.
+	QuarantinedAt       *DateTime           `gorm:"column:quarantined_at;type:timestamp(3)" json:"quarantined_at"`
+	QuarantineExpiresAt *DateTime           `gorm:"column:quarantine_expires_at;type:timestamp(3)" json:"quarantine_expires_at"`
+	UpdatedAt           DateTime            `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	CreatedAt           DateTime            `gorm:"column:created_at;index:api_keys_runtime_environment_id_revoked_at_created_at_idx,priority:3,sort:desc;index:api_keys_env_issued_by_revoked_at_created_at_idx,priority:4,sort:desc;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	RuntimeEnvironment  *RuntimeEnvironment `gorm:"belongsTo"`
+	CreatedBy           *User               `gorm:"foreignKey:CreatedByUserID;belongsTo"`
 }
 
 func (APIKey) TableName() string {
@@ -868,12 +872,18 @@ func (*APIKey) BeforeUpdate(tx *gorm.DB) error {
 // Records of previously-valid API keys that are still accepted for authentication
 // during a grace window after rotation. Extend or end the grace period by updating `expiresAt`.
 type RevokedAPIKey struct {
-	ID                   string              `gorm:"column:id;primaryKey" json:"id"`
-	APIKey               string              `gorm:"column:apiKey;index:RevokedApiKey_apiKey_idx;not null" json:"apiKey"`
-	RuntimeEnvironmentID string              `gorm:"column:runtimeEnvironmentId;index:RevokedApiKey_runtimeEnvironmentId_idx;not null" json:"runtimeEnvironmentId"`
-	ExpiresAt            DateTime            `gorm:"column:expiresAt;type:timestamp(3);not null" json:"expiresAt"`
-	CreatedAt            DateTime            `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
-	RuntimeEnvironment   *RuntimeEnvironment `gorm:"belongsTo"`
+	ID                   string   `gorm:"column:id;primaryKey" json:"id"`
+	APIKey               string   `gorm:"column:apiKey;index:RevokedApiKey_apiKey_idx;not null" json:"apiKey"`
+	RuntimeEnvironmentID string   `gorm:"column:runtimeEnvironmentId;index:RevokedApiKey_runtimeEnvironmentId_idx;not null" json:"runtimeEnvironmentId"`
+	ExpiresAt            DateTime `gorm:"column:expiresAt;type:timestamp(3);not null" json:"expiresAt"`
+	CreatedAt            DateTime `gorm:"column:createdAt;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"createdAt"`
+	// Set when the rotated key is known to be compromised. Until `expiresAt` it can only
+	// trigger tasks, instead of keeping full access for the grace period.
+	QuarantinedAt *DateTime `gorm:"column:quarantinedAt;type:timestamp(3)" json:"quarantinedAt"`
+	// When a quarantined key was last used, so its owner can tell whether anything still uses it.
+	// Written at most once a minute, and only while the key is quarantined.
+	LastUsedAt         *DateTime           `gorm:"column:lastUsedAt;type:timestamp(3)" json:"lastUsedAt"`
+	RuntimeEnvironment *RuntimeEnvironment `gorm:"belongsTo"`
 }
 
 func (RevokedAPIKey) TableName() string {
@@ -903,11 +913,12 @@ type Project struct {
 	// Set the first time the CLI `init` command completes against this project. Drives the dev onboarding progress.
 	InitializedAt *DateTime `gorm:"column:initializedAt;type:timestamp(3)" json:"initializedAt"`
 	// Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback.
-	DefaultRuntime       *string `gorm:"column:defaultRuntime" json:"defaultRuntime"`
-	Version              string  `gorm:"column:version;default:'V2';not null" json:"version"`
-	Engine               string  `gorm:"column:engine;default:'V1';not null" json:"engine"`
-	BuilderProjectID     *string `gorm:"column:builderProjectId" json:"builderProjectId"`
-	DefaultWorkerGroupID *string `gorm:"column:defaultWorkerGroupId" json:"defaultWorkerGroupId"`
+	DefaultRuntime             *string   `gorm:"column:defaultRuntime" json:"defaultRuntime"`
+	RootKeyInjectionDisabledAt *DateTime `gorm:"column:rootKeyInjectionDisabledAt;type:timestamp(3)" json:"rootKeyInjectionDisabledAt"`
+	Version                    string    `gorm:"column:version;default:'V2';not null" json:"version"`
+	Engine                     string    `gorm:"column:engine;default:'V1';not null" json:"engine"`
+	BuilderProjectID           *string   `gorm:"column:builderProjectId" json:"builderProjectId"`
+	DefaultWorkerGroupID       *string   `gorm:"column:defaultWorkerGroupId" json:"defaultWorkerGroupId"`
 	// Newly triggered deployed runs require the secret proxy (pinned in their annotations).
 	SecretProxyEnabled bool `gorm:"column:secretProxyEnabled;default:false;not null" json:"secretProxyEnabled"`
 	// The master queues they are allowed to use (impacts what they can set as default and trigger runs with)

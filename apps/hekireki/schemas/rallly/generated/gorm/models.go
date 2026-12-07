@@ -120,11 +120,11 @@ func (m *NonprofitApplication) BeforeCreate(tx *gorm.DB) error {
 // address per space: the address book belongs to the space, not to the
 // member who added the contact.
 type Contact struct {
-	ID      string  `gorm:"column:id;primaryKey" json:"id"`
-	SpaceID string  `gorm:"column:space_id;uniqueIndex:contacts_space_id_email_key,priority:1;not null" json:"space_id"`
-	Email   string  `gorm:"column:email;uniqueIndex:contacts_space_id_email_key,priority:2;not null" json:"email"`
-	Name    *string `gorm:"column:name" json:"name"`
-	// How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations
+	ID      string `gorm:"column:id;primaryKey" json:"id"`
+	SpaceID string `gorm:"column:space_id;uniqueIndex:contacts_space_id_email_key,priority:1;not null" json:"space_id"`
+	Email   string `gorm:"column:email;uniqueIndex:contacts_space_id_email_key,priority:2;not null" json:"email"`
+	Name    string `gorm:"column:name;not null" json:"name"`
+	// How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
 	Source string `gorm:"column:source;not null" json:"source"`
 	// The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them
 	CreatedByID *string              `gorm:"column:created_by_id;index:contacts_created_by_id_idx" json:"created_by_id"`
@@ -784,20 +784,26 @@ type Poll struct {
 	// What the organizer asked for: a provider to mint a link with at
 	// finalize ("zoom" | "meet" | "teams" | "webex"), or a link they pasted
 	// themselves.
-	Conferencing            datatypes.JSON `gorm:"column:conferencing" json:"conferencing"`
-	UserID                  *string        `gorm:"column:user_id;index:polls_user_id_idx" json:"user_id"`
-	TimeZone                *string        `gorm:"column:time_zone" json:"time_zone"`
-	Status                  string         `gorm:"column:status;default:'open';not null" json:"status"`
-	ClosedReason            *string        `gorm:"column:closed_reason" json:"closed_reason"`
-	Kind                    string         `gorm:"column:kind;default:'date';not null" json:"kind"`
-	Deleted                 bool           `gorm:"column:deleted;default:false;not null" json:"deleted"`
-	DeletedAt               *DateTime      `gorm:"column:deleted_at;type:timestamp(3)" json:"deleted_at"`
-	EventID                 *string        `gorm:"column:event_id;uniqueIndex:polls_event_id_key" json:"event_id"`
-	ScheduledEventID        *string        `gorm:"column:scheduled_event_id" json:"scheduled_event_id"`
-	HideParticipants        bool           `gorm:"column:hide_participants;default:false;not null" json:"hide_participants"`
-	HideScores              bool           `gorm:"column:hide_scores;default:false;not null" json:"hide_scores"`
-	DisableComments         *bool          `gorm:"column:disable_comments;default:true;not null" json:"disable_comments"`
-	RequireParticipantEmail bool           `gorm:"column:require_participant_email;default:false;not null" json:"require_participant_email"`
+	Conferencing datatypes.JSON `gorm:"column:conferencing" json:"conferencing"`
+	UserID       *string        `gorm:"column:user_id;index:polls_user_id_idx" json:"user_id"`
+	// Zone the times were entered in. Null for date polls and legacy floating polls.
+	TimeZone *string `gorm:"column:time_zone" json:"time_zone"`
+	// set: every viewer starts in this zone; null: each viewer's own zone.
+	DisplayTimeZone *string `gorm:"column:display_time_zone" json:"display_time_zone"`
+	// Legacy time polls whose options are wall times stored as UTC; temporary,
+	// dropped once none remain.
+	Floating                bool      `gorm:"column:floating;default:false;not null" json:"floating"`
+	Status                  string    `gorm:"column:status;default:'open';not null" json:"status"`
+	ClosedReason            *string   `gorm:"column:closed_reason" json:"closed_reason"`
+	Kind                    string    `gorm:"column:kind;default:'date';not null" json:"kind"`
+	Deleted                 bool      `gorm:"column:deleted;default:false;not null" json:"deleted"`
+	DeletedAt               *DateTime `gorm:"column:deleted_at;type:timestamp(3)" json:"deleted_at"`
+	EventID                 *string   `gorm:"column:event_id;uniqueIndex:polls_event_id_key" json:"event_id"`
+	ScheduledEventID        *string   `gorm:"column:scheduled_event_id" json:"scheduled_event_id"`
+	HideParticipants        bool      `gorm:"column:hide_participants;default:false;not null" json:"hide_participants"`
+	HideScores              bool      `gorm:"column:hide_scores;default:false;not null" json:"hide_scores"`
+	DisableComments         *bool     `gorm:"column:disable_comments;default:true;not null" json:"disable_comments"`
+	RequireParticipantEmail bool      `gorm:"column:require_participant_email;default:false;not null" json:"require_participant_email"`
 	// Whether participants may cast the tentative "if need be" vote. Positive
 	// flag so a future vote-type expansion adds columns rather than inverting a
 	// negative. Turning it off only blocks new tentative votes; existing ones

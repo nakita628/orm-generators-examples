@@ -16,6 +16,7 @@ defmodule Formbricks.TwoFactor do
           verified: boolean(),
           failed_verification_count: integer(),
           locked_until: DateTime.t() | nil,
+          last_accepted_step: integer() | nil,
           user: Formbricks.User.t() | nil
         }
 
@@ -28,6 +29,9 @@ defmodule Formbricks.TwoFactor do
     field(:failed_verification_count, :integer, default: 0, source: :failedVerificationCount)
     # Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit.
     field(:locked_until, Formbricks.PrismaDateTime, source: :lockedUntil)
+    # Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code
+    # accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field.
+    field(:last_accepted_step, :integer, source: :lastAcceptedStep)
     field(:user_id, :string, source: :userId)
     belongs_to(:user, Formbricks.User, foreign_key: :user_id, define_field: false, type: :string)
   end

@@ -34,8 +34,16 @@ pub struct Model {
     pub conferencing: Option<Json>,
     #[sea_orm(column_type = "Text")]
     pub user_id: Option<String>,
+    /// Zone the times were entered in. Null for date polls and legacy floating polls.
     #[sea_orm(column_type = "Text")]
     pub time_zone: Option<String>,
+    /// set: every viewer starts in this zone; null: each viewer's own zone.
+    #[sea_orm(column_type = "Text")]
+    pub display_time_zone: Option<String>,
+    /// Legacy time polls whose options are wall times stored as UTC; temporary,
+    /// dropped once none remain.
+    #[sea_orm(default_value = false)]
+    pub floating: bool,
     #[sea_orm(default_value = "open")]
     pub status: PollStatus,
     pub closed_reason: Option<PollClosedReason>,

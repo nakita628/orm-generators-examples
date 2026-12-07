@@ -67,6 +67,7 @@ pub mod gateway_model_access_assignment_scope;
 pub mod gateway_model_access_policy;
 pub mod gateway_model_access_policy_assignment;
 pub mod gateway_provider;
+pub mod gateway_reasoning_level;
 pub mod gateway_spend_limit;
 pub mod gateway_spend_limit_alert;
 pub mod gateway_spend_limit_alert_type;

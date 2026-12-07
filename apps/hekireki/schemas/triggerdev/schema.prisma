@@ -1,6 +1,6 @@
 // Trigger: Trigger.dev background jobs: organizations, projects, tasks, runs, queues and deployments.
 //
-// Imported from https://github.com/triggerdotdev/trigger.dev/blob/7e40289a7cfde2a391b487c0b22fedb3e5e46197/internal-packages/database/prisma/schema.prisma
+// Imported from https://github.com/triggerdotdev/trigger.dev/blob/d55cb086179eb96806f1893cda46009ea0ddd9b1/internal-packages/database/prisma/schema.prisma
 // (Apache-2.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -749,6 +749,12 @@ model ApiKey {
   lastUsedIp String?   @map("last_used_ip")
   revokedAt  DateTime? @map("revoked_at")
   expiresAt  DateTime? @map("expires_at")
+
+  /// Set when the key is known to be compromised. A quarantined key can only trigger
+  /// tasks, and stops working entirely at `quarantineExpiresAt`.
+  quarantinedAt       DateTime? @map("quarantined_at")
+  quarantineExpiresAt DateTime? @map("quarantine_expires_at")
+
   updatedAt  DateTime  @updatedAt @map("updated_at")
   createdAt  DateTime  @default(now()) @map("created_at")
 
@@ -766,6 +772,14 @@ model RevokedApiKey {
   runtimeEnvironmentId String
   expiresAt            DateTime
   createdAt            DateTime           @default(now())
+
+  /// Set when the rotated key is known to be compromised. Until `expiresAt` it can only
+  /// trigger tasks, instead of keeping full access for the grace period.
+  quarantinedAt DateTime?
+
+  /// When a quarantined key was last used, so its owner can tell whether anything still uses it.
+  /// Written at most once a minute, and only while the key is quarantined.
+  lastUsedAt DateTime?
 
   @@index([apiKey])
   @@index([runtimeEnvironmentId])
@@ -802,6 +816,8 @@ model Project {
 
   /// Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback.
   defaultRuntime String?
+
+  rootKeyInjectionDisabledAt DateTime?
 
   version ProjectVersion   @default(V2)
   engine  RunEngineVersion @default(V1)

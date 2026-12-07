@@ -108,7 +108,7 @@ CREATE TABLE "contacts" (
     "id" TEXT NOT NULL,
     "space_id" TEXT NOT NULL,
     "email" CITEXT NOT NULL,
-    "name" TEXT,
+    "name" TEXT NOT NULL,
     "source" TEXT NOT NULL,
     "created_by_id" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -369,6 +369,8 @@ CREATE TABLE "polls" (
     "conferencing" JSONB,
     "user_id" TEXT,
     "time_zone" TEXT,
+    "display_time_zone" TEXT,
+    "floating" BOOLEAN NOT NULL DEFAULT false,
     "status" "poll_status" NOT NULL DEFAULT 'open',
     "closed_reason" "poll_closed_reason",
     "kind" "poll_kind" NOT NULL DEFAULT 'date',
@@ -2106,16 +2108,16 @@ member who added the contact.
 
 ![Contact and the models it relates to](tables/Contact.svg)
 
-| Field                           | Type                  | Constraints                         | Default      | Description                                                                                                                                                          |
-| ------------------------------- | --------------------- | ----------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                            | `String`              | PK NOT NULL                         | `cuid(1)`    |                                                                                                                                                                      |
-| `spaceId` (`space_id`)          | `String`              | NOT NULL → [Space.id](#model-Space) |              |                                                                                                                                                                      |
-| `email`                         | `String` `@db.Citext` | NOT NULL                            |              |                                                                                                                                                                      |
-| `name`                          | `String`              | NULL                                |              |                                                                                                                                                                      |
-| `source`                        | `String`              | NOT NULL                            |              | How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations |
-| `createdById` (`created_by_id`) | `String`              | NULL → [User.id](#model-User)       |              | The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them  |
-| `createdAt` (`created_at`)      | `DateTime`            | NOT NULL                            | `now()`      |                                                                                                                                                                      |
-| `updatedAt` (`updated_at`)      | `DateTime`            | NOT NULL                            | `@updatedAt` |                                                                                                                                                                      |
+| Field                           | Type                  | Constraints                         | Default      | Description                                                                                                                                                         |
+| ------------------------------- | --------------------- | ----------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                            | `String`              | PK NOT NULL                         | `cuid(1)`    |                                                                                                                                                                     |
+| `spaceId` (`space_id`)          | `String`              | NOT NULL → [Space.id](#model-Space) |              |                                                                                                                                                                     |
+| `email`                         | `String` `@db.Citext` | NOT NULL                            |              |                                                                                                                                                                     |
+| `name`                          | `String`              | NOT NULL                            |              |                                                                                                                                                                     |
+| `source`                        | `String`              | NOT NULL                            |              | How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations                                 |
+| `createdById` (`created_by_id`) | `String`              | NULL → [User.id](#model-User)       |              | The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them |
+| `createdAt` (`created_at`)      | `DateTime`            | NOT NULL                            | `now()`      |                                                                                                                                                                     |
+| `updatedAt` (`updated_at`)      | `DateTime`            | NOT NULL                            | `@updatedAt` |                                                                                                                                                                     |
 
 #### Indexes
 
@@ -2138,7 +2140,7 @@ CREATE TABLE "contacts" (
     "id" TEXT NOT NULL,
     "space_id" TEXT NOT NULL,
     "email" CITEXT NOT NULL,
-    "name" TEXT,
+    "name" TEXT NOT NULL,
     "source" TEXT NOT NULL,
     "created_by_id" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -2335,7 +2337,9 @@ OFFSET
 **create**: Create a row
 
 ```ts
-await prisma.contact.create({ data: { spaceId: "example", email: "example", source: "example" } });
+await prisma.contact.create({
+  data: { spaceId: "example", email: "example", name: "example", source: "example" },
+});
 ```
 
 ```sql
@@ -2344,12 +2348,13 @@ INSERT INTO
     "id",
     "space_id",
     "email",
+    "name",
     "source",
     "created_at",
     "updated_at"
   )
 VALUES
-  ($1, $2, $3, $4, $5, $6)
+  ($1, $2, $3, $4, $5, $6, $7)
 RETURNING
   "public"."contacts"."id",
   "public"."contacts"."space_id",
@@ -2359,7 +2364,7 @@ RETURNING
   "public"."contacts"."created_by_id",
   "public"."contacts"."created_at",
   "public"."contacts"."updated_at"
--- params: ["<cuid(1)>","example","example","example","<now()>","<now()>"]
+-- params: ["<cuid(1)>","example","example","example","example","<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -3996,6 +4001,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -7468,7 +7475,9 @@ Table `polls`.
 | `location`                                              | `String`                                     | NULL                                              |              |                                                                                                                                                                                                                                                      |
 | `conferencing`                                          | `Json`                                       | NULL                                              |              | What the organizer asked for: a provider to mint a link with at finalize ("zoom" \| "meet" \| "teams" \| "webex"), or a link they pasted themselves.                                                                                                 |
 | `userId` (`user_id`)                                    | `String`                                     | NULL → [User.id](#model-User)                     |              |                                                                                                                                                                                                                                                      |
-| `timeZone` (`time_zone`)                                | `String`                                     | NULL                                              |              |                                                                                                                                                                                                                                                      |
+| `timeZone` (`time_zone`)                                | `String`                                     | NULL                                              |              | Zone the times were entered in. Null for date polls and legacy floating polls.                                                                                                                                                                       |
+| `displayTimeZone` (`display_time_zone`)                 | `String`                                     | NULL                                              |              | set: every viewer starts in this zone; null: each viewer's own zone.                                                                                                                                                                                 |
+| `floating`                                              | `Boolean`                                    | NOT NULL                                          | `false`      | Legacy time polls whose options are wall times stored as UTC; temporary, dropped once none remain.                                                                                                                                                   |
 | `status`                                                | [`PollStatus`](#enum-PollStatus)             | NOT NULL                                          | `open`       |                                                                                                                                                                                                                                                      |
 | `closedReason` (`closed_reason`)                        | [`PollClosedReason`](#enum-PollClosedReason) | NULL                                              |              |                                                                                                                                                                                                                                                      |
 | `kind`                                                  | [`PollKind`](#enum-PollKind)                 | NOT NULL                                          | `date`       |                                                                                                                                                                                                                                                      |
@@ -7518,6 +7527,8 @@ CREATE TABLE "polls" (
     "conferencing" JSONB,
     "user_id" TEXT,
     "time_zone" TEXT,
+    "display_time_zone" TEXT,
+    "floating" BOOLEAN NOT NULL DEFAULT false,
     "status" "poll_status" NOT NULL DEFAULT 'open',
     "closed_reason" "poll_closed_reason",
     "kind" "poll_kind" NOT NULL DEFAULT 'date',
@@ -7572,6 +7583,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -7648,6 +7661,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -7881,6 +7896,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -7922,6 +7939,7 @@ INSERT INTO
     "created_at",
     "updated_at",
     "title",
+    "floating",
     "status",
     "kind",
     "deleted",
@@ -7938,15 +7956,16 @@ VALUES
     $2,
     $3,
     $4,
-    CAST($5::text AS "public"."poll_status"),
-    CAST($6::text AS "public"."poll_kind"),
-    $7,
+    $5,
+    CAST($6::text AS "public"."poll_status"),
+    CAST($7::text AS "public"."poll_kind"),
     $8,
     $9,
     $10,
     $11,
     $12,
-    $13
+    $13,
+    $14
   )
 RETURNING
   "public"."polls"."id",
@@ -7959,6 +7978,8 @@ RETURNING
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -7973,7 +7994,7 @@ RETURNING
   "public"."polls"."allow_tentative_votes",
   "public"."polls"."muted",
   "public"."polls"."space_id"
--- params: ["example","<now()>","<now()>","example","open","date",false,false,false,true,false,true,false]
+-- params: ["example","<now()>","<now()>","example",false,"open","date",false,false,false,true,false,true,false]
 ```
 
 **update**: Update a row
@@ -8006,6 +8027,8 @@ RETURNING
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -8047,6 +8070,8 @@ RETURNING
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -8263,6 +8288,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -8599,6 +8626,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -8919,6 +8948,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -9195,6 +9226,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -9500,6 +9533,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -9781,6 +9816,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -11325,6 +11362,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,
@@ -13902,6 +13941,8 @@ SELECT
   "public"."polls"."conferencing",
   "public"."polls"."user_id",
   "public"."polls"."time_zone",
+  "public"."polls"."display_time_zone",
+  "public"."polls"."floating",
   "public"."polls"."status"::text,
   "public"."polls"."closed_reason"::text,
   "public"."polls"."kind"::text,

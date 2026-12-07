@@ -229,6 +229,7 @@ public partial class LangfuseContext : DbContext
         npgsql.MapEnum<GatewayGuardrailScope>("GatewayGuardrailScope");
         npgsql.MapEnum<GatewayGuardrailAssignmentScope>("GatewayGuardrailAssignmentScope");
         npgsql.MapEnum<GatewayModelAccessAssignmentScope>("GatewayModelAccessAssignmentScope");
+        npgsql.MapEnum<GatewayReasoningLevel>("GatewayReasoningLevel");
         npgsql.MapEnum<InAppAgentConversationVisibilityScope>("InAppAgentConversationVisibilityScope");
         npgsql.MapEnum<GroupSource>("GroupSource");
         npgsql.MapEnum<Role>("Role");
@@ -299,6 +300,7 @@ public partial class LangfuseContext : DbContext
         dataSource.MapEnum<GatewayGuardrailScope>("GatewayGuardrailScope");
         dataSource.MapEnum<GatewayGuardrailAssignmentScope>("GatewayGuardrailAssignmentScope");
         dataSource.MapEnum<GatewayModelAccessAssignmentScope>("GatewayModelAccessAssignmentScope");
+        dataSource.MapEnum<GatewayReasoningLevel>("GatewayReasoningLevel");
         dataSource.MapEnum<InAppAgentConversationVisibilityScope>("InAppAgentConversationVisibilityScope");
         dataSource.MapEnum<GroupSource>("GroupSource");
         dataSource.MapEnum<Role>("Role");
@@ -367,6 +369,7 @@ public partial class LangfuseContext : DbContext
         modelBuilder.HasPostgresEnum<GatewayGuardrailScope>(name: "GatewayGuardrailScope");
         modelBuilder.HasPostgresEnum<GatewayGuardrailAssignmentScope>(name: "GatewayGuardrailAssignmentScope");
         modelBuilder.HasPostgresEnum<GatewayModelAccessAssignmentScope>(name: "GatewayModelAccessAssignmentScope");
+        modelBuilder.HasPostgresEnum<GatewayReasoningLevel>(name: "GatewayReasoningLevel");
         modelBuilder.HasPostgresEnum<InAppAgentConversationVisibilityScope>(name: "InAppAgentConversationVisibilityScope");
         modelBuilder.HasPostgresEnum<GroupSource>(name: "GroupSource");
         modelBuilder.HasPostgresEnum<Role>(name: "Role");
@@ -1195,6 +1198,11 @@ public partial class LangfuseContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
                 .HasColumnName("only_priced_models");
+            entity.Property(e => e.AllowFastMode)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("allow_fast_mode");
+            entity.Property(e => e.MaxReasoningLevel).HasColumnName("max_reasoning_level");
             entity.Property(e => e.CreatedBy).HasColumnName("created_by");
             entity.Property(e => e.CreatedAt)
                 .HasValueGenerator<UtcNowGenerator>()

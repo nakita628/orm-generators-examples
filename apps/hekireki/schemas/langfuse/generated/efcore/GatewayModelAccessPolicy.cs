@@ -19,6 +19,10 @@ public partial class GatewayModelAccessPolicy
 
     public bool OnlyPricedModels { get; set; } = false;
 
+    public bool AllowFastMode { get; set; } = true;
+
+    public GatewayReasoningLevel? MaxReasoningLevel { get; set; }
+
     public string? CreatedBy { get; set; }
 
     public virtual User? CreatedByUser { get; set; }

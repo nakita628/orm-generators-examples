@@ -452,6 +452,7 @@ export interface LiteLLM_MCPServerTable {
   token_url: string | null
   registration_url: string | null
   oauth2_flow: string | null
+  oauth_identity_binding: unknown
   token_exchange_endpoint: string | null
   audience: string | null
   subject_token_type: string | null

@@ -35,6 +35,7 @@ class Project extends Model
         'deletedAt',
         'initializedAt',
         'defaultRuntime',
+        'rootKeyInjectionDisabledAt',
         'version',
         'engine',
         'builderProjectId',
@@ -54,6 +55,7 @@ class Project extends Model
     protected $casts = [
         'deletedAt' => 'datetime',
         'initializedAt' => 'datetime',
+        'rootKeyInjectionDisabledAt' => 'datetime',
         'version' => ProjectVersion::class,
         'engine' => RunEngineVersion::class,
         'secretProxyEnabled' => 'boolean',

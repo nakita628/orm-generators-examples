@@ -707,6 +707,7 @@ class LiteLLMMCPServerTable(Base):
     token_url: Mapped[Optional[str]]
     registration_url: Mapped[Optional[str]]
     oauth2_flow: Mapped[Optional[str]]
+    oauth_identity_binding: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
     token_exchange_endpoint: Mapped[Optional[str]]
     audience: Mapped[Optional[str]]
     subject_token_type: Mapped[Optional[str]]

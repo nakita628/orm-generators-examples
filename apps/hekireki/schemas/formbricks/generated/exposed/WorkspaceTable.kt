@@ -35,14 +35,9 @@ object WorkspaceTable : IdTable<String>("\"Workspace\"") {
             fkName = "\"Workspace_organizationId_fkey\"",
         )
 
-    /** [Styling] */
-    val styling = jsonb<String>("styling", { it }, { it }).default("{\"allowStyleOverwrite\":true}")
-
     /** [WorkspaceConfig] */
     val config = jsonb<String>("config", { it }, { it }).default("{}")
     val recontactDays = integer("recontactDays").default(7)
-    val linkSurveyBranding = bool("linkSurveyBranding").default(true)
-    val inAppSurveyBranding = bool("inAppSurveyBranding").default(true)
     val placement =
         pgEnum("placement", "\"WidgetPlacement\"", WidgetPlacement.entries, WidgetPlacement::dbName).default(WidgetPlacement.BOTTOM_RIGHT)
     val clickOutsideClose = bool("clickOutsideClose").default(true)
@@ -51,20 +46,8 @@ object WorkspaceTable : IdTable<String>("\"Workspace\"") {
     /** Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`. */
     val overlayColor = text("overlayColor").nullable()
     val overlayOpacity = integer("overlayOpacity").nullable()
-
-    /** [Logo] */
-    val logo = jsonb<String>("logo", { it }, { it }).nullable()
     val appSetupCompleted = bool("appSetupCompleted").default(false)
     val customHeadScripts = text("customHeadScripts").nullable()
-
-    /** [CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service. */
-    val customCss = jsonb<String>("customCss", { it }, { it }).nullable()
-
-    /**
-     * [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
-     * submitting its source again through the current processor and authorization checks.
-     */
-    val customCssPrevious = jsonb<String>("customCssPrevious", { it }, { it }).nullable()
     val contactDirectoryId =
         optReference(
             "contactDirectoryId",
@@ -73,10 +56,19 @@ object WorkspaceTable : IdTable<String>("\"Workspace\"") {
             onUpdate = ReferenceOption.CASCADE,
             fkName = "\"Workspace_contactDirectoryId_fkey\"",
         )
+    val defaultBrandKitId =
+        reference(
+            "defaultBrandKitId",
+            BrandKitTable,
+            onDelete = ReferenceOption.NO_ACTION,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "\"Workspace_defaultBrandKitId_fkey\"",
+        ).databaseGenerated()
     override val primaryKey = PrimaryKey(id, name = "\"Workspace_pkey\"")
 
     init {
         index("\"Workspace_contactDirectoryId_idx\"", false, contactDirectoryId)
+        index("\"Workspace_defaultBrandKitId_idx\"", false, defaultBrandKitId)
         uniqueIndex("\"Workspace_organizationId_name_key\"", organizationId, name)
     }
 }

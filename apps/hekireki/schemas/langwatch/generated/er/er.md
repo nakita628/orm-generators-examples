@@ -2430,6 +2430,7 @@ erDiagram
         string licenseId
         string lineageUserId
         string lineageApiKeyId
+        json providerCredential
     }
     VirtualKeyScope {
         string id PK
@@ -2874,6 +2875,10 @@ erDiagram
         string cliVersion
         string linkedProjectId
         json metadata
+        string screeningVerdict "Intake screening: #quot;ok#quot; or #quot;suspicious#quot;; null on reports filed before screening."
+        string[] screeningReasons
+        string callerBucket "A hash of the caller's rate-limit bucket, never the address."
+        string titleFingerprint "A hash of the title's shape (case, digits, punctuation and spacing collapsed)."
     }
     IdempotencyReceipt {
         string id PK

@@ -44,6 +44,7 @@ object LiteLLMMCPServerTableTable : IdTable<String>("\"LiteLLM_MCPServerTable\""
     val tokenUrl = text("token_url").nullable()
     val registrationUrl = text("registration_url").nullable()
     val oauth2Flow = text("oauth2_flow").nullable()
+    val oauthIdentityBinding = jsonb<String>("oauth_identity_binding", { it }, { it }).nullable()
     val tokenExchangeEndpoint = text("token_exchange_endpoint").nullable()
     val audience = text("audience").nullable()
     val subjectTokenType = text("subject_token_type").nullable()

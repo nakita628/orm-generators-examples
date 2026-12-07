@@ -78,6 +78,7 @@ defmodule Formbricks.Survey do
           creator: Formbricks.User.t() | nil,
           owner: Formbricks.User.t() | nil,
           segment: Formbricks.Segment.t() | nil,
+          brand_kit: Formbricks.BrandKit.t() | nil,
           retention_restore: Formbricks.RetentionSurveyRestore.t() | nil,
           responses: [Formbricks.Response.t()],
           quotas: [Formbricks.SurveyQuota.t()],
@@ -140,7 +141,8 @@ defmodule Formbricks.Survey do
     field(:survey_closed_message, Formbricks.PrismaJson, source: :surveyClosedMessage)
     # [SurveyWorkspaceOverwrites]
     field(:workspace_overwrites, Formbricks.PrismaJson, source: :workspaceOverwrites)
-    # [SurveyStyling]
+    # [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+    # (ADR-0067). A locked kit ignores it without deleting it.
     field(:styling, Formbricks.PrismaJson)
     # [SurveySingleUse]
     field(:single_use, Formbricks.PrismaJson, default: %{"enabled" => false, "isEncrypted" => true}, source: :singleUse)
@@ -175,10 +177,14 @@ defmodule Formbricks.Survey do
     field(:created_by, :string, source: :createdBy)
     field(:owner_id, :string, source: :ownerId)
     field(:segment_id, :string, source: :segmentId)
+    field(:brand_kit_id, :string, read_after_writes: true, source: :brandKitId)
     belongs_to(:workspace, Formbricks.Workspace, foreign_key: :workspace_id, define_field: false, type: :string)
     belongs_to(:creator, Formbricks.User, foreign_key: :created_by, define_field: false, type: :string)
     belongs_to(:owner, Formbricks.User, foreign_key: :owner_id, define_field: false, type: :string)
     belongs_to(:segment, Formbricks.Segment, foreign_key: :segment_id, define_field: false, type: :string)
+    # The survey's brand kit (ADR-0067), required. An insert that leaves it out gets the workspace's
+    # default kit from the `brand_kit_survey_default` trigger, so the default is DB-generated here.
+    belongs_to(:brand_kit, Formbricks.BrandKit, foreign_key: :brand_kit_id, define_field: false, type: :string)
     has_one(:retention_restore, Formbricks.RetentionSurveyRestore, foreign_key: :survey_id, references: :id)
     has_many(:responses, Formbricks.Response, foreign_key: :survey_id, references: :id)
     has_many(:quotas, Formbricks.SurveyQuota, foreign_key: :survey_id, references: :id)

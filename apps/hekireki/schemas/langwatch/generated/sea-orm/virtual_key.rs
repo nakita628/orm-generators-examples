@@ -97,6 +97,8 @@ pub struct Model {
     pub lineage_user_id: Option<String>,
     #[sea_orm(column_name = "lineageApiKeyId", column_type = "Text")]
     pub lineage_api_key_id: Option<String>,
+    #[sea_orm(column_name = "providerCredential", column_type = "JsonBinary")]
+    pub provider_credential: Option<Json>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

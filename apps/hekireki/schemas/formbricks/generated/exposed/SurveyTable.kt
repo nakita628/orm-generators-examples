@@ -131,8 +131,19 @@ object SurveyTable : IdTable<String>("\"Survey\"") {
     /** [SurveyWorkspaceOverwrites] */
     val workspaceOverwrites = jsonb<String>("workspaceOverwrites", { it }, { it }).nullable()
 
-    /** [SurveyStyling] */
+    /**
+     * [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+     * (ADR-0067). A locked kit ignores it without deleting it.
+     */
     val styling = jsonb<String>("styling", { it }, { it }).nullable()
+    val brandKitId =
+        reference(
+            "brandKitId",
+            BrandKitTable,
+            onDelete = ReferenceOption.NO_ACTION,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "\"Survey_brandKitId_fkey\"",
+        ).databaseGenerated()
 
     /** [SurveySingleUse] */
     val singleUse = jsonb<String>("singleUse", { it }, { it }).nullable().default("{\"enabled\": false, \"isEncrypted\": true}")
@@ -189,6 +200,7 @@ object SurveyTable : IdTable<String>("\"Survey\"") {
         index("\"Survey_status_publishOn_idx\"", false, status, publishOn)
         index("\"Survey_status_closeOn_idx\"", false, status, closeOn)
         index("\"Survey_archivedAt_idx\"", false, archivedAt)
+        index("\"Survey_brandKitId_idx\"", false, brandKitId)
         uniqueIndex("\"Survey_id_workspaceId_key\"", id, workspaceId)
     }
 }

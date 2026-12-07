@@ -26,7 +26,7 @@
   "langfuse": {
     "repo": "langfuse/langfuse",
     "path": "packages/shared/prisma/schema.prisma",
-    "commit": "3f5a1bec99be5aadb5b46d95e91bd380faf77052",
+    "commit": "a70e37faeacaf0c50b3d4520965f633326a75a67",
     "license": "MIT",
     "app": "Langfuse",
     "description": "Langfuse LLM observability: organizations, projects, traces, prompts, datasets and evaluations."
@@ -82,7 +82,7 @@
   "rallly": {
     "repo": "lukevella/rallly",
     "path": "packages/database/prisma/",
-    "commit": "72f6d1702d3c9d4ac88f5a68e77ae1d11fc612cd",
+    "commit": "009ab1331399a73702d8cbe2bb15bcb89b7e1bd9",
     "license": "AGPL-3.0",
     "app": "Rallly",
     "description": "Rallly scheduling polls: users, spaces, polls, options, participants and votes."
@@ -106,7 +106,7 @@
   "postiz": {
     "repo": "gitroomhq/postiz-app",
     "path": "libraries/nestjs-libraries/src/database/prisma/schema.prisma",
-    "commit": "2677210924a425ea58821df6ef12d30580715e5e",
+    "commit": "615718205ed973e28e1465fa5e866725db024cee",
     "license": "AGPL-3.0",
     "app": "Postiz",
     "description": "Postiz social media scheduling: organizations, integrations, posts, comments and media."
@@ -122,7 +122,7 @@
   "formbricks": {
     "repo": "formbricks/formbricks",
     "path": "packages/database/schema/",
-    "commit": "03865b2ff3f2108164d294c9013cccb337015850",
+    "commit": "4ac6ec58635c170c7642369629d55d686bec4e02",
     "license": "AGPL-3.0",
     "app": "Formbricks",
     "description": "Formbricks surveys: organizations, environments, surveys, responses and contacts.",
@@ -133,7 +133,7 @@
   "triggerdev": {
     "repo": "triggerdotdev/trigger.dev",
     "path": "internal-packages/database/prisma/schema.prisma",
-    "commit": "7e40289a7cfde2a391b487c0b22fedb3e5e46197",
+    "commit": "d55cb086179eb96806f1893cda46009ea0ddd9b1",
     "license": "Apache-2.0",
     "app": "Trigger",
     "description": "Trigger.dev background jobs: organizations, projects, tasks, runs, queues and deployments."
@@ -216,7 +216,7 @@
   "litellm": {
     "repo": "BerriAI/litellm",
     "path": "litellm/schema.prisma",
-    "commit": "abdcd4ceae5899dc0383306715adf76d3d0a326f",
+    "commit": "5602af464a471ec57efb38d67946e84707839550",
     "license": "MIT",
     "app": "LiteLLM",
     "description": "LiteLLM AI gateway: virtual keys, teams, budgets, spend logs and model deployments."
@@ -240,7 +240,7 @@
   "langwatch": {
     "repo": "langwatch/langwatch",
     "path": "packages/prisma-client/prisma/schema.prisma",
-    "commit": "bba12eabcd2e0e23dec57e21834b7f813da6e761",
+    "commit": "d7848093e83f930d4833da978396e82d0b0056d9",
     "license": "Apache-2.0",
     "app": "LangWatch",
     "description": "LangWatch LLM observability: organizations, projects, traces, prompts, datasets, evaluations and annotations.",

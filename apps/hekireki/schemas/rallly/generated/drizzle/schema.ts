@@ -237,8 +237,8 @@ export const contacts = pgTable(
       .$defaultFn(() => cuid()),
     spaceId: text('space_id').notNull(),
     email: text('email').notNull(),
-    name: text('name'),
-    /** How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations */
+    name: text('name').notNull(),
+    /** How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations */
     source: text('source').notNull(),
     /** The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them */
     createdById: text('created_by_id'),
@@ -883,7 +883,15 @@ export const polls = pgTable(
      */
     conferencing: jsonb('conferencing'),
     userId: text('user_id'),
+    /** Zone the times were entered in. Null for date polls and legacy floating polls. */
     timeZone: text('time_zone'),
+    /** set: every viewer starts in this zone; null: each viewer's own zone. */
+    displayTimeZone: text('display_time_zone'),
+    /**
+     * Legacy time polls whose options are wall times stored as UTC; temporary,
+     * dropped once none remain.
+     */
+    floating: boolean('floating').notNull().default(false),
     status: pollStatusEnum('status').notNull().default('open'),
     closedReason: pollClosedReasonEnum('closed_reason'),
     kind: pollKindEnum('kind').notNull().default('date'),

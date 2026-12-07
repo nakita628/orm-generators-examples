@@ -35,6 +35,8 @@ public partial class Project
     /// </summary>
     public string? DefaultRuntime { get; set; }
 
+    public DateTime? RootKeyInjectionDisabledAt { get; set; }
+
     public ProjectVersion Version { get; set; } = ProjectVersion.V2;
 
     public RunEngineVersion Engine { get; set; } = RunEngineVersion.V1;

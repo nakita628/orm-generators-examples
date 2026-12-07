@@ -661,17 +661,19 @@ func (m *GatewayGuardrailAssignment) BeforeCreate(tx *gorm.DB) error {
 }
 
 type GatewayModelAccessPolicy struct {
-	ID               string                               `gorm:"column:id;primaryKey" json:"id"`
-	OrganizationID   string                               `gorm:"column:organization_id;uniqueIndex:gateway_model_access_policies_organization_id_name_key,priority:1;index:gateway_model_access_policies_organization_id_idx;not null" json:"organization_id"`
-	Name             string                               `gorm:"column:name;uniqueIndex:gateway_model_access_policies_organization_id_name_key,priority:2;not null" json:"name"`
-	AllowedModels    datatypes.JSON                       `gorm:"column:allowed_models;type:jsonb;default:'[]';not null" json:"allowed_models"`
-	OnlyPricedModels bool                                 `gorm:"column:only_priced_models;default:false;not null" json:"only_priced_models"`
-	CreatedBy        *string                              `gorm:"column:created_by" json:"created_by"`
-	CreatedAt        DateTime                             `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
-	UpdatedAt        DateTime                             `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
-	Organization     *Organization                        `gorm:"belongsTo"`
-	CreatedByUser    *User                                `gorm:"foreignKey:CreatedBy;belongsTo"`
-	Assignments      []GatewayModelAccessPolicyAssignment `gorm:"foreignKey:PolicyID;constraint:gateway_model_access_policy_assignments_policy_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ID                string                               `gorm:"column:id;primaryKey" json:"id"`
+	OrganizationID    string                               `gorm:"column:organization_id;uniqueIndex:gateway_model_access_policies_organization_id_name_key,priority:1;index:gateway_model_access_policies_organization_id_idx;not null" json:"organization_id"`
+	Name              string                               `gorm:"column:name;uniqueIndex:gateway_model_access_policies_organization_id_name_key,priority:2;not null" json:"name"`
+	AllowedModels     datatypes.JSON                       `gorm:"column:allowed_models;type:jsonb;default:'[]';not null" json:"allowed_models"`
+	OnlyPricedModels  bool                                 `gorm:"column:only_priced_models;default:false;not null" json:"only_priced_models"`
+	AllowFastMode     *bool                                `gorm:"column:allow_fast_mode;default:true;not null" json:"allow_fast_mode"`
+	MaxReasoningLevel *string                              `gorm:"column:max_reasoning_level" json:"max_reasoning_level"`
+	CreatedBy         *string                              `gorm:"column:created_by" json:"created_by"`
+	CreatedAt         DateTime                             `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt         DateTime                             `gorm:"column:updated_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoUpdateTime:false;not null" json:"updated_at"`
+	Organization      *Organization                        `gorm:"belongsTo"`
+	CreatedByUser     *User                                `gorm:"foreignKey:CreatedBy;belongsTo"`
+	Assignments       []GatewayModelAccessPolicyAssignment `gorm:"foreignKey:PolicyID;constraint:gateway_model_access_policy_assignments_policy_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (GatewayModelAccessPolicy) TableName() string {

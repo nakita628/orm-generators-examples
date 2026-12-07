@@ -96,6 +96,7 @@ export interface User {
   reviewClickedAt: Timestamp | null
   reviewOptOutAt: Timestamp | null
   reviewBannerClosedAt: Timestamp | null
+  sessionsValidAfter: Timestamp | null
 }
 
 export interface UsedCodes {

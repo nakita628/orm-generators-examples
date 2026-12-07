@@ -183,6 +183,7 @@ type User struct {
 	ReviewClickedAt       *DateTime            `gorm:"column:reviewClickedAt;type:timestamp(3)" json:"reviewClickedAt"`
 	ReviewOptOutAt        *DateTime            `gorm:"column:reviewOptOutAt;type:timestamp(3)" json:"reviewOptOutAt"`
 	ReviewBannerClosedAt  *DateTime            `gorm:"column:reviewBannerClosedAt;type:timestamp(3)" json:"reviewBannerClosedAt"`
+	SessionsValidAfter    *DateTime            `gorm:"column:sessionsValidAfter;type:timestamp(3)" json:"sessionsValidAfter"`
 	Picture               *Media               `gorm:"foreignKey:PictureID;belongsTo"`
 	Comments              []Comments           `gorm:"foreignKey:UserID;constraint:Comments_userId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	Items                 []ItemUser           `gorm:"foreignKey:UserID;constraint:ItemUser_userId_fkey,OnUpdate:CASCADE,OnDelete:RESTRICT"`

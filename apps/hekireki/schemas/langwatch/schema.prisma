@@ -1,6 +1,6 @@
 // LangWatch: LangWatch LLM observability: organizations, projects, traces, prompts, datasets, evaluations and annotations.
 //
-// Imported from https://github.com/langwatch/langwatch/blob/bba12eabcd2e0e23dec57e21834b7f813da6e761/packages/prisma-client/prisma/schema.prisma
+// Imported from https://github.com/langwatch/langwatch/blob/d7848093e83f930d4833da978396e82d0b0056d9/packages/prisma-client/prisma/schema.prisma
 // (Apache-2.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The models, enums and `///` comments are the project's own, as they are at that commit.
@@ -5787,6 +5787,7 @@ enum VirtualKeyPurpose {
   USER
   LANGY
   CONNECT
+  LANGWATCH_MODELS
 }
 
 // Rotation policy for gateway provider credentials.
@@ -6037,6 +6038,11 @@ model VirtualKey {
   // while that person is out of standing (ADR-210). Null on keys written before it.
   lineageUserId   String?
   lineageApiKeyId String?
+
+  // The key's own provider credential, or null. The secret fields rest sealed
+  // with the deployment's credentials cipher in `sealedKeys`; kind, base URL and
+  // models sit beside them in clear for reads. A key with one routes only to it.
+  providerCredential Json?
 
   @@unique([hashedSecret])
   @@unique([organizationId, externalId])
@@ -7434,6 +7440,13 @@ model BugReport {
   cliVersion       String?
   linkedProjectId  String?
   metadata         Json?
+  /// Intake screening: "ok" or "suspicious"; null on reports filed before screening.
+  screeningVerdict String?
+  screeningReasons String[] @default([])
+  /// A hash of the caller's rate-limit bucket, never the address.
+  callerBucket     String?
+  /// A hash of the title's shape (case, digits, punctuation and spacing collapsed).
+  titleFingerprint String?
 
   @@index([createdAt])
 }

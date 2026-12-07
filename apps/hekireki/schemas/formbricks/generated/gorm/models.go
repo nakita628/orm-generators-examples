@@ -814,8 +814,10 @@ type Survey struct {
 	SegmentID           *string        `gorm:"column:segmentId;index:Survey_segmentId_idx" json:"segmentId"`
 	// [SurveyWorkspaceOverwrites]
 	WorkspaceOverwrites datatypes.JSON `gorm:"column:workspaceOverwrites" json:"workspaceOverwrites"`
-	// [SurveyStyling]
-	Styling datatypes.JSON `gorm:"column:styling" json:"styling"`
+	// [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+	// (ADR-0067). A locked kit ignores it without deleting it.
+	Styling    datatypes.JSON `gorm:"column:styling" json:"styling"`
+	BrandKitID string         `gorm:"column:brandKitId;index:Survey_brandKitId_idx;not null" json:"brandKitId"`
 	// [SurveySingleUse]
 	SingleUse                   datatypes.JSON `gorm:"column:singleUse;default:'{\"enabled\": false, \"isEncrypted\": true}'" json:"singleUse"`
 	IsVerifyEmailEnabled        bool           `gorm:"column:isVerifyEmailEnabled;default:false;not null" json:"isVerifyEmailEnabled"`
@@ -844,11 +846,14 @@ type Survey struct {
 	ShowConditions datatypes.JSON `gorm:"column:showConditions" json:"showConditions"`
 	// [SurveyStartLogic] Rules before the first question (ENG-6932): block-rule format, run by the
 	// survey on load. null = none, which is what every existing survey keeps.
-	StartLogic             datatypes.JSON                    `gorm:"column:startLogic" json:"startLogic"`
-	Workspace              *Workspace                        `gorm:"belongsTo"`
-	Creator                *User                             `gorm:"foreignKey:CreatedBy;belongsTo"`
-	Owner                  *User                             `gorm:"foreignKey:OwnerID;belongsTo"`
-	Segment                *Segment                          `gorm:"belongsTo"`
+	StartLogic datatypes.JSON `gorm:"column:startLogic" json:"startLogic"`
+	Workspace  *Workspace     `gorm:"belongsTo"`
+	Creator    *User          `gorm:"foreignKey:CreatedBy;belongsTo"`
+	Owner      *User          `gorm:"foreignKey:OwnerID;belongsTo"`
+	Segment    *Segment       `gorm:"belongsTo"`
+	// The survey's brand kit (ADR-0067), required. An insert that leaves it out gets the workspace's
+	// default kit from the `brand_kit_survey_default` trigger, so the default is DB-generated here.
+	BrandKit               *BrandKit                         `gorm:"belongsTo"`
 	Responses              []Response                        `gorm:"foreignKey:SurveyID;constraint:Response_surveyId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Quotas                 []SurveyQuota                     `gorm:"foreignKey:SurveyID;constraint:SurveyQuota_surveyId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Triggers               []SurveyTrigger                   `gorm:"foreignKey:SurveyID;constraint:SurveyTrigger_surveyId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -1138,31 +1143,25 @@ type Workspace struct {
 	Name                string   `gorm:"column:name;uniqueIndex:Workspace_organizationId_name_key,priority:2;not null" json:"name"`
 	LegacyEnvironmentID *string  `gorm:"column:legacyEnvironmentId;uniqueIndex:Workspace_legacyEnvironmentId_key" json:"legacyEnvironmentId"`
 	OrganizationID      string   `gorm:"column:organizationId;uniqueIndex:Workspace_organizationId_name_key,priority:1;not null" json:"organizationId"`
-	// [Styling]
-	Styling datatypes.JSON `gorm:"column:styling;default:'{\"allowStyleOverwrite\":true}';not null" json:"styling"`
 	// [WorkspaceConfig]
-	Config              datatypes.JSON `gorm:"column:config;default:'{}';not null" json:"config"`
-	RecontactDays       *int           `gorm:"column:recontactDays;size:32;default:7;not null" json:"recontactDays"`
-	LinkSurveyBranding  *bool          `gorm:"column:linkSurveyBranding;default:true;not null" json:"linkSurveyBranding"`
-	InAppSurveyBranding *bool          `gorm:"column:inAppSurveyBranding;default:true;not null" json:"inAppSurveyBranding"`
-	Placement           string         `gorm:"column:placement;default:'bottomRight';not null" json:"placement"`
-	ClickOutsideClose   *bool          `gorm:"column:clickOutsideClose;default:true;not null" json:"clickOutsideClose"`
-	Overlay             string         `gorm:"column:overlay;default:'none';not null" json:"overlay"`
+	Config            datatypes.JSON `gorm:"column:config;default:'{}';not null" json:"config"`
+	RecontactDays     *int           `gorm:"column:recontactDays;size:32;default:7;not null" json:"recontactDays"`
+	Placement         string         `gorm:"column:placement;default:'bottomRight';not null" json:"placement"`
+	ClickOutsideClose *bool          `gorm:"column:clickOutsideClose;default:true;not null" json:"clickOutsideClose"`
+	Overlay           string         `gorm:"column:overlay;default:'none';not null" json:"overlay"`
 	// Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`.
-	OverlayColor   *string `gorm:"column:overlayColor" json:"overlayColor"`
-	OverlayOpacity *int    `gorm:"column:overlayOpacity;size:32" json:"overlayOpacity"`
-	// [Logo]
-	Logo              datatypes.JSON `gorm:"column:logo" json:"logo"`
-	AppSetupCompleted bool           `gorm:"column:appSetupCompleted;default:false;not null" json:"appSetupCompleted"`
-	CustomHeadScripts *string        `gorm:"column:customHeadScripts" json:"customHeadScripts"`
-	// [CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service.
-	CustomCSS datatypes.JSON `gorm:"column:customCss" json:"customCss"`
-	// [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
-	// submitting its source again through the current processor and authorization checks.
-	CustomCSSPrevious           datatypes.JSON               `gorm:"column:customCssPrevious" json:"customCssPrevious"`
-	ContactDirectoryID          *string                      `gorm:"column:contactDirectoryId;index:Workspace_contactDirectoryId_idx" json:"contactDirectoryId"`
-	Organization                *Organization                `gorm:"belongsTo"`
-	ContactDirectory            *ContactDirectory            `gorm:"belongsTo"`
+	OverlayColor       *string           `gorm:"column:overlayColor" json:"overlayColor"`
+	OverlayOpacity     *int              `gorm:"column:overlayOpacity;size:32" json:"overlayOpacity"`
+	AppSetupCompleted  bool              `gorm:"column:appSetupCompleted;default:false;not null" json:"appSetupCompleted"`
+	CustomHeadScripts  *string           `gorm:"column:customHeadScripts" json:"customHeadScripts"`
+	ContactDirectoryID *string           `gorm:"column:contactDirectoryId;index:Workspace_contactDirectoryId_idx" json:"contactDirectoryId"`
+	DefaultBrandKitID  string            `gorm:"column:defaultBrandKitId;index:Workspace_defaultBrandKitId_idx;not null" json:"defaultBrandKitId"`
+	Organization       *Organization     `gorm:"belongsTo"`
+	ContactDirectory   *ContactDirectory `gorm:"belongsTo"`
+	// The Workspace default kit (GLOSSARY): new surveys start with it. Required. An insert that leaves it out
+	// gets the Organization default kit, or a fresh kit named after the workspace, from the
+	// `brand_kit_workspace_default` trigger, so the default is DB-generated here.
+	DefaultBrandKit             *BrandKit                    `gorm:"foreignKey:DefaultBrandKitID;belongsTo"`
 	Languages                   []Language                   `gorm:"foreignKey:WorkspaceID;constraint:Language_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	EmbeddedData                []EmbeddedData               `gorm:"foreignKey:WorkspaceID;constraint:EmbeddedData_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	WorkspaceTeams              []WorkspaceTeam              `gorm:"foreignKey:WorkspaceID;constraint:WorkspaceTeam_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -1172,6 +1171,7 @@ type Workspace struct {
 	EmbeddedFieldLabels         []EmbeddedFieldLabel         `gorm:"foreignKey:WorkspaceID;constraint:EmbeddedFieldLabel_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Creatives                   []Creative                   `gorm:"foreignKey:WorkspaceID;constraint:Creative_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	AttachmentExports           []AttachmentExport           `gorm:"foreignKey:WorkspaceID;constraint:AttachmentExport_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	BrandKits                   []BrandKitWorkspace          `gorm:"foreignKey:WorkspaceID;constraint:BrandKitWorkspace_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Surveys                     []Survey                     `gorm:"foreignKey:WorkspaceID;constraint:Survey_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 	Contacts                    []Contact                    `gorm:"foreignKey:WorkspaceID;constraint:Contact_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:SET NULL"`
 	ActionClasses               []ActionClass                `gorm:"foreignKey:WorkspaceID;constraint:ActionClass_workspaceId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -1231,23 +1231,32 @@ type Organization struct {
 	UpdatedAt DateTime `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
 	Name      string   `gorm:"column:name;not null" json:"name"`
 	// [OrganizationWhitelabel]
-	Whitelabel            datatypes.JSON         `gorm:"column:whitelabel;default:'{}';not null" json:"whitelabel"`
-	IsAISmartToolsEnabled bool                   `gorm:"column:isAISmartToolsEnabled;default:false;not null" json:"isAISmartToolsEnabled"`
-	DisplayTimeZone       *string                `gorm:"column:displayTimeZone" json:"displayTimeZone"`
-	Memberships           []Membership           `gorm:"foreignKey:OrganizationID;constraint:Membership_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Workspaces            []Workspace            `gorm:"foreignKey:OrganizationID;constraint:Workspace_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Invites               []Invite               `gorm:"foreignKey:OrganizationID;constraint:Invite_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Teams                 []Team                 `gorm:"foreignKey:OrganizationID;constraint:Team_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	APIKeys               []APIKey               `gorm:"foreignKey:OrganizationID;constraint:ApiKey_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	FeedbackDirectories   []FeedbackDirectory    `gorm:"foreignKey:OrganizationID;constraint:FeedbackDirectory_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	ContactDirectories    []ContactDirectory     `gorm:"foreignKey:OrganizationID;constraint:ContactDirectory_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	RetentionPolicies     []RetentionPolicy      `gorm:"foreignKey:OrganizationID;constraint:RetentionPolicy_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	RetentionExemptions   []RetentionExemption   `gorm:"foreignKey:OrganizationID;constraint:RetentionExemption_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	RetentionRuns         []RetentionRun         `gorm:"foreignKey:OrganizationID;constraint:RetentionRun_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	RetentionNotices      []RetentionNotice      `gorm:"foreignKey:OrganizationID;constraint:RetentionNotice_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	McpGrants             []McpGrantOrganization `gorm:"foreignKey:OrganizationID;constraint:McpGrantOrganization_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	MemberAttributeKeys   []MemberAttributeKey   `gorm:"foreignKey:OrganizationID;constraint:MemberAttributeKey_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
-	Billing               *OrganizationBilling   `gorm:"foreignKey:OrganizationID;constraint:OrganizationBilling_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Whitelabel            datatypes.JSON `gorm:"column:whitelabel;default:'{}';not null" json:"whitelabel"`
+	IsAISmartToolsEnabled bool           `gorm:"column:isAISmartToolsEnabled;default:false;not null" json:"isAISmartToolsEnabled"`
+	DisplayTimeZone       *string        `gorm:"column:displayTimeZone" json:"displayTimeZone"`
+	// Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+	// remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+	LinkSurveyBranding  *bool   `gorm:"column:linkSurveyBranding;default:true;not null" json:"linkSurveyBranding"`
+	InAppSurveyBranding *bool   `gorm:"column:inAppSurveyBranding;default:true;not null" json:"inAppSurveyBranding"`
+	DefaultBrandKitID   *string `gorm:"column:defaultBrandKitId;uniqueIndex:Organization_defaultBrandKitId_key" json:"defaultBrandKitId"`
+	// The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
+	// workspace then gets a fresh kit.
+	DefaultBrandKit     *BrandKit              `gorm:"foreignKey:DefaultBrandKitID;belongsTo"`
+	Memberships         []Membership           `gorm:"foreignKey:OrganizationID;constraint:Membership_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Workspaces          []Workspace            `gorm:"foreignKey:OrganizationID;constraint:Workspace_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Invites             []Invite               `gorm:"foreignKey:OrganizationID;constraint:Invite_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Teams               []Team                 `gorm:"foreignKey:OrganizationID;constraint:Team_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	APIKeys             []APIKey               `gorm:"foreignKey:OrganizationID;constraint:ApiKey_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	FeedbackDirectories []FeedbackDirectory    `gorm:"foreignKey:OrganizationID;constraint:FeedbackDirectory_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	ContactDirectories  []ContactDirectory     `gorm:"foreignKey:OrganizationID;constraint:ContactDirectory_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	RetentionPolicies   []RetentionPolicy      `gorm:"foreignKey:OrganizationID;constraint:RetentionPolicy_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	RetentionExemptions []RetentionExemption   `gorm:"foreignKey:OrganizationID;constraint:RetentionExemption_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	RetentionRuns       []RetentionRun         `gorm:"foreignKey:OrganizationID;constraint:RetentionRun_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	RetentionNotices    []RetentionNotice      `gorm:"foreignKey:OrganizationID;constraint:RetentionNotice_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	McpGrants           []McpGrantOrganization `gorm:"foreignKey:OrganizationID;constraint:McpGrantOrganization_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	MemberAttributeKeys []MemberAttributeKey   `gorm:"foreignKey:OrganizationID;constraint:MemberAttributeKey_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	BrandKits           []BrandKit             `gorm:"foreignKey:OrganizationID;constraint:BrandKit_organizationId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Billing             *OrganizationBilling   `gorm:"foreignKey:OrganizationID;constraint:OrganizationBilling_organization_id_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (Organization) TableName() string {
@@ -1713,7 +1722,10 @@ type TwoFactor struct {
 	FailedVerificationCount int `gorm:"column:failedVerificationCount;size:32;default:0;not null" json:"failedVerificationCount"`
 	// Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit.
 	LockedUntil *DateTime `gorm:"column:lockedUntil;type:timestamp(3)" json:"lockedUntil"`
-	User        *User     `gorm:"belongsTo"`
+	// Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code
+	// accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field.
+	LastAcceptedStep *int  `gorm:"column:lastAcceptedStep;size:32" json:"lastAcceptedStep"`
+	User             *User `gorm:"belongsTo"`
 }
 
 func (TwoFactor) TableName() string {
@@ -3433,6 +3445,91 @@ func (*OnlineUpgradeState) BeforeUpdate(tx *gorm.DB) error {
 		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
 	}
 	return nil
+}
+
+// A brand kit (GLOSSARY "Brand kit", ADR-0067): an organization-level look that surveys use. Every
+// survey stores its kit; a workspace stores its Workspace default kit; an organization may store an
+// Organization default kit.
+type BrandKit struct {
+	ID             string   `gorm:"column:id;primaryKey" json:"id"`
+	CreatedAt      DateTime `gorm:"column:created_at;type:timestamp(3);default:CURRENT_TIMESTAMP;autoCreateTime:false;not null" json:"created_at"`
+	UpdatedAt      DateTime `gorm:"column:updated_at;type:timestamp(3);autoUpdateTime:false;not null" json:"updated_at"`
+	Name           string   `gorm:"column:name;uniqueIndex:BrandKit_organizationId_name_key,priority:2;not null" json:"name"`
+	OrganizationID string   `gorm:"column:organizationId;uniqueIndex:BrandKit_organizationId_name_key,priority:1;not null" json:"organizationId"`
+	// [Styling] The theme, in the workspace styling shape. `allowStyleOverwrite` is the kit's
+	// "Allow survey-level styling" lock: false locks the kit, which then ignores Survey-level styling.
+	Styling datatypes.JSON `gorm:"column:styling;default:'{\"allowStyleOverwrite\":true}';not null" json:"styling"`
+	// [Logo] The kit's logo. null = none.
+	Logo datatypes.JSON `gorm:"column:logo" json:"logo"`
+	// [CustomCssStored] The kit's custom CSS, light and dark, written only by the shared save service.
+	CustomCSS datatypes.JSON `gorm:"column:customCss" json:"customCss"`
+	// [CustomCssStored] The one recoverable previous CSS revision, source included.
+	CustomCSSPrevious datatypes.JSON `gorm:"column:customCssPrevious" json:"customCssPrevious"`
+	// Favicon URL for link surveys (ENG-7667). The upgrade copies the organization's whitelabel favicon.
+	FaviconURL *string `gorm:"column:faviconUrl" json:"faviconUrl"`
+	// Link preview (Open Graph) image URL (ENG-7667). A survey's own preview image wins over it.
+	LinkPreviewImageURL *string `gorm:"column:linkPreviewImageUrl" json:"linkPreviewImageUrl"`
+	// Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left.
+	LogoPlacement string `gorm:"column:logoPlacement;default:'topLeft';not null" json:"logoPlacement"`
+	// All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).
+	Availability           string                 `gorm:"column:availability;default:'all';not null" json:"availability"`
+	Organization           *Organization          `gorm:"belongsTo"`
+	Workspaces             []BrandKitWorkspace    `gorm:"foreignKey:BrandKitID;constraint:BrandKitWorkspace_brandKitId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Surveys                []Survey               `gorm:"foreignKey:BrandKitID;constraint:Survey_brandKitId_fkey,OnUpdate:CASCADE,OnDelete:NO ACTION"`
+	DefaultForWorkspaces   []Workspace            `gorm:"foreignKey:DefaultBrandKitID;constraint:Workspace_defaultBrandKitId_fkey,OnUpdate:CASCADE,OnDelete:NO ACTION"`
+	RetainedFiles          []BrandKitRetainedFile `gorm:"foreignKey:BrandKitID;constraint:BrandKitRetainedFile_brandKitId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
+	DefaultForOrganization *Organization          `gorm:"foreignKey:DefaultBrandKitID;constraint:Organization_defaultBrandKitId_fkey,OnUpdate:CASCADE,OnDelete:NO ACTION"`
+}
+
+func (BrandKit) TableName() string {
+	return "BrandKit"
+}
+
+func (m *BrandKit) BeforeCreate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if m.ID == "" {
+		m.ID = cuid.New()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = DateTime{Time: now}
+	}
+	if m.UpdatedAt.IsZero() {
+		m.UpdatedAt = DateTime{Time: now}
+	}
+	return nil
+}
+
+func (*BrandKit) BeforeUpdate(tx *gorm.DB) error {
+	now := tx.NowFunc().UTC().Truncate(time.Millisecond)
+	if !tx.Statement.Changed("UpdatedAt") {
+		tx.Statement.SetColumn("UpdatedAt", DateTime{Time: now})
+	}
+	return nil
+}
+
+// A workspace a brand kit with `workspaces` availability is available in.
+type BrandKitWorkspace struct {
+	BrandKitID  string     `gorm:"column:brandKitId;primaryKey" json:"brandKitId"`
+	WorkspaceID string     `gorm:"column:workspaceId;primaryKey;index:BrandKitWorkspace_workspaceId_idx" json:"workspaceId"`
+	BrandKit    *BrandKit  `gorm:"belongsTo"`
+	Workspace   *Workspace `gorm:"belongsTo"`
+}
+
+func (BrandKitWorkspace) TableName() string {
+	return "BrandKitWorkspace"
+}
+
+// A public file a deleted workspace left in storage because a kit still showed it. The storage route
+// serves it for the kit by this key, so it never scans kits per request.
+type BrandKitRetainedFile struct {
+	// The object key as the storage route reads it: `{workspace or environment id}/public/{file name}`.
+	StorageKey string    `gorm:"column:storageKey;primaryKey" json:"storageKey"`
+	BrandKitID string    `gorm:"column:brandKitId;primaryKey;index:BrandKitRetainedFile_brandKitId_idx" json:"brandKitId"`
+	BrandKit   *BrandKit `gorm:"belongsTo"`
+}
+
+func (BrandKitRetainedFile) TableName() string {
+	return "BrandKitRetainedFile"
 }
 
 // One policy per organisation and kind of data: a notice `warnDays` before the action, and the action

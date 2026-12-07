@@ -53,6 +53,7 @@ class UserEntity(
     var reviewClickedAt by UserTable.reviewClickedAt
     var reviewOptOutAt by UserTable.reviewOptOutAt
     var reviewBannerClosedAt by UserTable.reviewBannerClosedAt
+    var sessionsValidAfter by UserTable.sessionsValidAfter
     val oauthAuthorizations by OAuthAuthorizationEntity referrersOn OAuthAuthorizationTable.userId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {

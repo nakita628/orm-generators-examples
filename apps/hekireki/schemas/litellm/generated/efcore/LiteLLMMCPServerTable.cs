@@ -75,6 +75,8 @@ public partial class LiteLLMMCPServerTable
 
     public string? Oauth2Flow { get; set; }
 
+    public string? OauthIdentityBinding { get; set; }
+
     public string? TokenExchangeEndpoint { get; set; }
 
     public string? Audience { get; set; }

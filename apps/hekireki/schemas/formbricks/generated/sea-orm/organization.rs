@@ -37,10 +37,28 @@ pub struct Model {
     pub is_aismart_tools_enabled: bool,
     #[sea_orm(column_name = "displayTimeZone", column_type = "Text")]
     pub display_time_zone: Option<String>,
+    /// Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+    /// remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+    #[sea_orm(column_name = "linkSurveyBranding", default_value = true)]
+    pub link_survey_branding: bool,
+    #[sea_orm(column_name = "inAppSurveyBranding", default_value = true)]
+    pub in_app_survey_branding: bool,
+    #[sea_orm(unique)]
+    #[sea_orm(column_name = "defaultBrandKitId", column_type = "Text")]
+    pub default_brand_kit_id: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
+    #[sea_orm(
+        belongs_to = "super::brand_kit::Entity",
+        from = "Column::DefaultBrandKitId",
+        to = "super::brand_kit::Column::Id",
+        on_update = "Cascade",
+        on_delete = "NoAction",
+        fk_name = "Organization_defaultBrandKitId_fkey"
+    )]
+    DefaultBrandKit,
     #[sea_orm(has_many = "super::membership::Entity")]
     Memberships,
     #[sea_orm(has_many = "super::workspace::Entity")]
@@ -67,8 +85,20 @@ pub enum Relation {
     McpGrants,
     #[sea_orm(has_many = "super::member_attribute_key::Entity")]
     MemberAttributeKeys,
+    #[sea_orm(
+        has_many = "super::brand_kit::Entity",
+        from = "Column::Id",
+        to = "super::brand_kit::Column::OrganizationId"
+    )]
+    BrandKits,
     #[sea_orm(has_one = "super::organization_billing::Entity")]
     Billing,
+}
+
+impl Related<super::brand_kit::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::DefaultBrandKit.def()
+    }
 }
 
 impl Related<super::membership::Entity> for Entity {

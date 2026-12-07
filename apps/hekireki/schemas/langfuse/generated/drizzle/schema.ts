@@ -138,6 +138,15 @@ export const gatewayModelAccessAssignmentScopeEnum = pgEnum('GatewayModelAccessA
   'API_KEY',
 ])
 
+export const gatewayReasoningLevelEnum = pgEnum('GatewayReasoningLevel', [
+  'MINIMAL',
+  'LOW',
+  'MEDIUM',
+  'HIGH',
+  'XHIGH',
+  'MAX',
+])
+
 export const inAppAgentConversationVisibilityScopeEnum = pgEnum(
   'InAppAgentConversationVisibilityScope',
   ['PERSONAL', 'PROJECT'],
@@ -1014,6 +1023,8 @@ export const gatewayModelAccessPolicies = pgTable(
     name: text('name').notNull(),
     allowedModels: jsonb('allowed_models').notNull().default([]),
     onlyPricedModels: boolean('only_priced_models').notNull().default(false),
+    allowFastMode: boolean('allow_fast_mode').notNull().default(true),
+    maxReasoningLevel: gatewayReasoningLevelEnum('max_reasoning_level'),
     createdBy: text('created_by'),
     createdAt: timestamp('created_at', { precision: 3 })
       .notNull()

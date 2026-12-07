@@ -1139,6 +1139,12 @@ export const apiKeys = pgTable(
     lastUsedIp: text('last_used_ip'),
     revokedAt: timestamp('revoked_at', { precision: 3 }),
     expiresAt: timestamp('expires_at', { precision: 3 }),
+    /**
+     * Set when the key is known to be compromised. A quarantined key can only trigger
+     * tasks, and stops working entirely at `quarantineExpiresAt`.
+     */
+    quarantinedAt: timestamp('quarantined_at', { precision: 3 }),
+    quarantineExpiresAt: timestamp('quarantine_expires_at', { precision: 3 }),
     updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
     createdAt: timestamp('created_at', { precision: 3 })
       .notNull()
@@ -1192,6 +1198,16 @@ export const revokedApiKey = pgTable(
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`)
       .$defaultFn(utcNow),
+    /**
+     * Set when the rotated key is known to be compromised. Until `expiresAt` it can only
+     * trigger tasks, instead of keeping full access for the grace period.
+     */
+    quarantinedAt: timestamp('quarantinedAt', { precision: 3 }),
+    /**
+     * When a quarantined key was last used, so its owner can tell whether anything still uses it.
+     * Written at most once a minute, and only while the key is quarantined.
+     */
+    lastUsedAt: timestamp('lastUsedAt', { precision: 3 }),
   },
   (table) => [
     index('RevokedApiKey_apiKey_idx').on(table.apiKey),
@@ -1226,6 +1242,7 @@ export const project = pgTable(
     initializedAt: timestamp('initializedAt', { precision: 3 }),
     /** Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback. */
     defaultRuntime: text('defaultRuntime'),
+    rootKeyInjectionDisabledAt: timestamp('rootKeyInjectionDisabledAt', { precision: 3 }),
     version: projectVersionEnum('version').notNull().default('V2'),
     engine: runEngineVersionEnum('engine').notNull().default('V1'),
     builderProjectId: text('builderProjectId'),

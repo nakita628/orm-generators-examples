@@ -103,6 +103,7 @@ CREATE TABLE "User" (
     "reviewClickedAt" TIMESTAMP(3),
     "reviewOptOutAt" TIMESTAMP(3),
     "reviewBannerClosedAt" TIMESTAMP(3),
+    "sessionsValidAfter" TIMESTAMP(3),
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );
@@ -3733,6 +3734,7 @@ RETURNING
 | `reviewClickedAt`       | `DateTime`                   | NULL                            |              |             |
 | `reviewOptOutAt`        | `DateTime`                   | NULL                            |              |             |
 | `reviewBannerClosedAt`  | `DateTime`                   | NULL                            |              |             |
+| `sessionsValidAfter`    | `DateTime`                   | NULL                            |              |             |
 
 #### Indexes
 
@@ -3798,6 +3800,7 @@ CREATE TABLE "User" (
     "reviewClickedAt" TIMESTAMP(3),
     "reviewOptOutAt" TIMESTAMP(3),
     "reviewBannerClosedAt" TIMESTAMP(3),
+    "sessionsValidAfter" TIMESTAMP(3),
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );
@@ -3863,7 +3866,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -3949,7 +3953,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -4204,7 +4209,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -4296,7 +4302,8 @@ RETURNING
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 -- params: ["<uuid(4)>","example","LOCAL",false,"0","1","<now()>","<now()>","<now()>",true,false,"<now()>",true,true,true,"0"]
 ```
 
@@ -4348,7 +4355,8 @@ RETURNING
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -4397,7 +4405,8 @@ RETURNING
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 -- params: ["example"]
 ```
 
@@ -4809,7 +4818,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -5694,7 +5704,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -6245,7 +6256,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -6662,7 +6674,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -9669,7 +9682,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -11061,7 +11075,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -11123,7 +11138,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -11469,7 +11485,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -11797,7 +11814,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -11853,7 +11871,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE
@@ -27761,7 +27780,8 @@ SELECT
   "public"."User"."reviewAskedAt",
   "public"."User"."reviewClickedAt",
   "public"."User"."reviewOptOutAt",
-  "public"."User"."reviewBannerClosedAt"
+  "public"."User"."reviewBannerClosedAt",
+  "public"."User"."sessionsValidAfter"
 FROM
   "public"."User"
 WHERE

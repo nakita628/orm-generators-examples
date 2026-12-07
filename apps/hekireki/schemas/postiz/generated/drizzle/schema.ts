@@ -226,6 +226,7 @@ export const user = pgTable(
     reviewClickedAt: timestamp('reviewClickedAt', { precision: 3 }),
     reviewOptOutAt: timestamp('reviewOptOutAt', { precision: 3 }),
     reviewBannerClosedAt: timestamp('reviewBannerClosedAt', { precision: 3 }),
+    sessionsValidAfter: timestamp('sessionsValidAfter', { precision: 3 }),
   },
   (table) => [
     index('User_providerId_providerName_idx').on(table.providerId, table.providerName),

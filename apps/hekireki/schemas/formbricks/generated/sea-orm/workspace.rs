@@ -36,21 +36,11 @@ pub struct Model {
     pub legacy_environment_id: Option<String>,
     #[sea_orm(column_name = "organizationId", column_type = "Text")]
     pub organization_id: String,
-    /// [Styling]
-    #[sea_orm(
-        column_type = "JsonBinary",
-        default_value = "{\"allowStyleOverwrite\":true}"
-    )]
-    pub styling: Json,
     /// [WorkspaceConfig]
     #[sea_orm(column_type = "JsonBinary", default_value = "{}")]
     pub config: Json,
     #[sea_orm(column_name = "recontactDays", default_value = 7)]
     pub recontact_days: i32,
-    #[sea_orm(column_name = "linkSurveyBranding", default_value = true)]
-    pub link_survey_branding: bool,
-    #[sea_orm(column_name = "inAppSurveyBranding", default_value = true)]
-    pub in_app_survey_branding: bool,
     #[sea_orm(default_value = "bottomRight")]
     pub placement: WidgetPlacement,
     #[sea_orm(column_name = "clickOutsideClose", default_value = true)]
@@ -62,22 +52,14 @@ pub struct Model {
     pub overlay_color: Option<String>,
     #[sea_orm(column_name = "overlayOpacity")]
     pub overlay_opacity: Option<i32>,
-    /// [Logo]
-    #[sea_orm(column_type = "JsonBinary")]
-    pub logo: Option<Json>,
     #[sea_orm(column_name = "appSetupCompleted", default_value = false)]
     pub app_setup_completed: bool,
     #[sea_orm(column_name = "customHeadScripts", column_type = "Text")]
     pub custom_head_scripts: Option<String>,
-    /// [CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service.
-    #[sea_orm(column_name = "customCss", column_type = "JsonBinary")]
-    pub custom_css: Option<Json>,
-    /// [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
-    /// submitting its source again through the current processor and authorization checks.
-    #[sea_orm(column_name = "customCssPrevious", column_type = "JsonBinary")]
-    pub custom_css_previous: Option<Json>,
     #[sea_orm(column_name = "contactDirectoryId", column_type = "Text")]
     pub contact_directory_id: Option<String>,
+    #[sea_orm(column_name = "defaultBrandKitId", column_type = "Text")]
+    pub default_brand_kit_id: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -100,6 +82,15 @@ pub enum Relation {
         fk_name = "Workspace_contactDirectoryId_fkey"
     )]
     ContactDirectory,
+    #[sea_orm(
+        belongs_to = "super::brand_kit::Entity",
+        from = "Column::DefaultBrandKitId",
+        to = "super::brand_kit::Column::Id",
+        on_update = "Cascade",
+        on_delete = "NoAction",
+        fk_name = "Workspace_defaultBrandKitId_fkey"
+    )]
+    DefaultBrandKit,
     #[sea_orm(has_many = "super::language::Entity")]
     Languages,
     #[sea_orm(has_many = "super::embedded_data::Entity")]
@@ -118,6 +109,8 @@ pub enum Relation {
     Creatives,
     #[sea_orm(has_many = "super::attachment_export::Entity")]
     AttachmentExports,
+    #[sea_orm(has_many = "super::brand_kit_workspace::Entity")]
+    BrandKits,
     #[sea_orm(has_many = "super::survey::Entity")]
     Surveys,
     #[sea_orm(has_many = "super::contact::Entity")]
@@ -155,6 +148,12 @@ impl Related<super::organization::Entity> for Entity {
 impl Related<super::contact_directory::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ContactDirectory.def()
+    }
+}
+
+impl Related<super::brand_kit::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::DefaultBrandKit.def()
     }
 }
 
@@ -209,6 +208,12 @@ impl Related<super::creative::Entity> for Entity {
 impl Related<super::attachment_export::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::AttachmentExports.def()
+    }
+}
+
+impl Related<super::brand_kit_workspace::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::BrandKits.def()
     }
 }
 

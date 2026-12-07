@@ -112,8 +112,8 @@ export interface Contact {
   id: string
   space_id: string
   email: string
-  name: string | null
-  /** How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations */
+  name: string
+  /** How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations */
   source: string
   /** The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them */
   created_by_id: string | null
@@ -368,7 +368,15 @@ export interface Poll {
    */
   conferencing: unknown
   user_id: string | null
+  /** Zone the times were entered in. Null for date polls and legacy floating polls. */
   time_zone: string | null
+  /** set: every viewer starts in this zone; null: each viewer's own zone. */
+  display_time_zone: string | null
+  /**
+   * Legacy time polls whose options are wall times stored as UTC; temporary,
+   * dropped once none remain.
+   */
+  floating: Generated<boolean>
   status: Generated<PollStatus>
   closed_reason: PollClosedReason | null
   kind: Generated<PollKind>

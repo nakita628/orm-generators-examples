@@ -5435,7 +5435,7 @@ class VirtualKey(Base):
     name: Mapped[str]
     description: Mapped[Optional[str]]
     status: Mapped[str] = mapped_column(Enum("ACTIVE", "DISABLED", "REVOKED", name="VirtualKeyStatus"), default="ACTIVE", server_default=text("'ACTIVE'"))
-    purpose: Mapped[str] = mapped_column(Enum("USER", "LANGY", "CONNECT", name="VirtualKeyPurpose"), default="USER", server_default=text("'USER'"))
+    purpose: Mapped[str] = mapped_column(Enum("USER", "LANGY", "CONNECT", "LANGWATCH_MODELS", name="VirtualKeyPurpose"), default="USER", server_default=text("'USER'"))
     external_id: Mapped[Optional[str]] = mapped_column("externalId")
     metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, default=lambda: {}, server_default=text("'{}'"))
     disabled_at: Mapped[Optional[datetime]] = mapped_column("disabledAt")
@@ -5464,6 +5464,7 @@ class VirtualKey(Base):
     license_id: Mapped[Optional[str]] = mapped_column("licenseId")
     lineage_user_id: Mapped[Optional[str]] = mapped_column("lineageUserId")
     lineage_api_key_id: Mapped[Optional[str]] = mapped_column("lineageApiKeyId")
+    provider_credential: Mapped[Optional[dict[str, Any]]] = mapped_column("providerCredential", JSONB(none_as_null=True))
 
     __table_args__ = (
         Index("VirtualKey_licenseTokenHash_key", "licenseTokenHash", unique=True),
@@ -6631,6 +6632,13 @@ class BugReport(Base):
     cli_version: Mapped[Optional[str]] = mapped_column("cliVersion")
     linked_project_id: Mapped[Optional[str]] = mapped_column("linkedProjectId")
     metadata_: Mapped[Optional[dict[str, Any]]] = mapped_column("metadata", JSONB(none_as_null=True))
+    screening_verdict: Mapped[Optional[str]] = mapped_column("screeningVerdict")
+    """Intake screening: "ok" or "suspicious"; null on reports filed before screening."""
+    screening_reasons: Mapped[list[str]] = mapped_column("screeningReasons", ARRAY(Text), nullable=True, default=lambda: [], server_default=text("ARRAY[]::text[]"))
+    caller_bucket: Mapped[Optional[str]] = mapped_column("callerBucket")
+    """A hash of the caller's rate-limit bucket, never the address."""
+    title_fingerprint: Mapped[Optional[str]] = mapped_column("titleFingerprint")
+    """A hash of the title's shape (case, digits, punctuation and spacing collapsed)."""
 
     __table_args__ = (
         Index("BugReport_createdAt_idx", "createdAt"),

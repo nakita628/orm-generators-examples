@@ -726,6 +726,9 @@ Table api_keys {
   last_used_ip String
   revoked_at DateTime
   expires_at DateTime
+  quarantined_at DateTime [note: '''Set when the key is known to be compromised. A quarantined key can only trigger
+tasks, and stops working entirely at `quarantineExpiresAt`.''']
+  quarantine_expires_at DateTime
   updated_at DateTime [not null]
   created_at DateTime [default: `now()`, not null]
 }
@@ -736,6 +739,10 @@ Table RevokedApiKey {
   runtimeEnvironmentId String [not null]
   expiresAt DateTime [not null]
   createdAt DateTime [default: `now()`, not null]
+  quarantinedAt DateTime [note: '''Set when the rotated key is known to be compromised. Until `expiresAt` it can only
+trigger tasks, instead of keeping full access for the grace period.''']
+  lastUsedAt DateTime [note: '''When a quarantined key was last used, so its owner can tell whether anything still uses it.
+Written at most once a minute, and only while the key is quarantined.''']
 
   Note: '''Records of previously-valid API keys that are still accepted for authentication
 during a grace window after rotation. Extend or end the grace period by updating `expiresAt`.'''
@@ -752,6 +759,7 @@ Table Project {
   deletedAt DateTime
   initializedAt DateTime [note: 'Set the first time the CLI `init` command completes against this project. Drives the dev onboarding progress.']
   defaultRuntime String [note: 'Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback.']
+  rootKeyInjectionDisabledAt DateTime
   version ProjectVersion [default: 'V2', not null]
   engine RunEngineVersion [default: 'V1', not null]
   builderProjectId String

@@ -14,4 +14,7 @@ public enum VirtualKeyPurpose
 
     [PgName("CONNECT")]
     Connect,
+
+    [PgName("LANGWATCH_MODELS")]
+    LangwatchModels,
 }

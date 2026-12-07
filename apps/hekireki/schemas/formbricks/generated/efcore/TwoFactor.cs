@@ -32,4 +32,10 @@ public partial class TwoFactor
     /// Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit.
     /// </summary>
     public DateTime? LockedUntil { get; set; }
+
+    /// <summary>
+    /// Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code
+    /// accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field.
+    /// </summary>
+    public int? LastAcceptedStep { get; set; }
 }

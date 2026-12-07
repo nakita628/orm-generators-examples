@@ -26,6 +26,7 @@ class ProjectEntity(
 
     /** Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback. */
     var defaultRuntime by ProjectTable.defaultRuntime
+    var rootKeyInjectionDisabledAt by ProjectTable.rootKeyInjectionDisabledAt
     var version by ProjectTable.version
     var engine by ProjectTable.engine
     var builderProjectId by ProjectTable.builderProjectId

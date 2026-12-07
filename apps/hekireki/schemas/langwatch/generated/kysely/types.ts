@@ -146,7 +146,7 @@ export type PromptScope = 'ORGANIZATION' | 'PROJECT'
 
 export type VirtualKeyStatus = 'ACTIVE' | 'DISABLED' | 'REVOKED'
 
-export type VirtualKeyPurpose = 'USER' | 'LANGY' | 'CONNECT'
+export type VirtualKeyPurpose = 'USER' | 'LANGY' | 'CONNECT' | 'LANGWATCH_MODELS'
 
 export type GatewayProviderRotationPolicy = 'MANUAL'
 
@@ -4443,6 +4443,7 @@ export interface VirtualKey {
   licenseId: string | null
   lineageUserId: string | null
   lineageApiKeyId: string | null
+  providerCredential: unknown
 }
 
 export interface VirtualKeyScope {
@@ -5389,6 +5390,13 @@ export interface BugReport {
   cliVersion: string | null
   linkedProjectId: string | null
   metadata: unknown
+  /** Intake screening: "ok" or "suspicious"; null on reports filed before screening. */
+  screeningVerdict: string | null
+  screeningReasons: Generated<string[]>
+  /** A hash of the caller's rate-limit bucket, never the address. */
+  callerBucket: string | null
+  /** A hash of the title's shape (case, digits, punctuation and spacing collapsed). */
+  titleFingerprint: string | null
 }
 
 export interface IdempotencyReceipt {

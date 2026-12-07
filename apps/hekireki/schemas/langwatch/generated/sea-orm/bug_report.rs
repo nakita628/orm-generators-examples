@@ -37,6 +37,20 @@ pub struct Model {
     pub linked_project_id: Option<String>,
     #[sea_orm(column_type = "JsonBinary")]
     pub metadata: Option<Json>,
+    /// Intake screening: "ok" or "suspicious"; null on reports filed before screening.
+    #[sea_orm(column_name = "screeningVerdict", column_type = "Text")]
+    pub screening_verdict: Option<String>,
+    #[sea_orm(
+        column_name = "screeningReasons",
+        column_type = "Array(RcOrArc::new(ColumnType::Text))"
+    )]
+    pub screening_reasons: Vec<String>,
+    /// A hash of the caller's rate-limit bucket, never the address.
+    #[sea_orm(column_name = "callerBucket", column_type = "Text")]
+    pub caller_bucket: Option<String>,
+    /// A hash of the title's shape (case, digits, punctuation and spacing collapsed).
+    #[sea_orm(column_name = "titleFingerprint", column_type = "Text")]
+    pub title_fingerprint: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

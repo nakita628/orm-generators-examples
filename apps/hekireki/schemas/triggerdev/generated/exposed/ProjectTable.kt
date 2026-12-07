@@ -30,6 +30,7 @@ object ProjectTable : IdTable<String>("\"Project\"") {
 
     /** Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback. */
     val defaultRuntime = text("defaultRuntime").nullable()
+    val rootKeyInjectionDisabledAt = pgTimestamp("rootKeyInjectionDisabledAt", 3).nullable()
     val version = pgEnum("version", "\"ProjectVersion\"", ProjectVersion.entries, ProjectVersion::dbName).default(ProjectVersion.V2)
     val engine = pgEnum("engine", "\"RunEngineVersion\"", RunEngineVersion.entries, RunEngineVersion::dbName).default(RunEngineVersion.V1)
     val builderProjectId = text("builderProjectId").nullable()

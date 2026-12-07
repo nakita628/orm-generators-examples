@@ -31,7 +31,10 @@
 # inlineTriggers:: [SurveyInlineTriggers]
 # surveyClosedMessage:: [SurveyClosedMessage]
 # workspaceOverwrites:: [SurveyWorkspaceOverwrites]
-# styling:: [SurveyStyling]
+# styling:: [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+#   (ADR-0067). A locked kit ignores it without deleting it.
+# brand_kit:: The survey's brand kit (ADR-0067), required. An insert that leaves it out gets the workspace's
+#   default kit from the `brand_kit_survey_default` trigger, so the default is DB-generated here.
 # singleUse:: [SurveySingleUse]
 # autoSelectLanguage:: Open the survey in the respondent's browser language when it matches an enabled survey
 #   language. Null on surveys that predate the setting, which reads as off.
@@ -88,6 +91,7 @@ class Survey < ApplicationRecord
   belongs_to :creator, class_name: "User", foreign_key: "createdBy", optional: true, inverse_of: :surveys
   belongs_to :owner, class_name: "User", foreign_key: "ownerId", optional: true, inverse_of: :owned_surveys
   belongs_to :segment, foreign_key: "segmentId", optional: true, inverse_of: :surveys
+  belongs_to :brand_kit, foreign_key: "brandKitId", inverse_of: :surveys
   has_one :retention_restore, class_name: "RetentionSurveyRestore", foreign_key: "surveyId", inverse_of: :survey,
                               dependent: :destroy
   has_many :responses, foreign_key: "surveyId", inverse_of: :survey, dependent: :destroy

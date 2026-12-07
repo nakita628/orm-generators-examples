@@ -137,12 +137,12 @@ def survey_recaptcha_default() -> dict[str, Any]:
     return {"enabled": False, "threshold": 0.1}
 
 
-def workspace_styling_default() -> dict[str, Any]:
-    return {"allowStyleOverwrite": True}
-
-
 def dashboard_widget_layout_default() -> dict[str, Any]:
     return {"x": 0, "y": 0, "w": 4, "h": 12}
+
+
+def brand_kit_styling_default() -> dict[str, Any]:
+    return {"allowStyleOverwrite": True}
 
 
 class CreativeType(models.TextChoices):
@@ -465,6 +465,18 @@ class ContactDirectoryMatchingKey(models.TextChoices):
 class DashboardViewerAccessJoin(models.TextChoices):
     all = "all"
     any = "any"
+
+
+class BrandKitAvailability(models.TextChoices):
+    all = "all"
+    workspaces = "workspaces"
+
+
+class BrandKitLogoPlacement(models.TextChoices):
+    topLeft = "topLeft"
+    topCenter = "topCenter"
+    topRight = "topRight"
+    card = "card"
 
 
 class RetentionEntity(models.TextChoices):
@@ -1165,7 +1177,13 @@ class Survey(models.Model):
     workspace_overwrites = models.JSONField(null=True, db_column="workspaceOverwrites")
     """[SurveyWorkspaceOverwrites]"""
     styling = models.JSONField(null=True)
-    """[SurveyStyling]"""
+    """[SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+    (ADR-0067). A locked kit ignores it without deleting it.
+    """
+    brand_kit = models.ForeignKey("BrandKit", on_delete=models.DO_NOTHING, related_name="surveys", db_column="brandKitId", db_index=False)
+    """The survey's brand kit (ADR-0067), required. An insert that leaves it out gets the workspace's
+    default kit from the `brand_kit_survey_default` trigger, so the default is DB-generated here.
+    """
     single_use = models.JSONField(null=True, db_column="singleUse", default=survey_single_use_default)
     """[SurveySingleUse]"""
     is_verify_email_enabled = models.BooleanField(db_column="isVerifyEmailEnabled", default=False, db_default=False)
@@ -1213,6 +1231,7 @@ class Survey(models.Model):
             models.Index(fields=["status", "publish_on"]),
             models.Index(fields=["status", "close_on"]),
             models.Index(fields=["archived_at"]),
+            models.Index(fields=["brand_kit"]),
         ]
 
 
@@ -1398,30 +1417,23 @@ class Workspace(models.Model):
     name = models.TextField()
     legacy_environment_id = models.TextField(null=True, unique=True, db_column="legacyEnvironmentId")
     organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="workspaces", db_column="organizationId", db_index=False)
-    styling = models.JSONField(default=workspace_styling_default)
-    """[Styling]"""
     config = models.JSONField(default=dict)
     """[WorkspaceConfig]"""
     recontact_days = models.IntegerField(db_column="recontactDays", default=7, db_default=7)
-    link_survey_branding = models.BooleanField(db_column="linkSurveyBranding", default=True, db_default=True)
-    in_app_survey_branding = models.BooleanField(db_column="inAppSurveyBranding", default=True, db_default=True)
     placement = models.TextField(choices=WidgetPlacement.choices, default=WidgetPlacement.bottomRight, db_default=WidgetPlacement.bottomRight)
     click_outside_close = models.BooleanField(db_column="clickOutsideClose", default=True, db_default=True)
     overlay = models.TextField(choices=SurveyOverlay.choices, default=SurveyOverlay.none, db_default=SurveyOverlay.none)
     overlay_color = models.TextField(null=True, db_column="overlayColor")
     """Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`."""
     overlay_opacity = models.IntegerField(null=True, db_column="overlayOpacity")
-    logo = models.JSONField(null=True)
-    """[Logo]"""
     app_setup_completed = models.BooleanField(db_column="appSetupCompleted", default=False, db_default=False)
     custom_head_scripts = models.TextField(null=True, db_column="customHeadScripts")
-    custom_css = models.JSONField(null=True, db_column="customCss")
-    """[CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service."""
-    custom_css_previous = models.JSONField(null=True, db_column="customCssPrevious")
-    """[CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
-    submitting its source again through the current processor and authorization checks.
-    """
     contact_directory = models.ForeignKey("ContactDirectory", on_delete=models.SET_NULL, related_name="workspaces", db_column="contactDirectoryId", null=True, db_index=False)
+    default_brand_kit = models.ForeignKey("BrandKit", on_delete=models.DO_NOTHING, related_name="default_for_workspaces", db_column="defaultBrandKitId", db_index=False)
+    """The Workspace default kit (GLOSSARY): new surveys start with it. Required. An insert that leaves it out
+    gets the Organization default kit, or a fresh kit named after the workspace, from the
+    `brand_kit_workspace_default` trigger, so the default is DB-generated here.
+    """
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1431,6 +1443,7 @@ class Workspace(models.Model):
         ]
         indexes = [
             models.Index(fields=["contact_directory"]),
+            models.Index(fields=["default_brand_kit"]),
         ]
 
 
@@ -1457,6 +1470,15 @@ class Organization(models.Model):
     """[OrganizationWhitelabel]"""
     is_aismart_tools_enabled = models.BooleanField(db_column="isAISmartToolsEnabled", default=False, db_default=False)
     display_time_zone = models.TextField(null=True, db_column="displayTimeZone")
+    link_survey_branding = models.BooleanField(db_column="linkSurveyBranding", default=True, db_default=True)
+    """Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+    remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+    """
+    in_app_survey_branding = models.BooleanField(db_column="inAppSurveyBranding", default=True, db_default=True)
+    default_brand_kit = models.OneToOneField("BrandKit", on_delete=models.DO_NOTHING, related_name="default_for_organization", db_column="defaultBrandKitId", null=True)
+    """The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
+    workspace then gets a fresh kit.
+    """
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -1792,6 +1814,10 @@ class TwoFactor(models.Model):
     """Better Auth 1.6.23+ two-factor brute-force lockout: consecutive failed verification attempts."""
     locked_until = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lockedUntil")
     """Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit."""
+    last_accepted_step = models.IntegerField(null=True, db_column="lastAcceptedStep")
+    """Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code
+    accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field.
+    """
 
     class Meta:
         db_table = "TwoFactor"
@@ -2998,6 +3024,75 @@ class OnlineUpgradeState(models.Model):
 
     class Meta:
         db_table = "OnlineUpgradeState"
+
+
+class BrandKit(models.Model):
+    """A brand kit (GLOSSARY "Brand kit", ADR-0067): an organization-level look that surveys use. Every
+    survey stores its kit; a workspace stores its Workspace default kit; an organization may store an
+    Organization default kit.
+    """
+
+    id = models.TextField(primary_key=True, default=cuid_str)
+    created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
+    name = models.TextField()
+    organization = models.ForeignKey("Organization", on_delete=models.CASCADE, related_name="brand_kits", db_column="organizationId", db_index=False)
+    styling = models.JSONField(default=brand_kit_styling_default)
+    """[Styling] The theme, in the workspace styling shape. `allowStyleOverwrite` is the kit's
+    "Allow survey-level styling" lock: false locks the kit, which then ignores Survey-level styling.
+    """
+    logo = models.JSONField(null=True)
+    """[Logo] The kit's logo. null = none."""
+    custom_css = models.JSONField(null=True, db_column="customCss")
+    """[CustomCssStored] The kit's custom CSS, light and dark, written only by the shared save service."""
+    custom_css_previous = models.JSONField(null=True, db_column="customCssPrevious")
+    """[CustomCssStored] The one recoverable previous CSS revision, source included."""
+    favicon_url = models.TextField(null=True, db_column="faviconUrl")
+    """Favicon URL for link surveys (ENG-7667). The upgrade copies the organization's whitelabel favicon."""
+    link_preview_image_url = models.TextField(null=True, db_column="linkPreviewImageUrl")
+    """Link preview (Open Graph) image URL (ENG-7667). A survey's own preview image wins over it."""
+    logo_placement = models.TextField(choices=BrandKitLogoPlacement.choices, db_column="logoPlacement", default=BrandKitLogoPlacement.topLeft, db_default=BrandKitLogoPlacement.topLeft)
+    """Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left."""
+    availability = models.TextField(choices=BrandKitAvailability.choices, default=BrandKitAvailability.all, db_default=BrandKitAvailability.all)
+    """All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern)."""
+    objects = AutoNowQuerySet.as_manager()
+
+    class Meta:
+        db_table = "BrandKit"
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "name"], name="BrandKit_organizationId_name_key"),
+        ]
+
+
+class BrandKitWorkspace(models.Model):
+    """A workspace a brand kit with `workspaces` availability is available in."""
+
+    pk = models.CompositePrimaryKey("brand_kit_id", "workspace_id")
+    brand_kit = models.ForeignKey("BrandKit", on_delete=models.CASCADE, related_name="workspaces", db_column="brandKitId", db_index=False)
+    workspace = models.ForeignKey("Workspace", on_delete=models.CASCADE, related_name="brand_kits", db_column="workspaceId", db_index=False)
+
+    class Meta:
+        db_table = "BrandKitWorkspace"
+        indexes = [
+            models.Index(fields=["workspace"]),
+        ]
+
+
+class BrandKitRetainedFile(models.Model):
+    """A public file a deleted workspace left in storage because a kit still showed it. The storage route
+    serves it for the kit by this key, so it never scans kits per request.
+    """
+
+    pk = models.CompositePrimaryKey("storage_key", "brand_kit_id")
+    storage_key = models.TextField(db_column="storageKey")
+    """The object key as the storage route reads it: `{workspace or environment id}/public/{file name}`."""
+    brand_kit = models.ForeignKey("BrandKit", on_delete=models.CASCADE, related_name="retained_files", db_column="brandKitId", db_index=False)
+
+    class Meta:
+        db_table = "BrandKitRetainedFile"
+        indexes = [
+            models.Index(fields=["brand_kit"]),
+        ]
 
 
 class RetentionPolicy(models.Model):

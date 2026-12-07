@@ -309,6 +309,15 @@ class GatewayModelAccessAssignmentScope(models.TextChoices):
     API_KEY = "API_KEY"
 
 
+class GatewayReasoningLevel(models.TextChoices):
+    MINIMAL = "MINIMAL"
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    XHIGH = "XHIGH"
+    MAX = "MAX"
+
+
 class InAppAgentConversationVisibilityScope(models.TextChoices):
     PERSONAL = "PERSONAL"
     PROJECT = "PROJECT"
@@ -885,6 +894,8 @@ class GatewayModelAccessPolicy(models.Model):
     name = models.TextField()
     allowed_models = models.JSONField(default=list)
     only_priced_models = models.BooleanField(default=False, db_default=False)
+    allow_fast_mode = models.BooleanField(default=True, db_default=True)
+    max_reasoning_level = models.TextField(choices=GatewayReasoningLevel.choices, null=True)
     created_by_user = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="gateway_model_access_policies_created", db_column="created_by", null=True, db_index=False)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)

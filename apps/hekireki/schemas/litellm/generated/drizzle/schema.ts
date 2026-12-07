@@ -1099,6 +1099,7 @@ export const liteLLMMCPServerTable = pgTable(
     token_url: text('token_url'),
     registration_url: text('registration_url'),
     oauth2_flow: text('oauth2_flow'),
+    oauth_identity_binding: jsonb('oauth_identity_binding'),
     token_exchange_endpoint: text('token_exchange_endpoint'),
     audience: text('audience'),
     subject_token_type: text('subject_token_type'),

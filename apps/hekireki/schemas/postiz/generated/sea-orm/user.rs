@@ -95,6 +95,11 @@ pub struct Model {
         column_type = "custom(\"timestamp(3)\")"
     )]
     pub review_banner_closed_at: Option<DateTime>,
+    #[sea_orm(
+        column_name = "sessionsValidAfter",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub sessions_valid_after: Option<DateTime>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

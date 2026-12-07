@@ -90,7 +90,7 @@ CREATE TYPE "PromptScope" AS ENUM ('ORGANIZATION', 'PROJECT');
 
 CREATE TYPE "VirtualKeyStatus" AS ENUM ('ACTIVE', 'DISABLED', 'REVOKED');
 
-CREATE TYPE "VirtualKeyPurpose" AS ENUM ('USER', 'LANGY', 'CONNECT');
+CREATE TYPE "VirtualKeyPurpose" AS ENUM ('USER', 'LANGY', 'CONNECT', 'LANGWATCH_MODELS');
 
 CREATE TYPE "GatewayProviderRotationPolicy" AS ENUM ('MANUAL');
 
@@ -2921,6 +2921,7 @@ CREATE TABLE "VirtualKey" (
     "licenseId" TEXT,
     "lineageUserId" TEXT,
     "lineageApiKeyId" TEXT,
+    "providerCredential" JSONB,
 
     CONSTRAINT "VirtualKey_pkey" PRIMARY KEY ("id")
 );
@@ -3458,6 +3459,10 @@ CREATE TABLE "BugReport" (
     "cliVersion" TEXT,
     "linkedProjectId" TEXT,
     "metadata" JSONB,
+    "screeningVerdict" TEXT,
+    "screeningReasons" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "callerBucket" TEXT,
+    "titleFingerprint" TEXT,
 
     CONSTRAINT "BugReport_pkey" PRIMARY KEY ("id")
 );
@@ -7843,7 +7848,8 @@ SELECT
   "public"."VirtualKey"."licenseExpiresAt",
   "public"."VirtualKey"."licenseId",
   "public"."VirtualKey"."lineageUserId",
-  "public"."VirtualKey"."lineageApiKeyId"
+  "public"."VirtualKey"."lineageApiKeyId",
+  "public"."VirtualKey"."providerCredential"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -64261,6 +64267,7 @@ RETURNING
 | `licenseId`                | `String`                                               | NULL                                            |                      |             |
 | `lineageUserId`            | `String`                                               | NULL                                            |                      |             |
 | `lineageApiKeyId`          | `String`                                               | NULL                                            |                      |             |
+| `providerCredential`       | `Json`                                                 | NULL                                            |                      |             |
 
 #### Indexes
 
@@ -64322,6 +64329,7 @@ CREATE TABLE "VirtualKey" (
     "licenseId" TEXT,
     "lineageUserId" TEXT,
     "lineageApiKeyId" TEXT,
+    "providerCredential" JSONB,
 
     CONSTRAINT "VirtualKey_pkey" PRIMARY KEY ("id")
 );
@@ -64391,7 +64399,8 @@ SELECT
   "public"."VirtualKey"."licenseExpiresAt",
   "public"."VirtualKey"."licenseId",
   "public"."VirtualKey"."lineageUserId",
-  "public"."VirtualKey"."lineageApiKeyId"
+  "public"."VirtualKey"."lineageApiKeyId",
+  "public"."VirtualKey"."providerCredential"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -64467,7 +64476,8 @@ SELECT
   "public"."VirtualKey"."licenseExpiresAt",
   "public"."VirtualKey"."licenseId",
   "public"."VirtualKey"."lineageUserId",
-  "public"."VirtualKey"."lineageApiKeyId"
+  "public"."VirtualKey"."lineageApiKeyId",
+  "public"."VirtualKey"."providerCredential"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -64611,7 +64621,8 @@ SELECT
   "public"."VirtualKey"."licenseExpiresAt",
   "public"."VirtualKey"."licenseId",
   "public"."VirtualKey"."lineageUserId",
-  "public"."VirtualKey"."lineageApiKeyId"
+  "public"."VirtualKey"."lineageApiKeyId",
+  "public"."VirtualKey"."providerCredential"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -64711,7 +64722,8 @@ RETURNING
   "public"."VirtualKey"."licenseExpiresAt",
   "public"."VirtualKey"."licenseId",
   "public"."VirtualKey"."lineageUserId",
-  "public"."VirtualKey"."lineageApiKeyId"
+  "public"."VirtualKey"."lineageApiKeyId",
+  "public"."VirtualKey"."providerCredential"
 -- params: ["<nanoid()>","example","example","ACTIVE","USER","{}","example","example","{}","0","<now()>","<now()>","example","NONE",[]]
 ```
 
@@ -64783,7 +64795,8 @@ RETURNING
   "public"."VirtualKey"."licenseExpiresAt",
   "public"."VirtualKey"."licenseId",
   "public"."VirtualKey"."lineageUserId",
-  "public"."VirtualKey"."lineageApiKeyId"
+  "public"."VirtualKey"."lineageApiKeyId",
+  "public"."VirtualKey"."providerCredential"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"<id of the rows above>","example"]
 ```
 
@@ -64834,7 +64847,8 @@ RETURNING
   "public"."VirtualKey"."licenseExpiresAt",
   "public"."VirtualKey"."licenseId",
   "public"."VirtualKey"."lineageUserId",
-  "public"."VirtualKey"."lineageApiKeyId"
+  "public"."VirtualKey"."lineageApiKeyId",
+  "public"."VirtualKey"."providerCredential"
 -- params: ["example"]
 
 SELECT
@@ -65031,7 +65045,8 @@ SELECT
   "public"."VirtualKey"."licenseExpiresAt",
   "public"."VirtualKey"."licenseId",
   "public"."VirtualKey"."lineageUserId",
-  "public"."VirtualKey"."lineageApiKeyId"
+  "public"."VirtualKey"."lineageApiKeyId",
+  "public"."VirtualKey"."providerCredential"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -65489,7 +65504,8 @@ SELECT
   "public"."VirtualKey"."licenseExpiresAt",
   "public"."VirtualKey"."licenseId",
   "public"."VirtualKey"."lineageUserId",
-  "public"."VirtualKey"."lineageApiKeyId"
+  "public"."VirtualKey"."lineageApiKeyId",
+  "public"."VirtualKey"."providerCredential"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -71023,7 +71039,8 @@ SELECT
   "public"."VirtualKey"."licenseExpiresAt",
   "public"."VirtualKey"."licenseId",
   "public"."VirtualKey"."lineageUserId",
-  "public"."VirtualKey"."lineageApiKeyId"
+  "public"."VirtualKey"."lineageApiKeyId",
+  "public"."VirtualKey"."providerCredential"
 FROM
   "public"."VirtualKey"
 WHERE
@@ -75200,21 +75217,25 @@ RETURNING
 
 ### BugReport
 
-| Field              | Type                            | Constraints | Default    | Description |
-| ------------------ | ------------------------------- | ----------- | ---------- | ----------- |
-| `id`               | `String`                        | PK NOT NULL | `nanoid()` |             |
-| `createdAt`        | `DateTime` `@db.Timestamptz(3)` | NOT NULL    | `now()`    |             |
-| `source`           | `String`                        | NOT NULL    |            |             |
-| `kind`             | `String`                        | NOT NULL    |            |             |
-| `title`            | `String`                        | NOT NULL    |            |             |
-| `summary`          | `String`                        | NULL        |            |             |
-| `sessionData`      | `String`                        | NULL        |            |             |
-| `sessionTruncated` | `Boolean`                       | NOT NULL    | `false`    |             |
-| `agent`            | `String`                        | NULL        |            |             |
-| `contactEmail`     | `String`                        | NULL        |            |             |
-| `cliVersion`       | `String`                        | NULL        |            |             |
-| `linkedProjectId`  | `String`                        | NULL        |            |             |
-| `metadata`         | `Json`                          | NULL        |            |             |
+| Field              | Type                            | Constraints | Default    | Description                                                                     |
+| ------------------ | ------------------------------- | ----------- | ---------- | ------------------------------------------------------------------------------- |
+| `id`               | `String`                        | PK NOT NULL | `nanoid()` |                                                                                 |
+| `createdAt`        | `DateTime` `@db.Timestamptz(3)` | NOT NULL    | `now()`    |                                                                                 |
+| `source`           | `String`                        | NOT NULL    |            |                                                                                 |
+| `kind`             | `String`                        | NOT NULL    |            |                                                                                 |
+| `title`            | `String`                        | NOT NULL    |            |                                                                                 |
+| `summary`          | `String`                        | NULL        |            |                                                                                 |
+| `sessionData`      | `String`                        | NULL        |            |                                                                                 |
+| `sessionTruncated` | `Boolean`                       | NOT NULL    | `false`    |                                                                                 |
+| `agent`            | `String`                        | NULL        |            |                                                                                 |
+| `contactEmail`     | `String`                        | NULL        |            |                                                                                 |
+| `cliVersion`       | `String`                        | NULL        |            |                                                                                 |
+| `linkedProjectId`  | `String`                        | NULL        |            |                                                                                 |
+| `metadata`         | `Json`                          | NULL        |            |                                                                                 |
+| `screeningVerdict` | `String`                        | NULL        |            | Intake screening: "ok" or "suspicious"; null on reports filed before screening. |
+| `screeningReasons` | `String[]`                      | NOT NULL    | `[]`       |                                                                                 |
+| `callerBucket`     | `String`                        | NULL        |            | A hash of the caller's rate-limit bucket, never the address.                    |
+| `titleFingerprint` | `String`                        | NULL        |            | A hash of the title's shape (case, digits, punctuation and spacing collapsed).  |
 
 #### Indexes
 
@@ -75237,6 +75258,10 @@ CREATE TABLE "BugReport" (
     "cliVersion" TEXT,
     "linkedProjectId" TEXT,
     "metadata" JSONB,
+    "screeningVerdict" TEXT,
+    "screeningReasons" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "callerBucket" TEXT,
+    "titleFingerprint" TEXT,
 
     CONSTRAINT "BugReport_pkey" PRIMARY KEY ("id")
 );
@@ -75267,7 +75292,11 @@ SELECT
   "public"."BugReport"."contactEmail",
   "public"."BugReport"."cliVersion",
   "public"."BugReport"."linkedProjectId",
-  "public"."BugReport"."metadata"
+  "public"."BugReport"."metadata",
+  "public"."BugReport"."screeningVerdict",
+  "public"."BugReport"."screeningReasons",
+  "public"."BugReport"."callerBucket",
+  "public"."BugReport"."titleFingerprint"
 FROM
   "public"."BugReport"
 WHERE
@@ -75320,7 +75349,11 @@ SELECT
   "public"."BugReport"."contactEmail",
   "public"."BugReport"."cliVersion",
   "public"."BugReport"."linkedProjectId",
-  "public"."BugReport"."metadata"
+  "public"."BugReport"."metadata",
+  "public"."BugReport"."screeningVerdict",
+  "public"."BugReport"."screeningReasons",
+  "public"."BugReport"."callerBucket",
+  "public"."BugReport"."titleFingerprint"
 FROM
   "public"."BugReport"
 WHERE
@@ -75349,10 +75382,11 @@ INSERT INTO
     "source",
     "kind",
     "title",
-    "sessionTruncated"
+    "sessionTruncated",
+    "screeningReasons"
   )
 VALUES
-  ($1, $2, $3, $4, $5, $6)
+  ($1, $2, $3, $4, $5, $6, $7)
 RETURNING
   "public"."BugReport"."id",
   "public"."BugReport"."createdAt",
@@ -75366,8 +75400,12 @@ RETURNING
   "public"."BugReport"."contactEmail",
   "public"."BugReport"."cliVersion",
   "public"."BugReport"."linkedProjectId",
-  "public"."BugReport"."metadata"
--- params: ["<nanoid()>","<now()>","example","example","example",false]
+  "public"."BugReport"."metadata",
+  "public"."BugReport"."screeningVerdict",
+  "public"."BugReport"."screeningReasons",
+  "public"."BugReport"."callerBucket",
+  "public"."BugReport"."titleFingerprint"
+-- params: ["<nanoid()>","<now()>","example","example","example",false,[]]
 ```
 
 **update**: Update a row
@@ -75419,7 +75457,11 @@ RETURNING
   "public"."BugReport"."contactEmail",
   "public"."BugReport"."cliVersion",
   "public"."BugReport"."linkedProjectId",
-  "public"."BugReport"."metadata"
+  "public"."BugReport"."metadata",
+  "public"."BugReport"."screeningVerdict",
+  "public"."BugReport"."screeningReasons",
+  "public"."BugReport"."callerBucket",
+  "public"."BugReport"."titleFingerprint"
 -- params: ["2026-01-01T00:00:00.000Z","<id of the rows above>","example"]
 ```
 
@@ -75449,7 +75491,11 @@ RETURNING
   "public"."BugReport"."contactEmail",
   "public"."BugReport"."cliVersion",
   "public"."BugReport"."linkedProjectId",
-  "public"."BugReport"."metadata"
+  "public"."BugReport"."metadata",
+  "public"."BugReport"."screeningVerdict",
+  "public"."BugReport"."screeningReasons",
+  "public"."BugReport"."callerBucket",
+  "public"."BugReport"."titleFingerprint"
 -- params: ["example"]
 ```
 
@@ -89645,11 +89691,12 @@ CREATE TYPE "VirtualKeyStatus" AS ENUM ('ACTIVE', 'DISABLED', 'REVOKED');
 - `USER`
 - `LANGY`
 - `CONNECT`
+- `LANGWATCH_MODELS`
 
 #### Definition
 
 ```sql
-CREATE TYPE "VirtualKeyPurpose" AS ENUM ('USER', 'LANGY', 'CONNECT');
+CREATE TYPE "VirtualKeyPurpose" AS ENUM ('USER', 'LANGY', 'CONNECT', 'LANGWATCH_MODELS');
 ```
 
 <a id="enum-GatewayProviderRotationPolicy"></a>

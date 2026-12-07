@@ -163,6 +163,7 @@ class User(Base):
     review_clicked_at: Mapped[Optional[datetime]] = mapped_column("reviewClickedAt")
     review_opt_out_at: Mapped[Optional[datetime]] = mapped_column("reviewOptOutAt")
     review_banner_closed_at: Mapped[Optional[datetime]] = mapped_column("reviewBannerClosedAt")
+    sessions_valid_after: Mapped[Optional[datetime]] = mapped_column("sessionsValidAfter")
 
     __table_args__ = (
         Index("User_providerId_providerName_idx", "providerId", "providerName"),

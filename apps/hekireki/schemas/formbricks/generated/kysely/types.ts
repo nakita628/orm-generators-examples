@@ -165,6 +165,10 @@ export type ContactDirectoryMatchingKey = 'email' | 'userId'
 
 export type DashboardViewerAccessJoin = 'all' | 'any'
 
+export type BrandKitAvailability = 'all' | 'workspaces'
+
+export type BrandKitLogoPlacement = 'topLeft' | 'topCenter' | 'topRight' | 'card'
+
 /** Data retention (ENG-3697). The kind of data a policy governs. */
 export type RetentionEntity = 'responses' | 'surveys' | 'members'
 
@@ -661,8 +665,12 @@ export interface Survey {
   segmentId: string | null
   /** [SurveyWorkspaceOverwrites] */
   workspaceOverwrites: unknown
-  /** [SurveyStyling] */
+  /**
+   * [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+   * (ADR-0067). A locked kit ignores it without deleting it.
+   */
   styling: unknown
+  brandKitId: Generated<string>
   /** [SurveySingleUse] */
   singleUse: Generated<unknown>
   isVerifyEmailEnabled: Generated<boolean>
@@ -843,31 +851,19 @@ export interface Workspace {
   name: string
   legacyEnvironmentId: string | null
   organizationId: string
-  /** [Styling] */
-  styling: Generated<unknown>
   /** [WorkspaceConfig] */
   config: Generated<unknown>
   recontactDays: Generated<number>
-  linkSurveyBranding: Generated<boolean>
-  inAppSurveyBranding: Generated<boolean>
   placement: Generated<WidgetPlacement>
   clickOutsideClose: Generated<boolean>
   overlay: Generated<SurveyOverlay>
   /** Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`. */
   overlayColor: string | null
   overlayOpacity: number | null
-  /** [Logo] */
-  logo: unknown
   appSetupCompleted: Generated<boolean>
   customHeadScripts: string | null
-  /** [CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service. */
-  customCss: unknown
-  /**
-   * [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
-   * submitting its source again through the current processor and authorization checks.
-   */
-  customCssPrevious: unknown
   contactDirectoryId: string | null
+  defaultBrandKitId: Generated<string>
 }
 
 /**
@@ -893,6 +889,13 @@ export interface Organization {
   whitelabel: Generated<unknown>
   isAISmartToolsEnabled: Generated<boolean>
   displayTimeZone: string | null
+  /**
+   * Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+   * remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+   */
+  linkSurveyBranding: Generated<boolean>
+  inAppSurveyBranding: Generated<boolean>
+  defaultBrandKitId: string | null
 }
 
 /**
@@ -1135,6 +1138,11 @@ export interface TwoFactor {
   failedVerificationCount: Generated<number>
   /** Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit. */
   lockedUntil: Timestamp | null
+  /**
+   * Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code
+   * accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field.
+   */
+  lastAcceptedStep: number | null
 }
 
 /** Better Auth JWT signing keys for OAuth/OIDC access and ID tokens. */
@@ -2038,6 +2046,54 @@ export interface OnlineUpgradeState {
 }
 
 /**
+ * A brand kit (GLOSSARY "Brand kit", ADR-0067): an organization-level look that surveys use. Every
+ * survey stores its kit; a workspace stores its Workspace default kit; an organization may store an
+ * Organization default kit.
+ */
+export interface BrandKit {
+  id: string
+  created_at: Generated<Timestamp>
+  updated_at: Timestamp
+  name: string
+  organizationId: string
+  /**
+   * [Styling] The theme, in the workspace styling shape. `allowStyleOverwrite` is the kit's
+   * "Allow survey-level styling" lock: false locks the kit, which then ignores Survey-level styling.
+   */
+  styling: Generated<unknown>
+  /** [Logo] The kit's logo. null = none. */
+  logo: unknown
+  /** [CustomCssStored] The kit's custom CSS, light and dark, written only by the shared save service. */
+  customCss: unknown
+  /** [CustomCssStored] The one recoverable previous CSS revision, source included. */
+  customCssPrevious: unknown
+  /** Favicon URL for link surveys (ENG-7667). The upgrade copies the organization's whitelabel favicon. */
+  faviconUrl: string | null
+  /** Link preview (Open Graph) image URL (ENG-7667). A survey's own preview image wins over it. */
+  linkPreviewImageUrl: string | null
+  /** Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left. */
+  logoPlacement: Generated<BrandKitLogoPlacement>
+  /** All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern). */
+  availability: Generated<BrandKitAvailability>
+}
+
+/** A workspace a brand kit with `workspaces` availability is available in. */
+export interface BrandKitWorkspace {
+  brandKitId: string
+  workspaceId: string
+}
+
+/**
+ * A public file a deleted workspace left in storage because a kit still showed it. The storage route
+ * serves it for the kit by this key, so it never scans kits per request.
+ */
+export interface BrandKitRetainedFile {
+  /** The object key as the storage route reads it: `{workspace or environment id}/public/{file name}`. */
+  storageKey: string
+  brandKitId: string
+}
+
+/**
  * One policy per organisation and kind of data: a notice `warnDays` before the action, and the action
  * `periodDays` after the target's clock. The action follows from the kind of data: responses are
  * deleted, surveys archived (the archive purge deletes them 30 days later, as it does every archived
@@ -2425,6 +2481,9 @@ export interface DB {
   AuthzedProjectionScopeState: AuthzedProjectionScopeState
   AuthzedProjectionOutbox: AuthzedProjectionOutbox
   OnlineUpgradeState: OnlineUpgradeState
+  BrandKit: BrandKit
+  BrandKitWorkspace: BrandKitWorkspace
+  BrandKitRetainedFile: BrandKitRetainedFile
   RetentionPolicy: RetentionPolicy
   RetentionExemption: RetentionExemption
   RetentionRun: RetentionRun

@@ -1,6 +1,6 @@
 // Rallly: Rallly scheduling polls: users, spaces, polls, options, participants and votes.
 //
-// Imported from https://github.com/lukevella/rallly/tree/72f6d1702d3c9d4ac88f5a68e77ae1d11fc612cd/packages/database/prisma/
+// Imported from https://github.com/lukevella/rallly/tree/009ab1331399a73702d8cbe2bb15bcb89b7e1bd9/packages/database/prisma/
 // (AGPL-3.0 license) by tools/import/import-schema.mjs, which dropped the original
 // generator blocks and the datasource's connection URLs and added the hekireki generators below.
 // The project keeps its schema in 16 files (prismaSchemaFolder), joined here in name order.
@@ -117,8 +117,8 @@ model Contact {
   id          String  @id @default(cuid())
   spaceId     String  @map("space_id")
   email       String  @db.Citext
-  name        String?
-  /// How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations
+  name        String
+  /// How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
   source      String
   /// The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them
   createdById String? @map("created_by_id")
@@ -591,7 +591,13 @@ model Poll {
   /// themselves.
   conferencing            Json?
   userId                  String?           @map("user_id")
+  /// Zone the times were entered in. Null for date polls and legacy floating polls.
   timeZone                String?           @map("time_zone")
+  /// set: every viewer starts in this zone; null: each viewer's own zone.
+  displayTimeZone         String?           @map("display_time_zone")
+  /// Legacy time polls whose options are wall times stored as UTC; temporary,
+  /// dropped once none remain.
+  floating                Boolean           @default(false)
   status                  PollStatus        @default(open)
   closedReason            PollClosedReason? @map("closed_reason")
   kind                    PollKind          @default(date)

@@ -1730,6 +1730,9 @@ public partial class LiteLLMContext : DbContext
             entity.Property(e => e.TokenUrl).HasColumnName("token_url");
             entity.Property(e => e.RegistrationUrl).HasColumnName("registration_url");
             entity.Property(e => e.Oauth2Flow).HasColumnName("oauth2_flow");
+            entity.Property(e => e.OauthIdentityBinding)
+                .HasColumnType("jsonb")
+                .HasColumnName("oauth_identity_binding");
             entity.Property(e => e.TokenExchangeEndpoint).HasColumnName("token_exchange_endpoint");
             entity.Property(e => e.Audience).HasColumnName("audience");
             entity.Property(e => e.SubjectTokenType).HasColumnName("subject_token_type");

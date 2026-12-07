@@ -11,7 +11,8 @@ class VirtualKey < ApplicationRecord
   alias_attribute :updated_at, :updatedAt
 
   enum :status, { active: "ACTIVE", disabled: "DISABLED", revoked: "REVOKED" }, default: :active, validate: true
-  enum :purpose, { user: "USER", langy: "LANGY", connect: "CONNECT" }, default: :user, validate: true
+  enum :purpose, { user: "USER", langy: "LANGY", connect: "CONNECT", langwatch_models: "LANGWATCH_MODELS" },
+       default: :user, validate: true
   enum :routingMode, { none: "NONE", fallback_all: "FALLBACK_ALL", policy: "POLICY" }, default: :none, prefix: true,
                                                                                        validate: true
 

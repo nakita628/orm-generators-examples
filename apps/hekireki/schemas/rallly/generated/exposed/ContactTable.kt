@@ -22,9 +22,9 @@ object ContactTable : IdTable<String>("contacts") {
             fkName = "contacts_space_id_fkey",
         )
     val email = pgCitext("email")
-    val name = text("name").nullable()
+    val name = text("name")
 
-    /** How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations */
+    /** How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations */
     val source1 = text("source")
 
     /** The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them */

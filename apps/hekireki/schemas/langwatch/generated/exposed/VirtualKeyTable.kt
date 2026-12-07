@@ -46,6 +46,7 @@ object VirtualKeyTable : IdTable<String>("\"VirtualKey\"") {
     val licenseId = text("licenseId").nullable()
     val lineageUserId = text("lineageUserId").nullable()
     val lineageApiKeyId = text("lineageApiKeyId").nullable()
+    val providerCredential = jsonb<String>("providerCredential", { it }, { it }).nullable()
     override val primaryKey = PrimaryKey(id, name = "\"VirtualKey_pkey\"")
 
     init {

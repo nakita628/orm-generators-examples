@@ -21,17 +21,22 @@ class GatewayModelAccessPolicy extends \Illuminate\Database\Eloquent\Model
         'name',
         'allowed_models',
         'only_priced_models',
+        'allow_fast_mode',
+        'max_reasoning_level',
         'created_by',
     ];
 
     protected $attributes = [
         'allowed_models' => '[]',
         'only_priced_models' => false,
+        'allow_fast_mode' => true,
     ];
 
     protected $casts = [
         'allowed_models' => 'array',
         'only_priced_models' => 'boolean',
+        'allow_fast_mode' => 'boolean',
+        'max_reasoning_level' => GatewayReasoningLevel::class,
     ];
 
     public function organization(): BelongsTo

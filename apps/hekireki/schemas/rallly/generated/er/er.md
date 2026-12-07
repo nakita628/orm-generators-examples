@@ -109,7 +109,7 @@ erDiagram
         string spaceId FK, UK
         string email UK
         string name
-        string source "How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations"
+        string source "How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations"
         string createdById FK "The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them"
         datetime createdAt
         datetime updatedAt
@@ -317,7 +317,9 @@ erDiagram
         string location
         json conferencing "What the organizer asked for: a provider to mint a link with at finalize (#quot;zoom#quot; | #quot;meet#quot; | #quot;teams#quot; | #quot;webex#quot;), or a link they pasted themselves."
         string userId FK
-        string timeZone
+        string timeZone "Zone the times were entered in. Null for date polls and legacy floating polls."
+        string displayTimeZone "set: every viewer starts in this zone; null: each viewer's own zone."
+        boolean floating "Legacy time polls whose options are wall times stored as UTC; temporary, dropped once none remain."
         pollstatus status
         pollclosedreason closedReason
         pollkind kind

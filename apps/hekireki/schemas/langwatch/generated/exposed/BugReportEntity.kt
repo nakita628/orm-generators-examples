@@ -21,4 +21,14 @@ class BugReportEntity(
     var cliVersion by BugReportTable.cliVersion
     var linkedProjectId by BugReportTable.linkedProjectId
     var metadata by BugReportTable.metadata
+
+    /** Intake screening: "ok" or "suspicious"; null on reports filed before screening. */
+    var screeningVerdict by BugReportTable.screeningVerdict
+    var screeningReasons by BugReportTable.screeningReasons
+
+    /** A hash of the caller's rate-limit bucket, never the address. */
+    var callerBucket by BugReportTable.callerBucket
+
+    /** A hash of the title's shape (case, digits, punctuation and spacing collapsed). */
+    var titleFingerprint by BugReportTable.titleFingerprint
 }

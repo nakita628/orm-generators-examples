@@ -94,6 +94,10 @@ CREATE TYPE "ContactDirectoryMatchingKey" AS ENUM ('email', 'userId');
 
 CREATE TYPE "DashboardViewerAccessJoin" AS ENUM ('all', 'any');
 
+CREATE TYPE "BrandKitAvailability" AS ENUM ('all', 'workspaces');
+
+CREATE TYPE "BrandKitLogoPlacement" AS ENUM ('topLeft', 'topCenter', 'topRight', 'card');
+
 CREATE TYPE "RetentionEntity" AS ENUM ('responses', 'surveys', 'members');
 
 CREATE TYPE "RetentionSurveyCondition" AS ENUM ('noResponse', 'noChange', 'createdBefore');
@@ -395,6 +399,7 @@ CREATE TABLE "Survey" (
     "segmentId" TEXT,
     "workspaceOverwrites" JSONB,
     "styling" JSONB,
+    "brandKitId" TEXT NOT NULL,
     "singleUse" JSONB DEFAULT '{"enabled": false, "isEncrypted": true}',
     "isVerifyEmailEnabled" BOOLEAN NOT NULL DEFAULT false,
     "isBackButtonHidden" BOOLEAN NOT NULL DEFAULT false,
@@ -508,6 +513,7 @@ CREATE TABLE "Workspace" (
     "customCss" JSONB,
     "customCssPrevious" JSONB,
     "contactDirectoryId" TEXT,
+    "defaultBrandKitId" TEXT NOT NULL,
 
     CONSTRAINT "Workspace_pkey" PRIMARY KEY ("id")
 );
@@ -520,6 +526,9 @@ CREATE TABLE "Organization" (
     "whitelabel" JSONB NOT NULL DEFAULT '{}',
     "isAISmartToolsEnabled" BOOLEAN NOT NULL DEFAULT false,
     "displayTimeZone" TEXT,
+    "linkSurveyBranding" BOOLEAN NOT NULL DEFAULT true,
+    "inAppSurveyBranding" BOOLEAN NOT NULL DEFAULT true,
+    "defaultBrandKitId" TEXT,
 
     CONSTRAINT "Organization_pkey" PRIMARY KEY ("id")
 );
@@ -671,6 +680,7 @@ CREATE TABLE "TwoFactor" (
     "verified" BOOLEAN NOT NULL DEFAULT true,
     "failedVerificationCount" INTEGER NOT NULL DEFAULT 0,
     "lockedUntil" TIMESTAMP(3),
+    "lastAcceptedStep" INTEGER,
 
     CONSTRAINT "TwoFactor_pkey" PRIMARY KEY ("id")
 );
@@ -1246,6 +1256,38 @@ CREATE TABLE "OnlineUpgradeState" (
     CONSTRAINT "OnlineUpgradeState_pkey" PRIMARY KEY ("release")
 );
 
+CREATE TABLE "BrandKit" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "name" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "styling" JSONB NOT NULL DEFAULT '{"allowStyleOverwrite":true}',
+    "logo" JSONB,
+    "customCss" JSONB,
+    "customCssPrevious" JSONB,
+    "faviconUrl" TEXT,
+    "linkPreviewImageUrl" TEXT,
+    "logoPlacement" "BrandKitLogoPlacement" NOT NULL DEFAULT 'topLeft',
+    "availability" "BrandKitAvailability" NOT NULL DEFAULT 'all',
+
+    CONSTRAINT "BrandKit_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "BrandKitWorkspace" (
+    "brandKitId" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+
+    CONSTRAINT "BrandKitWorkspace_pkey" PRIMARY KEY ("brandKitId","workspaceId")
+);
+
+CREATE TABLE "BrandKitRetainedFile" (
+    "storageKey" TEXT NOT NULL,
+    "brandKitId" TEXT NOT NULL,
+
+    CONSTRAINT "BrandKitRetainedFile_pkey" PRIMARY KEY ("storageKey","brandKitId")
+);
+
 CREATE TABLE "RetentionPolicy" (
     "id" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1552,6 +1594,8 @@ CREATE INDEX "Survey_status_closeOn_idx" ON "Survey"("status", "closeOn");
 
 CREATE INDEX "Survey_archivedAt_idx" ON "Survey"("archivedAt");
 
+CREATE INDEX "Survey_brandKitId_idx" ON "Survey"("brandKitId");
+
 CREATE UNIQUE INDEX "Survey_id_workspaceId_key" ON "Survey"("id", "workspaceId");
 
 CREATE UNIQUE INDEX "SurveyQuota_surveyId_name_key" ON "SurveyQuota"("surveyId", "name");
@@ -1574,7 +1618,11 @@ CREATE UNIQUE INDEX "Workspace_legacyEnvironmentId_key" ON "Workspace"("legacyEn
 
 CREATE INDEX "Workspace_contactDirectoryId_idx" ON "Workspace"("contactDirectoryId");
 
+CREATE INDEX "Workspace_defaultBrandKitId_idx" ON "Workspace"("defaultBrandKitId");
+
 CREATE UNIQUE INDEX "Workspace_organizationId_name_key" ON "Workspace"("organizationId", "name");
+
+CREATE UNIQUE INDEX "Organization_defaultBrandKitId_key" ON "Organization"("defaultBrandKitId");
 
 CREATE UNIQUE INDEX "OrganizationBilling_stripe_customer_id_key" ON "OrganizationBilling"("stripe_customer_id");
 
@@ -1768,6 +1816,12 @@ CREATE INDEX "FeedbackDirectoryViewerCondition_attributeKeyId_idx" ON "FeedbackD
 
 CREATE INDEX "FeedbackDirectoryWorkspace_workspaceId_idx" ON "FeedbackDirectoryWorkspace"("workspaceId");
 
+CREATE UNIQUE INDEX "BrandKit_organizationId_name_key" ON "BrandKit"("organizationId", "name");
+
+CREATE INDEX "BrandKitWorkspace_workspaceId_idx" ON "BrandKitWorkspace"("workspaceId");
+
+CREATE INDEX "BrandKitRetainedFile_brandKitId_idx" ON "BrandKitRetainedFile"("brandKitId");
+
 CREATE INDEX "RetentionPolicy_updatedById_idx" ON "RetentionPolicy"("updatedById");
 
 CREATE UNIQUE INDEX "RetentionPolicy_organizationId_entity_key" ON "RetentionPolicy"("organizationId", "entity");
@@ -1900,6 +1954,8 @@ ALTER TABLE "Survey" ADD CONSTRAINT "Survey_ownerId_fkey" FOREIGN KEY ("ownerId"
 
 ALTER TABLE "Survey" ADD CONSTRAINT "Survey_segmentId_fkey" FOREIGN KEY ("segmentId") REFERENCES "Segment"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+ALTER TABLE "Survey" ADD CONSTRAINT "Survey_brandKitId_fkey" FOREIGN KEY ("brandKitId") REFERENCES "BrandKit"("id") ON DELETE NO ACTION ON UPDATE CASCADE;
+
 ALTER TABLE "SurveyQuota" ADD CONSTRAINT "SurveyQuota_surveyId_fkey" FOREIGN KEY ("surveyId") REFERENCES "Survey"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "ResponseQuotaLink" ADD CONSTRAINT "ResponseQuotaLink_responseId_fkey" FOREIGN KEY ("responseId") REFERENCES "Response"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1915,6 +1971,10 @@ ALTER TABLE "Integration" ADD CONSTRAINT "Integration_workspaceId_fkey" FOREIGN 
 ALTER TABLE "Workspace" ADD CONSTRAINT "Workspace_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "Workspace" ADD CONSTRAINT "Workspace_contactDirectoryId_fkey" FOREIGN KEY ("contactDirectoryId") REFERENCES "ContactDirectory"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "Workspace" ADD CONSTRAINT "Workspace_defaultBrandKitId_fkey" FOREIGN KEY ("defaultBrandKitId") REFERENCES "BrandKit"("id") ON DELETE NO ACTION ON UPDATE CASCADE;
+
+ALTER TABLE "Organization" ADD CONSTRAINT "Organization_defaultBrandKitId_fkey" FOREIGN KEY ("defaultBrandKitId") REFERENCES "BrandKit"("id") ON DELETE NO ACTION ON UPDATE CASCADE;
 
 ALTER TABLE "OrganizationBilling" ADD CONSTRAINT "OrganizationBilling_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -2076,6 +2136,14 @@ ALTER TABLE "FeedbackDirectoryWorkspace" ADD CONSTRAINT "FeedbackDirectoryWorksp
 
 ALTER TABLE "FeedbackDirectoryWorkspace" ADD CONSTRAINT "FeedbackDirectoryWorkspace_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "BrandKit" ADD CONSTRAINT "BrandKit_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "BrandKitWorkspace" ADD CONSTRAINT "BrandKitWorkspace_brandKitId_fkey" FOREIGN KEY ("brandKitId") REFERENCES "BrandKit"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "BrandKitWorkspace" ADD CONSTRAINT "BrandKitWorkspace_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "BrandKitRetainedFile" ADD CONSTRAINT "BrandKitRetainedFile_brandKitId_fkey" FOREIGN KEY ("brandKitId") REFERENCES "BrandKit"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 ALTER TABLE "RetentionPolicy" ADD CONSTRAINT "RetentionPolicy_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "RetentionPolicy" ADD CONSTRAINT "RetentionPolicy_updatedById_fkey" FOREIGN KEY ("updatedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -2208,6 +2276,9 @@ ALTER TABLE "WorkflowSecret" ADD CONSTRAINT "WorkflowSecret_workflowId_workspace
 | [AuthzedProjectionScopeState](#model-AuthzedProjectionScopeState)           | `AuthzedProjectionScopeState`      | ENG-3282: per-scope readiness of a SpiceDB projection. A row with `readyAt` set means the scope was backfilled and audited clean, so the evaluator may enforce it. Written only by the backfill CLI.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [AuthzedProjectionOutbox](#model-AuthzedProjectionOutbox)                   | `AuthzedProjectionOutbox`          | Durable PostgreSQL queue for rebuilding SpiceDB relationships after an authorization source changes. Source-table triggers insert these rows in the same transaction as the mutation. Identifiers are operationally sensitive and must never be included in logs, metrics, or CLI output. This model declares NO indexes on purpose. All three live in `migration/20260818120000_add_authzed_projection_outbox/migration.sql`, because each one is partial (`WHERE "processedAt" IS NULL AND ...`) and Prisma's `@@index` has no `where`. Declaring approximate non-partial copies here would be worse than declaring none: `prisma db push` would see a name match with a different definition, drop and recreate them without the predicate, and the migration's `CREATE INDEX IF NOT EXISTS` would then skip them — leaving a silently wrong shape that carries a week of delivered rows on every hot-path lookup. Deployments are unaffected either way (`prisma migrate deploy` never reads this file); a dev who runs `db push` restores them by rerunning the migration, which is the same contract its triggers already live under.                                                                                                                                                                                                                               |
 | [OnlineUpgradeState](#model-OnlineUpgradeState)                             | `OnlineUpgradeState`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| [BrandKit](#model-BrandKit)                                                 | `BrandKit`                         | A brand kit (GLOSSARY "Brand kit", ADR-0067): an organization-level look that surveys use. Every survey stores its kit; a workspace stores its Workspace default kit; an organization may store an Organization default kit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [BrandKitWorkspace](#model-BrandKitWorkspace)                               | `BrandKitWorkspace`                | A workspace a brand kit with `workspaces` availability is available in.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [BrandKitRetainedFile](#model-BrandKitRetainedFile)                         | `BrandKitRetainedFile`             | A public file a deleted workspace left in storage because a kit still showed it. The storage route serves it for the kit by this key, so it never scans kits per request.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [RetentionPolicy](#model-RetentionPolicy)                                   | `RetentionPolicy`                  | One policy per organisation and kind of data: a notice `warnDays` before the action, and the action `periodDays` after the target's clock. The action follows from the kind of data: responses are deleted, surveys archived (the archive purge deletes them 30 days later, as it does every archived survey), members deactivated. The dates themselves are never stored; they are computed by the shared helper in `apps/web/modules/ee/data-retention/lib/schedule.ts`, so the UI, the emails and the sweep always agree. The allowed ranges are validated by the API. The migration repeats the ones that guard against acting early or re-notifying (a notice of at least 14 days and shorter than the period, an enabled policy always has `enabledAt`) and the structural ones (conditions on the surveys policy only) as CHECK constraints, which Prisma cannot express.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | [RetentionExemption](#model-RetentionExemption)                             | `RetentionExemption`               | Holds one survey back from one policy until `until`. Keyed by organisation + entity rather than a policy id, so removing and re-adding a policy doesn't orphan its exemptions. Active means `revokedAt IS NULL AND until > now()`, so expiry needs no job. "One active exemption per survey and policy" is the partial unique index `RetentionExemption_surveyId_entity_active_key` (`WHERE "revokedAt" IS NULL`) in `migration/20261007120000_add_data_retention_tables/migration.sql`; Prisma's `@@unique` has no `where`, so it is deliberately not declared here (see "Indexes Prisma cannot express" in the README). An expired row still holds that slot until it is revoked, so creating a new exemption must close an expired one in the same transaction. `surveyId` is nullable and a CHECK requires exactly one target, so a later `workflowId` is one more column in that CHECK. The survey's organisation can't be tied to `organizationId` in the database (a survey carries its workspace, not its organisation): writers derive it from the survey.                                                                                                                                                                                                                                                                                                       |
 | [RetentionRun](#model-RetentionRun)                                         | `RetentionRun`                     | One sweep of one policy for one organisation: the History tab's rows. `finishedAt` stays null while the run is in progress, or if it never finished.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -2265,6 +2336,8 @@ ALTER TABLE "WorkflowSecret" ADD CONSTRAINT "WorkflowSecret_workflowId_workspace
 | [AttachmentExportStatus](#enum-AttachmentExportStatus)                 | `AttachmentExportStatus`         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [ContactDirectoryMatchingKey](#enum-ContactDirectoryMatchingKey)       | `ContactDirectoryMatchingKey`    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [DashboardViewerAccessJoin](#enum-DashboardViewerAccessJoin)           | `DashboardViewerAccessJoin`      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [BrandKitAvailability](#enum-BrandKitAvailability)                     | `BrandKitAvailability`           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [BrandKitLogoPlacement](#enum-BrandKitLogoPlacement)                   | `BrandKitLogoPlacement`          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [RetentionEntity](#enum-RetentionEntity)                               | `RetentionEntity`                | Data retention (ENG-3697). The kind of data a policy governs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [RetentionSurveyCondition](#enum-RetentionSurveyCondition)             | `RetentionSurveyCondition`       | The surveys policy's conditions. Every ticked one must hold, and they share the policy's period.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [RetentionRunKind](#enum-RetentionRunKind)                             | `RetentionRunKind`               | What wrote a `RetentionRun`: the nightly sweep, or the archive purge recording the deletion of surveys the surveys policy archived. Only sweep runs count as the sweep having run (its lease, its warning restart after a gap, where its scan resumes, the health check).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -2496,22 +2569,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -2588,6 +2656,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -4769,22 +4838,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -5401,22 +5465,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -5754,22 +5813,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -6214,6 +6268,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -6634,22 +6689,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -7155,6 +7205,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -7489,6 +7540,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -7830,6 +7882,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -8044,7 +8097,8 @@ Core model for the survey functionality in Formbricks.
 | `surveyClosedMessage`                                            | `Json`                                       | NULL                                        |                                                 | [SurveyClosedMessage]                                                                                                                                                                                                                                                     |
 | `segmentId`                                                      | `String`                                     | NULL → [Segment.id](#model-Segment)         |                                                 |                                                                                                                                                                                                                                                                           |
 | `workspaceOverwrites`                                            | `Json`                                       | NULL                                        |                                                 | [SurveyWorkspaceOverwrites]                                                                                                                                                                                                                                               |
-| `styling`                                                        | `Json`                                       | NULL                                        |                                                 | [SurveyStyling]                                                                                                                                                                                                                                                           |
+| `styling`                                                        | `Json`                                       | NULL                                        |                                                 | [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it (ADR-0067). A locked kit ignores it without deleting it.                                                                                                             |
+| `brandKitId`                                                     | `String`                                     | NOT NULL → [BrandKit.id](#model-BrandKit)   | `dbgenerated()`                                 |                                                                                                                                                                                                                                                                           |
 | `singleUse`                                                      | `Json`                                       | NULL                                        | `"{\"enabled\": false, \"isEncrypted\": true}"` | [SurveySingleUse]                                                                                                                                                                                                                                                         |
 | `isVerifyEmailEnabled`                                           | `Boolean`                                    | NOT NULL                                    | `false`                                         |                                                                                                                                                                                                                                                                           |
 | `isBackButtonHidden`                                             | `Boolean`                                    | NOT NULL                                    | `false`                                         |                                                                                                                                                                                                                                                                           |
@@ -8072,6 +8126,7 @@ Core model for the survey functionality in Formbricks.
 - `@@index([status, publishOn])`
 - `@@index([status, closeOn])`
 - `@@index([archivedAt])`
+- `@@index([brandKitId])`
 - `@@unique([id, workspaceId])`
 
 #### References
@@ -8080,6 +8135,7 @@ Core model for the survey functionality in Formbricks.
 - `createdBy` → [User.id](#model-User) (many-to-one)
 - `ownerId` → [User.id](#model-User) (many-to-one, on delete SetNull)
 - `segmentId` → [Segment.id](#model-Segment) (many-to-one)
+- `brandKitId` → [BrandKit.id](#model-BrandKit) (many-to-one, on delete NoAction)
 
 #### Referenced by
 
@@ -8142,6 +8198,7 @@ CREATE TABLE "Survey" (
     "segmentId" TEXT,
     "workspaceOverwrites" JSONB,
     "styling" JSONB,
+    "brandKitId" TEXT NOT NULL,
     "singleUse" JSONB DEFAULT '{"enabled": false, "isEncrypted": true}',
     "isVerifyEmailEnabled" BOOLEAN NOT NULL DEFAULT false,
     "isBackButtonHidden" BOOLEAN NOT NULL DEFAULT false,
@@ -8178,6 +8235,8 @@ CREATE INDEX "Survey_status_closeOn_idx" ON "Survey"("status", "closeOn");
 
 CREATE INDEX "Survey_archivedAt_idx" ON "Survey"("archivedAt");
 
+CREATE INDEX "Survey_brandKitId_idx" ON "Survey"("brandKitId");
+
 CREATE UNIQUE INDEX "Survey_id_workspaceId_key" ON "Survey"("id", "workspaceId");
 
 ALTER TABLE "Survey" ADD CONSTRAINT "Survey_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -8187,6 +8246,8 @@ ALTER TABLE "Survey" ADD CONSTRAINT "Survey_createdBy_fkey" FOREIGN KEY ("create
 ALTER TABLE "Survey" ADD CONSTRAINT "Survey_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "Survey" ADD CONSTRAINT "Survey_segmentId_fkey" FOREIGN KEY ("segmentId") REFERENCES "Segment"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "Survey" ADD CONSTRAINT "Survey_brandKitId_fkey" FOREIGN KEY ("brandKitId") REFERENCES "BrandKit"("id") ON DELETE NO ACTION ON UPDATE CASCADE;
 ```
 
 <details>
@@ -8238,6 +8299,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -8302,6 +8364,7 @@ await prisma.survey.findMany({
     attributeFilters: true,
     displays: true,
     segment: true,
+    brandKit: true,
     languages: true,
     embeddedData: true,
     embeddedDataLinks: true,
@@ -8356,6 +8419,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -8389,22 +8453,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -8580,6 +8639,28 @@ WHERE
 OFFSET
   $2
 -- params: ["<segmentId of the rows above>","0"]
+
+SELECT
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+FROM
+  "public"."BrandKit"
+WHERE
+  "public"."BrandKit"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<brandKitId of the rows above>","0"]
 
 SELECT
   "public"."SurveyLanguage"."languageId",
@@ -8833,6 +8914,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -8977,6 +9059,7 @@ RETURNING
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -9053,6 +9136,7 @@ RETURNING
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -9126,6 +9210,7 @@ RETURNING
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -9332,6 +9417,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -9941,6 +10027,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -10240,22 +10327,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -10547,22 +10629,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -10876,40 +10953,37 @@ Each organization can have multiple workspaces to separate different application
 
 ![Workspace and the models it relates to](tables/Workspace.svg)
 
-| Field                      | Type                                       | Constraints                                           | Default                            | Description                                                                                                                                                                             |
-| -------------------------- | ------------------------------------------ | ----------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                       | `String`                                   | PK NOT NULL                                           | `cuid(1)`                          |                                                                                                                                                                                         |
-| `createdAt` (`created_at`) | `DateTime`                                 | NOT NULL                                              | `now()`                            |                                                                                                                                                                                         |
-| `updatedAt` (`updated_at`) | `DateTime`                                 | NOT NULL                                              | `@updatedAt`                       |                                                                                                                                                                                         |
-| `name`                     | `String`                                   | NOT NULL                                              |                                    |                                                                                                                                                                                         |
-| `legacyEnvironmentId`      | `String`                                   | UNIQUE NULL                                           |                                    |                                                                                                                                                                                         |
-| `organizationId`           | `String`                                   | NOT NULL → [Organization.id](#model-Organization)     |                                    |                                                                                                                                                                                         |
-| `styling`                  | `Json`                                     | NOT NULL                                              | `"{\"allowStyleOverwrite\":true}"` | [Styling]                                                                                                                                                                               |
-| `config`                   | `Json`                                     | NOT NULL                                              | `"{}"`                             | [WorkspaceConfig]                                                                                                                                                                       |
-| `recontactDays`            | `Int`                                      | NOT NULL                                              | `7`                                |                                                                                                                                                                                         |
-| `linkSurveyBranding`       | `Boolean`                                  | NOT NULL                                              | `true`                             |                                                                                                                                                                                         |
-| `inAppSurveyBranding`      | `Boolean`                                  | NOT NULL                                              | `true`                             |                                                                                                                                                                                         |
-| `placement`                | [`WidgetPlacement`](#enum-WidgetPlacement) | NOT NULL                                              | `bottomRight`                      |                                                                                                                                                                                         |
-| `clickOutsideClose`        | `Boolean`                                  | NOT NULL                                              | `true`                             |                                                                                                                                                                                         |
-| `overlay`                  | [`SurveyOverlay`](#enum-SurveyOverlay)     | NOT NULL                                              | `none`                             |                                                                                                                                                                                         |
-| `overlayColor`             | `String`                                   | NULL                                                  |                                    | Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`.                                                                                           |
-| `overlayOpacity`           | `Int`                                      | NULL                                                  |                                    |                                                                                                                                                                                         |
-| `logo`                     | `Json`                                     | NULL                                                  |                                    | [Logo]                                                                                                                                                                                  |
-| `appSetupCompleted`        | `Boolean`                                  | NOT NULL                                              | `false`                            |                                                                                                                                                                                         |
-| `customHeadScripts`        | `String`                                   | NULL                                                  |                                    |                                                                                                                                                                                         |
-| `customCss`                | `Json`                                     | NULL                                                  |                                    | [CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service.                                                                                             |
-| `customCssPrevious`        | `Json`                                     | NULL                                                  |                                    | [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by submitting its source again through the current processor and authorization checks. |
-| `contactDirectoryId`       | `String`                                   | NULL → [ContactDirectory.id](#model-ContactDirectory) |                                    |                                                                                                                                                                                         |
+| Field                      | Type                                       | Constraints                                           | Default         | Description                                                                                   |
+| -------------------------- | ------------------------------------------ | ----------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------- |
+| `id`                       | `String`                                   | PK NOT NULL                                           | `cuid(1)`       |                                                                                               |
+| `createdAt` (`created_at`) | `DateTime`                                 | NOT NULL                                              | `now()`         |                                                                                               |
+| `updatedAt` (`updated_at`) | `DateTime`                                 | NOT NULL                                              | `@updatedAt`    |                                                                                               |
+| `name`                     | `String`                                   | NOT NULL                                              |                 |                                                                                               |
+| `legacyEnvironmentId`      | `String`                                   | UNIQUE NULL                                           |                 |                                                                                               |
+| `organizationId`           | `String`                                   | NOT NULL → [Organization.id](#model-Organization)     |                 |                                                                                               |
+| `config`                   | `Json`                                     | NOT NULL                                              | `"{}"`          | [WorkspaceConfig]                                                                             |
+| `recontactDays`            | `Int`                                      | NOT NULL                                              | `7`             |                                                                                               |
+| `placement`                | [`WidgetPlacement`](#enum-WidgetPlacement) | NOT NULL                                              | `bottomRight`   |                                                                                               |
+| `clickOutsideClose`        | `Boolean`                                  | NOT NULL                                              | `true`          |                                                                                               |
+| `overlay`                  | [`SurveyOverlay`](#enum-SurveyOverlay)     | NOT NULL                                              | `none`          |                                                                                               |
+| `overlayColor`             | `String`                                   | NULL                                                  |                 | Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`. |
+| `overlayOpacity`           | `Int`                                      | NULL                                                  |                 |                                                                                               |
+| `appSetupCompleted`        | `Boolean`                                  | NOT NULL                                              | `false`         |                                                                                               |
+| `customHeadScripts`        | `String`                                   | NULL                                                  |                 |                                                                                               |
+| `contactDirectoryId`       | `String`                                   | NULL → [ContactDirectory.id](#model-ContactDirectory) |                 |                                                                                               |
+| `defaultBrandKitId`        | `String`                                   | NOT NULL → [BrandKit.id](#model-BrandKit)             | `dbgenerated()` |                                                                                               |
 
 #### Indexes
 
 - `@@index([contactDirectoryId])`
+- `@@index([defaultBrandKitId])`
 - `@@unique([organizationId, name])`
 
 #### References
 
 - `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
 - `contactDirectoryId` → [ContactDirectory.id](#model-ContactDirectory) (many-to-one, on delete SetNull)
+- `defaultBrandKitId` → [BrandKit.id](#model-BrandKit) (many-to-one, on delete NoAction)
 
 #### Referenced by
 
@@ -10933,6 +11007,7 @@ Each organization can have multiple workspaces to separate different application
 - `id` ← [AttachmentExport.workspaceId](#model-AttachmentExport) (one-to-many, on delete Cascade)
 - `id` ← [FeedbackSource.workspaceId](#model-FeedbackSource) (one-to-many, on delete Cascade)
 - `id` ← [FeedbackDirectoryWorkspace.workspaceId](#model-FeedbackDirectoryWorkspace) (one-to-many, on delete Cascade)
+- `id` ← [BrandKitWorkspace.workspaceId](#model-BrandKitWorkspace) (one-to-many, on delete Cascade)
 - `id` ← [Workflow.workspaceId](#model-Workflow) (one-to-many, on delete Cascade)
 - `id` ← [WorkflowRun.workspaceId](#model-WorkflowRun) (one-to-many, on delete Cascade)
 
@@ -10962,6 +11037,7 @@ CREATE TABLE "Workspace" (
     "customCss" JSONB,
     "customCssPrevious" JSONB,
     "contactDirectoryId" TEXT,
+    "defaultBrandKitId" TEXT NOT NULL,
 
     CONSTRAINT "Workspace_pkey" PRIMARY KEY ("id")
 );
@@ -10970,11 +11046,15 @@ CREATE UNIQUE INDEX "Workspace_legacyEnvironmentId_key" ON "Workspace"("legacyEn
 
 CREATE INDEX "Workspace_contactDirectoryId_idx" ON "Workspace"("contactDirectoryId");
 
+CREATE INDEX "Workspace_defaultBrandKitId_idx" ON "Workspace"("defaultBrandKitId");
+
 CREATE UNIQUE INDEX "Workspace_organizationId_name_key" ON "Workspace"("organizationId", "name");
 
 ALTER TABLE "Workspace" ADD CONSTRAINT "Workspace_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "Workspace" ADD CONSTRAINT "Workspace_contactDirectoryId_fkey" FOREIGN KEY ("contactDirectoryId") REFERENCES "ContactDirectory"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "Workspace" ADD CONSTRAINT "Workspace_defaultBrandKitId_fkey" FOREIGN KEY ("defaultBrandKitId") REFERENCES "BrandKit"("id") ON DELETE NO ACTION ON UPDATE CASCADE;
 ```
 
 <details>
@@ -10994,22 +11074,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -11058,6 +11133,8 @@ await prisma.workspace.findMany({
     creatives: true,
     attachmentExports: true,
     contactDirectory: true,
+    defaultBrandKit: true,
+    brandKits: true,
     surveys: true,
     contacts: true,
     actionClasses: true,
@@ -11083,22 +11160,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -11114,7 +11186,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -11311,6 +11386,39 @@ OFFSET
 -- params: ["<contactDirectoryId of the rows above>","0"]
 
 SELECT
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+FROM
+  "public"."BrandKit"
+WHERE
+  "public"."BrandKit"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<defaultBrandKitId of the rows above>","0"]
+
+SELECT
+  "public"."BrandKitWorkspace"."brandKitId",
+  "public"."BrandKitWorkspace"."workspaceId"
+FROM
+  "public"."BrandKitWorkspace"
+WHERE
+  "public"."BrandKitWorkspace"."workspaceId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
   "public"."Survey"."id",
   "public"."Survey"."hiddenFields",
   "public"."Survey"."variables",
@@ -11349,6 +11457,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -11607,22 +11716,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -11651,11 +11755,8 @@ INSERT INTO
     "updated_at",
     "name",
     "organizationId",
-    "styling",
     "config",
     "recontactDays",
-    "linkSurveyBranding",
-    "inAppSurveyBranding",
     "placement",
     "clickOutsideClose",
     "overlay",
@@ -11670,13 +11771,10 @@ VALUES
     $5,
     $6,
     $7,
-    $8,
+    CAST($8::text AS "public"."WidgetPlacement"),
     $9,
-    $10,
-    CAST($11::text AS "public"."WidgetPlacement"),
-    $12,
-    CAST($13::text AS "public"."SurveyOverlay"),
-    $14
+    CAST($10::text AS "public"."SurveyOverlay"),
+    $11
   )
 RETURNING
   "public"."Workspace"."id",
@@ -11685,23 +11783,18 @@ RETURNING
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
--- params: ["<cuid(1)>","<now()>","<now()>","example","example","{\"allowStyleOverwrite\":true}","{}","7",true,true,"bottomRight",true,"none",false]
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
+-- params: ["<cuid(1)>","<now()>","<now()>","example","example","{}","7","bottomRight",true,"none",false]
 ```
 
 **update**: Update a row
@@ -11730,22 +11823,17 @@ RETURNING
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 -- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -11769,22 +11857,17 @@ RETURNING
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 -- params: ["example"]
 ```
 
@@ -11809,15 +11892,22 @@ supports multiple organizations with multi-tenancy.
 
 ![Organization and the models it relates to](tables/Organization.svg)
 
-| Field                      | Type       | Constraints | Default      | Description              |
-| -------------------------- | ---------- | ----------- | ------------ | ------------------------ |
-| `id`                       | `String`   | PK NOT NULL | `cuid(1)`    |                          |
-| `createdAt` (`created_at`) | `DateTime` | NOT NULL    | `now()`      |                          |
-| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL    | `@updatedAt` |                          |
-| `name`                     | `String`   | NOT NULL    |              |                          |
-| `whitelabel`               | `Json`     | NOT NULL    | `"{}"`       | [OrganizationWhitelabel] |
-| `isAISmartToolsEnabled`    | `Boolean`  | NOT NULL    | `false`      |                          |
-| `displayTimeZone`          | `String`   | NULL        |              |                          |
+| Field                      | Type       | Constraints                                  | Default      | Description                                                                                                                                                                                 |
+| -------------------------- | ---------- | -------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | `String`   | PK NOT NULL                                  | `cuid(1)`    |                                                                                                                                                                                             |
+| `createdAt` (`created_at`) | `DateTime` | NOT NULL                                     | `now()`      |                                                                                                                                                                                             |
+| `updatedAt` (`updated_at`) | `DateTime` | NOT NULL                                     | `@updatedAt` |                                                                                                                                                                                             |
+| `name`                     | `String`   | NOT NULL                                     |              |                                                                                                                                                                                             |
+| `whitelabel`               | `Json`     | NOT NULL                                     | `"{}"`       | [OrganizationWhitelabel]                                                                                                                                                                    |
+| `isAISmartToolsEnabled`    | `Boolean`  | NOT NULL                                     | `false`      |                                                                                                                                                                                             |
+| `displayTimeZone`          | `String`   | NULL                                         |              |                                                                                                                                                                                             |
+| `linkSurveyBranding`       | `Boolean`  | NOT NULL                                     | `true`       | Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the remove-branding licence. Replaces the workspace columns of the same name, kept for one release. |
+| `inAppSurveyBranding`      | `Boolean`  | NOT NULL                                     | `true`       |                                                                                                                                                                                             |
+| `defaultBrandKitId`        | `String`   | UNIQUE NULL → [BrandKit.id](#model-BrandKit) |              |                                                                                                                                                                                             |
+
+#### References
+
+- `defaultBrandKitId` → [BrandKit.id](#model-BrandKit) (one-to-one, on delete NoAction)
 
 #### Referenced by
 
@@ -11831,6 +11921,7 @@ supports multiple organizations with multi-tenancy.
 - `id` ← [Team.organizationId](#model-Team) (one-to-many, on delete Cascade)
 - `id` ← [ContactDirectory.organizationId](#model-ContactDirectory) (one-to-many, on delete Cascade)
 - `id` ← [FeedbackDirectory.organizationId](#model-FeedbackDirectory) (one-to-many, on delete Cascade)
+- `id` ← [BrandKit.organizationId](#model-BrandKit) (one-to-many, on delete Cascade)
 - `id` ← [RetentionPolicy.organizationId](#model-RetentionPolicy) (one-to-many, on delete Cascade)
 - `id` ← [RetentionExemption.organizationId](#model-RetentionExemption) (one-to-many, on delete Cascade)
 - `id` ← [RetentionRun.organizationId](#model-RetentionRun) (one-to-many, on delete Cascade)
@@ -11847,9 +11938,16 @@ CREATE TABLE "Organization" (
     "whitelabel" JSONB NOT NULL DEFAULT '{}',
     "isAISmartToolsEnabled" BOOLEAN NOT NULL DEFAULT false,
     "displayTimeZone" TEXT,
+    "linkSurveyBranding" BOOLEAN NOT NULL DEFAULT true,
+    "inAppSurveyBranding" BOOLEAN NOT NULL DEFAULT true,
+    "defaultBrandKitId" TEXT,
 
     CONSTRAINT "Organization_pkey" PRIMARY KEY ("id")
 );
+
+CREATE UNIQUE INDEX "Organization_defaultBrandKitId_key" ON "Organization"("defaultBrandKitId");
+
+ALTER TABLE "Organization" ADD CONSTRAINT "Organization_defaultBrandKitId_fkey" FOREIGN KEY ("defaultBrandKitId") REFERENCES "BrandKit"("id") ON DELETE NO ACTION ON UPDATE CASCADE;
 ```
 
 <details>
@@ -11869,7 +11967,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -11921,6 +12022,8 @@ await prisma.organization.findMany({
     retentionNotices: true,
     mcpGrants: true,
     memberAttributeKeys: true,
+    brandKits: true,
+    defaultBrandKit: true,
   },
 });
 ```
@@ -11933,7 +12036,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -11962,22 +12068,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -12193,6 +12294,50 @@ WHERE
 OFFSET
   $2
 -- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+FROM
+  "public"."BrandKit"
+WHERE
+  "public"."BrandKit"."organizationId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+FROM
+  "public"."BrandKit"
+WHERE
+  "public"."BrandKit"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<defaultBrandKitId of the rows above>","0"]
 ```
 
 **findUnique**: One row by what is unique to it
@@ -12209,7 +12354,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -12238,10 +12386,12 @@ INSERT INTO
     "updated_at",
     "name",
     "whitelabel",
-    "isAISmartToolsEnabled"
+    "isAISmartToolsEnabled",
+    "linkSurveyBranding",
+    "inAppSurveyBranding"
   )
 VALUES
-  ($1, $2, $3, $4, $5, $6)
+  ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING
   "public"."Organization"."id",
   "public"."Organization"."created_at",
@@ -12249,8 +12399,11 @@ RETURNING
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
--- params: ["<cuid(1)>","<now()>","<now()>","example","{}",false]
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
+-- params: ["<cuid(1)>","<now()>","<now()>","example","{}",false,true,true]
 ```
 
 **update**: Update a row
@@ -12279,7 +12432,10 @@ RETURNING
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 -- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
 ```
 
@@ -12303,7 +12459,10 @@ RETURNING
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 -- params: ["example"]
 ```
 
@@ -12437,7 +12596,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -12691,7 +12853,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -13003,7 +13168,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -13901,7 +14069,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -14273,7 +14444,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -14573,22 +14747,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -15623,15 +15792,16 @@ at rest by Better Auth using BETTER_AUTH_SECRET.
 
 ![TwoFactor and the models it relates to](tables/TwoFactor.svg)
 
-| Field                     | Type       | Constraints                              | Default   | Description                                                                                           |
-| ------------------------- | ---------- | ---------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| `id`                      | `String`   | PK NOT NULL                              | `cuid(1)` |                                                                                                       |
-| `secret`                  | `String`   | NOT NULL                                 |           |                                                                                                       |
-| `backupCodes`             | `String`   | NOT NULL                                 |           |                                                                                                       |
-| `userId`                  | `String`   | UNIQUE NOT NULL → [User.id](#model-User) |           |                                                                                                       |
-| `verified`                | `Boolean`  | NOT NULL                                 | `true`    |                                                                                                       |
-| `failedVerificationCount` | `Int`      | NOT NULL                                 | `0`       | Better Auth 1.6.23+ two-factor brute-force lockout: consecutive failed verification attempts.         |
-| `lockedUntil`             | `DateTime` | NULL                                     |           | Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit. |
+| Field                     | Type       | Constraints                              | Default   | Description                                                                                                                                                                                               |
+| ------------------------- | ---------- | ---------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                      | `String`   | PK NOT NULL                              | `cuid(1)` |                                                                                                                                                                                                           |
+| `secret`                  | `String`   | NOT NULL                                 |           |                                                                                                                                                                                                           |
+| `backupCodes`             | `String`   | NOT NULL                                 |           |                                                                                                                                                                                                           |
+| `userId`                  | `String`   | UNIQUE NOT NULL → [User.id](#model-User) |           |                                                                                                                                                                                                           |
+| `verified`                | `Boolean`  | NOT NULL                                 | `true`    |                                                                                                                                                                                                           |
+| `failedVerificationCount` | `Int`      | NOT NULL                                 | `0`       | Better Auth 1.6.23+ two-factor brute-force lockout: consecutive failed verification attempts.                                                                                                             |
+| `lockedUntil`             | `DateTime` | NULL                                     |           | Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit.                                                                                                     |
+| `lastAcceptedStep`        | `Int`      | NULL                                     |           | Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field. |
 
 #### Indexes
 
@@ -15652,6 +15822,7 @@ CREATE TABLE "TwoFactor" (
     "verified" BOOLEAN NOT NULL DEFAULT true,
     "failedVerificationCount" INTEGER NOT NULL DEFAULT 0,
     "lockedUntil" TIMESTAMP(3),
+    "lastAcceptedStep" INTEGER,
 
     CONSTRAINT "TwoFactor_pkey" PRIMARY KEY ("id")
 );
@@ -15678,7 +15849,8 @@ SELECT
   "public"."TwoFactor"."userId",
   "public"."TwoFactor"."verified",
   "public"."TwoFactor"."failedVerificationCount",
-  "public"."TwoFactor"."lockedUntil"
+  "public"."TwoFactor"."lockedUntil",
+  "public"."TwoFactor"."lastAcceptedStep"
 FROM
   "public"."TwoFactor"
 WHERE
@@ -15725,7 +15897,8 @@ SELECT
   "public"."TwoFactor"."userId",
   "public"."TwoFactor"."verified",
   "public"."TwoFactor"."failedVerificationCount",
-  "public"."TwoFactor"."lockedUntil"
+  "public"."TwoFactor"."lockedUntil",
+  "public"."TwoFactor"."lastAcceptedStep"
 FROM
   "public"."TwoFactor"
 WHERE
@@ -15778,7 +15951,8 @@ SELECT
   "public"."TwoFactor"."userId",
   "public"."TwoFactor"."verified",
   "public"."TwoFactor"."failedVerificationCount",
-  "public"."TwoFactor"."lockedUntil"
+  "public"."TwoFactor"."lockedUntil",
+  "public"."TwoFactor"."lastAcceptedStep"
 FROM
   "public"."TwoFactor"
 WHERE
@@ -15820,7 +15994,8 @@ RETURNING
   "public"."TwoFactor"."userId",
   "public"."TwoFactor"."verified",
   "public"."TwoFactor"."failedVerificationCount",
-  "public"."TwoFactor"."lockedUntil"
+  "public"."TwoFactor"."lockedUntil",
+  "public"."TwoFactor"."lastAcceptedStep"
 -- params: ["<cuid(1)>","example","example","example",true,"0"]
 ```
 
@@ -15846,7 +16021,8 @@ RETURNING
   "public"."TwoFactor"."userId",
   "public"."TwoFactor"."verified",
   "public"."TwoFactor"."failedVerificationCount",
-  "public"."TwoFactor"."lockedUntil"
+  "public"."TwoFactor"."lockedUntil",
+  "public"."TwoFactor"."lastAcceptedStep"
 -- params: ["example","example"]
 ```
 
@@ -15870,7 +16046,8 @@ RETURNING
   "public"."TwoFactor"."userId",
   "public"."TwoFactor"."verified",
   "public"."TwoFactor"."failedVerificationCount",
-  "public"."TwoFactor"."lockedUntil"
+  "public"."TwoFactor"."lockedUntil",
+  "public"."TwoFactor"."lastAcceptedStep"
 -- params: ["example"]
 ```
 
@@ -18442,7 +18619,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -18653,22 +18833,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -20062,7 +20237,8 @@ SELECT
   "public"."TwoFactor"."userId",
   "public"."TwoFactor"."verified",
   "public"."TwoFactor"."failedVerificationCount",
-  "public"."TwoFactor"."lockedUntil"
+  "public"."TwoFactor"."lockedUntil",
+  "public"."TwoFactor"."lastAcceptedStep"
 FROM
   "public"."TwoFactor"
 WHERE
@@ -20295,6 +20471,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -20360,6 +20537,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -21127,22 +21305,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -21206,6 +21379,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -21490,22 +21664,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -21822,6 +21991,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -22166,6 +22336,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -22202,22 +22373,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -22573,6 +22739,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -22888,7 +23055,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -23723,22 +23893,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -24053,22 +24218,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -24411,22 +24571,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -24697,22 +24852,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -26289,6 +26439,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -26325,22 +26476,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -26759,22 +26905,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -27245,6 +27386,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -27830,7 +27972,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -27846,22 +27991,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -28198,7 +28338,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -28815,22 +28958,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -29675,6 +29813,894 @@ RETURNING
 
 </details>
 
+<a id="model-BrandKit"></a>
+
+### BrandKit
+
+A brand kit (GLOSSARY "Brand kit", ADR-0067): an organization-level look that surveys use. Every
+survey stores its kit; a workspace stores its Workspace default kit; an organization may store an
+Organization default kit.
+
+![BrandKit and the models it relates to](tables/BrandKit.svg)
+
+| Field                      | Type                                                   | Constraints                                       | Default                            | Description                                                                                                                                                                              |
+| -------------------------- | ------------------------------------------------------ | ------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | `String`                                               | PK NOT NULL                                       | `cuid(1)`                          |                                                                                                                                                                                          |
+| `createdAt` (`created_at`) | `DateTime`                                             | NOT NULL                                          | `now()`                            |                                                                                                                                                                                          |
+| `updatedAt` (`updated_at`) | `DateTime`                                             | NOT NULL                                          | `@updatedAt`                       |                                                                                                                                                                                          |
+| `name`                     | `String`                                               | NOT NULL                                          |                                    |                                                                                                                                                                                          |
+| `organizationId`           | `String`                                               | NOT NULL → [Organization.id](#model-Organization) |                                    |                                                                                                                                                                                          |
+| `styling`                  | `Json`                                                 | NOT NULL                                          | `"{\"allowStyleOverwrite\":true}"` | [Styling] The theme, in the workspace styling shape. `allowStyleOverwrite` is the kit's "Allow survey-level styling" lock: false locks the kit, which then ignores Survey-level styling. |
+| `logo`                     | `Json`                                                 | NULL                                              |                                    | [Logo] The kit's logo. null = none.                                                                                                                                                      |
+| `customCss`                | `Json`                                                 | NULL                                              |                                    | [CustomCssStored] The kit's custom CSS, light and dark, written only by the shared save service.                                                                                         |
+| `customCssPrevious`        | `Json`                                                 | NULL                                              |                                    | [CustomCssStored] The one recoverable previous CSS revision, source included.                                                                                                            |
+| `faviconUrl`               | `String`                                               | NULL                                              |                                    | Favicon URL for link surveys (ENG-7667). The upgrade copies the organization's whitelabel favicon.                                                                                       |
+| `linkPreviewImageUrl`      | `String`                                               | NULL                                              |                                    | Link preview (Open Graph) image URL (ENG-7667). A survey's own preview image wins over it.                                                                                               |
+| `logoPlacement`            | [`BrandKitLogoPlacement`](#enum-BrandKitLogoPlacement) | NOT NULL                                          | `topLeft`                          | Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left.                                                                                              |
+| `availability`             | [`BrandKitAvailability`](#enum-BrandKitAvailability)   | NOT NULL                                          | `all`                              | All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).                                                                                                         |
+
+#### Indexes
+
+- `@@unique([organizationId, name])`
+
+#### References
+
+- `organizationId` → [Organization.id](#model-Organization) (many-to-one, on delete Cascade)
+
+#### Referenced by
+
+- `id` ← [Survey.brandKitId](#model-Survey) (one-to-many, on delete NoAction)
+- `id` ← [Workspace.defaultBrandKitId](#model-Workspace) (one-to-many, on delete NoAction)
+- `id` ← [Organization.defaultBrandKitId](#model-Organization) (one-to-one, on delete NoAction)
+- `id` ← [BrandKitWorkspace.brandKitId](#model-BrandKitWorkspace) (one-to-many, on delete Cascade)
+- `id` ← [BrandKitRetainedFile.brandKitId](#model-BrandKitRetainedFile) (one-to-many, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "BrandKit" (
+    "id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "name" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "styling" JSONB NOT NULL DEFAULT '{"allowStyleOverwrite":true}',
+    "logo" JSONB,
+    "customCss" JSONB,
+    "customCssPrevious" JSONB,
+    "faviconUrl" TEXT,
+    "linkPreviewImageUrl" TEXT,
+    "logoPlacement" "BrandKitLogoPlacement" NOT NULL DEFAULT 'topLeft',
+    "availability" "BrandKitAvailability" NOT NULL DEFAULT 'all',
+
+    CONSTRAINT "BrandKit_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "BrandKit_organizationId_name_key" ON "BrandKit"("organizationId", "name");
+
+ALTER TABLE "BrandKit" ADD CONSTRAINT "BrandKit_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.brandKit.findMany();
+```
+
+```sql
+SELECT
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+FROM
+  "public"."BrandKit"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.brandKit.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."BrandKit"."id"
+    FROM
+      "public"."BrandKit"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.brandKit.findMany({
+  include: {
+    organization: true,
+    workspaces: true,
+    surveys: true,
+    defaultForWorkspaces: true,
+    defaultForOrganization: true,
+    retainedFiles: true,
+  },
+});
+```
+
+```sql
+SELECT
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+FROM
+  "public"."BrandKit"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."Organization"."id",
+  "public"."Organization"."created_at",
+  "public"."Organization"."updated_at",
+  "public"."Organization"."name",
+  "public"."Organization"."whitelabel",
+  "public"."Organization"."isAISmartToolsEnabled",
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
+FROM
+  "public"."Organization"
+WHERE
+  "public"."Organization"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<organizationId of the rows above>","0"]
+
+SELECT
+  "public"."BrandKitWorkspace"."brandKitId",
+  "public"."BrandKitWorkspace"."workspaceId"
+FROM
+  "public"."BrandKitWorkspace"
+WHERE
+  "public"."BrandKitWorkspace"."brandKitId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."Survey"."id",
+  "public"."Survey"."hiddenFields",
+  "public"."Survey"."variables",
+  "public"."Survey"."ownershipInitialized",
+  "public"."Survey"."created_at",
+  "public"."Survey"."updated_at",
+  "public"."Survey"."name",
+  "public"."Survey"."redirectUrl",
+  "public"."Survey"."type"::text,
+  "public"."Survey"."workspaceId",
+  "public"."Survey"."createdBy",
+  "public"."Survey"."visibility"::text,
+  "public"."Survey"."ownerId",
+  "public"."Survey"."visibilityVersion",
+  "public"."Survey"."visibilityProjectedVersion",
+  "public"."Survey"."visibilityPending",
+  "public"."Survey"."visibilityChangedAt",
+  "public"."Survey"."visibilityChangedById",
+  "public"."Survey"."status"::text,
+  "public"."Survey"."welcomeCard",
+  "public"."Survey"."questions",
+  "public"."Survey"."blocks",
+  "public"."Survey"."endings",
+  "public"."Survey"."displayOption"::text,
+  "public"."Survey"."recontactDays",
+  "public"."Survey"."displayLimit",
+  "public"."Survey"."inlineTriggers",
+  "public"."Survey"."autoClose",
+  "public"."Survey"."keepEndingCardOpen",
+  "public"."Survey"."autoComplete",
+  "public"."Survey"."delay",
+  "public"."Survey"."publishOn",
+  "public"."Survey"."closeOn",
+  "public"."Survey"."archivedAt",
+  "public"."Survey"."surveyClosedMessage",
+  "public"."Survey"."segmentId",
+  "public"."Survey"."workspaceOverwrites",
+  "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
+  "public"."Survey"."singleUse",
+  "public"."Survey"."isVerifyEmailEnabled",
+  "public"."Survey"."isBackButtonHidden",
+  "public"."Survey"."isAutoProgressingEnabled",
+  "public"."Survey"."isCaptureIpEnabled",
+  "public"."Survey"."is_anonymize_responses_enabled",
+  "public"."Survey"."pin",
+  "public"."Survey"."displayPercentage",
+  "public"."Survey"."showLanguageSwitch",
+  "public"."Survey"."autoSelectLanguage",
+  "public"."Survey"."recaptcha",
+  "public"."Survey"."metadata",
+  "public"."Survey"."slug",
+  "public"."Survey"."customHeadScripts",
+  "public"."Survey"."customHeadScriptsMode"::text,
+  "public"."Survey"."customCss",
+  "public"."Survey"."showConditions",
+  "public"."Survey"."startLogic"
+FROM
+  "public"."Survey"
+WHERE
+  "public"."Survey"."brandKitId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."Workspace"."id",
+  "public"."Workspace"."created_at",
+  "public"."Workspace"."updated_at",
+  "public"."Workspace"."name",
+  "public"."Workspace"."legacyEnvironmentId",
+  "public"."Workspace"."organizationId",
+  "public"."Workspace"."config",
+  "public"."Workspace"."recontactDays",
+  "public"."Workspace"."placement"::text,
+  "public"."Workspace"."clickOutsideClose",
+  "public"."Workspace"."overlay"::text,
+  "public"."Workspace"."overlayColor",
+  "public"."Workspace"."overlayOpacity",
+  "public"."Workspace"."appSetupCompleted",
+  "public"."Workspace"."customHeadScripts",
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
+FROM
+  "public"."Workspace"
+WHERE
+  "public"."Workspace"."defaultBrandKitId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."Organization"."id",
+  "public"."Organization"."created_at",
+  "public"."Organization"."updated_at",
+  "public"."Organization"."name",
+  "public"."Organization"."whitelabel",
+  "public"."Organization"."isAISmartToolsEnabled",
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
+FROM
+  "public"."Organization"
+WHERE
+  "public"."Organization"."defaultBrandKitId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+
+SELECT
+  "public"."BrandKitRetainedFile"."storageKey",
+  "public"."BrandKitRetainedFile"."brandKitId"
+FROM
+  "public"."BrandKitRetainedFile"
+WHERE
+  "public"."BrandKitRetainedFile"."brandKitId" IN ($1)
+OFFSET
+  $2
+-- params: ["<id of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.brandKit.findUnique({ where: { id: "example" } });
+```
+
+```sql
+SELECT
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+FROM
+  "public"."BrandKit"
+WHERE
+  (
+    "public"."BrandKit"."id" = $1
+    AND 1 = 1
+  )
+LIMIT
+  $2
+OFFSET
+  $3
+-- params: ["example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.brandKit.create({ data: { name: "example", organizationId: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."BrandKit" (
+    "id",
+    "created_at",
+    "updated_at",
+    "name",
+    "organizationId",
+    "styling",
+    "logoPlacement",
+    "availability"
+  )
+VALUES
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    CAST($7::text AS "public"."BrandKitLogoPlacement"),
+    CAST($8::text AS "public"."BrandKitAvailability")
+  )
+RETURNING
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+-- params: ["<cuid(1)>","<now()>","<now()>","example","example","{\"allowStyleOverwrite\":true}","topLeft","all"]
+```
+
+**update**: Update a row
+
+```ts
+await prisma.brandKit.update({
+  where: { id: "example" },
+  data: { createdAt: new Date("2026-01-01T00:00:00.000Z") },
+});
+```
+
+```sql
+UPDATE "public"."BrandKit"
+SET
+  "created_at" = $1,
+  "updated_at" = $2
+WHERE
+  (
+    "public"."BrandKit"."id" = $3
+    AND 1 = 1
+  )
+RETURNING
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+-- params: ["2026-01-01T00:00:00.000Z",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.brandKit.delete({ where: { id: "example" } });
+```
+
+```sql
+DELETE FROM "public"."BrandKit"
+WHERE
+  (
+    "public"."BrandKit"."id" = $1
+    AND 1 = 1
+  )
+RETURNING
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+-- params: ["example"]
+```
+
+</details>
+
+<a id="model-BrandKitWorkspace"></a>
+
+### BrandKitWorkspace
+
+A workspace a brand kit with `workspaces` availability is available in.
+
+![BrandKitWorkspace and the models it relates to](tables/BrandKitWorkspace.svg)
+
+| Field         | Type     | Constraints                                    | Default | Description |
+| ------------- | -------- | ---------------------------------------------- | ------- | ----------- |
+| `brandKitId`  | `String` | PK NOT NULL → [BrandKit.id](#model-BrandKit)   |         |             |
+| `workspaceId` | `String` | PK NOT NULL → [Workspace.id](#model-Workspace) |         |             |
+
+#### Indexes
+
+- `@@id([brandKitId, workspaceId])`
+- `@@index([workspaceId])`
+
+#### References
+
+- `brandKitId` → [BrandKit.id](#model-BrandKit) (many-to-one, on delete Cascade)
+- `workspaceId` → [Workspace.id](#model-Workspace) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "BrandKitWorkspace" (
+    "brandKitId" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+
+    CONSTRAINT "BrandKitWorkspace_pkey" PRIMARY KEY ("brandKitId","workspaceId")
+);
+
+CREATE INDEX "BrandKitWorkspace_workspaceId_idx" ON "BrandKitWorkspace"("workspaceId");
+
+ALTER TABLE "BrandKitWorkspace" ADD CONSTRAINT "BrandKitWorkspace_brandKitId_fkey" FOREIGN KEY ("brandKitId") REFERENCES "BrandKit"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "BrandKitWorkspace" ADD CONSTRAINT "BrandKitWorkspace_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.brandKitWorkspace.findMany();
+```
+
+```sql
+SELECT
+  "public"."BrandKitWorkspace"."brandKitId",
+  "public"."BrandKitWorkspace"."workspaceId"
+FROM
+  "public"."BrandKitWorkspace"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.brandKitWorkspace.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."BrandKitWorkspace"."brandKitId",
+      "public"."BrandKitWorkspace"."workspaceId"
+    FROM
+      "public"."BrandKitWorkspace"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.brandKitWorkspace.findMany({ include: { brandKit: true, workspace: true } });
+```
+
+```sql
+SELECT
+  "public"."BrandKitWorkspace"."brandKitId",
+  "public"."BrandKitWorkspace"."workspaceId"
+FROM
+  "public"."BrandKitWorkspace"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+FROM
+  "public"."BrandKit"
+WHERE
+  "public"."BrandKit"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<brandKitId of the rows above>","0"]
+
+SELECT
+  "public"."Workspace"."id",
+  "public"."Workspace"."created_at",
+  "public"."Workspace"."updated_at",
+  "public"."Workspace"."name",
+  "public"."Workspace"."legacyEnvironmentId",
+  "public"."Workspace"."organizationId",
+  "public"."Workspace"."config",
+  "public"."Workspace"."recontactDays",
+  "public"."Workspace"."placement"::text,
+  "public"."Workspace"."clickOutsideClose",
+  "public"."Workspace"."overlay"::text,
+  "public"."Workspace"."overlayColor",
+  "public"."Workspace"."overlayOpacity",
+  "public"."Workspace"."appSetupCompleted",
+  "public"."Workspace"."customHeadScripts",
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
+FROM
+  "public"."Workspace"
+WHERE
+  "public"."Workspace"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<workspaceId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.brandKitWorkspace.findUnique({
+  where: { brandKitId_workspaceId: { brandKitId: "example", workspaceId: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."BrandKitWorkspace"."brandKitId",
+  "public"."BrandKitWorkspace"."workspaceId"
+FROM
+  "public"."BrandKitWorkspace"
+WHERE
+  (
+    (
+      "public"."BrandKitWorkspace"."brandKitId" = $1
+      AND "public"."BrandKitWorkspace"."workspaceId" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.brandKitWorkspace.create({ data: { brandKitId: "example", workspaceId: "example" } });
+```
+
+```sql
+INSERT INTO
+  "public"."BrandKitWorkspace" ("brandKitId", "workspaceId")
+VALUES
+  ($1, $2)
+RETURNING
+  "public"."BrandKitWorkspace"."brandKitId",
+  "public"."BrandKitWorkspace"."workspaceId"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.brandKitWorkspace.delete({
+  where: { brandKitId_workspaceId: { brandKitId: "example", workspaceId: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."BrandKitWorkspace"
+WHERE
+  (
+    (
+      "public"."BrandKitWorkspace"."brandKitId" = $1
+      AND "public"."BrandKitWorkspace"."workspaceId" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."BrandKitWorkspace"."brandKitId",
+  "public"."BrandKitWorkspace"."workspaceId"
+-- params: ["example","example"]
+```
+
+</details>
+
+<a id="model-BrandKitRetainedFile"></a>
+
+### BrandKitRetainedFile
+
+A public file a deleted workspace left in storage because a kit still showed it. The storage route
+serves it for the kit by this key, so it never scans kits per request.
+
+![BrandKitRetainedFile and the models it relates to](tables/BrandKitRetainedFile.svg)
+
+| Field        | Type     | Constraints                                  | Default | Description                                                                                       |
+| ------------ | -------- | -------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `storageKey` | `String` | PK NOT NULL                                  |         | The object key as the storage route reads it: `{workspace or environment id}/public/{file name}`. |
+| `brandKitId` | `String` | PK NOT NULL → [BrandKit.id](#model-BrandKit) |         |                                                                                                   |
+
+#### Indexes
+
+- `@@id([storageKey, brandKitId])`
+- `@@index([brandKitId])`
+
+#### References
+
+- `brandKitId` → [BrandKit.id](#model-BrandKit) (many-to-one, on delete Cascade)
+
+#### Definition
+
+```sql
+CREATE TABLE "BrandKitRetainedFile" (
+    "storageKey" TEXT NOT NULL,
+    "brandKitId" TEXT NOT NULL,
+
+    CONSTRAINT "BrandKitRetainedFile_pkey" PRIMARY KEY ("storageKey","brandKitId")
+);
+
+CREATE INDEX "BrandKitRetainedFile_brandKitId_idx" ON "BrandKitRetainedFile"("brandKitId");
+
+ALTER TABLE "BrandKitRetainedFile" ADD CONSTRAINT "BrandKitRetainedFile_brandKitId_fkey" FOREIGN KEY ("brandKitId") REFERENCES "BrandKit"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**findMany**: Every row
+
+```ts
+await prisma.brandKitRetainedFile.findMany();
+```
+
+```sql
+SELECT
+  "public"."BrandKitRetainedFile"."storageKey",
+  "public"."BrandKitRetainedFile"."brandKitId"
+FROM
+  "public"."BrandKitRetainedFile"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+```
+
+**count**: How many rows there are
+
+```ts
+await prisma.brandKitRetainedFile.count();
+```
+
+```sql
+SELECT
+  COUNT(*) AS "_count$_all"
+FROM
+  (
+    SELECT
+      "public"."BrandKitRetainedFile"."storageKey",
+      "public"."BrandKitRetainedFile"."brandKitId"
+    FROM
+      "public"."BrandKitRetainedFile"
+    WHERE
+      1 = 1
+    OFFSET
+      $1
+  ) AS "sub"
+-- params: ["0"]
+```
+
+**findMany**: Every row with its relations
+
+```ts
+await prisma.brandKitRetainedFile.findMany({ include: { brandKit: true } });
+```
+
+```sql
+SELECT
+  "public"."BrandKitRetainedFile"."storageKey",
+  "public"."BrandKitRetainedFile"."brandKitId"
+FROM
+  "public"."BrandKitRetainedFile"
+WHERE
+  1 = 1
+OFFSET
+  $1
+-- params: ["0"]
+
+SELECT
+  "public"."BrandKit"."id",
+  "public"."BrandKit"."created_at",
+  "public"."BrandKit"."updated_at",
+  "public"."BrandKit"."name",
+  "public"."BrandKit"."organizationId",
+  "public"."BrandKit"."styling",
+  "public"."BrandKit"."logo",
+  "public"."BrandKit"."customCss",
+  "public"."BrandKit"."customCssPrevious",
+  "public"."BrandKit"."faviconUrl",
+  "public"."BrandKit"."linkPreviewImageUrl",
+  "public"."BrandKit"."logoPlacement"::text,
+  "public"."BrandKit"."availability"::text
+FROM
+  "public"."BrandKit"
+WHERE
+  "public"."BrandKit"."id" IN ($1)
+OFFSET
+  $2
+-- params: ["<brandKitId of the rows above>","0"]
+```
+
+**findUnique**: One row by what is unique to it
+
+```ts
+await prisma.brandKitRetainedFile.findUnique({
+  where: { storageKey_brandKitId: { storageKey: "example", brandKitId: "example" } },
+});
+```
+
+```sql
+SELECT
+  "public"."BrandKitRetainedFile"."storageKey",
+  "public"."BrandKitRetainedFile"."brandKitId"
+FROM
+  "public"."BrandKitRetainedFile"
+WHERE
+  (
+    (
+      "public"."BrandKitRetainedFile"."storageKey" = $1
+      AND "public"."BrandKitRetainedFile"."brandKitId" = $2
+    )
+    AND 1 = 1
+  )
+LIMIT
+  $3
+OFFSET
+  $4
+-- params: ["example","example","1","0"]
+```
+
+**create**: Create a row
+
+```ts
+await prisma.brandKitRetainedFile.create({
+  data: { storageKey: "example", brandKitId: "example" },
+});
+```
+
+```sql
+INSERT INTO
+  "public"."BrandKitRetainedFile" ("storageKey", "brandKitId")
+VALUES
+  ($1, $2)
+RETURNING
+  "public"."BrandKitRetainedFile"."storageKey",
+  "public"."BrandKitRetainedFile"."brandKitId"
+-- params: ["example","example"]
+```
+
+**delete**: Delete a row
+
+```ts
+await prisma.brandKitRetainedFile.delete({
+  where: { storageKey_brandKitId: { storageKey: "example", brandKitId: "example" } },
+});
+```
+
+```sql
+DELETE FROM "public"."BrandKitRetainedFile"
+WHERE
+  (
+    (
+      "public"."BrandKitRetainedFile"."storageKey" = $1
+      AND "public"."BrandKitRetainedFile"."brandKitId" = $2
+    )
+    AND 1 = 1
+  )
+RETURNING
+  "public"."BrandKitRetainedFile"."storageKey",
+  "public"."BrandKitRetainedFile"."brandKitId"
+-- params: ["example","example"]
+```
+
+</details>
+
 <a id="model-RetentionPolicy"></a>
 
 ### RetentionPolicy
@@ -29837,7 +30863,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -30202,7 +31231,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -30250,6 +31282,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -30628,7 +31661,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -31245,7 +32281,10 @@ SELECT
   "public"."Organization"."name",
   "public"."Organization"."whitelabel",
   "public"."Organization"."isAISmartToolsEnabled",
-  "public"."Organization"."displayTimeZone"
+  "public"."Organization"."displayTimeZone",
+  "public"."Organization"."linkSurveyBranding",
+  "public"."Organization"."inAppSurveyBranding",
+  "public"."Organization"."defaultBrandKitId"
 FROM
   "public"."Organization"
 WHERE
@@ -31293,6 +32332,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -31610,6 +32650,7 @@ SELECT
   "public"."Survey"."segmentId",
   "public"."Survey"."workspaceOverwrites",
   "public"."Survey"."styling",
+  "public"."Survey"."brandKitId",
   "public"."Survey"."singleUse",
   "public"."Survey"."isVerifyEmailEnabled",
   "public"."Survey"."isBackButtonHidden",
@@ -31890,22 +32931,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -32766,22 +33802,17 @@ SELECT
   "public"."Workspace"."name",
   "public"."Workspace"."legacyEnvironmentId",
   "public"."Workspace"."organizationId",
-  "public"."Workspace"."styling",
   "public"."Workspace"."config",
   "public"."Workspace"."recontactDays",
-  "public"."Workspace"."linkSurveyBranding",
-  "public"."Workspace"."inAppSurveyBranding",
   "public"."Workspace"."placement"::text,
   "public"."Workspace"."clickOutsideClose",
   "public"."Workspace"."overlay"::text,
   "public"."Workspace"."overlayColor",
   "public"."Workspace"."overlayOpacity",
-  "public"."Workspace"."logo",
   "public"."Workspace"."appSetupCompleted",
   "public"."Workspace"."customHeadScripts",
-  "public"."Workspace"."customCss",
-  "public"."Workspace"."customCssPrevious",
-  "public"."Workspace"."contactDirectoryId"
+  "public"."Workspace"."contactDirectoryId",
+  "public"."Workspace"."defaultBrandKitId"
 FROM
   "public"."Workspace"
 WHERE
@@ -34573,6 +35604,34 @@ CREATE TYPE "ContactDirectoryMatchingKey" AS ENUM ('email', 'userId');
 
 ```sql
 CREATE TYPE "DashboardViewerAccessJoin" AS ENUM ('all', 'any');
+```
+
+<a id="enum-BrandKitAvailability"></a>
+
+### BrandKitAvailability
+
+- `all`
+- `workspaces`
+
+#### Definition
+
+```sql
+CREATE TYPE "BrandKitAvailability" AS ENUM ('all', 'workspaces');
+```
+
+<a id="enum-BrandKitLogoPlacement"></a>
+
+### BrandKitLogoPlacement
+
+- `topLeft`
+- `topCenter`
+- `topRight`
+- `card`
+
+#### Definition
+
+```sql
+CREATE TYPE "BrandKitLogoPlacement" AS ENUM ('topLeft', 'topCenter', 'topRight', 'card');
 ```
 
 <a id="enum-RetentionEntity"></a>

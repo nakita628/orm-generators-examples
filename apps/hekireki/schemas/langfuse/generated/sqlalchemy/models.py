@@ -524,6 +524,8 @@ class GatewayModelAccessPolicy(Base):
     name: Mapped[str]
     allowed_models: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: [], server_default=text("'[]'"))
     only_priced_models: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    allow_fast_mode: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    max_reasoning_level: Mapped[Optional[str]] = mapped_column(Enum("MINIMAL", "LOW", "MEDIUM", "HIGH", "XHIGH", "MAX", name="GatewayReasoningLevel"))
     created_by: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="gateway_model_access_policies_created_by_fkey"))
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)

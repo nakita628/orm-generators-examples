@@ -47,6 +47,14 @@ public partial class ApiKey
 
     public DateTime? ExpiresAt { get; set; }
 
+    /// <summary>
+    /// Set when the key is known to be compromised. A quarantined key can only trigger
+    /// tasks, and stops working entirely at `quarantineExpiresAt`.
+    /// </summary>
+    public DateTime? QuarantinedAt { get; set; }
+
+    public DateTime? QuarantineExpiresAt { get; set; }
+
     public DateTime UpdatedAt { get; set; }
 
     public DateTime CreatedAt { get; set; }

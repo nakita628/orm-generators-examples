@@ -18,4 +18,16 @@ class RevokedApiKeyEntity(
     var runtimeEnvironmentId by RevokedApiKeyTable.runtimeEnvironmentId
     var expiresAt by RevokedApiKeyTable.expiresAt
     var createdAt by RevokedApiKeyTable.createdAt
+
+    /**
+     * Set when the rotated key is known to be compromised. Until `expiresAt` it can only
+     * trigger tasks, instead of keeping full access for the grace period.
+     */
+    var quarantinedAt by RevokedApiKeyTable.quarantinedAt
+
+    /**
+     * When a quarantined key was last used, so its owner can tell whether anything still uses it.
+     * Written at most once a minute, and only while the key is quarantined.
+     */
+    var lastUsedAt by RevokedApiKeyTable.lastUsedAt
 }

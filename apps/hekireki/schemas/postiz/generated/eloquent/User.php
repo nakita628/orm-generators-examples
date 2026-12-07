@@ -52,6 +52,7 @@ class User extends Model
         'reviewClickedAt',
         'reviewOptOutAt',
         'reviewBannerClosedAt',
+        'sessionsValidAfter',
     ];
 
     protected $attributes = [
@@ -83,6 +84,7 @@ class User extends Model
         'reviewClickedAt' => 'datetime',
         'reviewOptOutAt' => 'datetime',
         'reviewBannerClosedAt' => 'datetime',
+        'sessionsValidAfter' => 'datetime',
     ];
 
     public function save(array $options = [])

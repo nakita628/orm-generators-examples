@@ -1,3 +1,4 @@
+use super::gateway_reasoning_level::GatewayReasoningLevel;
 use chrono::SubsecRound;
 use sea_orm::entity::prelude::*;
 use sea_orm::Set;
@@ -17,6 +18,9 @@ pub struct Model {
     pub allowed_models: Json,
     #[sea_orm(default_value = false)]
     pub only_priced_models: bool,
+    #[sea_orm(default_value = true)]
+    pub allow_fast_mode: bool,
+    pub max_reasoning_level: Option<GatewayReasoningLevel>,
     #[sea_orm(column_type = "Text")]
     pub created_by: Option<String>,
     #[sea_orm(

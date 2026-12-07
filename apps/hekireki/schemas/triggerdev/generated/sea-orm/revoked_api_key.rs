@@ -23,6 +23,17 @@ pub struct Model {
         default_expr = "Expr::current_timestamp()"
     )]
     pub created_at: DateTime,
+    /// Set when the rotated key is known to be compromised. Until `expiresAt` it can only
+    /// trigger tasks, instead of keeping full access for the grace period.
+    #[sea_orm(
+        column_name = "quarantinedAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub quarantined_at: Option<DateTime>,
+    /// When a quarantined key was last used, so its owner can tell whether anything still uses it.
+    /// Written at most once a minute, and only while the key is quarantined.
+    #[sea_orm(column_name = "lastUsedAt", column_type = "custom(\"timestamp(3)\")")]
+    pub last_used_at: Option<DateTime>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

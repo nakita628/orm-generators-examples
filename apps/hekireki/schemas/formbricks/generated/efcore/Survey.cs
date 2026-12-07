@@ -160,9 +160,18 @@ public partial class Survey
     public string? WorkspaceOverwrites { get; set; }
 
     /// <summary>
-    /// [SurveyStyling]
+    /// [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+    /// (ADR-0067). A locked kit ignores it without deleting it.
     /// </summary>
     public string? Styling { get; set; }
+
+    /// <summary>
+    /// The survey's brand kit (ADR-0067), required. An insert that leaves it out gets the workspace's
+    /// default kit from the `brand_kit_survey_default` trigger, so the default is DB-generated here.
+    /// </summary>
+    public virtual BrandKit BrandKit { get; set; } = null!;
+
+    public string BrandKitId { get; set; } = null!;
 
     /// <summary>
     /// [SurveySingleUse]

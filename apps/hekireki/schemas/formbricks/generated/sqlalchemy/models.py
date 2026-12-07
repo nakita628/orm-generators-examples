@@ -661,7 +661,10 @@ class Survey(Base):
     workspace_overwrites: Mapped[Optional[dict[str, Any]]] = mapped_column("workspaceOverwrites", JSONB(none_as_null=True))
     """[SurveyWorkspaceOverwrites]"""
     styling: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
-    """[SurveyStyling]"""
+    """[SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+    (ADR-0067). A locked kit ignores it without deleting it.
+    """
+    brand_kit_id: Mapped[str] = mapped_column("brandKitId", ForeignKey("BrandKit.id", ondelete="NO ACTION", onupdate="CASCADE", name="Survey_brandKitId_fkey"))
     single_use: Mapped[Optional[dict[str, Any]]] = mapped_column("singleUse", JSONB(none_as_null=True), default=lambda: {"enabled": False, "isEncrypted": True}, server_default=text("'{\"enabled\": false, \"isEncrypted\": true}'"))
     """[SurveySingleUse]"""
     is_verify_email_enabled: Mapped[bool] = mapped_column("isVerifyEmailEnabled", default=False, server_default=text("false"))
@@ -704,6 +707,7 @@ class Survey(Base):
         Index("Survey_status_publishOn_idx", "status", "publishOn"),
         Index("Survey_status_closeOn_idx", "status", "closeOn"),
         Index("Survey_archivedAt_idx", "archivedAt"),
+        Index("Survey_brandKitId_idx", "brandKitId"),
         Index("Survey_id_workspaceId_key", "id", "workspaceId", unique=True),
     )
 
@@ -711,6 +715,10 @@ class Survey(Base):
     creator: Mapped[Optional["User"]] = relationship(foreign_keys="Survey.created_by", back_populates="surveys")
     owner: Mapped[Optional["User"]] = relationship(foreign_keys="Survey.owner_id", back_populates="owned_surveys")
     segment: Mapped[Optional["Segment"]] = relationship(back_populates="surveys")
+    brand_kit: Mapped["BrandKit"] = relationship(back_populates="surveys")
+    """The survey's brand kit (ADR-0067), required. An insert that leaves it out gets the workspace's
+    default kit from the `brand_kit_survey_default` trigger, so the default is DB-generated here.
+    """
     responses: Mapped[list["Response"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="survey")
     quotas: Mapped[list["SurveyQuota"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="survey")
     triggers: Mapped[list["SurveyTrigger"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="survey")
@@ -915,39 +923,34 @@ class Workspace(Base):
     name: Mapped[str]
     legacy_environment_id: Mapped[Optional[str]] = mapped_column("legacyEnvironmentId")
     organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="CASCADE", onupdate="CASCADE", name="Workspace_organizationId_fkey"))
-    styling: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: {"allowStyleOverwrite": True}, server_default=text("'{\"allowStyleOverwrite\":true}'"))
-    """[Styling]"""
     config: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: {}, server_default=text("'{}'"))
     """[WorkspaceConfig]"""
     recontact_days: Mapped[int] = mapped_column("recontactDays", default=7, server_default=text("7"))
-    link_survey_branding: Mapped[bool] = mapped_column("linkSurveyBranding", default=True, server_default=text("true"))
-    in_app_survey_branding: Mapped[bool] = mapped_column("inAppSurveyBranding", default=True, server_default=text("true"))
     placement: Mapped[str] = mapped_column(Enum("bottomLeft", "bottomRight", "topLeft", "topRight", "center", name="WidgetPlacement"), default="bottomRight", server_default=text("'bottomRight'"))
     click_outside_close: Mapped[bool] = mapped_column("clickOutsideClose", default=True, server_default=text("true"))
     overlay: Mapped[str] = mapped_column(Enum("none", "light", "dark", name="SurveyOverlay"), default="none", server_default=text("'none'"))
     overlay_color: Mapped[Optional[str]] = mapped_column("overlayColor")
     """Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`."""
     overlay_opacity: Mapped[Optional[int]] = mapped_column("overlayOpacity")
-    logo: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
-    """[Logo]"""
     app_setup_completed: Mapped[bool] = mapped_column("appSetupCompleted", default=False, server_default=text("false"))
     custom_head_scripts: Mapped[Optional[str]] = mapped_column("customHeadScripts")
-    custom_css: Mapped[Optional[dict[str, Any]]] = mapped_column("customCss", JSONB(none_as_null=True))
-    """[CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service."""
-    custom_css_previous: Mapped[Optional[dict[str, Any]]] = mapped_column("customCssPrevious", JSONB(none_as_null=True))
-    """[CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
-    submitting its source again through the current processor and authorization checks.
-    """
     contact_directory_id: Mapped[Optional[str]] = mapped_column("contactDirectoryId", ForeignKey("ContactDirectory.id", ondelete="SET NULL", onupdate="CASCADE", name="Workspace_contactDirectoryId_fkey"))
+    default_brand_kit_id: Mapped[str] = mapped_column("defaultBrandKitId", ForeignKey("BrandKit.id", ondelete="NO ACTION", onupdate="CASCADE", name="Workspace_defaultBrandKitId_fkey"))
 
     __table_args__ = (
         Index("Workspace_legacyEnvironmentId_key", "legacyEnvironmentId", unique=True),
         Index("Workspace_contactDirectoryId_idx", "contactDirectoryId"),
+        Index("Workspace_defaultBrandKitId_idx", "defaultBrandKitId"),
         Index("Workspace_organizationId_name_key", "organizationId", "name", unique=True),
     )
 
     organization: Mapped["Organization"] = relationship(back_populates="workspaces")
     contact_directory: Mapped[Optional["ContactDirectory"]] = relationship(back_populates="workspaces")
+    default_brand_kit: Mapped["BrandKit"] = relationship(back_populates="default_for_workspaces")
+    """The Workspace default kit (GLOSSARY): new surveys start with it. Required. An insert that leaves it out
+    gets the Organization default kit, or a fresh kit named after the workspace, from the
+    `brand_kit_workspace_default` trigger, so the default is DB-generated here.
+    """
     languages: Mapped[list["Language"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
     embedded_data: Mapped[list["EmbeddedData"]] = relationship(cascade="all, delete", passive_deletes=True, overlaps="embedded_data,survey", back_populates="workspace")
     workspace_teams: Mapped[list["WorkspaceTeam"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
@@ -957,6 +960,7 @@ class Workspace(Base):
     embedded_field_labels: Mapped[list["EmbeddedFieldLabel"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
     creatives: Mapped[list["Creative"]] = relationship(cascade="all, delete", passive_deletes=True, overlaps="creatives,survey", back_populates="workspace")
     attachment_exports: Mapped[list["AttachmentExport"]] = relationship(cascade="all, delete", passive_deletes=True, overlaps="attachment_exports,survey", back_populates="workspace")
+    brand_kits: Mapped[list["BrandKitWorkspace"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
     surveys: Mapped[list["Survey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
     contacts: Mapped[list["Contact"]] = relationship(back_populates="workspace")
     action_classes: Mapped[list["ActionClass"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="workspace")
@@ -996,7 +1000,21 @@ class Organization(Base):
     """[OrganizationWhitelabel]"""
     is_aismart_tools_enabled: Mapped[bool] = mapped_column("isAISmartToolsEnabled", default=False, server_default=text("false"))
     display_time_zone: Mapped[Optional[str]] = mapped_column("displayTimeZone")
+    link_survey_branding: Mapped[bool] = mapped_column("linkSurveyBranding", default=True, server_default=text("true"))
+    """Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+    remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+    """
+    in_app_survey_branding: Mapped[bool] = mapped_column("inAppSurveyBranding", default=True, server_default=text("true"))
+    default_brand_kit_id: Mapped[Optional[str]] = mapped_column("defaultBrandKitId", ForeignKey("BrandKit.id", ondelete="NO ACTION", onupdate="CASCADE", name="Organization_defaultBrandKitId_fkey"))
 
+    __table_args__ = (
+        Index("Organization_defaultBrandKitId_key", "defaultBrandKitId", unique=True),
+    )
+
+    default_brand_kit: Mapped[Optional["BrandKit"]] = relationship(foreign_keys="Organization.default_brand_kit_id", back_populates="default_for_organization")
+    """The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
+    workspace then gets a fresh kit.
+    """
     memberships: Mapped[list["Membership"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     workspaces: Mapped[list["Workspace"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     invites: Mapped[list["Invite"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
@@ -1010,6 +1028,7 @@ class Organization(Base):
     retention_notices: Mapped[list["RetentionNotice"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     mcp_grants: Mapped[list["McpGrantOrganization"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
     member_attribute_keys: Mapped[list["MemberAttributeKey"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
+    brand_kits: Mapped[list["BrandKit"]] = relationship(foreign_keys="BrandKit.organization_id", cascade="all, delete", passive_deletes=True, back_populates="organization")
     billing: Mapped[Optional["OrganizationBilling"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="organization")
 
 class OrganizationBilling(Base):
@@ -1358,6 +1377,10 @@ class TwoFactor(Base):
     """Better Auth 1.6.23+ two-factor brute-force lockout: consecutive failed verification attempts."""
     locked_until: Mapped[Optional[datetime]] = mapped_column("lockedUntil")
     """Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit."""
+    last_accepted_step: Mapped[Optional[int]] = mapped_column("lastAcceptedStep")
+    """Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code
+    accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field.
+    """
 
     __table_args__ = (
         Index("TwoFactor_userId_key", "userId", unique=True),
@@ -2649,6 +2672,81 @@ class OnlineUpgradeState(Base):
     queue_resumed_at: Mapped[Optional[datetime]] = mapped_column("queueResumedAt")
     activated_at: Mapped[Optional[datetime]] = mapped_column("activatedAt")
     updated_at: Mapped[datetime] = mapped_column("updatedAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"), onupdate=utc_now)
+
+class BrandKit(Base):
+    """A brand kit (GLOSSARY "Brand kit", ADR-0067): an organization-level look that surveys use. Every
+    survey stores its kit; a workspace stores its Workspace default kit; an organization may store an
+    Organization default kit.
+    """
+
+    __tablename__ = "BrandKit"
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+    name: Mapped[str]
+    organization_id: Mapped[str] = mapped_column("organizationId", ForeignKey("Organization.id", ondelete="CASCADE", onupdate="CASCADE", name="BrandKit_organizationId_fkey"))
+    styling: Mapped[dict[str, Any]] = mapped_column(JSONB, default=lambda: {"allowStyleOverwrite": True}, server_default=text("'{\"allowStyleOverwrite\":true}'"))
+    """[Styling] The theme, in the workspace styling shape. `allowStyleOverwrite` is the kit's
+    "Allow survey-level styling" lock: false locks the kit, which then ignores Survey-level styling.
+    """
+    logo: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
+    """[Logo] The kit's logo. null = none."""
+    custom_css: Mapped[Optional[dict[str, Any]]] = mapped_column("customCss", JSONB(none_as_null=True))
+    """[CustomCssStored] The kit's custom CSS, light and dark, written only by the shared save service."""
+    custom_css_previous: Mapped[Optional[dict[str, Any]]] = mapped_column("customCssPrevious", JSONB(none_as_null=True))
+    """[CustomCssStored] The one recoverable previous CSS revision, source included."""
+    favicon_url: Mapped[Optional[str]] = mapped_column("faviconUrl")
+    """Favicon URL for link surveys (ENG-7667). The upgrade copies the organization's whitelabel favicon."""
+    link_preview_image_url: Mapped[Optional[str]] = mapped_column("linkPreviewImageUrl")
+    """Link preview (Open Graph) image URL (ENG-7667). A survey's own preview image wins over it."""
+    logo_placement: Mapped[str] = mapped_column("logoPlacement", Enum("topLeft", "topCenter", "topRight", "card", name="BrandKitLogoPlacement"), default="topLeft", server_default=text("'topLeft'"))
+    """Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left."""
+    availability: Mapped[str] = mapped_column(Enum("all", "workspaces", name="BrandKitAvailability"), default="all", server_default=text("'all'"))
+    """All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern)."""
+
+    __table_args__ = (
+        Index("BrandKit_organizationId_name_key", "organizationId", "name", unique=True),
+    )
+
+    organization: Mapped["Organization"] = relationship(foreign_keys="BrandKit.organization_id", back_populates="brand_kits")
+    workspaces: Mapped[list["BrandKitWorkspace"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="brand_kit")
+    surveys: Mapped[list["Survey"]] = relationship(passive_deletes="all", back_populates="brand_kit")
+    default_for_workspaces: Mapped[list["Workspace"]] = relationship(passive_deletes="all", back_populates="default_brand_kit")
+    retained_files: Mapped[list["BrandKitRetainedFile"]] = relationship(cascade="all, delete", passive_deletes=True, back_populates="brand_kit")
+    default_for_organization: Mapped[Optional["Organization"]] = relationship(foreign_keys="Organization.default_brand_kit_id", passive_deletes="all", back_populates="default_brand_kit")
+
+class BrandKitWorkspace(Base):
+    """A workspace a brand kit with `workspaces` availability is available in."""
+
+    __tablename__ = "BrandKitWorkspace"
+
+    brand_kit_id: Mapped[str] = mapped_column("brandKitId", ForeignKey("BrandKit.id", ondelete="CASCADE", onupdate="CASCADE", name="BrandKitWorkspace_brandKitId_fkey"), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column("workspaceId", ForeignKey("Workspace.id", ondelete="CASCADE", onupdate="CASCADE", name="BrandKitWorkspace_workspaceId_fkey"), primary_key=True)
+
+    __table_args__ = (
+        Index("BrandKitWorkspace_workspaceId_idx", "workspaceId"),
+    )
+
+    brand_kit: Mapped["BrandKit"] = relationship(back_populates="workspaces")
+    workspace: Mapped["Workspace"] = relationship(back_populates="brand_kits")
+
+class BrandKitRetainedFile(Base):
+    """A public file a deleted workspace left in storage because a kit still showed it. The storage route
+    serves it for the kit by this key, so it never scans kits per request.
+    """
+
+    __tablename__ = "BrandKitRetainedFile"
+
+    storage_key: Mapped[str] = mapped_column("storageKey", primary_key=True)
+    """The object key as the storage route reads it: `{workspace or environment id}/public/{file name}`."""
+    brand_kit_id: Mapped[str] = mapped_column("brandKitId", ForeignKey("BrandKit.id", ondelete="CASCADE", onupdate="CASCADE", name="BrandKitRetainedFile_brandKitId_fkey"), primary_key=True)
+
+    __table_args__ = (
+        Index("BrandKitRetainedFile_brandKitId_idx", "brandKitId"),
+    )
+
+    brand_kit: Mapped["BrandKit"] = relationship(back_populates="retained_files")
 
 class RetentionPolicy(Base):
     """One policy per organisation and kind of data: a notice `warnDays` before the action, and the action

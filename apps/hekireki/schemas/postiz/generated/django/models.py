@@ -273,6 +273,7 @@ class User(models.Model):
     review_clicked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reviewClickedAt")
     review_opt_out_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reviewOptOutAt")
     review_banner_closed_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="reviewBannerClosedAt")
+    sessions_valid_after = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="sessionsValidAfter")
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:

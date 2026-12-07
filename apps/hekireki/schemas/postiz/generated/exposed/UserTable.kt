@@ -47,6 +47,7 @@ object UserTable : IdTable<String>("\"User\"") {
     val reviewClickedAt = pgTimestamp("reviewClickedAt", 3).nullable()
     val reviewOptOutAt = pgTimestamp("reviewOptOutAt", 3).nullable()
     val reviewBannerClosedAt = pgTimestamp("reviewBannerClosedAt", 3).nullable()
+    val sessionsValidAfter = pgTimestamp("sessionsValidAfter", 3).nullable()
     override val primaryKey = PrimaryKey(id, name = "\"User_pkey\"")
 
     init {

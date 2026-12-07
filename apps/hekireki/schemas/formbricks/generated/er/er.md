@@ -32,6 +32,7 @@ erDiagram
     User |o--o{ Survey : "(id) - (createdBy)"
     User |o--o{ Survey : "(id) - (ownerId)"
     Segment |o--o{ Survey : "(id) - (segmentId)"
+    BrandKit ||--o{ Survey : "(id) - (brandKitId)"
     Survey ||--o{ SurveyQuota : "(id) - (surveyId)"
     Response ||--o{ ResponseQuotaLink : "(id) - (responseId)"
     SurveyQuota ||--o{ ResponseQuotaLink : "(id) - (quotaId)"
@@ -40,6 +41,8 @@ erDiagram
     Workspace ||--o{ Integration : "(id) - (workspaceId)"
     Organization ||--o{ Workspace : "(id) - (organizationId)"
     ContactDirectory |o--o{ Workspace : "(id) - (contactDirectoryId)"
+    BrandKit ||--o{ Workspace : "(id) - (defaultBrandKitId)"
+    BrandKit |o--o| Organization : "(id) - (defaultBrandKitId)"
     Organization ||--o| OrganizationBilling : "(id) - (organizationId)"
     Organization ||--o{ Membership : "(id) - (organizationId)"
     User ||--o{ Membership : "(id) - (userId)"
@@ -120,6 +123,10 @@ erDiagram
     MemberAttributeKey |o--o{ FeedbackDirectoryViewerCondition : "(id) - (attributeKeyId)"
     FeedbackDirectory ||--o{ FeedbackDirectoryWorkspace : "(id) - (feedbackDirectoryId)"
     Workspace ||--o{ FeedbackDirectoryWorkspace : "(id) - (workspaceId)"
+    Organization ||--o{ BrandKit : "(id) - (organizationId)"
+    BrandKit ||--o{ BrandKitWorkspace : "(id) - (brandKitId)"
+    Workspace ||--o{ BrandKitWorkspace : "(id) - (workspaceId)"
+    BrandKit ||--o{ BrandKitRetainedFile : "(id) - (brandKitId)"
     Organization ||--o{ RetentionPolicy : "(id) - (organizationId)"
     User |o--o{ RetentionPolicy : "(id) - (updatedById)"
     Organization ||--o{ RetentionExemption : "(id) - (organizationId)"
@@ -371,7 +378,8 @@ erDiagram
         json surveyClosedMessage "[SurveyClosedMessage]"
         string segmentId FK
         json workspaceOverwrites "[SurveyWorkspaceOverwrites]"
-        json styling "[SurveyStyling]"
+        json styling "[SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it (ADR-0067). A locked kit ignores it without deleting it."
+        string brandKitId FK
         json singleUse "[SurveySingleUse]"
         boolean isVerifyEmailEnabled
         boolean isBackButtonHidden
@@ -448,22 +456,17 @@ erDiagram
         string name UK
         string legacyEnvironmentId UK
         string organizationId FK, UK
-        json styling "[Styling]"
         json config "[WorkspaceConfig]"
         int recontactDays
-        boolean linkSurveyBranding
-        boolean inAppSurveyBranding
         widgetplacement placement
         boolean clickOutsideClose
         surveyoverlay overlay
         string overlayColor "Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`."
         int overlayOpacity
-        json logo "[Logo]"
         boolean appSetupCompleted
         string customHeadScripts
-        json customCss "[CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service."
-        json customCssPrevious "[CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by submitting its source again through the current processor and authorization checks."
         string contactDirectoryId FK
+        string defaultBrandKitId FK
     }
     Organization {
         string id PK
@@ -473,6 +476,9 @@ erDiagram
         json whitelabel "[OrganizationWhitelabel]"
         boolean isAISmartToolsEnabled
         string displayTimeZone
+        boolean linkSurveyBranding "Whether link and in-app surveys show the #quot;Powered by Formbricks#quot; badge. Hiding it needs the remove-branding licence. Replaces the workspace columns of the same name, kept for one release."
+        boolean inAppSurveyBranding
+        string defaultBrandKitId FK, UK
     }
     OrganizationBilling {
         string organizationId PK, FK
@@ -590,6 +596,7 @@ erDiagram
         boolean verified
         int failedVerificationCount "Better Auth 1.6.23+ two-factor brute-force lockout: consecutive failed verification attempts."
         datetime lockedUntil "Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit."
+        int lastAcceptedStep "Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field."
     }
     jwks {
         string id PK
@@ -1037,6 +1044,29 @@ erDiagram
         datetime queueResumedAt
         datetime activatedAt
         datetime updatedAt
+    }
+    BrandKit {
+        string id PK
+        datetime createdAt
+        datetime updatedAt
+        string name UK
+        string organizationId FK, UK
+        json styling "[Styling] The theme, in the workspace styling shape. `allowStyleOverwrite` is the kit's #quot;Allow survey-level styling#quot; lock: false locks the kit, which then ignores Survey-level styling."
+        json logo "[Logo] The kit's logo. null = none."
+        json customCss "[CustomCssStored] The kit's custom CSS, light and dark, written only by the shared save service."
+        json customCssPrevious "[CustomCssStored] The one recoverable previous CSS revision, source included."
+        string faviconUrl "Favicon URL for link surveys (ENG-7667). The upgrade copies the organization's whitelabel favicon."
+        string linkPreviewImageUrl "Link preview (Open Graph) image URL (ENG-7667). A survey's own preview image wins over it."
+        brandkitlogoplacement logoPlacement "Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left."
+        brandkitavailability availability "All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern)."
+    }
+    BrandKitWorkspace {
+        string brandKitId PK, FK
+        string workspaceId PK, FK
+    }
+    BrandKitRetainedFile {
+        string storageKey PK "The object key as the storage route reads it: `{workspace or environment id}/public/{file name}`."
+        string brandKitId PK, FK
     }
     RetentionPolicy {
         string id PK

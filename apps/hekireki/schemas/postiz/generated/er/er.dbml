@@ -149,6 +149,7 @@ Table User {
   reviewClickedAt DateTime
   reviewOptOutAt DateTime
   reviewBannerClosedAt DateTime
+  sessionsValidAfter DateTime
 
   indexes {
     (email, providerName) [unique]

@@ -48,7 +48,7 @@ object PrismaSchema {
             "CREATE TYPE \"CustomLLMModelCostScopeType\" AS ENUM ('ORGANIZATION', 'TEAM', 'PROJECT')",
             "CREATE TYPE \"PromptScope\" AS ENUM ('ORGANIZATION', 'PROJECT')",
             "CREATE TYPE \"VirtualKeyStatus\" AS ENUM ('ACTIVE', 'DISABLED', 'REVOKED')",
-            "CREATE TYPE \"VirtualKeyPurpose\" AS ENUM ('USER', 'LANGY', 'CONNECT')",
+            "CREATE TYPE \"VirtualKeyPurpose\" AS ENUM ('USER', 'LANGY', 'CONNECT', 'LANGWATCH_MODELS')",
             "CREATE TYPE \"GatewayProviderRotationPolicy\" AS ENUM ('MANUAL')",
             "CREATE TYPE \"GatewayProviderHealthStatus\" AS ENUM ('UNKNOWN', 'HEALTHY', 'DEGRADED', 'CIRCUIT_OPEN')",
             "CREATE TYPE \"GatewayBudgetScopeType\" AS ENUM ('ORGANIZATION', 'TEAM', 'PROJECT', 'VIRTUAL_KEY', 'PRINCIPAL', 'GROUP', 'ATTRIBUTED_USER')",

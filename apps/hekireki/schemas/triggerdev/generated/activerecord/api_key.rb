@@ -1,5 +1,7 @@
 # description:: Optional one-line note the creator adds to say what the key is for.
 # allowed_ip_ranges:: CIDR ranges this key may be used from. Empty means any IP.
+# quarantined_at:: Set when the key is known to be compromised. A quarantined key can only trigger
+#   tasks, and stops working entirely at `quarantineExpiresAt`.
 class ApiKey < ApplicationRecord
   self.implicit_order_column = "created_at"
 

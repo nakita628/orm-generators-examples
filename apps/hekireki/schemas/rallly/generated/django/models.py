@@ -312,9 +312,9 @@ class Contact(models.Model):
     id = models.TextField(primary_key=True, default=cuid_str)
     space = models.ForeignKey("Space", on_delete=models.CASCADE, related_name="contacts", db_index=False)
     email = NativeTextField(db_column_type="citext")
-    name = models.TextField(null=True)
+    name = models.TextField()
     source = models.TextField()
-    """How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations"""
+    """How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations"""
     created_by = models.ForeignKey("User", on_delete=models.SET_NULL, related_name="created_contacts", null=True, db_index=False)
     """The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them"""
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
@@ -686,6 +686,13 @@ class Poll(models.Model):
     """
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="polls", null=True, db_index=False)
     time_zone = models.TextField(null=True)
+    """Zone the times were entered in. Null for date polls and legacy floating polls."""
+    display_time_zone = models.TextField(null=True)
+    """set: every viewer starts in this zone; null: each viewer's own zone."""
+    floating = models.BooleanField(default=False, db_default=False)
+    """Legacy time polls whose options are wall times stored as UTC; temporary,
+    dropped once none remain.
+    """
     status = models.TextField(choices=PollStatus.choices, default=PollStatus.open, db_default=PollStatus.open)
     closed_reason = models.TextField(choices=PollClosedReason.choices, null=True)
     kind = models.TextField(choices=PollKind.choices, default=PollKind.date, db_default=PollKind.date)

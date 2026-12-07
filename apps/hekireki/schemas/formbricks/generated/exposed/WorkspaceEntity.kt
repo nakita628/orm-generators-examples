@@ -32,14 +32,9 @@ class WorkspaceEntity(
     var organization by OrganizationEntity referencedOn WorkspaceTable.organizationId
     var organizationId by WorkspaceTable.organizationId
 
-    /** [Styling] */
-    var styling by WorkspaceTable.styling
-
     /** [WorkspaceConfig] */
     var config by WorkspaceTable.config
     var recontactDays by WorkspaceTable.recontactDays
-    var linkSurveyBranding by WorkspaceTable.linkSurveyBranding
-    var inAppSurveyBranding by WorkspaceTable.inAppSurveyBranding
     var placement by WorkspaceTable.placement
     var clickOutsideClose by WorkspaceTable.clickOutsideClose
     var overlay by WorkspaceTable.overlay
@@ -49,21 +44,9 @@ class WorkspaceEntity(
     var overlayOpacity by WorkspaceTable.overlayOpacity
     val languages by LanguageEntity referrersOn LanguageTable.workspaceId
     val embeddedData by EmbeddedDataEntity referrersOn EmbeddedDataTable.workspaceId
-
-    /** [Logo] */
-    var logo by WorkspaceTable.logo
     val workspaceTeams by WorkspaceTeamEntity referrersOn WorkspaceTeamTable.workspaceId
     var appSetupCompleted by WorkspaceTable.appSetupCompleted
     var customHeadScripts by WorkspaceTable.customHeadScripts
-
-    /** [CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service. */
-    var customCss by WorkspaceTable.customCss
-
-    /**
-     * [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
-     * submitting its source again through the current processor and authorization checks.
-     */
-    var customCssPrevious by WorkspaceTable.customCssPrevious
     val feedbackDirectoryWorkspaces by FeedbackDirectoryWorkspaceEntity referrersOn FeedbackDirectoryWorkspaceTable.workspaceId
     val charts by ChartEntity referrersOn ChartTable.workspaceId
     val dashboards by DashboardEntity referrersOn DashboardTable.workspaceId
@@ -72,6 +55,15 @@ class WorkspaceEntity(
     val attachmentExports by AttachmentExportEntity referrersOn AttachmentExportTable.workspaceId
     var contactDirectory by ContactDirectoryEntity optionalReferencedOn WorkspaceTable.contactDirectoryId
     var contactDirectoryId by WorkspaceTable.contactDirectoryId
+
+    /**
+     * The Workspace default kit (GLOSSARY): new surveys start with it. Required. An insert that leaves it out
+     * gets the Organization default kit, or a fresh kit named after the workspace, from the
+     * `brand_kit_workspace_default` trigger, so the default is DB-generated here.
+     */
+    var defaultBrandKit by BrandKitEntity referencedOn WorkspaceTable.defaultBrandKitId
+    var defaultBrandKitId by WorkspaceTable.defaultBrandKitId
+    val brandKits by BrandKitWorkspaceEntity referrersOn BrandKitWorkspaceTable.workspaceId
     val surveys by SurveyEntity referrersOn SurveyTable.workspaceId
     val contacts by ContactEntity optionalReferrersOn ContactTable.workspaceId
     val actionClasses by ActionClassEntity referrersOn ActionClassTable.workspaceId

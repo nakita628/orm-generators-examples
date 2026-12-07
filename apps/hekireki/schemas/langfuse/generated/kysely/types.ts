@@ -72,6 +72,8 @@ export type GatewayGuardrailAssignmentScope = 'ORGANIZATION' | 'API_KEY' | 'USER
 
 export type GatewayModelAccessAssignmentScope = 'ORGANIZATION' | 'GROUP' | 'USER' | 'API_KEY'
 
+export type GatewayReasoningLevel = 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH' | 'XHIGH' | 'MAX'
+
 export type InAppAgentConversationVisibilityScope = 'PERSONAL' | 'PROJECT'
 
 export type GroupSource = 'SCIM' | 'MANUAL'
@@ -400,6 +402,8 @@ export interface GatewayModelAccessPolicy {
   name: string
   allowed_models: Generated<unknown>
   only_priced_models: Generated<boolean>
+  allow_fast_mode: Generated<boolean>
+  max_reasoning_level: GatewayReasoningLevel | null
   created_by: string | null
   created_at: Generated<Timestamp>
   updated_at: Generated<Timestamp>

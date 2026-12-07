@@ -82,4 +82,6 @@ public partial class VirtualKey
     public string? LineageUserId { get; set; }
 
     public string? LineageApiKeyId { get; set; }
+
+    public string? ProviderCredential { get; set; }
 }

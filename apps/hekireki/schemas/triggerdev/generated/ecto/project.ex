@@ -12,6 +12,7 @@ defmodule Trigger.Project do
           deleted_at: DateTime.t() | nil,
           initialized_at: DateTime.t() | nil,
           default_runtime: String.t() | nil,
+          root_key_injection_disabled_at: DateTime.t() | nil,
           version: atom(),
           engine: atom(),
           builder_project_id: String.t() | nil,
@@ -70,6 +71,7 @@ defmodule Trigger.Project do
     field(:initialized_at, Trigger.PrismaDateTime, source: :initializedAt)
     # Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback.
     field(:default_runtime, :string, source: :defaultRuntime)
+    field(:root_key_injection_disabled_at, Trigger.PrismaDateTime, source: :rootKeyInjectionDisabledAt)
     field(:version, Ecto.Enum, values: [:V2, :V3], default: :V2)
     field(:engine, Ecto.Enum, values: [:V1, :V2], default: :V1)
     field(:builder_project_id, :string, source: :builderProjectId)

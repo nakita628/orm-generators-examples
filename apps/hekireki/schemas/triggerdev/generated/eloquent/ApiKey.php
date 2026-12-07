@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * @property string|null $description Optional one-line note the creator adds to say what the key is for.
  * @property list<string> $allowed_ip_ranges CIDR ranges this key may be used from. Empty means any IP.
+ * @property \Carbon\CarbonInterface|null $quarantined_at Set when the key is known to be compromised. A quarantined key can only trigger
+ * tasks, and stops working entirely at `quarantineExpiresAt`.
  */
 class ApiKey extends Model
 {
@@ -35,6 +37,8 @@ class ApiKey extends Model
         'last_used_ip',
         'revoked_at',
         'expires_at',
+        'quarantined_at',
+        'quarantine_expires_at',
     ];
 
     protected $attributes = [
@@ -48,6 +52,8 @@ class ApiKey extends Model
         'last_used_at' => 'datetime',
         'revoked_at' => 'datetime',
         'expires_at' => 'datetime',
+        'quarantined_at' => 'datetime',
+        'quarantine_expires_at' => 'datetime',
     ];
 
     public function runtimeEnvironment(): BelongsTo

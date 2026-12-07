@@ -10,6 +10,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property mixed $conferencing What the organizer asked for: a provider to mint a link with at
  * finalize ("zoom" | "meet" | "teams" | "webex"), or a link they pasted
  * themselves.
+ * @property string|null $time_zone Zone the times were entered in. Null for date polls and legacy floating polls.
+ * @property string|null $display_time_zone set: every viewer starts in this zone; null: each viewer's own zone.
+ * @property bool $floating Legacy time polls whose options are wall times stored as UTC; temporary,
+ * dropped once none remain.
  * @property bool $allow_tentative_votes Whether participants may cast the tentative "if need be" vote. Positive
  * flag so a future vote-type expansion adds columns rather than inverting a
  * negative. Turning it off only blocks new tentative votes; existing ones
@@ -34,6 +38,8 @@ class Poll extends Model
         'conferencing',
         'user_id',
         'time_zone',
+        'display_time_zone',
+        'floating',
         'status',
         'closed_reason',
         'kind',
@@ -51,6 +57,7 @@ class Poll extends Model
     ];
 
     protected $attributes = [
+        'floating' => false,
         'status' => 'open',
         'kind' => 'date',
         'deleted' => false,
@@ -65,6 +72,7 @@ class Poll extends Model
     protected $casts = [
         'deadline' => 'datetime',
         'conferencing' => 'array',
+        'floating' => 'boolean',
         'status' => PollStatus::class,
         'closed_reason' => PollClosedReason::class,
         'kind' => PollKind::class,

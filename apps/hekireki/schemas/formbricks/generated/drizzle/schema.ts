@@ -1,4 +1,5 @@
 import {
+  type PgTableExtraConfigValue,
   bigint,
   boolean,
   customType,
@@ -299,6 +300,15 @@ export const contactDirectoryMatchingKeyEnum = pgEnum('ContactDirectoryMatchingK
 ])
 
 export const dashboardViewerAccessJoinEnum = pgEnum('DashboardViewerAccessJoin', ['all', 'any'])
+
+export const brandKitAvailabilityEnum = pgEnum('BrandKitAvailability', ['all', 'workspaces'])
+
+export const brandKitLogoPlacementEnum = pgEnum('BrandKitLogoPlacement', [
+  'topLeft',
+  'topCenter',
+  'topRight',
+  'card',
+])
 
 /** Data retention (ENG-3697). The kind of data a policy governs. */
 export const retentionEntityEnum = pgEnum('RetentionEntity', ['responses', 'surveys', 'members'])
@@ -1312,8 +1322,12 @@ export const survey = pgTable(
     segmentId: text('segmentId'),
     /** [SurveyWorkspaceOverwrites] */
     workspaceOverwrites: jsonb('workspaceOverwrites'),
-    /** [SurveyStyling] */
+    /**
+     * [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+     * (ADR-0067). A locked kit ignores it without deleting it.
+     */
     styling: jsonb('styling'),
+    brandKitId: text('brandKitId').notNull(),
     /** [SurveySingleUse] */
     singleUse: jsonb('singleUse').default({ enabled: false, isEncrypted: true }),
     isVerifyEmailEnabled: boolean('isVerifyEmailEnabled').notNull().default(false),
@@ -1360,6 +1374,7 @@ export const survey = pgTable(
     index('Survey_status_publishOn_idx').on(table.status, table.publishOn),
     index('Survey_status_closeOn_idx').on(table.status, table.closeOn),
     index('Survey_archivedAt_idx').on(table.archivedAt),
+    index('Survey_brandKitId_idx').on(table.brandKitId),
     unique('Survey_id_workspaceId_key').on(table.id, table.workspaceId),
     foreignKey({
       name: 'Survey_workspaceId_fkey',
@@ -1384,6 +1399,13 @@ export const survey = pgTable(
       foreignColumns: [segment.id],
     })
       .onDelete('set null')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'Survey_brandKitId_fkey',
+      columns: [table.brandKitId],
+      foreignColumns: [brandKit.id],
+    })
+      .onDelete('no action')
       .onUpdate('cascade'),
   ],
 )
@@ -1637,35 +1659,24 @@ export const workspace = pgTable(
     name: text('name').notNull(),
     legacyEnvironmentId: text('legacyEnvironmentId'),
     organizationId: text('organizationId').notNull(),
-    /** [Styling] */
-    styling: jsonb('styling').notNull().default({ allowStyleOverwrite: true }),
     /** [WorkspaceConfig] */
     config: jsonb('config').notNull().default({}),
     recontactDays: integer('recontactDays').notNull().default(7),
-    linkSurveyBranding: boolean('linkSurveyBranding').notNull().default(true),
-    inAppSurveyBranding: boolean('inAppSurveyBranding').notNull().default(true),
     placement: widgetPlacementEnum('placement').notNull().default('bottomRight'),
     clickOutsideClose: boolean('clickOutsideClose').notNull().default(true),
     overlay: surveyOverlayEnum('overlay').notNull().default('none'),
     /** Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`. */
     overlayColor: text('overlayColor'),
     overlayOpacity: integer('overlayOpacity'),
-    /** [Logo] */
-    logo: jsonb('logo'),
     appSetupCompleted: boolean('appSetupCompleted').notNull().default(false),
     customHeadScripts: text('customHeadScripts'),
-    /** [CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service. */
-    customCss: jsonb('customCss'),
-    /**
-     * [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
-     * submitting its source again through the current processor and authorization checks.
-     */
-    customCssPrevious: jsonb('customCssPrevious'),
     contactDirectoryId: text('contactDirectoryId'),
+    defaultBrandKitId: text('defaultBrandKitId').notNull(),
   },
   (table) => [
     uniqueIndex('Workspace_legacyEnvironmentId_key').on(table.legacyEnvironmentId),
     index('Workspace_contactDirectoryId_idx').on(table.contactDirectoryId),
+    index('Workspace_defaultBrandKitId_idx').on(table.defaultBrandKitId),
     uniqueIndex('Workspace_organizationId_name_key').on(table.organizationId, table.name),
     foreignKey({
       name: 'Workspace_organizationId_fkey',
@@ -1680,6 +1691,13 @@ export const workspace = pgTable(
       foreignColumns: [contactDirectory.id],
     })
       .onDelete('set null')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'Workspace_defaultBrandKitId_fkey',
+      columns: [table.defaultBrandKitId],
+      foreignColumns: [brandKit.id],
+    })
+      .onDelete('no action')
       .onUpdate('cascade'),
   ],
 )
@@ -1698,21 +1716,41 @@ export const workspace = pgTable(
  * @property isAISmartToolsEnabled - Controls access to AI smart tools (e.g. translations) that never touch collected data
  * @property displayTimeZone - Optional IANA time zone used for human-facing response timestamps (exports, integrations) and for the calendar days behind the analytics date filters (survey summary, charts, dashboards); null means UTC
  */
-export const organization = pgTable('Organization', {
-  id: text('id')
-    .primaryKey()
-    .$defaultFn(() => cuid()),
-  createdAt: timestamp('created_at', { precision: 3 })
-    .notNull()
-    .default(sql`CURRENT_TIMESTAMP`)
-    .$defaultFn(utcNow),
-  updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
-  name: text('name').notNull(),
-  /** [OrganizationWhitelabel] */
-  whitelabel: jsonb('whitelabel').notNull().default({}),
-  isAISmartToolsEnabled: boolean('isAISmartToolsEnabled').notNull().default(false),
-  displayTimeZone: text('displayTimeZone'),
-})
+export const organization = pgTable(
+  'Organization',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
+    name: text('name').notNull(),
+    /** [OrganizationWhitelabel] */
+    whitelabel: jsonb('whitelabel').notNull().default({}),
+    isAISmartToolsEnabled: boolean('isAISmartToolsEnabled').notNull().default(false),
+    displayTimeZone: text('displayTimeZone'),
+    /**
+     * Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+     * remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+     */
+    linkSurveyBranding: boolean('linkSurveyBranding').notNull().default(true),
+    inAppSurveyBranding: boolean('inAppSurveyBranding').notNull().default(true),
+    defaultBrandKitId: text('defaultBrandKitId'),
+  },
+  (table): PgTableExtraConfigValue[] => [
+    uniqueIndex('Organization_defaultBrandKitId_key').on(table.defaultBrandKitId),
+    foreignKey({
+      name: 'Organization_defaultBrandKitId_fkey',
+      columns: [table.defaultBrandKitId],
+      foreignColumns: [brandKit.id],
+    })
+      .onDelete('no action')
+      .onUpdate('cascade'),
+  ],
+)
 
 /**
  * Stores billing and Stripe synchronization data for an organization.
@@ -2199,6 +2237,11 @@ export const twoFactor = pgTable(
     failedVerificationCount: integer('failedVerificationCount').notNull().default(0),
     /** Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit. */
     lockedUntil: timestamp('lockedUntil', { precision: 3 }),
+    /**
+     * Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code
+     * accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field.
+     */
+    lastAcceptedStep: integer('lastAcceptedStep'),
   },
   (table) => [
     uniqueIndex('TwoFactor_userId_key').on(table.userId),
@@ -3985,6 +4028,107 @@ export const onlineUpgradeState = pgTable('OnlineUpgradeState', {
 })
 
 /**
+ * A brand kit (GLOSSARY "Brand kit", ADR-0067): an organization-level look that surveys use. Every
+ * survey stores its kit; a workspace stores its Workspace default kit; an organization may store an
+ * Organization default kit.
+ */
+export const brandKit = pgTable(
+  'BrandKit',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => cuid()),
+    createdAt: timestamp('created_at', { precision: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$defaultFn(utcNow),
+    updatedAt: timestamp('updated_at', { precision: 3 }).notNull().$onUpdate(utcNow),
+    name: text('name').notNull(),
+    organizationId: text('organizationId').notNull(),
+    /**
+     * [Styling] The theme, in the workspace styling shape. `allowStyleOverwrite` is the kit's
+     * "Allow survey-level styling" lock: false locks the kit, which then ignores Survey-level styling.
+     */
+    styling: jsonb('styling').notNull().default({ allowStyleOverwrite: true }),
+    /** [Logo] The kit's logo. null = none. */
+    logo: jsonb('logo'),
+    /** [CustomCssStored] The kit's custom CSS, light and dark, written only by the shared save service. */
+    customCss: jsonb('customCss'),
+    /** [CustomCssStored] The one recoverable previous CSS revision, source included. */
+    customCssPrevious: jsonb('customCssPrevious'),
+    /** Favicon URL for link surveys (ENG-7667). The upgrade copies the organization's whitelabel favicon. */
+    faviconUrl: text('faviconUrl'),
+    /** Link preview (Open Graph) image URL (ENG-7667). A survey's own preview image wins over it. */
+    linkPreviewImageUrl: text('linkPreviewImageUrl'),
+    /** Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left. */
+    logoPlacement: brandKitLogoPlacementEnum('logoPlacement').notNull().default('topLeft'),
+    /** All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern). */
+    availability: brandKitAvailabilityEnum('availability').notNull().default('all'),
+  },
+  (table): PgTableExtraConfigValue[] => [
+    uniqueIndex('BrandKit_organizationId_name_key').on(table.organizationId, table.name),
+    foreignKey({
+      name: 'BrandKit_organizationId_fkey',
+      columns: [table.organizationId],
+      foreignColumns: [organization.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/** A workspace a brand kit with `workspaces` availability is available in. */
+export const brandKitWorkspace = pgTable(
+  'BrandKitWorkspace',
+  { brandKitId: text('brandKitId').notNull(), workspaceId: text('workspaceId').notNull() },
+  (table) => [
+    primaryKey({ name: 'BrandKitWorkspace_pkey', columns: [table.brandKitId, table.workspaceId] }),
+    index('BrandKitWorkspace_workspaceId_idx').on(table.workspaceId),
+    foreignKey({
+      name: 'BrandKitWorkspace_brandKitId_fkey',
+      columns: [table.brandKitId],
+      foreignColumns: [brandKit.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+    foreignKey({
+      name: 'BrandKitWorkspace_workspaceId_fkey',
+      columns: [table.workspaceId],
+      foreignColumns: [workspace.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
+ * A public file a deleted workspace left in storage because a kit still showed it. The storage route
+ * serves it for the kit by this key, so it never scans kits per request.
+ */
+export const brandKitRetainedFile = pgTable(
+  'BrandKitRetainedFile',
+  {
+    /** The object key as the storage route reads it: `{workspace or environment id}/public/{file name}`. */
+    storageKey: text('storageKey').notNull(),
+    brandKitId: text('brandKitId').notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'BrandKitRetainedFile_pkey',
+      columns: [table.storageKey, table.brandKitId],
+    }),
+    index('BrandKitRetainedFile_brandKitId_idx').on(table.brandKitId),
+    foreignKey({
+      name: 'BrandKitRetainedFile_brandKitId_fkey',
+      columns: [table.brandKitId],
+      foreignColumns: [brandKit.id],
+    })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
+)
+
+/**
  * One policy per organisation and kind of data: a notice `warnDays` before the action, and the action
  * `periodDays` after the target's clock. The action follows from the kind of data: responses are
  * deleted, surveys archived (the archive purge deletes them 30 days later, as it does every archived
@@ -4699,6 +4843,9 @@ export const relations = defineRelations(
     authzedProjectionScopeState,
     authzedProjectionOutbox,
     onlineUpgradeState,
+    brandKit,
+    brandKitWorkspace,
+    brandKitRetainedFile,
     retentionPolicy,
     retentionExemption,
     retentionRun,
@@ -4861,6 +5008,7 @@ export const relations = defineRelations(
       attributeFilters: r.many.surveyAttributeFilter(),
       displays: r.many.display(),
       segment: r.one.segment({ from: r.survey.segmentId, to: r.segment.id }),
+      brandKit: r.one.brandKit({ from: r.survey.brandKitId, to: r.brandKit.id, optional: false }),
       languages: r.many.surveyLanguage(),
       embeddedData: r.many.embeddedData(),
       embeddedDataLinks: r.many.surveyEmbeddedData(),
@@ -4929,6 +5077,12 @@ export const relations = defineRelations(
         from: r.workspace.contactDirectoryId,
         to: r.contactDirectory.id,
       }),
+      defaultBrandKit: r.one.brandKit({
+        from: r.workspace.defaultBrandKitId,
+        to: r.brandKit.id,
+        optional: false,
+      }),
+      brandKits: r.many.brandKitWorkspace(),
       surveys: r.many.survey(),
       contacts: r.many.contact(),
       actionClasses: r.many.actionClass(),
@@ -4961,6 +5115,12 @@ export const relations = defineRelations(
       retentionNotices: r.many.retentionNotice(),
       mcpGrants: r.many.mcpGrantOrganization(),
       memberAttributeKeys: r.many.memberAttributeKey(),
+      brandKits: r.many.brandKit({ alias: 'BrandKitToOrganization' }),
+      defaultBrandKit: r.one.brandKit({
+        from: r.organization.defaultBrandKitId,
+        to: r.brandKit.id,
+        alias: 'OrganizationDefaultBrandKit',
+      }),
     },
     organizationBilling: {
       organization: r.one.organization({
@@ -5418,6 +5578,42 @@ export const relations = defineRelations(
         optional: false,
       }),
       feedbackSources: r.many.feedbackSource(),
+    },
+    brandKit: {
+      organization: r.one.organization({
+        from: r.brandKit.organizationId,
+        to: r.organization.id,
+        optional: false,
+        alias: 'BrandKitToOrganization',
+      }),
+      workspaces: r.many.brandKitWorkspace(),
+      surveys: r.many.survey(),
+      defaultForWorkspaces: r.many.workspace(),
+      defaultForOrganization: r.one.organization({
+        from: r.brandKit.id,
+        to: r.organization.defaultBrandKitId,
+        alias: 'OrganizationDefaultBrandKit',
+      }),
+      retainedFiles: r.many.brandKitRetainedFile(),
+    },
+    brandKitWorkspace: {
+      brandKit: r.one.brandKit({
+        from: r.brandKitWorkspace.brandKitId,
+        to: r.brandKit.id,
+        optional: false,
+      }),
+      workspace: r.one.workspace({
+        from: r.brandKitWorkspace.workspaceId,
+        to: r.workspace.id,
+        optional: false,
+      }),
+    },
+    brandKitRetainedFile: {
+      brandKit: r.one.brandKit({
+        from: r.brandKitRetainedFile.brandKitId,
+        to: r.brandKit.id,
+        optional: false,
+      }),
     },
     retentionPolicy: {
       organization: r.one.organization({

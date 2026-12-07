@@ -38,6 +38,13 @@ class OrganizationEntity(
     val invites by InviteEntity referrersOn InviteTable.organizationId
     var isAISmartToolsEnabled by OrganizationTable.isAISmartToolsEnabled
     var displayTimeZone by OrganizationTable.displayTimeZone
+
+    /**
+     * Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+     * remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+     */
+    var linkSurveyBranding by OrganizationTable.linkSurveyBranding
+    var inAppSurveyBranding by OrganizationTable.inAppSurveyBranding
     val teams by TeamEntity referrersOn TeamTable.organizationId
     val apiKeys by ApiKeyEntity referrersOn ApiKeyTable.organizationId
     val feedbackDirectories by FeedbackDirectoryEntity referrersOn FeedbackDirectoryTable.organizationId
@@ -48,6 +55,14 @@ class OrganizationEntity(
     val retentionNotices by RetentionNoticeEntity referrersOn RetentionNoticeTable.organizationId
     val mcpGrants by McpGrantOrganizationEntity referrersOn McpGrantOrganizationTable.organizationId
     val memberAttributeKeys by MemberAttributeKeyEntity referrersOn MemberAttributeKeyTable.organizationId
+    val brandKits by BrandKitEntity referrersOn BrandKitTable.organizationId
+
+    /**
+     * The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
+     * workspace then gets a fresh kit.
+     */
+    var defaultBrandKit by BrandKitEntity optionalReferencedOn OrganizationTable.defaultBrandKitId
+    var defaultBrandKitId by OrganizationTable.defaultBrandKitId
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

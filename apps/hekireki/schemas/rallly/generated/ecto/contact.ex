@@ -13,7 +13,7 @@ defmodule Rallly.Contact do
   @type t :: %__MODULE__{
           id: String.t(),
           email: String.t(),
-          name: String.t() | nil,
+          name: String.t(),
           source: String.t(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
@@ -26,7 +26,7 @@ defmodule Rallly.Contact do
     field(:id, :string, primary_key: true)
     field(:email, :string)
     field(:name, :string)
-    # How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations
+    # How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
     field(:source, :string)
     belongs_to(:space, Rallly.Space, foreign_key: :space_id, type: :string)
     # The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them

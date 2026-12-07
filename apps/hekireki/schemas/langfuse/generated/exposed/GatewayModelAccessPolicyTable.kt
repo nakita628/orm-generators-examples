@@ -20,6 +20,9 @@ object GatewayModelAccessPolicyTable : IdTable<String>("gateway_model_access_pol
     val name = text("name")
     val allowedModels = jsonb<String>("allowed_models", { it }, { it }).default("[]")
     val onlyPricedModels = bool("only_priced_models").default(false)
+    val allowFastMode = bool("allow_fast_mode").default(true)
+    val maxReasoningLevel =
+        pgEnum("max_reasoning_level", "\"GatewayReasoningLevel\"", GatewayReasoningLevel.entries, GatewayReasoningLevel::dbName).nullable()
     val createdBy =
         optReference(
             "created_by",

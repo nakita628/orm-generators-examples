@@ -35,20 +35,11 @@ public partial class Workspace
     public string OrganizationId { get; set; } = null!;
 
     /// <summary>
-    /// [Styling]
-    /// </summary>
-    public string Styling { get; set; } = "{\"allowStyleOverwrite\":true}";
-
-    /// <summary>
     /// [WorkspaceConfig]
     /// </summary>
     public string Config { get; set; } = "{}";
 
     public int RecontactDays { get; set; } = 7;
-
-    public bool LinkSurveyBranding { get; set; } = true;
-
-    public bool InAppSurveyBranding { get; set; } = true;
 
     public WidgetPlacement Placement { get; set; } = WidgetPlacement.BottomRight;
 
@@ -67,27 +58,11 @@ public partial class Workspace
 
     public virtual ICollection<EmbeddedData> EmbeddedData { get; set; } = new List<EmbeddedData>();
 
-    /// <summary>
-    /// [Logo]
-    /// </summary>
-    public string? Logo { get; set; }
-
     public virtual ICollection<WorkspaceTeam> WorkspaceTeams { get; set; } = new List<WorkspaceTeam>();
 
     public bool AppSetupCompleted { get; set; } = false;
 
     public string? CustomHeadScripts { get; set; }
-
-    /// <summary>
-    /// [CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service.
-    /// </summary>
-    public string? CustomCss { get; set; }
-
-    /// <summary>
-    /// [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
-    /// submitting its source again through the current processor and authorization checks.
-    /// </summary>
-    public string? CustomCssPrevious { get; set; }
 
     public virtual ICollection<FeedbackDirectoryWorkspace> FeedbackDirectoryWorkspaces { get; set; } = new List<FeedbackDirectoryWorkspace>();
 
@@ -104,6 +79,17 @@ public partial class Workspace
     public virtual ContactDirectory? ContactDirectory { get; set; }
 
     public string? ContactDirectoryId { get; set; }
+
+    /// <summary>
+    /// The Workspace default kit (GLOSSARY): new surveys start with it. Required. An insert that leaves it out
+    /// gets the Organization default kit, or a fresh kit named after the workspace, from the
+    /// `brand_kit_workspace_default` trigger, so the default is DB-generated here.
+    /// </summary>
+    public virtual BrandKit DefaultBrandKit { get; set; } = null!;
+
+    public string DefaultBrandKitId { get; set; } = null!;
+
+    public virtual ICollection<BrandKitWorkspace> BrandKits { get; set; } = new List<BrandKitWorkspace>();
 
     public virtual ICollection<Survey> Surveys { get; set; } = new List<Survey>();
 

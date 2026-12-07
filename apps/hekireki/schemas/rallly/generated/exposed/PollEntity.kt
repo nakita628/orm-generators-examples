@@ -26,7 +26,18 @@ class PollEntity(
      */
     var conferencing by PollTable.conferencing
     var userId by PollTable.userId
+
+    /** Zone the times were entered in. Null for date polls and legacy floating polls. */
     var timeZone by PollTable.timeZone
+
+    /** set: every viewer starts in this zone; null: each viewer's own zone. */
+    var displayTimeZone by PollTable.displayTimeZone
+
+    /**
+     * Legacy time polls whose options are wall times stored as UTC; temporary,
+     * dropped once none remain.
+     */
+    var floating by PollTable.floating
     var status by PollTable.status
     var closedReason by PollTable.closedReason
     var kind by PollTable.kind

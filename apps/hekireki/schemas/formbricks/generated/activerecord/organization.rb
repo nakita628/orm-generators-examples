@@ -12,6 +12,10 @@
 # @property displayTimeZone - Optional IANA time zone used for human-facing response timestamps (exports, integrations) and for the calendar days behind the analytics date filters (survey summary, charts, dashboards); null means UTC
 #
 # whitelabel:: [OrganizationWhitelabel]
+# linkSurveyBranding:: Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+#   remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+# default_brand_kit:: The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
+#   workspace then gets a fresh kit.
 class Organization < ApplicationRecord
   self.table_name = "Organization"
   self.implicit_order_column = "created_at"
@@ -19,9 +23,14 @@ class Organization < ApplicationRecord
   attribute :id, default: -> { Cuid.generate }
   attribute :whitelabel, default: -> { JSON.parse("{}") }
   attribute :isAISmartToolsEnabled, default: false
+  attribute :linkSurveyBranding, default: true
+  attribute :inAppSurveyBranding, default: true
 
   validates :name, presence: true
+  validates :defaultBrandKitId, uniqueness: { allow_nil: true }
 
+  belongs_to :default_brand_kit, class_name: "BrandKit", foreign_key: "defaultBrandKitId", optional: true,
+                                 inverse_of: :default_for_organization
   has_one :billing, class_name: "OrganizationBilling", inverse_of: :organization, dependent: :destroy
   has_many :memberships, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
   has_many :workspaces, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
@@ -37,4 +46,5 @@ class Organization < ApplicationRecord
   has_many :mcp_grants, class_name: "McpGrantOrganization", foreign_key: "organizationId", inverse_of: :organization,
                         dependent: :destroy
   has_many :member_attribute_keys, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
+  has_many :brand_kits, foreign_key: "organizationId", inverse_of: :organization, dependent: :destroy
 end

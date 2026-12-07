@@ -29,7 +29,18 @@ object PollTable : IdTable<String>("polls") {
             onUpdate = ReferenceOption.CASCADE,
             fkName = "polls_user_id_fkey",
         )
+
+    /** Zone the times were entered in. Null for date polls and legacy floating polls. */
     val timeZone = text("time_zone").nullable()
+
+    /** set: every viewer starts in this zone; null: each viewer's own zone. */
+    val displayTimeZone = text("display_time_zone").nullable()
+
+    /**
+     * Legacy time polls whose options are wall times stored as UTC; temporary,
+     * dropped once none remain.
+     */
+    val floating = bool("floating").default(false)
     val status = pgEnum("status", "\"poll_status\"", PollStatus.entries, PollStatus::dbName).default(PollStatus.OPEN)
     val closedReason = pgEnum("closed_reason", "\"poll_closed_reason\"", PollClosedReason.entries, PollClosedReason::dbName).nullable()
     val kind = pgEnum("kind", "\"poll_kind\"", PollKind.entries, PollKind::dbName).default(PollKind.DATE)

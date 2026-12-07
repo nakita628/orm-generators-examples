@@ -18,10 +18,10 @@ public partial class Contact
 
     public string Email { get; set; } = null!;
 
-    public string? Name { get; set; }
+    public string Name { get; set; } = null!;
 
     /// <summary>
-    /// How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations
+    /// How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
     /// </summary>
     public string Source { get; set; } = null!;
 

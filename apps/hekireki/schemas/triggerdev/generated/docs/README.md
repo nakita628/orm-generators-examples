@@ -433,6 +433,8 @@ CREATE TABLE "api_keys" (
     "last_used_ip" TEXT,
     "revoked_at" TIMESTAMP(3),
     "expires_at" TIMESTAMP(3),
+    "quarantined_at" TIMESTAMP(3),
+    "quarantine_expires_at" TIMESTAMP(3),
     "updated_at" TIMESTAMP(3) NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -445,6 +447,8 @@ CREATE TABLE "RevokedApiKey" (
     "runtimeEnvironmentId" TEXT NOT NULL,
     "expiresAt" TIMESTAMP(3) NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "quarantinedAt" TIMESTAMP(3),
+    "lastUsedAt" TIMESTAMP(3),
 
     CONSTRAINT "RevokedApiKey_pkey" PRIMARY KEY ("id")
 );
@@ -460,6 +464,7 @@ CREATE TABLE "Project" (
     "deletedAt" TIMESTAMP(3),
     "initializedAt" TIMESTAMP(3),
     "defaultRuntime" TEXT,
+    "rootKeyInjectionDisabledAt" TIMESTAMP(3),
     "version" "ProjectVersion" NOT NULL DEFAULT 'V2',
     "engine" "RunEngineVersion" NOT NULL DEFAULT 'V1',
     "builderProjectId" TEXT,
@@ -3426,6 +3431,8 @@ SELECT
   "public"."api_keys"."last_used_ip",
   "public"."api_keys"."revoked_at",
   "public"."api_keys"."expires_at",
+  "public"."api_keys"."quarantined_at",
+  "public"."api_keys"."quarantine_expires_at",
   "public"."api_keys"."updated_at",
   "public"."api_keys"."created_at"
 FROM
@@ -6562,6 +6569,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -9456,6 +9464,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -10187,6 +10196,8 @@ SELECT
   "public"."api_keys"."last_used_ip",
   "public"."api_keys"."revoked_at",
   "public"."api_keys"."expires_at",
+  "public"."api_keys"."quarantined_at",
+  "public"."api_keys"."quarantine_expires_at",
   "public"."api_keys"."updated_at",
   "public"."api_keys"."created_at"
 FROM
@@ -10202,7 +10213,9 @@ SELECT
   "public"."RevokedApiKey"."apiKey",
   "public"."RevokedApiKey"."runtimeEnvironmentId",
   "public"."RevokedApiKey"."expiresAt",
-  "public"."RevokedApiKey"."createdAt"
+  "public"."RevokedApiKey"."createdAt",
+  "public"."RevokedApiKey"."quarantinedAt",
+  "public"."RevokedApiKey"."lastUsedAt"
 FROM
   "public"."RevokedApiKey"
 WHERE
@@ -10485,25 +10498,27 @@ Table `api_keys`.
 
 ![ApiKey and the models it relates to](tables/ApiKey.svg)
 
-| Field                                             | Type                                 | Constraints                                                   | Default      | Description                                                         |
-| ------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------- | ------------ | ------------------------------------------------------------------- |
-| `id`                                              | `String`                             | PK NOT NULL                                                   | `cuid(1)`    |                                                                     |
-| `name`                                            | `String`                             | NOT NULL                                                      |              |                                                                     |
-| `keyHash` (`key_hash`)                            | `String`                             | UNIQUE NOT NULL                                               |              |                                                                     |
-| `lastFour` (`last_four`)                          | `String`                             | NOT NULL                                                      |              |                                                                     |
-| `description`                                     | `String`                             | NULL                                                          |              | Optional one-line note the creator adds to say what the key is for. |
-| `runtimeEnvironmentId` (`runtime_environment_id`) | `String`                             | NOT NULL → [RuntimeEnvironment.id](#model-RuntimeEnvironment) |              |                                                                     |
-| `createdByUserId` (`created_by_user_id`)          | `String`                             | NULL → [User.id](#model-User)                                 |              |                                                                     |
-| `issuedBy` (`issued_by`)                          | [`ApiKeyIssuer`](#enum-ApiKeyIssuer) | NOT NULL                                                      | `USER`       |                                                                     |
-| `presetId` (`preset_id`)                          | `String`                             | NULL                                                          |              |                                                                     |
-| `scopes`                                          | `String[]`                           | NOT NULL                                                      |              |                                                                     |
-| `allowedIpRanges` (`allowed_ip_ranges`)           | `String[]`                           | NOT NULL                                                      | `[]`         | CIDR ranges this key may be used from. Empty means any IP.          |
-| `lastUsedAt` (`last_used_at`)                     | `DateTime`                           | NULL                                                          |              |                                                                     |
-| `lastUsedIp` (`last_used_ip`)                     | `String`                             | NULL                                                          |              |                                                                     |
-| `revokedAt` (`revoked_at`)                        | `DateTime`                           | NULL                                                          |              |                                                                     |
-| `expiresAt` (`expires_at`)                        | `DateTime`                           | NULL                                                          |              |                                                                     |
-| `updatedAt` (`updated_at`)                        | `DateTime`                           | NOT NULL                                                      | `@updatedAt` |                                                                     |
-| `createdAt` (`created_at`)                        | `DateTime`                           | NOT NULL                                                      | `now()`      |                                                                     |
+| Field                                             | Type                                 | Constraints                                                   | Default      | Description                                                                                                                                 |
+| ------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                              | `String`                             | PK NOT NULL                                                   | `cuid(1)`    |                                                                                                                                             |
+| `name`                                            | `String`                             | NOT NULL                                                      |              |                                                                                                                                             |
+| `keyHash` (`key_hash`)                            | `String`                             | UNIQUE NOT NULL                                               |              |                                                                                                                                             |
+| `lastFour` (`last_four`)                          | `String`                             | NOT NULL                                                      |              |                                                                                                                                             |
+| `description`                                     | `String`                             | NULL                                                          |              | Optional one-line note the creator adds to say what the key is for.                                                                         |
+| `runtimeEnvironmentId` (`runtime_environment_id`) | `String`                             | NOT NULL → [RuntimeEnvironment.id](#model-RuntimeEnvironment) |              |                                                                                                                                             |
+| `createdByUserId` (`created_by_user_id`)          | `String`                             | NULL → [User.id](#model-User)                                 |              |                                                                                                                                             |
+| `issuedBy` (`issued_by`)                          | [`ApiKeyIssuer`](#enum-ApiKeyIssuer) | NOT NULL                                                      | `USER`       |                                                                                                                                             |
+| `presetId` (`preset_id`)                          | `String`                             | NULL                                                          |              |                                                                                                                                             |
+| `scopes`                                          | `String[]`                           | NOT NULL                                                      |              |                                                                                                                                             |
+| `allowedIpRanges` (`allowed_ip_ranges`)           | `String[]`                           | NOT NULL                                                      | `[]`         | CIDR ranges this key may be used from. Empty means any IP.                                                                                  |
+| `lastUsedAt` (`last_used_at`)                     | `DateTime`                           | NULL                                                          |              |                                                                                                                                             |
+| `lastUsedIp` (`last_used_ip`)                     | `String`                             | NULL                                                          |              |                                                                                                                                             |
+| `revokedAt` (`revoked_at`)                        | `DateTime`                           | NULL                                                          |              |                                                                                                                                             |
+| `expiresAt` (`expires_at`)                        | `DateTime`                           | NULL                                                          |              |                                                                                                                                             |
+| `quarantinedAt` (`quarantined_at`)                | `DateTime`                           | NULL                                                          |              | Set when the key is known to be compromised. A quarantined key can only trigger tasks, and stops working entirely at `quarantineExpiresAt`. |
+| `quarantineExpiresAt` (`quarantine_expires_at`)   | `DateTime`                           | NULL                                                          |              |                                                                                                                                             |
+| `updatedAt` (`updated_at`)                        | `DateTime`                           | NOT NULL                                                      | `@updatedAt` |                                                                                                                                             |
+| `createdAt` (`created_at`)                        | `DateTime`                           | NOT NULL                                                      | `now()`      |                                                                                                                                             |
 
 #### Indexes
 
@@ -10534,6 +10549,8 @@ CREATE TABLE "api_keys" (
     "last_used_ip" TEXT,
     "revoked_at" TIMESTAMP(3),
     "expires_at" TIMESTAMP(3),
+    "quarantined_at" TIMESTAMP(3),
+    "quarantine_expires_at" TIMESTAMP(3),
     "updated_at" TIMESTAMP(3) NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -10577,6 +10594,8 @@ SELECT
   "public"."api_keys"."last_used_ip",
   "public"."api_keys"."revoked_at",
   "public"."api_keys"."expires_at",
+  "public"."api_keys"."quarantined_at",
+  "public"."api_keys"."quarantine_expires_at",
   "public"."api_keys"."updated_at",
   "public"."api_keys"."created_at"
 FROM
@@ -10634,6 +10653,8 @@ SELECT
   "public"."api_keys"."last_used_ip",
   "public"."api_keys"."revoked_at",
   "public"."api_keys"."expires_at",
+  "public"."api_keys"."quarantined_at",
+  "public"."api_keys"."quarantine_expires_at",
   "public"."api_keys"."updated_at",
   "public"."api_keys"."created_at"
 FROM
@@ -10747,6 +10768,8 @@ SELECT
   "public"."api_keys"."last_used_ip",
   "public"."api_keys"."revoked_at",
   "public"."api_keys"."expires_at",
+  "public"."api_keys"."quarantined_at",
+  "public"."api_keys"."quarantine_expires_at",
   "public"."api_keys"."updated_at",
   "public"."api_keys"."created_at"
 FROM
@@ -10820,6 +10843,8 @@ RETURNING
   "public"."api_keys"."last_used_ip",
   "public"."api_keys"."revoked_at",
   "public"."api_keys"."expires_at",
+  "public"."api_keys"."quarantined_at",
+  "public"."api_keys"."quarantine_expires_at",
   "public"."api_keys"."updated_at",
   "public"."api_keys"."created_at"
 -- params: ["<cuid(1)>","example","example","example","example","USER",["example"],[],"<now()>","<now()>"]
@@ -10857,6 +10882,8 @@ RETURNING
   "public"."api_keys"."last_used_ip",
   "public"."api_keys"."revoked_at",
   "public"."api_keys"."expires_at",
+  "public"."api_keys"."quarantined_at",
+  "public"."api_keys"."quarantine_expires_at",
   "public"."api_keys"."updated_at",
   "public"."api_keys"."created_at"
 -- params: ["example",{"prisma__type":"generatorCall","prisma__value":{"name":"now","args":[],"returnType":{"type":"DateTime"}}},"example"]
@@ -10891,6 +10918,8 @@ RETURNING
   "public"."api_keys"."last_used_ip",
   "public"."api_keys"."revoked_at",
   "public"."api_keys"."expires_at",
+  "public"."api_keys"."quarantined_at",
+  "public"."api_keys"."quarantine_expires_at",
   "public"."api_keys"."updated_at",
   "public"."api_keys"."created_at"
 -- params: ["example"]
@@ -10907,13 +10936,15 @@ during a grace window after rotation. Extend or end the grace period by updating
 
 ![RevokedApiKey and the models it relates to](tables/RevokedApiKey.svg)
 
-| Field                  | Type       | Constraints                                                   | Default   | Description |
-| ---------------------- | ---------- | ------------------------------------------------------------- | --------- | ----------- |
-| `id`                   | `String`   | PK NOT NULL                                                   | `cuid(1)` |             |
-| `apiKey`               | `String`   | NOT NULL                                                      |           |             |
-| `runtimeEnvironmentId` | `String`   | NOT NULL → [RuntimeEnvironment.id](#model-RuntimeEnvironment) |           |             |
-| `expiresAt`            | `DateTime` | NOT NULL                                                      |           |             |
-| `createdAt`            | `DateTime` | NOT NULL                                                      | `now()`   |             |
+| Field                  | Type       | Constraints                                                   | Default   | Description                                                                                                                                                       |
+| ---------------------- | ---------- | ------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | `String`   | PK NOT NULL                                                   | `cuid(1)` |                                                                                                                                                                   |
+| `apiKey`               | `String`   | NOT NULL                                                      |           |                                                                                                                                                                   |
+| `runtimeEnvironmentId` | `String`   | NOT NULL → [RuntimeEnvironment.id](#model-RuntimeEnvironment) |           |                                                                                                                                                                   |
+| `expiresAt`            | `DateTime` | NOT NULL                                                      |           |                                                                                                                                                                   |
+| `createdAt`            | `DateTime` | NOT NULL                                                      | `now()`   |                                                                                                                                                                   |
+| `quarantinedAt`        | `DateTime` | NULL                                                          |           | Set when the rotated key is known to be compromised. Until `expiresAt` it can only trigger tasks, instead of keeping full access for the grace period.            |
+| `lastUsedAt`           | `DateTime` | NULL                                                          |           | When a quarantined key was last used, so its owner can tell whether anything still uses it. Written at most once a minute, and only while the key is quarantined. |
 
 #### Indexes
 
@@ -10933,6 +10964,8 @@ CREATE TABLE "RevokedApiKey" (
     "runtimeEnvironmentId" TEXT NOT NULL,
     "expiresAt" TIMESTAMP(3) NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "quarantinedAt" TIMESTAMP(3),
+    "lastUsedAt" TIMESTAMP(3),
 
     CONSTRAINT "RevokedApiKey_pkey" PRIMARY KEY ("id")
 );
@@ -10959,7 +10992,9 @@ SELECT
   "public"."RevokedApiKey"."apiKey",
   "public"."RevokedApiKey"."runtimeEnvironmentId",
   "public"."RevokedApiKey"."expiresAt",
-  "public"."RevokedApiKey"."createdAt"
+  "public"."RevokedApiKey"."createdAt",
+  "public"."RevokedApiKey"."quarantinedAt",
+  "public"."RevokedApiKey"."lastUsedAt"
 FROM
   "public"."RevokedApiKey"
 WHERE
@@ -11004,7 +11039,9 @@ SELECT
   "public"."RevokedApiKey"."apiKey",
   "public"."RevokedApiKey"."runtimeEnvironmentId",
   "public"."RevokedApiKey"."expiresAt",
-  "public"."RevokedApiKey"."createdAt"
+  "public"."RevokedApiKey"."createdAt",
+  "public"."RevokedApiKey"."quarantinedAt",
+  "public"."RevokedApiKey"."lastUsedAt"
 FROM
   "public"."RevokedApiKey"
 WHERE
@@ -11067,7 +11104,9 @@ SELECT
   "public"."RevokedApiKey"."apiKey",
   "public"."RevokedApiKey"."runtimeEnvironmentId",
   "public"."RevokedApiKey"."expiresAt",
-  "public"."RevokedApiKey"."createdAt"
+  "public"."RevokedApiKey"."createdAt",
+  "public"."RevokedApiKey"."quarantinedAt",
+  "public"."RevokedApiKey"."lastUsedAt"
 FROM
   "public"."RevokedApiKey"
 WHERE
@@ -11110,7 +11149,9 @@ RETURNING
   "public"."RevokedApiKey"."apiKey",
   "public"."RevokedApiKey"."runtimeEnvironmentId",
   "public"."RevokedApiKey"."expiresAt",
-  "public"."RevokedApiKey"."createdAt"
+  "public"."RevokedApiKey"."createdAt",
+  "public"."RevokedApiKey"."quarantinedAt",
+  "public"."RevokedApiKey"."lastUsedAt"
 -- params: ["<cuid(1)>","example","example","2026-01-01T00:00:00.000Z","<now()>"]
 ```
 
@@ -11134,7 +11175,9 @@ RETURNING
   "public"."RevokedApiKey"."apiKey",
   "public"."RevokedApiKey"."runtimeEnvironmentId",
   "public"."RevokedApiKey"."expiresAt",
-  "public"."RevokedApiKey"."createdAt"
+  "public"."RevokedApiKey"."createdAt",
+  "public"."RevokedApiKey"."quarantinedAt",
+  "public"."RevokedApiKey"."lastUsedAt"
 -- params: ["example","example"]
 ```
 
@@ -11156,7 +11199,9 @@ RETURNING
   "public"."RevokedApiKey"."apiKey",
   "public"."RevokedApiKey"."runtimeEnvironmentId",
   "public"."RevokedApiKey"."expiresAt",
-  "public"."RevokedApiKey"."createdAt"
+  "public"."RevokedApiKey"."createdAt",
+  "public"."RevokedApiKey"."quarantinedAt",
+  "public"."RevokedApiKey"."lastUsedAt"
 -- params: ["example"]
 ```
 
@@ -11180,6 +11225,7 @@ RETURNING
 | `deletedAt`                                   | `DateTime`                                   | NULL                                                        |              |                                                                                                               |
 | `initializedAt`                               | `DateTime`                                   | NULL                                                        |              | Set the first time the CLI `init` command completes against this project. Drives the dev onboarding progress. |
 | `defaultRuntime`                              | `String`                                     | NULL                                                        |              | Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback.       |
+| `rootKeyInjectionDisabledAt`                  | `DateTime`                                   | NULL                                                        |              |                                                                                                               |
 | `version`                                     | [`ProjectVersion`](#enum-ProjectVersion)     | NOT NULL                                                    | `V2`         |                                                                                                               |
 | `engine`                                      | [`RunEngineVersion`](#enum-RunEngineVersion) | NOT NULL                                                    | `V1`         |                                                                                                               |
 | `builderProjectId`                            | `String`                                     | NULL                                                        |              |                                                                                                               |
@@ -11246,6 +11292,7 @@ CREATE TABLE "Project" (
     "deletedAt" TIMESTAMP(3),
     "initializedAt" TIMESTAMP(3),
     "defaultRuntime" TEXT,
+    "rootKeyInjectionDisabledAt" TIMESTAMP(3),
     "version" "ProjectVersion" NOT NULL DEFAULT 'V2',
     "engine" "RunEngineVersion" NOT NULL DEFAULT 'V1',
     "builderProjectId" TEXT,
@@ -11288,6 +11335,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -11386,6 +11434,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -12381,6 +12430,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -12451,6 +12501,7 @@ RETURNING
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -12489,6 +12540,7 @@ RETURNING
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -12524,6 +12576,7 @@ RETURNING
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -14228,6 +14281,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -14929,6 +14983,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -15365,6 +15420,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -16220,6 +16276,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -18753,6 +18810,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -20206,6 +20264,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -22494,6 +22553,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -23245,6 +23305,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -23772,6 +23833,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -24116,6 +24178,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -24650,6 +24713,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -25161,6 +25225,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -25232,6 +25297,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -25824,6 +25890,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -28388,6 +28455,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -30300,6 +30368,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -30971,6 +31040,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -31523,6 +31593,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -32064,6 +32135,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -32634,6 +32706,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -33907,6 +33980,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -34343,6 +34417,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -35286,6 +35361,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -35680,6 +35756,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -36097,6 +36174,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -36833,6 +36911,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -37174,6 +37253,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -39518,6 +39598,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -40152,6 +40233,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -41266,6 +41348,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -42000,6 +42083,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -42362,6 +42446,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -43366,6 +43451,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -44161,6 +44247,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",
@@ -44587,6 +44674,7 @@ SELECT
   "public"."Project"."deletedAt",
   "public"."Project"."initializedAt",
   "public"."Project"."defaultRuntime",
+  "public"."Project"."rootKeyInjectionDisabledAt",
   "public"."Project"."version"::text,
   "public"."Project"."engine"::text,
   "public"."Project"."builderProjectId",

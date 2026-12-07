@@ -269,6 +269,7 @@ Enum VirtualKeyPurpose {
   USER
   LANGY
   CONNECT
+  LANGWATCH_MODELS
 }
 
 Enum GatewayProviderRotationPolicy {
@@ -4198,6 +4199,7 @@ Table VirtualKey {
   licenseId String
   lineageUserId String
   lineageApiKeyId String
+  providerCredential Json
 
   indexes {
     (organizationId, externalId) [unique]
@@ -5043,6 +5045,10 @@ Table BugReport {
   cliVersion String
   linkedProjectId String
   metadata Json
+  screeningVerdict String [note: 'Intake screening: "ok" or "suspicious"; null on reports filed before screening.']
+  screeningReasons String[] [not null]
+  callerBucket String [note: 'A hash of the caller\'s rate-limit bucket, never the address.']
+  titleFingerprint String [note: 'A hash of the title\'s shape (case, digits, punctuation and spacing collapsed).']
 }
 
 Table IdempotencyReceipt {

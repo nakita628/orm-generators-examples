@@ -30,7 +30,21 @@ public partial class Poll
 
     public string? UserId { get; set; }
 
+    /// <summary>
+    /// Zone the times were entered in. Null for date polls and legacy floating polls.
+    /// </summary>
     public string? TimeZone { get; set; }
+
+    /// <summary>
+    /// set: every viewer starts in this zone; null: each viewer's own zone.
+    /// </summary>
+    public string? DisplayTimeZone { get; set; }
+
+    /// <summary>
+    /// Legacy time polls whose options are wall times stored as UTC; temporary,
+    /// dropped once none remain.
+    /// </summary>
+    public bool Floating { get; set; } = false;
 
     public PollStatus Status { get; set; } = PollStatus.Open;
 

@@ -41,6 +41,12 @@ pub struct Model {
     pub revoked_at: Option<DateTime>,
     #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
     pub expires_at: Option<DateTime>,
+    /// Set when the key is known to be compromised. A quarantined key can only trigger
+    /// tasks, and stops working entirely at `quarantineExpiresAt`.
+    #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
+    pub quarantined_at: Option<DateTime>,
+    #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
+    pub quarantine_expires_at: Option<DateTime>,
     #[sea_orm(column_type = "custom(\"timestamp(3)\")")]
     pub updated_at: DateTime,
     #[sea_orm(

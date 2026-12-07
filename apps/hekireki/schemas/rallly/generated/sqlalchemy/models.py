@@ -109,9 +109,9 @@ class Contact(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: cuid.cuid())
     space_id: Mapped[str] = mapped_column(ForeignKey("spaces.id", ondelete="CASCADE", onupdate="CASCADE", name="contacts_space_id_fkey"))
     email: Mapped[str] = mapped_column(CITEXT)
-    name: Mapped[Optional[str]]
+    name: Mapped[str]
     source: Mapped[str]
-    """How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations"""
+    """How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations"""
     created_by_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", onupdate="CASCADE", name="contacts_created_by_id_fkey"))
     """The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them"""
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
@@ -510,6 +510,13 @@ class Poll(Base):
     """
     user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE", onupdate="CASCADE", name="polls_user_id_fkey"))
     time_zone: Mapped[Optional[str]]
+    """Zone the times were entered in. Null for date polls and legacy floating polls."""
+    display_time_zone: Mapped[Optional[str]]
+    """set: every viewer starts in this zone; null: each viewer's own zone."""
+    floating: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    """Legacy time polls whose options are wall times stored as UTC; temporary,
+    dropped once none remain.
+    """
     status: Mapped[str] = mapped_column(Enum("open", "closed", "scheduled", "canceled", name="poll_status"), default="open", server_default=text("'open'"))
     closed_reason: Mapped[Optional[str]] = mapped_column(Enum("auto", "manual", name="poll_closed_reason"))
     kind: Mapped[str] = mapped_column(Enum("date", "time", name="poll_kind"), default="date", server_default=text("'date'"))

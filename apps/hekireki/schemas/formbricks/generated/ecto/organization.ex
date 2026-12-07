@@ -25,8 +25,11 @@ defmodule Formbricks.Organization do
           whitelabel: map() | list() | String.t() | number() | boolean(),
           is_aismart_tools_enabled: boolean(),
           display_time_zone: String.t() | nil,
+          link_survey_branding: boolean(),
+          in_app_survey_branding: boolean(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
+          default_brand_kit: Formbricks.BrandKit.t() | nil,
           billing: Formbricks.OrganizationBilling.t() | nil,
           memberships: [Formbricks.Membership.t()],
           workspaces: [Formbricks.Workspace.t()],
@@ -40,7 +43,8 @@ defmodule Formbricks.Organization do
           retention_runs: [Formbricks.RetentionRun.t()],
           retention_notices: [Formbricks.RetentionNotice.t()],
           mcp_grants: [Formbricks.McpGrantOrganization.t()],
-          member_attribute_keys: [Formbricks.MemberAttributeKey.t()]
+          member_attribute_keys: [Formbricks.MemberAttributeKey.t()],
+          brand_kits: [Formbricks.BrandKit.t()]
         }
 
   schema "Organization" do
@@ -50,6 +54,14 @@ defmodule Formbricks.Organization do
     field(:whitelabel, Formbricks.PrismaJson, default: %{})
     field(:is_aismart_tools_enabled, :boolean, default: false, source: :isAISmartToolsEnabled)
     field(:display_time_zone, :string, source: :displayTimeZone)
+    # Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+    # remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+    field(:link_survey_branding, :boolean, default: true, source: :linkSurveyBranding)
+    field(:in_app_survey_branding, :boolean, default: true, source: :inAppSurveyBranding)
+    field(:default_brand_kit_id, :string, source: :defaultBrandKitId)
+    # The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
+    # workspace then gets a fresh kit.
+    belongs_to(:default_brand_kit, Formbricks.BrandKit, foreign_key: :default_brand_kit_id, define_field: false, type: :string)
     has_one(:billing, Formbricks.OrganizationBilling, foreign_key: :organization_id, references: :id)
     has_many(:memberships, Formbricks.Membership, foreign_key: :organization_id, references: :id)
     has_many(:workspaces, Formbricks.Workspace, foreign_key: :organization_id, references: :id)
@@ -64,6 +76,7 @@ defmodule Formbricks.Organization do
     has_many(:retention_notices, Formbricks.RetentionNotice, foreign_key: :organization_id, references: :id)
     has_many(:mcp_grants, Formbricks.McpGrantOrganization, foreign_key: :organization_id, references: :id)
     has_many(:member_attribute_keys, Formbricks.MemberAttributeKey, foreign_key: :organization_id, references: :id)
+    has_many(:brand_kits, Formbricks.BrandKit, foreign_key: :organization_id, references: :id)
     timestamps(inserted_at_source: :created_at)
   end
 end

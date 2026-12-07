@@ -45,6 +45,7 @@ class LiteLLMMCPServerTableEntity(
     var tokenUrl by LiteLLMMCPServerTableTable.tokenUrl
     var registrationUrl by LiteLLMMCPServerTableTable.registrationUrl
     var oauth2Flow by LiteLLMMCPServerTableTable.oauth2Flow
+    var oauthIdentityBinding by LiteLLMMCPServerTableTable.oauthIdentityBinding
     var tokenExchangeEndpoint by LiteLLMMCPServerTableTable.tokenExchangeEndpoint
     var audience by LiteLLMMCPServerTableTable.audience
     var subjectTokenType by LiteLLMMCPServerTableTable.subjectTokenType

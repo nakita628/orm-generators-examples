@@ -4,6 +4,10 @@ class GatewayModelAccessPolicy < ApplicationRecord
   attribute :id, default: -> { Cuid.generate }
   attribute :allowed_models, default: -> { JSON.parse("[]") }
   attribute :only_priced_models, default: false
+  attribute :allow_fast_mode, default: true
+
+  enum :max_reasoning_level, { minimal: "MINIMAL", low: "LOW", medium: "MEDIUM", high: "HIGH", xhigh: "XHIGH", max: "MAX" },
+       prefix: true, validate: { allow_nil: true }
 
   validates :name, presence: true, uniqueness: { scope: :organization_id }
 

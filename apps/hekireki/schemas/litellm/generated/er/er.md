@@ -479,6 +479,7 @@ erDiagram
         string token_url
         string registration_url
         string oauth2_flow
+        json oauth_identity_binding
         string token_exchange_endpoint
         string audience
         string subject_token_type

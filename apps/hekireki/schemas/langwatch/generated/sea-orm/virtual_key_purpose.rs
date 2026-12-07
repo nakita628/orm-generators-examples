@@ -10,4 +10,6 @@ pub enum VirtualKeyPurpose {
     Langy,
     #[sea_orm(string_value = "CONNECT")]
     Connect,
+    #[sea_orm(string_value = "LANGWATCH_MODELS")]
+    LangwatchModels,
 }

@@ -174,8 +174,8 @@ Table contacts {
   id String [pk]
   space_id String [not null]
   email String [not null]
-  name String
-  source String [not null, note: 'How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations']
+  name String [not null]
+  source String [not null, note: 'How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations']
   created_by_id String [note: 'The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member\'s account is deleted so the contact outlives them']
   created_at DateTime [default: `now()`, not null]
   updated_at DateTime [not null]
@@ -446,7 +446,10 @@ Table polls {
 finalize ("zoom" | "meet" | "teams" | "webex"), or a link they pasted
 themselves.''']
   user_id String
-  time_zone String
+  time_zone String [note: 'Zone the times were entered in. Null for date polls and legacy floating polls.']
+  display_time_zone String [note: 'set: every viewer starts in this zone; null: each viewer\'s own zone.']
+  floating Boolean [default: false, not null, note: '''Legacy time polls whose options are wall times stored as UTC; temporary,
+dropped once none remain.''']
   status poll_status [default: 'open', not null]
   closed_reason poll_closed_reason
   kind poll_kind [default: 'date', not null]

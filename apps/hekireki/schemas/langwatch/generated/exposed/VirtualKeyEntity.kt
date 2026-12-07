@@ -45,6 +45,7 @@ class VirtualKeyEntity(
     var licenseId by VirtualKeyTable.licenseId
     var lineageUserId by VirtualKeyTable.lineageUserId
     var lineageApiKeyId by VirtualKeyTable.lineageApiKeyId
+    var providerCredential by VirtualKeyTable.providerCredential
 
     override fun flush(batch: EntityBatchUpdate?): Boolean {
         if (writeValues.isNotEmpty()) {

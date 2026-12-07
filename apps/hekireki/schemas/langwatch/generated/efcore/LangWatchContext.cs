@@ -8048,6 +8048,9 @@ public partial class LangWatchContext : DbContext
             entity.Property(e => e.LicenseId).HasColumnName("licenseId");
             entity.Property(e => e.LineageUserId).HasColumnName("lineageUserId");
             entity.Property(e => e.LineageApiKeyId).HasColumnName("lineageApiKeyId");
+            entity.Property(e => e.ProviderCredential)
+                .HasColumnType("jsonb")
+                .HasColumnName("providerCredential");
 
             entity.HasOne(d => d.PrincipalUser).WithMany(p => p.PrincipalVirtualKeys)
                 .HasForeignKey(d => d.PrincipalUserId)
@@ -9467,6 +9470,13 @@ public partial class LangWatchContext : DbContext
             entity.Property(e => e.Metadata)
                 .HasColumnType("jsonb")
                 .HasColumnName("metadata");
+            entity.Property(e => e.ScreeningVerdict).HasColumnName("screeningVerdict");
+            entity.Property(e => e.ScreeningReasons)
+                .ValueGeneratedNever()
+                .HasDefaultValue(new List<string>())
+                .HasColumnName("screeningReasons");
+            entity.Property(e => e.CallerBucket).HasColumnName("callerBucket");
+            entity.Property(e => e.TitleFingerprint).HasColumnName("titleFingerprint");
         });
 
         modelBuilder.Entity<IdempotencyReceipt>(entity =>

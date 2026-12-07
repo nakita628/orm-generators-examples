@@ -1116,6 +1116,11 @@ public partial class RalllyContext : DbContext
                 .HasColumnName("conferencing");
             entity.Property(e => e.UserId).HasColumnName("user_id");
             entity.Property(e => e.TimeZone).HasColumnName("time_zone");
+            entity.Property(e => e.DisplayTimeZone).HasColumnName("display_time_zone");
+            entity.Property(e => e.Floating)
+                .ValueGeneratedNever()
+                .HasDefaultValue(false)
+                .HasColumnName("floating");
             entity.Property(e => e.Status)
                 .ValueGeneratedNever()
                 .HasDefaultValue(PollStatus.Open)

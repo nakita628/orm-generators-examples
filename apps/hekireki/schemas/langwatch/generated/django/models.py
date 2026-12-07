@@ -458,6 +458,7 @@ class VirtualKeyPurpose(models.TextChoices):
     USER = "USER"
     LANGY = "LANGY"
     CONNECT = "CONNECT"
+    LANGWATCH_MODELS = "LANGWATCH_MODELS"
 
 
 class GatewayProviderRotationPolicy(models.TextChoices):
@@ -6024,6 +6025,7 @@ class VirtualKey(models.Model):
     license_id = models.TextField(null=True, db_column="licenseId")
     lineage_user_id = models.TextField(null=True, db_column="lineageUserId")
     lineage_api_key_id = models.TextField(null=True, db_column="lineageApiKeyId")
+    provider_credential = models.JSONField(null=True, db_column="providerCredential")
     objects = AutoNowQuerySet.as_manager()
 
     class Meta:
@@ -7201,6 +7203,13 @@ class BugReport(models.Model):
     cli_version = models.TextField(null=True, db_column="cliVersion")
     linked_project_id = models.TextField(null=True, db_column="linkedProjectId")
     metadata = models.JSONField(null=True)
+    screening_verdict = models.TextField(null=True, db_column="screeningVerdict")
+    """Intake screening: "ok" or "suspicious"; null on reports filed before screening."""
+    screening_reasons = ArrayField(models.TextField(), db_column="screeningReasons", default=list, db_default=[])
+    caller_bucket = models.TextField(null=True, db_column="callerBucket")
+    """A hash of the caller's rate-limit bucket, never the address."""
+    title_fingerprint = models.TextField(null=True, db_column="titleFingerprint")
+    """A hash of the title's shape (case, digits, punctuation and spacing collapsed)."""
 
     class Meta:
         db_table = "BugReport"

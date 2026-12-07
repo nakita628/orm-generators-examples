@@ -361,6 +361,8 @@ erDiagram
         string name UK
         json allowedModels
         boolean onlyPricedModels
+        boolean allowFastMode
+        gatewayreasoninglevel maxReasoningLevel
         string createdBy FK
         datetime createdAt
         datetime updatedAt

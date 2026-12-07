@@ -184,6 +184,12 @@ public partial class FormbricksContext : DbContext
 
     public virtual DbSet<OnlineUpgradeState> OnlineUpgradeStates { get; set; }
 
+    public virtual DbSet<BrandKit> BrandKits { get; set; }
+
+    public virtual DbSet<BrandKitWorkspace> BrandKitWorkspaces { get; set; }
+
+    public virtual DbSet<BrandKitRetainedFile> BrandKitRetainedFiles { get; set; }
+
     public virtual DbSet<RetentionPolicy> RetentionPolicies { get; set; }
 
     public virtual DbSet<RetentionExemption> RetentionExemptions { get; set; }
@@ -252,6 +258,8 @@ public partial class FormbricksContext : DbContext
         npgsql.MapEnum<AttachmentExportStatus>("AttachmentExportStatus");
         npgsql.MapEnum<ContactDirectoryMatchingKey>("ContactDirectoryMatchingKey");
         npgsql.MapEnum<DashboardViewerAccessJoin>("DashboardViewerAccessJoin");
+        npgsql.MapEnum<BrandKitAvailability>("BrandKitAvailability");
+        npgsql.MapEnum<BrandKitLogoPlacement>("BrandKitLogoPlacement");
         npgsql.MapEnum<RetentionEntity>("RetentionEntity");
         npgsql.MapEnum<RetentionSurveyCondition>("RetentionSurveyCondition");
         npgsql.MapEnum<RetentionRunKind>("RetentionRunKind");
@@ -322,6 +330,8 @@ public partial class FormbricksContext : DbContext
         dataSource.MapEnum<AttachmentExportStatus>("AttachmentExportStatus");
         dataSource.MapEnum<ContactDirectoryMatchingKey>("ContactDirectoryMatchingKey");
         dataSource.MapEnum<DashboardViewerAccessJoin>("DashboardViewerAccessJoin");
+        dataSource.MapEnum<BrandKitAvailability>("BrandKitAvailability");
+        dataSource.MapEnum<BrandKitLogoPlacement>("BrandKitLogoPlacement");
         dataSource.MapEnum<RetentionEntity>("RetentionEntity");
         dataSource.MapEnum<RetentionSurveyCondition>("RetentionSurveyCondition");
         dataSource.MapEnum<RetentionRunKind>("RetentionRunKind");
@@ -390,6 +400,8 @@ public partial class FormbricksContext : DbContext
         modelBuilder.HasPostgresEnum<AttachmentExportStatus>(name: "AttachmentExportStatus");
         modelBuilder.HasPostgresEnum<ContactDirectoryMatchingKey>(name: "ContactDirectoryMatchingKey");
         modelBuilder.HasPostgresEnum<DashboardViewerAccessJoin>(name: "DashboardViewerAccessJoin");
+        modelBuilder.HasPostgresEnum<BrandKitAvailability>(name: "BrandKitAvailability");
+        modelBuilder.HasPostgresEnum<BrandKitLogoPlacement>(name: "BrandKitLogoPlacement");
         modelBuilder.HasPostgresEnum<RetentionEntity>(name: "RetentionEntity");
         modelBuilder.HasPostgresEnum<RetentionSurveyCondition>(name: "RetentionSurveyCondition");
         modelBuilder.HasPostgresEnum<RetentionRunKind>(name: "RetentionRunKind");
@@ -1211,6 +1223,8 @@ public partial class FormbricksContext : DbContext
 
             entity.HasIndex(e => e.ArchivedAt, "Survey_archivedAt_idx");
 
+            entity.HasIndex(e => e.BrandKitId, "Survey_brandKitId_idx");
+
             entity.HasAlternateKey(e => new { e.Id, e.WorkspaceId }).HasName("Survey_id_workspaceId_key");
 
             entity.Property(e => e.HiddenFields)
@@ -1335,6 +1349,9 @@ public partial class FormbricksContext : DbContext
             entity.Property(e => e.Styling)
                 .HasColumnType("jsonb")
                 .HasColumnName("styling");
+            entity.Property(e => e.BrandKitId)
+                .ValueGeneratedOnAdd()
+                .HasColumnName("brandKitId");
             entity.Property(e => e.SingleUse)
                 .ValueGeneratedNever()
                 .HasDefaultValue("{\"enabled\": false, \"isEncrypted\": true}")
@@ -1411,6 +1428,11 @@ public partial class FormbricksContext : DbContext
                 .HasForeignKey(d => d.SegmentId)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("Survey_segmentId_fkey");
+
+            entity.HasOne(d => d.BrandKit).WithMany(p => p.Surveys)
+                .HasForeignKey(d => d.BrandKitId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("Survey_brandKitId_fkey");
         });
 
         modelBuilder.Entity<SurveyQuota>(entity =>
@@ -1612,6 +1634,8 @@ public partial class FormbricksContext : DbContext
 
             entity.HasIndex(e => e.ContactDirectoryId, "Workspace_contactDirectoryId_idx");
 
+            entity.HasIndex(e => e.DefaultBrandKitId, "Workspace_defaultBrandKitId_idx");
+
             entity.HasIndex(e => new { e.OrganizationId, e.Name }, "Workspace_organizationId_name_key").IsUnique();
 
             entity.Property(e => e.Id)
@@ -1630,11 +1654,6 @@ public partial class FormbricksContext : DbContext
             entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.LegacyEnvironmentId).HasColumnName("legacyEnvironmentId");
             entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
-            entity.Property(e => e.Styling)
-                .ValueGeneratedNever()
-                .HasDefaultValue("{\"allowStyleOverwrite\":true}")
-                .HasColumnType("jsonb")
-                .HasColumnName("styling");
             entity.Property(e => e.Config)
                 .ValueGeneratedNever()
                 .HasDefaultValue("{}")
@@ -1644,14 +1663,6 @@ public partial class FormbricksContext : DbContext
                 .ValueGeneratedNever()
                 .HasDefaultValue(7)
                 .HasColumnName("recontactDays");
-            entity.Property(e => e.LinkSurveyBranding)
-                .ValueGeneratedNever()
-                .HasDefaultValue(true)
-                .HasColumnName("linkSurveyBranding");
-            entity.Property(e => e.InAppSurveyBranding)
-                .ValueGeneratedNever()
-                .HasDefaultValue(true)
-                .HasColumnName("inAppSurveyBranding");
             entity.Property(e => e.Placement)
                 .ValueGeneratedNever()
                 .HasDefaultValue(WidgetPlacement.BottomRight)
@@ -1666,21 +1677,15 @@ public partial class FormbricksContext : DbContext
                 .HasColumnName("overlay");
             entity.Property(e => e.OverlayColor).HasColumnName("overlayColor");
             entity.Property(e => e.OverlayOpacity).HasColumnName("overlayOpacity");
-            entity.Property(e => e.Logo)
-                .HasColumnType("jsonb")
-                .HasColumnName("logo");
             entity.Property(e => e.AppSetupCompleted)
                 .ValueGeneratedNever()
                 .HasDefaultValue(false)
                 .HasColumnName("appSetupCompleted");
             entity.Property(e => e.CustomHeadScripts).HasColumnName("customHeadScripts");
-            entity.Property(e => e.CustomCss)
-                .HasColumnType("jsonb")
-                .HasColumnName("customCss");
-            entity.Property(e => e.CustomCssPrevious)
-                .HasColumnType("jsonb")
-                .HasColumnName("customCssPrevious");
             entity.Property(e => e.ContactDirectoryId).HasColumnName("contactDirectoryId");
+            entity.Property(e => e.DefaultBrandKitId)
+                .ValueGeneratedOnAdd()
+                .HasColumnName("defaultBrandKitId");
 
             entity.HasOne(d => d.Organization).WithMany(p => p.Workspaces)
                 .HasForeignKey(d => d.OrganizationId)
@@ -1691,6 +1696,11 @@ public partial class FormbricksContext : DbContext
                 .HasForeignKey(d => d.ContactDirectoryId)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("Workspace_contactDirectoryId_fkey");
+
+            entity.HasOne(d => d.DefaultBrandKit).WithMany(p => p.DefaultForWorkspaces)
+                .HasForeignKey(d => d.DefaultBrandKitId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("Workspace_defaultBrandKitId_fkey");
         });
 
         modelBuilder.Entity<Organization>(entity =>
@@ -1698,6 +1708,8 @@ public partial class FormbricksContext : DbContext
             entity.HasKey(e => e.Id).HasName("Organization_pkey");
 
             entity.ToTable("Organization");
+
+            entity.HasIndex(e => e.DefaultBrandKitId, "Organization_defaultBrandKitId_key").IsUnique();
 
             entity.Property(e => e.Id)
                 .HasValueGenerator<CuidGenerator>()
@@ -1723,6 +1735,20 @@ public partial class FormbricksContext : DbContext
                 .HasDefaultValue(false)
                 .HasColumnName("isAISmartToolsEnabled");
             entity.Property(e => e.DisplayTimeZone).HasColumnName("displayTimeZone");
+            entity.Property(e => e.LinkSurveyBranding)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("linkSurveyBranding");
+            entity.Property(e => e.InAppSurveyBranding)
+                .ValueGeneratedNever()
+                .HasDefaultValue(true)
+                .HasColumnName("inAppSurveyBranding");
+            entity.Property(e => e.DefaultBrandKitId).HasColumnName("defaultBrandKitId");
+
+            entity.HasOne(d => d.DefaultBrandKit).WithOne(p => p.DefaultForOrganization)
+                .HasForeignKey<Organization>(d => d.DefaultBrandKitId)
+                .OnDelete(DeleteBehavior.ClientNoAction)
+                .HasConstraintName("Organization_defaultBrandKitId_fkey");
         });
 
         modelBuilder.Entity<OrganizationBilling>(entity =>
@@ -2162,6 +2188,7 @@ public partial class FormbricksContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("lockedUntil");
+            entity.Property(e => e.LastAcceptedStep).HasColumnName("lastAcceptedStep");
 
             entity.HasOne(d => d.User).WithOne(p => p.TwoFactor)
                 .HasForeignKey<TwoFactor>(d => d.UserId)
@@ -3942,6 +3969,99 @@ public partial class FormbricksContext : DbContext
                 .HasColumnName("updatedAt");
         });
 
+        modelBuilder.Entity<BrandKit>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("BrandKit_pkey");
+
+            entity.ToTable("BrandKit");
+
+            entity.HasIndex(e => new { e.OrganizationId, e.Name }, "BrandKit_organizationId_name_key").IsUnique();
+
+            entity.Property(e => e.Id)
+                .HasValueGenerator<CuidGenerator>()
+                .HasColumnName("id");
+            entity.Property(e => e.CreatedAt)
+                .HasValueGenerator<UtcNowGenerator>()
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Name).HasColumnName("name");
+            entity.Property(e => e.OrganizationId).HasColumnName("organizationId");
+            entity.Property(e => e.Styling)
+                .ValueGeneratedNever()
+                .HasDefaultValue("{\"allowStyleOverwrite\":true}")
+                .HasColumnType("jsonb")
+                .HasColumnName("styling");
+            entity.Property(e => e.Logo)
+                .HasColumnType("jsonb")
+                .HasColumnName("logo");
+            entity.Property(e => e.CustomCss)
+                .HasColumnType("jsonb")
+                .HasColumnName("customCss");
+            entity.Property(e => e.CustomCssPrevious)
+                .HasColumnType("jsonb")
+                .HasColumnName("customCssPrevious");
+            entity.Property(e => e.FaviconUrl).HasColumnName("faviconUrl");
+            entity.Property(e => e.LinkPreviewImageUrl).HasColumnName("linkPreviewImageUrl");
+            entity.Property(e => e.LogoPlacement)
+                .ValueGeneratedNever()
+                .HasDefaultValue(BrandKitLogoPlacement.TopLeft)
+                .HasColumnName("logoPlacement");
+            entity.Property(e => e.Availability)
+                .ValueGeneratedNever()
+                .HasDefaultValue(BrandKitAvailability.All)
+                .HasColumnName("availability");
+
+            entity.HasOne(d => d.Organization).WithMany(p => p.BrandKits)
+                .HasForeignKey(d => d.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("BrandKit_organizationId_fkey");
+        });
+
+        modelBuilder.Entity<BrandKitWorkspace>(entity =>
+        {
+            entity.HasKey(e => new { e.BrandKitId, e.WorkspaceId }).HasName("BrandKitWorkspace_pkey");
+
+            entity.ToTable("BrandKitWorkspace");
+
+            entity.HasIndex(e => e.WorkspaceId, "BrandKitWorkspace_workspaceId_idx");
+
+            entity.Property(e => e.BrandKitId).HasColumnName("brandKitId");
+            entity.Property(e => e.WorkspaceId).HasColumnName("workspaceId");
+
+            entity.HasOne(d => d.BrandKit).WithMany(p => p.Workspaces)
+                .HasForeignKey(d => d.BrandKitId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("BrandKitWorkspace_brandKitId_fkey");
+
+            entity.HasOne(d => d.Workspace).WithMany(p => p.BrandKits)
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("BrandKitWorkspace_workspaceId_fkey");
+        });
+
+        modelBuilder.Entity<BrandKitRetainedFile>(entity =>
+        {
+            entity.HasKey(e => new { e.StorageKey, e.BrandKitId }).HasName("BrandKitRetainedFile_pkey");
+
+            entity.ToTable("BrandKitRetainedFile");
+
+            entity.HasIndex(e => e.BrandKitId, "BrandKitRetainedFile_brandKitId_idx");
+
+            entity.Property(e => e.StorageKey).HasColumnName("storageKey");
+            entity.Property(e => e.BrandKitId).HasColumnName("brandKitId");
+
+            entity.HasOne(d => d.BrandKit).WithMany(p => p.RetainedFiles)
+                .HasForeignKey(d => d.BrandKitId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("BrandKitRetainedFile_brandKitId_fkey");
+        });
+
         modelBuilder.Entity<RetentionPolicy>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("RetentionPolicy_pkey");
@@ -4983,6 +5103,15 @@ public partial class FormbricksContext : DbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<OnlineUpgradeState>())
+        {
+            if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
+                || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<BrandKit>())
         {
             if ((entry.State == EntityState.Added && entry.Entity.UpdatedAt == default)
                 || (entry.State == EntityState.Modified && !entry.Property(e => e.UpdatedAt).IsModified))

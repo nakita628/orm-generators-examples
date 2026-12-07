@@ -504,6 +504,7 @@ CREATE TABLE "LiteLLM_MCPServerTable" (
     "token_url" TEXT,
     "registration_url" TEXT,
     "oauth2_flow" TEXT,
+    "oauth_identity_binding" JSONB,
     "token_exchange_endpoint" TEXT,
     "audience" TEXT,
     "subject_token_type" TEXT,
@@ -12631,6 +12632,7 @@ RETURNING
 | `token_url`                    | `String`   | NULL        |                      |             |
 | `registration_url`             | `String`   | NULL        |                      |             |
 | `oauth2_flow`                  | `String`   | NULL        |                      |             |
+| `oauth_identity_binding`       | `Json`     | NULL        |                      |             |
 | `token_exchange_endpoint`      | `String`   | NULL        |                      |             |
 | `audience`                     | `String`   | NULL        |                      |             |
 | `subject_token_type`           | `String`   | NULL        |                      |             |
@@ -12698,6 +12700,7 @@ CREATE TABLE "LiteLLM_MCPServerTable" (
     "token_url" TEXT,
     "registration_url" TEXT,
     "oauth2_flow" TEXT,
+    "oauth_identity_binding" JSONB,
     "token_exchange_endpoint" TEXT,
     "audience" TEXT,
     "subject_token_type" TEXT,
@@ -12775,6 +12778,7 @@ SELECT
   "public"."LiteLLM_MCPServerTable"."token_url",
   "public"."LiteLLM_MCPServerTable"."registration_url",
   "public"."LiteLLM_MCPServerTable"."oauth2_flow",
+  "public"."LiteLLM_MCPServerTable"."oauth_identity_binding",
   "public"."LiteLLM_MCPServerTable"."token_exchange_endpoint",
   "public"."LiteLLM_MCPServerTable"."audience",
   "public"."LiteLLM_MCPServerTable"."subject_token_type",
@@ -12873,6 +12877,7 @@ SELECT
   "public"."LiteLLM_MCPServerTable"."token_url",
   "public"."LiteLLM_MCPServerTable"."registration_url",
   "public"."LiteLLM_MCPServerTable"."oauth2_flow",
+  "public"."LiteLLM_MCPServerTable"."oauth_identity_binding",
   "public"."LiteLLM_MCPServerTable"."token_exchange_endpoint",
   "public"."LiteLLM_MCPServerTable"."audience",
   "public"."LiteLLM_MCPServerTable"."subject_token_type",
@@ -13011,6 +13016,7 @@ RETURNING
   "public"."LiteLLM_MCPServerTable"."token_url",
   "public"."LiteLLM_MCPServerTable"."registration_url",
   "public"."LiteLLM_MCPServerTable"."oauth2_flow",
+  "public"."LiteLLM_MCPServerTable"."oauth_identity_binding",
   "public"."LiteLLM_MCPServerTable"."token_exchange_endpoint",
   "public"."LiteLLM_MCPServerTable"."audience",
   "public"."LiteLLM_MCPServerTable"."subject_token_type",
@@ -13092,6 +13098,7 @@ RETURNING
   "public"."LiteLLM_MCPServerTable"."token_url",
   "public"."LiteLLM_MCPServerTable"."registration_url",
   "public"."LiteLLM_MCPServerTable"."oauth2_flow",
+  "public"."LiteLLM_MCPServerTable"."oauth_identity_binding",
   "public"."LiteLLM_MCPServerTable"."token_exchange_endpoint",
   "public"."LiteLLM_MCPServerTable"."audience",
   "public"."LiteLLM_MCPServerTable"."subject_token_type",
@@ -13167,6 +13174,7 @@ RETURNING
   "public"."LiteLLM_MCPServerTable"."token_url",
   "public"."LiteLLM_MCPServerTable"."registration_url",
   "public"."LiteLLM_MCPServerTable"."oauth2_flow",
+  "public"."LiteLLM_MCPServerTable"."oauth_identity_binding",
   "public"."LiteLLM_MCPServerTable"."token_exchange_endpoint",
   "public"."LiteLLM_MCPServerTable"."audience",
   "public"."LiteLLM_MCPServerTable"."subject_token_type",

@@ -575,6 +575,12 @@ export interface ApiKey {
   last_used_ip: string | null
   revoked_at: Timestamp | null
   expires_at: Timestamp | null
+  /**
+   * Set when the key is known to be compromised. A quarantined key can only trigger
+   * tasks, and stops working entirely at `quarantineExpiresAt`.
+   */
+  quarantined_at: Timestamp | null
+  quarantine_expires_at: Timestamp | null
   updated_at: Timestamp
   created_at: Generated<Timestamp>
 }
@@ -589,6 +595,16 @@ export interface RevokedApiKey {
   runtimeEnvironmentId: string
   expiresAt: Timestamp
   createdAt: Generated<Timestamp>
+  /**
+   * Set when the rotated key is known to be compromised. Until `expiresAt` it can only
+   * trigger tasks, instead of keeping full access for the grace period.
+   */
+  quarantinedAt: Timestamp | null
+  /**
+   * When a quarantined key was last used, so its owner can tell whether anything still uses it.
+   * Written at most once a minute, and only while the key is quarantined.
+   */
+  lastUsedAt: Timestamp | null
 }
 
 export interface Project {
@@ -604,6 +620,7 @@ export interface Project {
   initializedAt: Timestamp | null
   /** Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback. */
   defaultRuntime: string | null
+  rootKeyInjectionDisabledAt: Timestamp | null
   version: Generated<ProjectVersion>
   engine: Generated<RunEngineVersion>
   builderProjectId: string | null

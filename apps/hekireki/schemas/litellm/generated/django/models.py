@@ -720,6 +720,7 @@ class LiteLLMMCPServerTable(models.Model):
     token_url = models.TextField(null=True)
     registration_url = models.TextField(null=True)
     oauth2_flow = models.TextField(null=True)
+    oauth_identity_binding = models.JSONField(null=True)
     token_exchange_endpoint = models.TextField(null=True)
     audience = models.TextField(null=True)
     subject_token_type = models.TextField(null=True)

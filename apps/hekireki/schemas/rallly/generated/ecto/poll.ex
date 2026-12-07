@@ -12,6 +12,8 @@ defmodule Rallly.Poll do
           location: String.t() | nil,
           conferencing: map() | list() | String.t() | number() | boolean() | nil,
           time_zone: String.t() | nil,
+          display_time_zone: String.t() | nil,
+          floating: boolean(),
           status: atom(),
           closed_reason: atom() | nil,
           kind: atom(),
@@ -47,7 +49,13 @@ defmodule Rallly.Poll do
     # finalize ("zoom" | "meet" | "teams" | "webex"), or a link they pasted
     # themselves.
     field(:conferencing, Rallly.PrismaJson)
+    # Zone the times were entered in. Null for date polls and legacy floating polls.
     field(:time_zone, :string)
+    # set: every viewer starts in this zone; null: each viewer's own zone.
+    field(:display_time_zone, :string)
+    # Legacy time polls whose options are wall times stored as UTC; temporary,
+    # dropped once none remain.
+    field(:floating, :boolean, default: false)
     field(:status, Ecto.Enum, values: [:open, :closed, :scheduled, :canceled], default: :open)
     field(:closed_reason, Ecto.Enum, values: [:auto, :manual])
     field(:kind, Ecto.Enum, values: [:date, :time], default: :date)

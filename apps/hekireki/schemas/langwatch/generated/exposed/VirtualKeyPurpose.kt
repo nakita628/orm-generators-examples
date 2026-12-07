@@ -6,4 +6,5 @@ enum class VirtualKeyPurpose(
     USER("USER"),
     LANGY("LANGY"),
     CONNECT("CONNECT"),
+    LANGWATCH_MODELS("LANGWATCH_MODELS"),
 }

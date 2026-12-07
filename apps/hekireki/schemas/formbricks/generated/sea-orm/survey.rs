@@ -132,9 +132,12 @@ pub struct Model {
     /// [SurveyWorkspaceOverwrites]
     #[sea_orm(column_name = "workspaceOverwrites", column_type = "JsonBinary")]
     pub workspace_overwrites: Option<Json>,
-    /// [SurveyStyling]
+    /// [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+    /// (ADR-0067). A locked kit ignores it without deleting it.
     #[sea_orm(column_type = "JsonBinary")]
     pub styling: Option<Json>,
+    #[sea_orm(column_name = "brandKitId", column_type = "Text")]
+    pub brand_kit_id: String,
     /// [SurveySingleUse]
     #[sea_orm(
         column_name = "singleUse",
@@ -233,6 +236,15 @@ pub enum Relation {
         fk_name = "Survey_segmentId_fkey"
     )]
     Segment,
+    #[sea_orm(
+        belongs_to = "super::brand_kit::Entity",
+        from = "Column::BrandKitId",
+        to = "super::brand_kit::Column::Id",
+        on_update = "Cascade",
+        on_delete = "NoAction",
+        fk_name = "Survey_brandKitId_fkey"
+    )]
+    BrandKit,
     #[sea_orm(has_many = "super::response::Entity")]
     Responses,
     #[sea_orm(has_many = "super::survey_quota::Entity")]
@@ -280,6 +292,12 @@ impl Related<super::user::Entity> for Entity {
 impl Related<super::segment::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Segment.def()
+    }
+}
+
+impl Related<super::brand_kit::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::BrandKit.def()
     }
 }
 

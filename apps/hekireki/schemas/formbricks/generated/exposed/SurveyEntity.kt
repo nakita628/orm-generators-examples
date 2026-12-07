@@ -110,8 +110,18 @@ class SurveyEntity(
     /** [SurveyWorkspaceOverwrites] */
     var workspaceOverwrites by SurveyTable.workspaceOverwrites
 
-    /** [SurveyStyling] */
+    /**
+     * [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+     * (ADR-0067). A locked kit ignores it without deleting it.
+     */
     var styling by SurveyTable.styling
+
+    /**
+     * The survey's brand kit (ADR-0067), required. An insert that leaves it out gets the workspace's
+     * default kit from the `brand_kit_survey_default` trigger, so the default is DB-generated here.
+     */
+    var brandKit by BrandKitEntity referencedOn SurveyTable.brandKitId
+    var brandKitId by SurveyTable.brandKitId
 
     /** [SurveySingleUse] */
     var singleUse by SurveyTable.singleUse

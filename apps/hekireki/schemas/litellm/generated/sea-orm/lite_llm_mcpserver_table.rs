@@ -81,6 +81,8 @@ pub struct Model {
     pub registration_url: Option<String>,
     #[sea_orm(column_type = "Text")]
     pub oauth2_flow: Option<String>,
+    #[sea_orm(column_type = "JsonBinary")]
+    pub oauth_identity_binding: Option<Json>,
     #[sea_orm(column_type = "Text")]
     pub token_exchange_endpoint: Option<String>,
     #[sea_orm(column_type = "Text")]

@@ -666,6 +666,11 @@ class ApiKey(Base):
     last_used_ip: Mapped[Optional[str]]
     revoked_at: Mapped[Optional[datetime]]
     expires_at: Mapped[Optional[datetime]]
+    quarantined_at: Mapped[Optional[datetime]]
+    """Set when the key is known to be compromised. A quarantined key can only trigger
+    tasks, and stops working entirely at `quarantineExpiresAt`.
+    """
+    quarantine_expires_at: Mapped[Optional[datetime]]
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
     created_at: Mapped[datetime] = mapped_column(default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
 
@@ -690,6 +695,14 @@ class RevokedApiKey(Base):
     runtime_environment_id: Mapped[str] = mapped_column("runtimeEnvironmentId", ForeignKey("RuntimeEnvironment.id", ondelete="CASCADE", onupdate="CASCADE", name="RevokedApiKey_runtimeEnvironmentId_fkey"))
     expires_at: Mapped[datetime] = mapped_column("expiresAt")
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utc_now, server_default=text("CURRENT_TIMESTAMP"))
+    quarantined_at: Mapped[Optional[datetime]] = mapped_column("quarantinedAt")
+    """Set when the rotated key is known to be compromised. Until `expiresAt` it can only
+    trigger tasks, instead of keeping full access for the grace period.
+    """
+    last_used_at: Mapped[Optional[datetime]] = mapped_column("lastUsedAt")
+    """When a quarantined key was last used, so its owner can tell whether anything still uses it.
+    Written at most once a minute, and only while the key is quarantined.
+    """
 
     __table_args__ = (
         Index("RevokedApiKey_apiKey_idx", "apiKey"),
@@ -713,6 +726,7 @@ class Project(Base):
     """Set the first time the CLI `init` command completes against this project. Drives the dev onboarding progress."""
     default_runtime: Mapped[Optional[str]] = mapped_column("defaultRuntime")
     """Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback."""
+    root_key_injection_disabled_at: Mapped[Optional[datetime]] = mapped_column("rootKeyInjectionDisabledAt")
     version: Mapped[str] = mapped_column(Enum("V2", "V3", name="ProjectVersion"), default="V2", server_default=text("'V2'"))
     engine: Mapped[str] = mapped_column(Enum("V1", "V2", name="RunEngineVersion"), default="V1", server_default=text("'V1'"))
     builder_project_id: Mapped[Optional[str]] = mapped_column("builderProjectId")

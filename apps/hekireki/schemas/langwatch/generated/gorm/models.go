@@ -7050,6 +7050,7 @@ type VirtualKey struct {
 	LicenseID                *string               `gorm:"column:licenseId" json:"licenseId"`
 	LineageUserID            *string               `gorm:"column:lineageUserId" json:"lineageUserId"`
 	LineageAPIKeyID          *string               `gorm:"column:lineageApiKeyId" json:"lineageApiKeyId"`
+	ProviderCredential       datatypes.JSON        `gorm:"column:providerCredential" json:"providerCredential"`
 	PrincipalUser            *User                 `gorm:"foreignKey:PrincipalUserID;belongsTo"`
 	RoutingPolicy            *RoutingPolicy        `gorm:"belongsTo"`
 	Scopes                   []VirtualKeyScope     `gorm:"foreignKey:VirtualKeyID;constraint:VirtualKeyScope_virtualKeyId_fkey,OnUpdate:CASCADE,OnDelete:CASCADE"`
@@ -8469,6 +8470,13 @@ type BugReport struct {
 	CliVersion       *string        `gorm:"column:cliVersion" json:"cliVersion"`
 	LinkedProjectID  *string        `gorm:"column:linkedProjectId" json:"linkedProjectId"`
 	Metadata         datatypes.JSON `gorm:"column:metadata" json:"metadata"`
+	// Intake screening: "ok" or "suspicious"; null on reports filed before screening.
+	ScreeningVerdict *string            `gorm:"column:screeningVerdict" json:"screeningVerdict"`
+	ScreeningReasons ScalarList[string] `gorm:"column:screeningReasons;type:text[]" json:"screeningReasons"`
+	// A hash of the caller's rate-limit bucket, never the address.
+	CallerBucket *string `gorm:"column:callerBucket" json:"callerBucket"`
+	// A hash of the title's shape (case, digits, punctuation and spacing collapsed).
+	TitleFingerprint *string `gorm:"column:titleFingerprint" json:"titleFingerprint"`
 }
 
 func (BugReport) TableName() string {

@@ -103,6 +103,15 @@ Enum GatewayModelAccessAssignmentScope {
   API_KEY
 }
 
+Enum GatewayReasoningLevel {
+  MINIMAL
+  LOW
+  MEDIUM
+  HIGH
+  XHIGH
+  MAX
+}
+
 Enum InAppAgentConversationVisibilityScope {
   PERSONAL
   PROJECT
@@ -598,6 +607,8 @@ Table gateway_model_access_policies {
   name String [not null]
   allowed_models Json [default: '[]', not null]
   only_priced_models Boolean [default: false, not null]
+  allow_fast_mode Boolean [default: true, not null]
+  max_reasoning_level GatewayReasoningLevel
   created_by String
   created_at DateTime [default: `now()`, not null]
   updated_at DateTime [default: `now()`, not null]

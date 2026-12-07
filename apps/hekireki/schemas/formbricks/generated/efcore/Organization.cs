@@ -46,6 +46,14 @@ public partial class Organization
 
     public string? DisplayTimeZone { get; set; }
 
+    /// <summary>
+    /// Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+    /// remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+    /// </summary>
+    public bool LinkSurveyBranding { get; set; } = true;
+
+    public bool InAppSurveyBranding { get; set; } = true;
+
     public virtual ICollection<Team> Teams { get; set; } = new List<Team>();
 
     public virtual ICollection<ApiKey> ApiKeys { get; set; } = new List<ApiKey>();
@@ -65,4 +73,14 @@ public partial class Organization
     public virtual ICollection<McpGrantOrganization> McpGrants { get; set; } = new List<McpGrantOrganization>();
 
     public virtual ICollection<MemberAttributeKey> MemberAttributeKeys { get; set; } = new List<MemberAttributeKey>();
+
+    public virtual ICollection<BrandKit> BrandKits { get; set; } = new List<BrandKit>();
+
+    /// <summary>
+    /// The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
+    /// workspace then gets a fresh kit.
+    /// </summary>
+    public virtual BrandKit? DefaultBrandKit { get; set; }
+
+    public string? DefaultBrandKitId { get; set; }
 }

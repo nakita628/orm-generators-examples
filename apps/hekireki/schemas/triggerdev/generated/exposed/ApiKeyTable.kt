@@ -41,6 +41,13 @@ object ApiKeyTable : IdTable<String>("api_keys") {
     val lastUsedIp = text("last_used_ip").nullable()
     val revokedAt = pgTimestamp("revoked_at", 3).nullable()
     val expiresAt = pgTimestamp("expires_at", 3).nullable()
+
+    /**
+     * Set when the key is known to be compromised. A quarantined key can only trigger
+     * tasks, and stops working entirely at `quarantineExpiresAt`.
+     */
+    val quarantinedAt = pgTimestamp("quarantined_at", 3).nullable()
+    val quarantineExpiresAt = pgTimestamp("quarantine_expires_at", 3).nullable()
     val updatedAt = pgTimestamp("updated_at", 3).clientDefault { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     val createdAt = pgTimestamp("created_at", 3).databaseDefault("CURRENT_TIMESTAMP") { Instant.now().truncatedTo(ChronoUnit.MILLIS) }
     override val primaryKey = PrimaryKey(id, name = "api_keys_pkey")

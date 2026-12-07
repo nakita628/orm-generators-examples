@@ -40,6 +40,11 @@ pub struct Model {
     /// Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback.
     #[sea_orm(column_name = "defaultRuntime", column_type = "Text")]
     pub default_runtime: Option<String>,
+    #[sea_orm(
+        column_name = "rootKeyInjectionDisabledAt",
+        column_type = "custom(\"timestamp(3)\")"
+    )]
+    pub root_key_injection_disabled_at: Option<DateTime>,
     #[sea_orm(default_value = "V2")]
     pub version: ProjectVersion,
     #[sea_orm(default_value = "V1")]

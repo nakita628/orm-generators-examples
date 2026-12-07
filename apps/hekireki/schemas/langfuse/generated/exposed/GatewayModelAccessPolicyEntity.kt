@@ -17,6 +17,8 @@ class GatewayModelAccessPolicyEntity(
     var name by GatewayModelAccessPolicyTable.name
     var allowedModels by GatewayModelAccessPolicyTable.allowedModels
     var onlyPricedModels by GatewayModelAccessPolicyTable.onlyPricedModels
+    var allowFastMode by GatewayModelAccessPolicyTable.allowFastMode
+    var maxReasoningLevel by GatewayModelAccessPolicyTable.maxReasoningLevel
     var createdBy by GatewayModelAccessPolicyTable.createdBy
     var createdByUser by UserEntity optionalReferencedOn GatewayModelAccessPolicyTable.createdBy
     var createdAt by GatewayModelAccessPolicyTable.createdAt

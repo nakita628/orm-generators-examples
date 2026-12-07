@@ -258,6 +258,18 @@ Enum DashboardViewerAccessJoin {
   any
 }
 
+Enum BrandKitAvailability {
+  all
+  workspaces
+}
+
+Enum BrandKitLogoPlacement {
+  topLeft
+  topCenter
+  topRight
+  card
+}
+
 Enum RetentionEntity {
   responses
   surveys
@@ -761,7 +773,9 @@ in create/update data.''']
   surveyClosedMessage Json [note: '[SurveyClosedMessage]']
   segmentId String
   workspaceOverwrites Json [note: '[SurveyWorkspaceOverwrites]']
-  styling Json [note: '[SurveyStyling]']
+  styling Json [note: '''[SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey\'s brand kit allows it
+(ADR-0067). A locked kit ignores it without deleting it.''']
+  brandKitId String [not null]
   singleUse Json [default: '{"enabled": false, "isEncrypted": true}', note: '[SurveySingleUse]']
   isVerifyEmailEnabled Boolean [default: false, not null]
   isBackButtonHidden Boolean [default: false, not null]
@@ -939,23 +953,17 @@ Table Workspace {
   name String [not null]
   legacyEnvironmentId String [unique]
   organizationId String [not null]
-  styling Json [default: '{"allowStyleOverwrite":true}', not null, note: '[Styling]']
   config Json [default: '{}', not null, note: '[WorkspaceConfig]']
   recontactDays Int [default: 7, not null]
-  linkSurveyBranding Boolean [default: true, not null]
-  inAppSurveyBranding Boolean [default: true, not null]
   placement WidgetPlacement [default: 'bottomRight', not null]
   clickOutsideClose Boolean [default: true, not null]
   overlay SurveyOverlay [default: 'none', not null]
   overlayColor String [note: 'Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`.']
   overlayOpacity Int
-  logo Json [note: '[Logo]']
   appSetupCompleted Boolean [default: false, not null]
   customHeadScripts String
-  customCss Json [note: '[CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service.']
-  customCssPrevious Json [note: '''[CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
-submitting its source again through the current processor and authorization checks.''']
   contactDirectoryId String
+  defaultBrandKitId String [not null]
 
   indexes {
     (organizationId, name) [unique]
@@ -982,6 +990,10 @@ Table Organization {
   whitelabel Json [default: '{}', not null, note: '[OrganizationWhitelabel]']
   isAISmartToolsEnabled Boolean [default: false, not null]
   displayTimeZone String
+  linkSurveyBranding Boolean [default: true, not null, note: '''Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+remove-branding licence. Replaces the workspace columns of the same name, kept for one release.''']
+  inAppSurveyBranding Boolean [default: true, not null]
+  defaultBrandKitId String [unique]
 
   Note: '''Represents the top-level organizational hierarchy in Formbricks.
 Self-hosting instances typically have a single organization, while Formbricks Cloud
@@ -1246,6 +1258,8 @@ Table TwoFactor {
   verified Boolean [default: true, not null]
   failedVerificationCount Int [default: 0, not null, note: 'Better Auth 1.6.23+ two-factor brute-force lockout: consecutive failed verification attempts.']
   lockedUntil DateTime [note: 'Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit.']
+  lastAcceptedStep Int [note: '''Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code
+accepted, claimed in the verify hook so the same code can\'t be used twice. Not a Better Auth field.''']
 
   Note: '''Better Auth (ENG-1054) two-factor secrets. Supersedes the legacy User.twoFactorSecret /
 User.backupCodes columns (kept until cutover). `secret` and `backupCodes` are encrypted
@@ -2159,6 +2173,54 @@ Table OnlineUpgradeState {
   updatedAt DateTime [default: `now()`, not null]
 }
 
+Table BrandKit {
+  id String [pk]
+  created_at DateTime [default: `now()`, not null]
+  updated_at DateTime [not null]
+  name String [not null]
+  organizationId String [not null]
+  styling Json [default: '{"allowStyleOverwrite":true}', not null, note: '''[Styling] The theme, in the workspace styling shape. `allowStyleOverwrite` is the kit\'s
+"Allow survey-level styling" lock: false locks the kit, which then ignores Survey-level styling.''']
+  logo Json [note: '[Logo] The kit\'s logo. null = none.']
+  customCss Json [note: '[CustomCssStored] The kit\'s custom CSS, light and dark, written only by the shared save service.']
+  customCssPrevious Json [note: '[CustomCssStored] The one recoverable previous CSS revision, source included.']
+  faviconUrl String [note: 'Favicon URL for link surveys (ENG-7667). The upgrade copies the organization\'s whitelabel favicon.']
+  linkPreviewImageUrl String [note: 'Link preview (Open Graph) image URL (ENG-7667). A survey\'s own preview image wins over it.']
+  logoPlacement BrandKitLogoPlacement [default: 'topLeft', not null, note: 'Where link surveys show the logo (ENG-7668). Upgraded kits keep today\'s position, top left.']
+  availability BrandKitAvailability [default: 'all', not null, note: 'All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).']
+
+  indexes {
+    (organizationId, name) [unique]
+  }
+
+  Note: '''A brand kit (GLOSSARY "Brand kit", ADR-0067): an organization-level look that surveys use. Every
+survey stores its kit; a workspace stores its Workspace default kit; an organization may store an
+Organization default kit.'''
+}
+
+Table BrandKitWorkspace {
+  brandKitId String [not null]
+  workspaceId String [not null]
+
+  indexes {
+    (brandKitId, workspaceId) [pk]
+  }
+
+  Note: 'A workspace a brand kit with `workspaces` availability is available in.'
+}
+
+Table BrandKitRetainedFile {
+  storageKey String [not null, note: 'The object key as the storage route reads it: `{workspace or environment id}/public/{file name}`.']
+  brandKitId String [not null]
+
+  indexes {
+    (storageKey, brandKitId) [pk]
+  }
+
+  Note: '''A public file a deleted workspace left in storage because a kit still showed it. The storage route
+serves it for the kit by this key, so it never scans kits per request.'''
+}
+
 Table RetentionPolicy {
   id String [pk]
   created_at DateTime [default: `now()`, not null]
@@ -2497,6 +2559,8 @@ Ref Survey_ownerId_fk: Survey.ownerId > User.id [delete: set null]
 
 Ref Survey_segmentId_fk: Survey.segmentId > Segment.id
 
+Ref Survey_brandKitId_fk: Survey.brandKitId > BrandKit.id [delete: no action]
+
 Ref SurveyQuota_surveyId_fk: SurveyQuota.surveyId > Survey.id [delete: cascade]
 
 Ref ResponseQuotaLink_responseId_fk: ResponseQuotaLink.responseId > Response.id [delete: cascade]
@@ -2512,6 +2576,10 @@ Ref Integration_workspaceId_fk: Integration.workspaceId > Workspace.id [delete: 
 Ref Workspace_organizationId_fk: Workspace.organizationId > Organization.id [delete: cascade]
 
 Ref Workspace_contactDirectoryId_fk: Workspace.contactDirectoryId > ContactDirectory.id [delete: set null]
+
+Ref Workspace_defaultBrandKitId_fk: Workspace.defaultBrandKitId > BrandKit.id [delete: no action]
+
+Ref Organization_defaultBrandKitId_fk: Organization.defaultBrandKitId - BrandKit.id [delete: no action]
 
 Ref OrganizationBilling_organization_id_fk: OrganizationBilling.organization_id - Organization.id [delete: cascade]
 
@@ -2672,6 +2740,14 @@ Ref FeedbackDirectoryViewerCondition_attributeKeyId_fk: FeedbackDirectoryViewerC
 Ref FeedbackDirectoryWorkspace_feedbackDirectoryId_fk: FeedbackDirectoryWorkspace.feedbackDirectoryId > FeedbackDirectory.id [delete: cascade]
 
 Ref FeedbackDirectoryWorkspace_workspaceId_fk: FeedbackDirectoryWorkspace.workspaceId > Workspace.id [delete: cascade]
+
+Ref BrandKit_organizationId_fk: BrandKit.organizationId > Organization.id [delete: cascade]
+
+Ref BrandKitWorkspace_brandKitId_fk: BrandKitWorkspace.brandKitId > BrandKit.id [delete: cascade]
+
+Ref BrandKitWorkspace_workspaceId_fk: BrandKitWorkspace.workspaceId > Workspace.id [delete: cascade]
+
+Ref BrandKitRetainedFile_brandKitId_fk: BrandKitRetainedFile.brandKitId > BrandKit.id [delete: cascade]
 
 Ref RetentionPolicy_organizationId_fk: RetentionPolicy.organizationId > Organization.id [delete: cascade]
 

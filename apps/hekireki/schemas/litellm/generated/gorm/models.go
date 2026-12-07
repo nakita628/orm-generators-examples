@@ -1010,6 +1010,7 @@ type LiteLLMMCPServerTable struct {
 	TokenURL                  *string            `gorm:"column:token_url" json:"token_url"`
 	RegistrationURL           *string            `gorm:"column:registration_url" json:"registration_url"`
 	Oauth2Flow                *string            `gorm:"column:oauth2_flow" json:"oauth2_flow"`
+	OauthIdentityBinding      datatypes.JSON     `gorm:"column:oauth_identity_binding" json:"oauth_identity_binding"`
 	TokenExchangeEndpoint     *string            `gorm:"column:token_exchange_endpoint" json:"token_exchange_endpoint"`
 	Audience                  *string            `gorm:"column:audience" json:"audience"`
 	SubjectTokenType          *string            `gorm:"column:subject_token_type" json:"subject_token_type"`

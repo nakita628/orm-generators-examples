@@ -1,11 +1,16 @@
 # conferencing:: What the organizer asked for: a provider to mint a link with at
 #   finalize ("zoom" | "meet" | "teams" | "webex"), or a link they pasted
 #   themselves.
+# time_zone:: Zone the times were entered in. Null for date polls and legacy floating polls.
+# display_time_zone:: set: every viewer starts in this zone; null: each viewer's own zone.
+# floating:: Legacy time polls whose options are wall times stored as UTC; temporary,
+#   dropped once none remain.
 # allow_tentative_votes:: Whether participants may cast the tentative "if need be" vote. Positive
 #   flag so a future vote-type expansion adds columns rather than inverting a
 #   negative. Turning it off only blocks new tentative votes; existing ones
 #   are kept and stay visible.
 class Poll < ApplicationRecord
+  attribute :floating, default: false
   attribute :deleted, default: false
   attribute :hide_participants, default: false
   attribute :hide_scores, default: false

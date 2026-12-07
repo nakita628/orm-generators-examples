@@ -1,6 +1,7 @@
 package formbricks.models
 
 import io.github.thibaultmeyer.cuid.CUID
+import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import org.jetbrains.exposed.v1.json.jsonb
 import java.time.Instant
@@ -30,5 +31,20 @@ object OrganizationTable : IdTable<String>("\"Organization\"") {
     val whitelabel = jsonb<String>("whitelabel", { it }, { it }).default("{}")
     val isAISmartToolsEnabled = bool("isAISmartToolsEnabled").default(false)
     val displayTimeZone = text("displayTimeZone").nullable()
+
+    /**
+     * Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+     * remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+     */
+    val linkSurveyBranding = bool("linkSurveyBranding").default(true)
+    val inAppSurveyBranding = bool("inAppSurveyBranding").default(true)
+    val defaultBrandKitId =
+        optReference(
+            "defaultBrandKitId",
+            BrandKitTable,
+            onDelete = ReferenceOption.NO_ACTION,
+            onUpdate = ReferenceOption.CASCADE,
+            fkName = "\"Organization_defaultBrandKitId_fkey\"",
+        ).uniqueIndex("\"Organization_defaultBrandKitId_key\"")
     override val primaryKey = PrimaryKey(id, name = "\"Organization_pkey\"")
 }

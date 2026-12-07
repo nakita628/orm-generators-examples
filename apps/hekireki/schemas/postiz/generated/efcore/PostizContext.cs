@@ -488,6 +488,10 @@ public partial class PostizContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("reviewBannerClosedAt");
+            entity.Property(e => e.SessionsValidAfter)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("sessionsValidAfter");
 
             entity.HasOne(d => d.Picture).WithMany(p => p.UserPicture)
                 .HasForeignKey(d => d.PictureId)

@@ -91,5 +91,7 @@ public partial class User
 
     public DateTime? ReviewBannerClosedAt { get; set; }
 
+    public DateTime? SessionsValidAfter { get; set; }
+
     public virtual ICollection<OAuthAuthorization> OauthAuthorizations { get; set; } = new List<OAuthAuthorization>();
 }

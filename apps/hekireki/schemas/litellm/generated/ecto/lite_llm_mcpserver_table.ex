@@ -38,6 +38,7 @@ defmodule LiteLLM.LiteLLMMCPServerTable do
           token_url: String.t() | nil,
           registration_url: String.t() | nil,
           oauth2_flow: String.t() | nil,
+          oauth_identity_binding: map() | list() | String.t() | number() | boolean() | nil,
           token_exchange_endpoint: String.t() | nil,
           audience: String.t() | nil,
           subject_token_type: String.t() | nil,
@@ -98,6 +99,7 @@ defmodule LiteLLM.LiteLLMMCPServerTable do
     field(:token_url, :string)
     field(:registration_url, :string)
     field(:oauth2_flow, :string)
+    field(:oauth_identity_binding, LiteLLM.PrismaJson)
     field(:token_exchange_endpoint, :string)
     field(:audience, :string)
     field(:subject_token_type, :string)

@@ -998,6 +998,11 @@ class ApiKey(models.Model):
     last_used_ip = models.TextField(null=True)
     revoked_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    quarantined_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
+    """Set when the key is known to be compromised. A quarantined key can only trigger
+    tasks, and stops working entirely at `quarantineExpiresAt`.
+    """
+    quarantine_expires_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True)
     updated_at = UtcAutoNowDateTimeField(db_column_type="timestamp(3)", auto_now=True)
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
     objects = AutoNowQuerySet.as_manager()
@@ -1020,6 +1025,14 @@ class RevokedApiKey(models.Model):
     runtime_environment = models.ForeignKey("RuntimeEnvironment", on_delete=models.CASCADE, related_name="revoked_api_keys", db_column="runtimeEnvironmentId", db_index=False)
     expires_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="expiresAt")
     created_at = UtcDateTimeField(db_column_type="timestamp(3)", db_column="createdAt", default=now_milliseconds, db_default=RawSQL("CURRENT_TIMESTAMP", []))
+    quarantined_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="quarantinedAt")
+    """Set when the rotated key is known to be compromised. Until `expiresAt` it can only
+    trigger tasks, instead of keeping full access for the grace period.
+    """
+    last_used_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="lastUsedAt")
+    """When a quarantined key was last used, so its owner can tell whether anything still uses it.
+    Written at most once a minute, and only while the key is quarantined.
+    """
 
     class Meta:
         db_table = "RevokedApiKey"
@@ -1042,6 +1055,7 @@ class Project(models.Model):
     """Set the first time the CLI `init` command completes against this project. Drives the dev onboarding progress."""
     default_runtime = models.TextField(null=True, db_column="defaultRuntime")
     """Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback."""
+    root_key_injection_disabled_at = UtcDateTimeField(db_column_type="timestamp(3)", null=True, db_column="rootKeyInjectionDisabledAt")
     version = models.TextField(choices=ProjectVersion.choices, default=ProjectVersion.V2, db_default=ProjectVersion.V2)
     engine = models.TextField(choices=RunEngineVersion.choices, default=RunEngineVersion.V1, db_default=RunEngineVersion.V1)
     builder_project_id = models.TextField(null=True, db_column="builderProjectId")

@@ -20,6 +20,7 @@ object PrismaSchema {
             "CREATE TYPE \"GatewayGuardrailScope\" AS ENUM ('LAST_TURN', 'ENTIRE_INPUT', 'OUTPUT', 'LAST_TURN_AND_OUTPUT', 'ENTIRE_INPUT_AND_OUTPUT')",
             "CREATE TYPE \"GatewayGuardrailAssignmentScope\" AS ENUM ('ORGANIZATION', 'API_KEY', 'USER', 'GROUP')",
             "CREATE TYPE \"GatewayModelAccessAssignmentScope\" AS ENUM ('ORGANIZATION', 'GROUP', 'USER', 'API_KEY')",
+            "CREATE TYPE \"GatewayReasoningLevel\" AS ENUM ('MINIMAL', 'LOW', 'MEDIUM', 'HIGH', 'XHIGH', 'MAX')",
             "CREATE TYPE \"InAppAgentConversationVisibilityScope\" AS ENUM ('PERSONAL', 'PROJECT')",
             "CREATE TYPE \"GroupSource\" AS ENUM ('SCIM', 'MANUAL')",
             "CREATE TYPE \"Role\" AS ENUM ('OWNER', 'ADMIN', 'MEMBER', 'VIEWER', 'NONE', 'AI_GATEWAY')",

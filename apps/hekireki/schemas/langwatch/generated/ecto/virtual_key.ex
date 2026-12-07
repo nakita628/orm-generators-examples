@@ -35,6 +35,7 @@ defmodule LangWatch.VirtualKey do
           license_id: String.t() | nil,
           lineage_user_id: String.t() | nil,
           lineage_api_key_id: String.t() | nil,
+          provider_credential: map() | list() | String.t() | number() | boolean() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           principal_user: LangWatch.User.t() | nil,
@@ -49,7 +50,7 @@ defmodule LangWatch.VirtualKey do
     field(:name, :string)
     field(:description, :string)
     field(:status, Ecto.Enum, values: [:ACTIVE, :DISABLED, :REVOKED], default: :ACTIVE)
-    field(:purpose, Ecto.Enum, values: [:USER, :LANGY, :CONNECT], default: :USER)
+    field(:purpose, Ecto.Enum, values: [:USER, :LANGY, :CONNECT, :LANGWATCH_MODELS], default: :USER)
     field(:external_id, :string, source: :externalId)
     field(:metadata, LangWatch.PrismaJson, default: %{})
     field(:disabled_at, LangWatch.PrismaDateTime, source: :disabledAt)
@@ -74,6 +75,7 @@ defmodule LangWatch.VirtualKey do
     field(:license_id, :string, source: :licenseId)
     field(:lineage_user_id, :string, source: :lineageUserId)
     field(:lineage_api_key_id, :string, source: :lineageApiKeyId)
+    field(:provider_credential, LangWatch.PrismaJson, source: :providerCredential)
     field(:principal_user_id, :string, source: :principalUserId)
     field(:routing_policy_id, :string, source: :routingPolicyId)
     belongs_to(:principal_user, LangWatch.User, foreign_key: :principal_user_id, define_field: false, type: :string)

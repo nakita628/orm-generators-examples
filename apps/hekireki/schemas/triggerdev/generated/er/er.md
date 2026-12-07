@@ -443,6 +443,8 @@ erDiagram
         string lastUsedIp
         datetime revokedAt
         datetime expiresAt
+        datetime quarantinedAt "Set when the key is known to be compromised. A quarantined key can only trigger tasks, and stops working entirely at `quarantineExpiresAt`."
+        datetime quarantineExpiresAt
         datetime updatedAt
         datetime createdAt
     }
@@ -452,6 +454,8 @@ erDiagram
         string runtimeEnvironmentId FK
         datetime expiresAt
         datetime createdAt
+        datetime quarantinedAt "Set when the rotated key is known to be compromised. Until `expiresAt` it can only trigger tasks, instead of keeping full access for the grace period."
+        datetime lastUsedAt "When a quarantined key was last used, so its owner can tell whether anything still uses it. Written at most once a minute, and only while the key is quarantined."
     }
     Project {
         string id PK
@@ -464,6 +468,7 @@ erDiagram
         datetime deletedAt
         datetime initializedAt "Set the first time the CLI `init` command completes against this project. Drives the dev onboarding progress."
         string defaultRuntime "Runtime used when a deployment config does not specify one. Null preserves the legacy Node 20 fallback."
+        datetime rootKeyInjectionDisabledAt
         projectversion version
         runengineversion engine
         string builderProjectId

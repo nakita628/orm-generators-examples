@@ -34,6 +34,8 @@ CREATE TYPE "GatewayGuardrailAssignmentScope" AS ENUM ('ORGANIZATION', 'API_KEY'
 
 CREATE TYPE "GatewayModelAccessAssignmentScope" AS ENUM ('ORGANIZATION', 'GROUP', 'USER', 'API_KEY');
 
+CREATE TYPE "GatewayReasoningLevel" AS ENUM ('MINIMAL', 'LOW', 'MEDIUM', 'HIGH', 'XHIGH', 'MAX');
+
 CREATE TYPE "InAppAgentConversationVisibilityScope" AS ENUM ('PERSONAL', 'PROJECT');
 
 CREATE TYPE "GroupSource" AS ENUM ('SCIM', 'MANUAL');
@@ -354,6 +356,8 @@ CREATE TABLE "gateway_model_access_policies" (
     "name" TEXT NOT NULL,
     "allowed_models" JSONB NOT NULL DEFAULT '[]',
     "only_priced_models" BOOLEAN NOT NULL DEFAULT false,
+    "allow_fast_mode" BOOLEAN NOT NULL DEFAULT true,
+    "max_reasoning_level" "GatewayReasoningLevel",
     "created_by" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -2416,6 +2420,7 @@ ALTER TABLE "topic_clustering_runs" ADD CONSTRAINT "topic_clustering_runs_facet_
 | [GatewayGuardrailScope](#enum-GatewayGuardrailScope)                                 | `GatewayGuardrailScope`                 |             |
 | [GatewayGuardrailAssignmentScope](#enum-GatewayGuardrailAssignmentScope)             | `GatewayGuardrailAssignmentScope`       |             |
 | [GatewayModelAccessAssignmentScope](#enum-GatewayModelAccessAssignmentScope)         | `GatewayModelAccessAssignmentScope`     |             |
+| [GatewayReasoningLevel](#enum-GatewayReasoningLevel)                                 | `GatewayReasoningLevel`                 |             |
 | [InAppAgentConversationVisibilityScope](#enum-InAppAgentConversationVisibilityScope) | `InAppAgentConversationVisibilityScope` |             |
 | [GroupSource](#enum-GroupSource)                                                     | `GroupSource`                           |             |
 | [Role](#enum-Role)                                                                   | `Role`                                  |             |
@@ -3705,6 +3710,8 @@ SELECT
   "public"."gateway_model_access_policies"."name",
   "public"."gateway_model_access_policies"."allowed_models",
   "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."allow_fast_mode",
+  "public"."gateway_model_access_policies"."max_reasoning_level"::text,
   "public"."gateway_model_access_policies"."created_by",
   "public"."gateway_model_access_policies"."created_at",
   "public"."gateway_model_access_policies"."updated_at"
@@ -4782,6 +4789,8 @@ SELECT
   "public"."gateway_model_access_policies"."name",
   "public"."gateway_model_access_policies"."allowed_models",
   "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."allow_fast_mode",
+  "public"."gateway_model_access_policies"."max_reasoning_level"::text,
   "public"."gateway_model_access_policies"."created_by",
   "public"."gateway_model_access_policies"."created_at",
   "public"."gateway_model_access_policies"."updated_at"
@@ -10126,16 +10135,18 @@ Table `gateway_model_access_policies`.
 
 ![GatewayModelAccessPolicy and the models it relates to](tables/GatewayModelAccessPolicy.svg)
 
-| Field                                     | Type               | Constraints                                       | Default              | Description |
-| ----------------------------------------- | ------------------ | ------------------------------------------------- | -------------------- | ----------- |
-| `id`                                      | `String`           | PK NOT NULL                                       | `cuid(1)`            |             |
-| `organizationId` (`organization_id`)      | `String`           | NOT NULL → [Organization.id](#model-Organization) |                      |             |
-| `name`                                    | `String`           | NOT NULL                                          |                      |             |
-| `allowedModels` (`allowed_models`)        | `Json` `@db.JsonB` | NOT NULL                                          | `"[]"`               |             |
-| `onlyPricedModels` (`only_priced_models`) | `Boolean`          | NOT NULL                                          | `false`              |             |
-| `createdBy` (`created_by`)                | `String`           | NULL → [User.id](#model-User)                     |                      |             |
-| `createdAt` (`created_at`)                | `DateTime`         | NOT NULL                                          | `now()`              |             |
-| `updatedAt` (`updated_at`)                | `DateTime`         | NOT NULL                                          | `now()` `@updatedAt` |             |
+| Field                                       | Type                                                   | Constraints                                       | Default              | Description |
+| ------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- | -------------------- | ----------- |
+| `id`                                        | `String`                                               | PK NOT NULL                                       | `cuid(1)`            |             |
+| `organizationId` (`organization_id`)        | `String`                                               | NOT NULL → [Organization.id](#model-Organization) |                      |             |
+| `name`                                      | `String`                                               | NOT NULL                                          |                      |             |
+| `allowedModels` (`allowed_models`)          | `Json` `@db.JsonB`                                     | NOT NULL                                          | `"[]"`               |             |
+| `onlyPricedModels` (`only_priced_models`)   | `Boolean`                                              | NOT NULL                                          | `false`              |             |
+| `allowFastMode` (`allow_fast_mode`)         | `Boolean`                                              | NOT NULL                                          | `true`               |             |
+| `maxReasoningLevel` (`max_reasoning_level`) | [`GatewayReasoningLevel`](#enum-GatewayReasoningLevel) | NULL                                              |                      |             |
+| `createdBy` (`created_by`)                  | `String`                                               | NULL → [User.id](#model-User)                     |                      |             |
+| `createdAt` (`created_at`)                  | `DateTime`                                             | NOT NULL                                          | `now()`              |             |
+| `updatedAt` (`updated_at`)                  | `DateTime`                                             | NOT NULL                                          | `now()` `@updatedAt` |             |
 
 #### Indexes
 
@@ -10160,6 +10171,8 @@ CREATE TABLE "gateway_model_access_policies" (
     "name" TEXT NOT NULL,
     "allowed_models" JSONB NOT NULL DEFAULT '[]',
     "only_priced_models" BOOLEAN NOT NULL DEFAULT false,
+    "allow_fast_mode" BOOLEAN NOT NULL DEFAULT true,
+    "max_reasoning_level" "GatewayReasoningLevel",
     "created_by" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -10192,6 +10205,8 @@ SELECT
   "public"."gateway_model_access_policies"."name",
   "public"."gateway_model_access_policies"."allowed_models",
   "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."allow_fast_mode",
+  "public"."gateway_model_access_policies"."max_reasoning_level"::text,
   "public"."gateway_model_access_policies"."created_by",
   "public"."gateway_model_access_policies"."created_at",
   "public"."gateway_model_access_policies"."updated_at"
@@ -10242,6 +10257,8 @@ SELECT
   "public"."gateway_model_access_policies"."name",
   "public"."gateway_model_access_policies"."allowed_models",
   "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."allow_fast_mode",
+  "public"."gateway_model_access_policies"."max_reasoning_level"::text,
   "public"."gateway_model_access_policies"."created_by",
   "public"."gateway_model_access_policies"."created_at",
   "public"."gateway_model_access_policies"."updated_at"
@@ -10331,6 +10348,8 @@ SELECT
   "public"."gateway_model_access_policies"."name",
   "public"."gateway_model_access_policies"."allowed_models",
   "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."allow_fast_mode",
+  "public"."gateway_model_access_policies"."max_reasoning_level"::text,
   "public"."gateway_model_access_policies"."created_by",
   "public"."gateway_model_access_policies"."created_at",
   "public"."gateway_model_access_policies"."updated_at"
@@ -10364,21 +10383,24 @@ INSERT INTO
     "name",
     "allowed_models",
     "only_priced_models",
+    "allow_fast_mode",
     "created_at",
     "updated_at"
   )
 VALUES
-  ($1, $2, $3, $4, $5, $6, $7)
+  ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING
   "public"."gateway_model_access_policies"."id",
   "public"."gateway_model_access_policies"."organization_id",
   "public"."gateway_model_access_policies"."name",
   "public"."gateway_model_access_policies"."allowed_models",
   "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."allow_fast_mode",
+  "public"."gateway_model_access_policies"."max_reasoning_level"::text,
   "public"."gateway_model_access_policies"."created_by",
   "public"."gateway_model_access_policies"."created_at",
   "public"."gateway_model_access_policies"."updated_at"
--- params: ["<cuid(1)>","example","example","[]",false,"<now()>","<now()>"]
+-- params: ["<cuid(1)>","example","example","[]",false,true,"<now()>","<now()>"]
 ```
 
 **update**: Update a row
@@ -10406,6 +10428,8 @@ RETURNING
   "public"."gateway_model_access_policies"."name",
   "public"."gateway_model_access_policies"."allowed_models",
   "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."allow_fast_mode",
+  "public"."gateway_model_access_policies"."max_reasoning_level"::text,
   "public"."gateway_model_access_policies"."created_by",
   "public"."gateway_model_access_policies"."created_at",
   "public"."gateway_model_access_policies"."updated_at"
@@ -10431,6 +10455,8 @@ RETURNING
   "public"."gateway_model_access_policies"."name",
   "public"."gateway_model_access_policies"."allowed_models",
   "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."allow_fast_mode",
+  "public"."gateway_model_access_policies"."max_reasoning_level"::text,
   "public"."gateway_model_access_policies"."created_by",
   "public"."gateway_model_access_policies"."created_at",
   "public"."gateway_model_access_policies"."updated_at"
@@ -10582,6 +10608,8 @@ SELECT
   "public"."gateway_model_access_policies"."name",
   "public"."gateway_model_access_policies"."allowed_models",
   "public"."gateway_model_access_policies"."only_priced_models",
+  "public"."gateway_model_access_policies"."allow_fast_mode",
+  "public"."gateway_model_access_policies"."max_reasoning_level"::text,
   "public"."gateway_model_access_policies"."created_by",
   "public"."gateway_model_access_policies"."created_at",
   "public"."gateway_model_access_policies"."updated_at"
@@ -35613,6 +35641,23 @@ CREATE TYPE "GatewayGuardrailAssignmentScope" AS ENUM ('ORGANIZATION', 'API_KEY'
 
 ```sql
 CREATE TYPE "GatewayModelAccessAssignmentScope" AS ENUM ('ORGANIZATION', 'GROUP', 'USER', 'API_KEY');
+```
+
+<a id="enum-GatewayReasoningLevel"></a>
+
+### GatewayReasoningLevel
+
+- `MINIMAL`
+- `LOW`
+- `MEDIUM`
+- `HIGH`
+- `XHIGH`
+- `MAX`
+
+#### Definition
+
+```sql
+CREATE TYPE "GatewayReasoningLevel" AS ENUM ('MINIMAL', 'LOW', 'MEDIUM', 'HIGH', 'XHIGH', 'MAX');
 ```
 
 <a id="enum-InAppAgentConversationVisibilityScope"></a>

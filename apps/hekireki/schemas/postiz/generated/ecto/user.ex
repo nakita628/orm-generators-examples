@@ -35,6 +35,7 @@ defmodule Postiz.User do
           review_clicked_at: DateTime.t() | nil,
           review_opt_out_at: DateTime.t() | nil,
           review_banner_closed_at: DateTime.t() | nil,
+          sessions_valid_after: DateTime.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           picture: Postiz.Media.t() | nil,
@@ -79,6 +80,7 @@ defmodule Postiz.User do
     field(:review_clicked_at, Postiz.PrismaDateTime, source: :reviewClickedAt)
     field(:review_opt_out_at, Postiz.PrismaDateTime, source: :reviewOptOutAt)
     field(:review_banner_closed_at, Postiz.PrismaDateTime, source: :reviewBannerClosedAt)
+    field(:sessions_valid_after, Postiz.PrismaDateTime, source: :sessionsValidAfter)
     field(:picture_id, :string, source: :pictureId)
     belongs_to(:picture, Postiz.Media, foreign_key: :picture_id, define_field: false)
     has_one(:agencies, Postiz.SocialMediaAgency, foreign_key: :user_id)

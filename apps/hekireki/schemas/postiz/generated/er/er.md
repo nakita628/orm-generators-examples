@@ -126,6 +126,7 @@ erDiagram
         datetime reviewClickedAt
         datetime reviewOptOutAt
         datetime reviewBannerClosedAt
+        datetime sessionsValidAfter
     }
     UsedCodes {
         string id PK

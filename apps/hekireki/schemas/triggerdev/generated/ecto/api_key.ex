@@ -18,6 +18,8 @@ defmodule Trigger.ApiKey do
           last_used_ip: String.t() | nil,
           revoked_at: DateTime.t() | nil,
           expires_at: DateTime.t() | nil,
+          quarantined_at: DateTime.t() | nil,
+          quarantine_expires_at: DateTime.t() | nil,
           inserted_at: DateTime.t(),
           updated_at: DateTime.t(),
           runtime_environment: Trigger.RuntimeEnvironment.t() | nil,
@@ -40,6 +42,10 @@ defmodule Trigger.ApiKey do
     field(:last_used_ip, :string)
     field(:revoked_at, Trigger.PrismaDateTime)
     field(:expires_at, Trigger.PrismaDateTime)
+    # Set when the key is known to be compromised. A quarantined key can only trigger
+    # tasks, and stops working entirely at `quarantineExpiresAt`.
+    field(:quarantined_at, Trigger.PrismaDateTime)
+    field(:quarantine_expires_at, Trigger.PrismaDateTime)
     belongs_to(:runtime_environment, Trigger.RuntimeEnvironment, foreign_key: :runtime_environment_id, type: :string)
     belongs_to(:created_by, Trigger.User, foreign_key: :created_by_user_id, type: :string)
     timestamps(inserted_at_source: :created_at)

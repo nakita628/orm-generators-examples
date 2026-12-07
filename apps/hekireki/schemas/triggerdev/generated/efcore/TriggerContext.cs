@@ -1366,6 +1366,14 @@ public partial class TriggerContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("expires_at");
+            entity.Property(e => e.QuarantinedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("quarantined_at");
+            entity.Property(e => e.QuarantineExpiresAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("quarantine_expires_at");
             entity.Property(e => e.UpdatedAt)
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
@@ -1413,6 +1421,14 @@ public partial class TriggerContext : DbContext
                 .HasConversion<UtcClockConverter>()
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("createdAt");
+            entity.Property(e => e.QuarantinedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("quarantinedAt");
+            entity.Property(e => e.LastUsedAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("lastUsedAt");
 
             entity.HasOne(d => d.RuntimeEnvironment).WithMany(p => p.RevokedApiKeys)
                 .HasForeignKey(d => d.RuntimeEnvironmentId)
@@ -1456,6 +1472,10 @@ public partial class TriggerContext : DbContext
                 .HasColumnType("timestamp(3) without time zone")
                 .HasColumnName("initializedAt");
             entity.Property(e => e.DefaultRuntime).HasColumnName("defaultRuntime");
+            entity.Property(e => e.RootKeyInjectionDisabledAt)
+                .HasConversion<UtcClockConverter>()
+                .HasColumnType("timestamp(3) without time zone")
+                .HasColumnName("rootKeyInjectionDisabledAt");
             entity.Property(e => e.Version)
                 .ValueGeneratedNever()
                 .HasDefaultValue(ProjectVersion.V2)

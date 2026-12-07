@@ -32,6 +32,13 @@ class ApiKeyEntity(
     var lastUsedIp by ApiKeyTable.lastUsedIp
     var revokedAt by ApiKeyTable.revokedAt
     var expiresAt by ApiKeyTable.expiresAt
+
+    /**
+     * Set when the key is known to be compromised. A quarantined key can only trigger
+     * tasks, and stops working entirely at `quarantineExpiresAt`.
+     */
+    var quarantinedAt by ApiKeyTable.quarantinedAt
+    var quarantineExpiresAt by ApiKeyTable.quarantineExpiresAt
     var updatedAt by ApiKeyTable.updatedAt
     var createdAt by ApiKeyTable.createdAt
 

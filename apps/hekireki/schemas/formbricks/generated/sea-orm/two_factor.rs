@@ -25,6 +25,10 @@ pub struct Model {
     /// Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit.
     #[sea_orm(column_name = "lockedUntil", column_type = "custom(\"timestamp(3)\")")]
     pub locked_until: Option<DateTime>,
+    /// Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code
+    /// accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field.
+    #[sea_orm(column_name = "lastAcceptedStep")]
+    pub last_accepted_step: Option<i32>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
