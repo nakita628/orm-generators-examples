@@ -24,6 +24,7 @@ const bytea = customType<{ data: Uint8Array }>({
 
 const utcDate = customType<{ data: Date; driverData: string }>({
   dataType: () => 'date',
+  codec: 'date:string',
   toDriver: (value) => value.toISOString().slice(0, 10),
   fromDriver: (value) => new Date(value),
 })

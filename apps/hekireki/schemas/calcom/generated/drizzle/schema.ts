@@ -24,6 +24,7 @@ import { v7 as uuidv7 } from 'uuid'
 
 const utcDate = customType<{ data: Date; driverData: string }>({
   dataType: () => 'date',
+  codec: 'date:string',
   toDriver: (value) => value.toISOString().slice(0, 10),
   fromDriver: (value) => new Date(value),
 })

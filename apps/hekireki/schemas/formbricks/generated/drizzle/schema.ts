@@ -22,6 +22,7 @@ import { createId } from '@paralleldrive/cuid2'
 
 const utcDate = customType<{ data: Date; driverData: string }>({
   dataType: () => 'date',
+  codec: 'date:string',
   toDriver: (value) => value.toISOString().slice(0, 10),
   fromDriver: (value) => new Date(value),
 })
