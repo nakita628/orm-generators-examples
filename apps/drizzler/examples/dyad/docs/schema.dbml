@@ -110,6 +110,10 @@ Table chats {
   model_selection text
   referenced_app_ids text [note: 'App ids referenced via `@app:Name` that stay available for the rest of the chat (agent-backed modes only). Stored on the chat rather than derived from message history so references survive compaction, which rewrites history. Ids, not paths: apps can be renamed or moved, so paths are resolved per turn.']
   is_favorite integer [not null]
+  restore_operation_id text [note: 'The restore-to-message operation that created this chat as a fork. A restore that is retried after a restart finds its fork by this id instead of creating a second one.']
+  indexes {
+    (restore_operation_id) [unique, name: 'chats_restore_operation_id_unique']
+  }
 }
 
 Table messages {
@@ -243,6 +247,30 @@ Table versions {
   indexes {
     (app_id, commit_hash) [unique, name: 'versions_app_commit_unique']
   }
+}
+
+Table chat_workspaces {
+  id integer [pk, increment, not null]
+  app_id integer [not null]
+  chat_id integer [not null]
+  path text [not null, note: 'Absolute path of the linked worktree\'s root.']
+  app_subpath text [not null, note: 'The app\'s location relative to its repository root ("" for the root), so an app imported from a subdirectory maps to the same subdirectory of its worktree.']
+  branch text [not null, note: 'Branch checked out in the worktree.']
+  target_branch text [not null, note: 'The app branch this workspace integrates into, captured when the workspace was assigned. Switching the original directory to another branch pauses integration instead of retargeting it.']
+  status text [not null]
+  integration_status text [not null]
+  integration_detail text [note: 'User-facing explanation for paused/failed integration.']
+  integration_target_commit text [note: 'Target commit captured for the merge currently in progress.']
+  validation_json text [note: 'Validation results for the most recent combined result.']
+  repair_attempts integer [not null, note: 'Automatic conflict/validation repair turns started for this attempt.']
+  last_integrated_commit text [not null, note: 'Workspace commit whose content is already represented in the target. Initialized to the creation commit, then updated after integration or synchronization. The workspace is fully integrated while HEAD is still this commit.']
+  created_at integer [not null]
+  updated_at integer [not null]
+  indexes {
+    (chat_id) [unique, name: 'chat_workspaces_chat_unique']
+    (app_id) [name: 'chat_workspaces_app_idx']
+  }
+  Note: 'A chat\'s isolated Git workspace: a linked worktree on its own branch, cut from the app\'s branch at the time the workspace was assigned. Chats that use the app\'s original directory have no row. A row outlives successful integration so the chat keeps its workspace across turns. Nothing removes it automatically: the user deletes it from the chat, or it goes with the chat or the app.'
 }
 
 Table security_fix_chats {
@@ -456,6 +484,10 @@ Ref agent_messages_thread_id_agent_threads_id_fk: agent_messages.thread_id > age
 Ref agent_activities_thread_id_agent_threads_id_fk: agent_activities.thread_id > agent_threads.id [delete: cascade]
 
 Ref versions_app_id_apps_id_fk: versions.app_id > apps.id [delete: cascade]
+
+Ref chat_workspaces_app_id_apps_id_fk: chat_workspaces.app_id > apps.id [delete: cascade]
+
+Ref chat_workspaces_chat_id_chats_id_fk: chat_workspaces.chat_id - chats.id [delete: cascade]
 
 Ref security_fix_chats_app_id_apps_id_fk: security_fix_chats.app_id > apps.id [delete: cascade]
 

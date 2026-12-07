@@ -736,6 +736,7 @@ erDiagram
         varchar id PK
         varchar appId FK
         varchar keyType
+        varchar mode
         varchar keyPrefix
         varchar keyHash
         text encryptedKey
@@ -763,6 +764,7 @@ erDiagram
         varchar errorReason
         json processing
         timestamp storagePaidUntil
+        boolean test
         timestamp deletedAt
         timestamp filesDeletedAt
         timestamp createdAt
@@ -792,6 +794,7 @@ erDiagram
         varchar errorMessage
         json metadata
         varchar runId
+        boolean test
         timestamp queuedAt
         timestamp startedAt
         timestamp completedAt

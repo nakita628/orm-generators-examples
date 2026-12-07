@@ -157,6 +157,27 @@ CREATE TABLE `chat_turn_intents` (
 	CONSTRAINT `fk_chat_turn_intents_chat_id_chats_id_fk` FOREIGN KEY (`chat_id`) REFERENCES `chats`(`id`) ON DELETE CASCADE
 );
 
+CREATE TABLE `chat_workspaces` (
+	`id` integer PRIMARY KEY AUTOINCREMENT,
+	`app_id` integer NOT NULL,
+	`chat_id` integer NOT NULL,
+	`path` text NOT NULL,
+	`app_subpath` text DEFAULT '' NOT NULL,
+	`branch` text NOT NULL,
+	`target_branch` text NOT NULL,
+	`status` text DEFAULT 'creating' NOT NULL,
+	`integration_status` text DEFAULT 'idle' NOT NULL,
+	`integration_detail` text,
+	`integration_target_commit` text,
+	`validation_json` text,
+	`repair_attempts` integer DEFAULT 0 NOT NULL,
+	`last_integrated_commit` text NOT NULL,
+	`created_at` integer DEFAULT (unixepoch()) NOT NULL,
+	`updated_at` integer DEFAULT (unixepoch()) NOT NULL,
+	CONSTRAINT `fk_chat_workspaces_app_id_apps_id_fk` FOREIGN KEY (`app_id`) REFERENCES `apps`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_chat_workspaces_chat_id_chats_id_fk` FOREIGN KEY (`chat_id`) REFERENCES `chats`(`id`) ON DELETE CASCADE
+);
+
 CREATE TABLE `chats` (
 	`id` integer PRIMARY KEY AUTOINCREMENT,
 	`app_id` integer NOT NULL,
@@ -173,6 +194,7 @@ CREATE TABLE `chats` (
 	`model_selection` text,
 	`referenced_app_ids` text,
 	`is_favorite` integer DEFAULT 0 NOT NULL,
+	`restore_operation_id` text,
 	CONSTRAINT `fk_chats_app_id_apps_id_fk` FOREIGN KEY (`app_id`) REFERENCES `apps`(`id`) ON DELETE CASCADE
 );
 
@@ -411,6 +433,12 @@ CREATE INDEX `agent_threads_chat_id_idx` ON `agent_threads` (`chat_id`);
 
 CREATE INDEX `chat_turn_intents_chat_idx` ON `chat_turn_intents` (`chat_id`);
 
+CREATE UNIQUE INDEX `chat_workspaces_chat_unique` ON `chat_workspaces` (`chat_id`);
+
+CREATE INDEX `chat_workspaces_app_idx` ON `chat_workspaces` (`app_id`);
+
+CREATE UNIQUE INDEX `chats_restore_operation_id_unique` ON `chats` (`restore_operation_id`);
+
 CREATE UNIQUE INDEX `uniq_mcp_app_config_plugin_app` ON `mcp_app_config_apps` (`server_id`,`app_id`);
 
 CREATE INDEX `mcp_app_config_apps_config_idx` ON `mcp_app_config_apps` (`app_config_id`);
@@ -455,6 +483,7 @@ CREATE INDEX `security_fix_chats_fix_chat_id_idx` ON `security_fix_chats` (`fix_
 | [agentMessages](#table-agentMessages)                             | `agent_messages`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [agentActivities](#table-agentActivities)                         | `agent_activities`               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [versions](#table-versions)                                       | `versions`                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [chatWorkspaces](#table-chatWorkspaces)                           | `chat_workspaces`                | A chat's isolated Git workspace: a linked worktree on its own branch, cut from the app's branch at the time the workspace was assigned. Chats that use the app's original directory have no row. A row outlives successful integration so the chat keeps its workspace across turns. Nothing removes it automatically: the user deletes it from the chat, or it goes with the chat or the app.                                                                                                                                                                                                                                    |
 | [security_fix_chats](#table-security_fix_chats)                   | `security_fix_chats`             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [coolifyAppConnections](#table-coolifyAppConnections)             | `coolify_app_connections`        | Where an app deploys to on a Coolify instance. A table rather than columns on `apps` because these are set together and mean nothing apart: a server without a project names nowhere, and an application id without either belongs to no instance. The row existing is what "connected" means, so disconnecting deletes it rather than nulling every field and hoping each writer nulls the same ones. One row is one deployment. The target columns are NOT NULL because the database will not hold a half-configured connection; the rest fill in as a deploy progresses. The API token is instance-wide and lives in settings. |
 | [cloudflareAppConnections](#table-cloudflareAppConnections)       | `cloudflare_app_connections`     | Which Cloudflare Worker a folder of an app deploys to. One row per target, where a target is a folder with a Wrangler config or a Nitro app: an app can deploy several Workers, each with its own rule on Cloudflare. The row existing is what "connected" means, so every column but `workerUrl` is NOT NULL and disconnecting deletes the row. The API token is account-wide and lives in settings.                                                                                                                                                                                                                             |
@@ -816,6 +845,7 @@ CREATE TABLE `apps` (
 
 - `id` → [chats.appId](#table-chats) (one to many, on delete cascade)
 - `id` → [versions.appId](#table-versions) (one to many, on delete cascade)
+- `id` → [chatWorkspaces.appId](#table-chatWorkspaces) (one to many, on delete cascade)
 - `id` → [security_fix_chats.appId](#table-security_fix_chats) (one to many, on delete cascade)
 - `id` → [coolifyAppConnections.appId](#table-coolifyAppConnections) (one to many, on delete cascade)
 - `id` → [cloudflareAppConnections.appId](#table-cloudflareAppConnections) (one to many, on delete cascade)
@@ -1318,6 +1348,7 @@ where "test_branch_cleanup"."branch_id" = ?
 | `modelSelection` (`model_selection`)              | `text`    | NULL                              |                                  |                                                                                                                                                                                                                                                                                                                |
 | `referencedAppIds` (`referenced_app_ids`)         | `text`    | NULL                              |                                  | App ids referenced via `@app:Name` that stay available for the rest of the chat (agent-backed modes only). Stored on the chat rather than derived from message history so references survive compaction, which rewrites history. Ids, not paths: apps can be renamed or moved, so paths are resolved per turn. |
 | `isFavorite` (`is_favorite`)                      | `integer` | NOT NULL                          | ``.default(sql`0`)``             |                                                                                                                                                                                                                                                                                                                |
+| `restoreOperationId` (`restore_operation_id`)     | `text`    | NULL                              |                                  | The restore-to-message operation that created this chat as a fork. A restore that is retried after a restart finds its fork by this id instead of creating a second one.                                                                                                                                       |
 
 #### Definition
 
@@ -1338,9 +1369,16 @@ CREATE TABLE `chats` (
 	`model_selection` text,
 	`referenced_app_ids` text,
 	`is_favorite` integer DEFAULT 0 NOT NULL,
+	`restore_operation_id` text,
 	CONSTRAINT `fk_chats_app_id_apps_id_fk` FOREIGN KEY (`app_id`) REFERENCES `apps`(`id`) ON DELETE CASCADE
 );
+
+CREATE UNIQUE INDEX `chats_restore_operation_id_unique` ON `chats` (`restore_operation_id`);
 ```
+
+#### Indexes
+
+- UNIQUE `restoreOperationId`
 
 #### References
 
@@ -1352,6 +1390,7 @@ CREATE TABLE `chats` (
 - `id` → [chatTurnIntents.chatId](#table-chatTurnIntents) (one to many, on delete cascade)
 - `id` → [chatQueueStates.chatId](#table-chatQueueStates) (one to one, on delete cascade)
 - `id` → [agentThreads.chatId](#table-agentThreads) (one to many, on delete cascade)
+- `id` → [chatWorkspaces.chatId](#table-chatWorkspaces) (one to one, on delete cascade)
 - `id` → [security_fix_chats.reviewChatId](#table-security_fix_chats) (one to many, on delete cascade)
 - `id` → [security_fix_chats.fixChatId](#table-security_fix_chats) (one to many, on delete cascade)
 
@@ -1365,7 +1404,7 @@ db.select().from(chats);
 ```
 
 ```sql
-select "id", "app_id", "title", "execution_backend", "claude_session_id", "claude_session_state", "initial_commit_hash", "created_at", "compacted_at", "compaction_backup_path", "pending_compaction", "chat_mode", "model_selection", "referenced_app_ids", "is_favorite"
+select "id", "app_id", "title", "execution_backend", "claude_session_id", "claude_session_state", "initial_commit_hash", "created_at", "compacted_at", "compaction_backup_path", "pending_compaction", "chat_mode", "model_selection", "referenced_app_ids", "is_favorite", "restore_operation_id"
 from "chats"
 ```
 
@@ -1387,7 +1426,7 @@ db.query.chats.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."app_id" as "appId", "d0"."title" as "title", "d0"."execution_backend" as "executionBackend", "d0"."claude_session_id" as "claudeSessionId", "d0"."claude_session_state" as "claudeSessionState", "d0"."initial_commit_hash" as "initialCommitHash", "d0"."created_at" as "createdAt", "d0"."compacted_at" as "compactedAt", "d0"."compaction_backup_path" as "compactionBackupPath", "d0"."pending_compaction" as "pendingCompaction", "d0"."chat_mode" as "chatMode", "d0"."model_selection" as "modelSelection", "d0"."referenced_app_ids" as "referencedAppIds", "d0"."is_favorite" as "isFavorite"
+select "d0"."id" as "id", "d0"."app_id" as "appId", "d0"."title" as "title", "d0"."execution_backend" as "executionBackend", "d0"."claude_session_id" as "claudeSessionId", "d0"."claude_session_state" as "claudeSessionState", "d0"."initial_commit_hash" as "initialCommitHash", "d0"."created_at" as "createdAt", "d0"."compacted_at" as "compactedAt", "d0"."compaction_backup_path" as "compactionBackupPath", "d0"."pending_compaction" as "pendingCompaction", "d0"."chat_mode" as "chatMode", "d0"."model_selection" as "modelSelection", "d0"."referenced_app_ids" as "referencedAppIds", "d0"."is_favorite" as "isFavorite", "d0"."restore_operation_id" as "restoreOperationId"
 from "chats" as "d0"
 ```
 
@@ -1398,7 +1437,7 @@ db.query.chats.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."app_id" as "appId", "d0"."title" as "title", "d0"."execution_backend" as "executionBackend", "d0"."claude_session_id" as "claudeSessionId", "d0"."claude_session_state" as "claudeSessionState", "d0"."initial_commit_hash" as "initialCommitHash", "d0"."created_at" as "createdAt", "d0"."compacted_at" as "compactedAt", "d0"."compaction_backup_path" as "compactionBackupPath", "d0"."pending_compaction" as "pendingCompaction", "d0"."chat_mode" as "chatMode", "d0"."model_selection" as "modelSelection", "d0"."referenced_app_ids" as "referencedAppIds", "d0"."is_favorite" as "isFavorite"
+select "d0"."id" as "id", "d0"."app_id" as "appId", "d0"."title" as "title", "d0"."execution_backend" as "executionBackend", "d0"."claude_session_id" as "claudeSessionId", "d0"."claude_session_state" as "claudeSessionState", "d0"."initial_commit_hash" as "initialCommitHash", "d0"."created_at" as "createdAt", "d0"."compacted_at" as "compactedAt", "d0"."compaction_backup_path" as "compactionBackupPath", "d0"."pending_compaction" as "pendingCompaction", "d0"."chat_mode" as "chatMode", "d0"."model_selection" as "modelSelection", "d0"."referenced_app_ids" as "referencedAppIds", "d0"."is_favorite" as "isFavorite", "d0"."restore_operation_id" as "restoreOperationId"
 from "chats" as "d0"
 where "d0"."id" = ?
 limit ?
@@ -1412,8 +1451,8 @@ db.insert(chats).values({ id: 1, appId: 1 });
 ```
 
 ```sql
-insert into "chats" ("id", "app_id", "title", "execution_backend", "claude_session_id", "claude_session_state", "initial_commit_hash", "created_at", "compacted_at", "compaction_backup_path", "pending_compaction", "chat_mode", "model_selection", "referenced_app_ids", "is_favorite")
-values (?, ?, null, ?, null, null, null, (unixepoch()), null, null, null, null, null, null, 0)
+insert into "chats" ("id", "app_id", "title", "execution_backend", "claude_session_id", "claude_session_state", "initial_commit_hash", "created_at", "compacted_at", "compaction_backup_path", "pending_compaction", "chat_mode", "model_selection", "referenced_app_ids", "is_favorite", "restore_operation_id")
+values (?, ?, null, ?, null, null, null, (unixepoch()), null, null, null, null, null, null, 0, null)
 -- params: [1,1,"dyad"]
 ```
 
@@ -2581,6 +2620,169 @@ db.delete(versions).where(eq(versions.id, 1));
 ```sql
 delete from "versions"
 where "versions"."id" = ?
+-- params: [1]
+```
+
+</details>
+
+<a id="table-chatWorkspaces"></a>
+
+### chatWorkspaces
+
+Table `chat_workspaces`. A chat's isolated Git workspace: a linked worktree on its own branch, cut from the app's branch at the time the workspace was assigned. Chats that use the app's original directory have no row. A row outlives successful integration so the chat keeps its workspace across turns. Nothing removes it automatically: the user deletes it from the chat, or it goes with the chat or the app.
+
+![chatWorkspaces and the tables it relates to](tables/chatWorkspaces.svg)
+
+| Column                                                  | Type      | Constraints                         | Default                          | Description                                                                                                                                                                                                                    |
+| ------------------------------------------------------- | --------- | ----------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                                                    | `integer` | PK NOT NULL                         |                                  |                                                                                                                                                                                                                                |
+| `appId` (`app_id`)                                      | `integer` | NOT NULL → [apps.id](#table-apps)   |                                  |                                                                                                                                                                                                                                |
+| `chatId` (`chat_id`)                                    | `integer` | NOT NULL → [chats.id](#table-chats) |                                  |                                                                                                                                                                                                                                |
+| `path`                                                  | `text`    | NOT NULL                            |                                  | Absolute path of the linked worktree's root.                                                                                                                                                                                   |
+| `appSubpath` (`app_subpath`)                            | `text`    | NOT NULL                            | `.default("")`                   | The app's location relative to its repository root ("" for the root), so an app imported from a subdirectory maps to the same subdirectory of its worktree.                                                                    |
+| `branch`                                                | `text`    | NOT NULL                            |                                  | Branch checked out in the worktree.                                                                                                                                                                                            |
+| `targetBranch` (`target_branch`)                        | `text`    | NOT NULL                            |                                  | The app branch this workspace integrates into, captured when the workspace was assigned. Switching the original directory to another branch pauses integration instead of retargeting it.                                      |
+| `status`                                                | `text`    | NOT NULL                            | `.default("creating")`           |                                                                                                                                                                                                                                |
+| `integrationStatus` (`integration_status`)              | `text`    | NOT NULL                            | `.default("idle")`               |                                                                                                                                                                                                                                |
+| `integrationDetail` (`integration_detail`)              | `text`    | NULL                                |                                  | User-facing explanation for paused/failed integration.                                                                                                                                                                         |
+| `integrationTargetCommit` (`integration_target_commit`) | `text`    | NULL                                |                                  | Target commit captured for the merge currently in progress.                                                                                                                                                                    |
+| `validationJson` (`validation_json`)                    | `text`    | NULL                                |                                  | Validation results for the most recent combined result.                                                                                                                                                                        |
+| `repairAttempts` (`repair_attempts`)                    | `integer` | NOT NULL                            | `.default(0)`                    | Automatic conflict/validation repair turns started for this attempt.                                                                                                                                                           |
+| `lastIntegratedCommit` (`last_integrated_commit`)       | `text`    | NOT NULL                            |                                  | Workspace commit whose content is already represented in the target. Initialized to the creation commit, then updated after integration or synchronization. The workspace is fully integrated while HEAD is still this commit. |
+| `createdAt` (`created_at`)                              | `integer` | NOT NULL                            | ``.default(sql`(unixepoch())`)`` |                                                                                                                                                                                                                                |
+| `updatedAt` (`updated_at`)                              | `integer` | NOT NULL                            | ``.default(sql`(unixepoch())`)`` |                                                                                                                                                                                                                                |
+
+#### Definition
+
+```sql
+CREATE TABLE `chat_workspaces` (
+	`id` integer PRIMARY KEY AUTOINCREMENT,
+	`app_id` integer NOT NULL,
+	`chat_id` integer NOT NULL,
+	`path` text NOT NULL,
+	`app_subpath` text DEFAULT '' NOT NULL,
+	`branch` text NOT NULL,
+	`target_branch` text NOT NULL,
+	`status` text DEFAULT 'creating' NOT NULL,
+	`integration_status` text DEFAULT 'idle' NOT NULL,
+	`integration_detail` text,
+	`integration_target_commit` text,
+	`validation_json` text,
+	`repair_attempts` integer DEFAULT 0 NOT NULL,
+	`last_integrated_commit` text NOT NULL,
+	`created_at` integer DEFAULT (unixepoch()) NOT NULL,
+	`updated_at` integer DEFAULT (unixepoch()) NOT NULL,
+	CONSTRAINT `fk_chat_workspaces_app_id_apps_id_fk` FOREIGN KEY (`app_id`) REFERENCES `apps`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_chat_workspaces_chat_id_chats_id_fk` FOREIGN KEY (`chat_id`) REFERENCES `chats`(`id`) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX `chat_workspaces_chat_unique` ON `chat_workspaces` (`chat_id`);
+
+CREATE INDEX `chat_workspaces_app_idx` ON `chat_workspaces` (`app_id`);
+```
+
+#### Indexes
+
+- UNIQUE `chatId`
+- INDEX `appId`
+
+#### References
+
+- `appId` → [apps.id](#table-apps) (many to one, on delete cascade)
+- `chatId` → [chats.id](#table-chats) (one to one, on delete cascade)
+
+<details>
+<summary>Queries and their SQL</summary>
+
+**Select**: Every row of chatWorkspaces.
+
+```ts
+db.select().from(chatWorkspaces);
+```
+
+```sql
+select "id", "app_id", "chat_id", "path", "app_subpath", "branch", "target_branch", "status", "integration_status", "integration_detail", "integration_target_commit", "validation_json", "repair_attempts", "last_integrated_commit", "created_at", "updated_at"
+from "chat_workspaces"
+```
+
+**Count**: How many rows chatWorkspaces has.
+
+```ts
+db.select({ count: count() }).from(chatWorkspaces);
+```
+
+```sql
+select count(*)
+from "chat_workspaces"
+```
+
+**Find many**: The rows of chatWorkspaces, through the relational query API.
+
+```ts
+db.query.chatWorkspaces.findMany();
+```
+
+```sql
+select "d0"."id" as "id", "d0"."app_id" as "appId", "d0"."chat_id" as "chatId", "d0"."path" as "path", "d0"."app_subpath" as "appSubpath", "d0"."branch" as "branch", "d0"."target_branch" as "targetBranch", "d0"."status" as "status", "d0"."integration_status" as "integrationStatus", "d0"."integration_detail" as "integrationDetail", "d0"."integration_target_commit" as "integrationTargetCommit", "d0"."validation_json" as "validationJson", "d0"."repair_attempts" as "repairAttempts", "d0"."last_integrated_commit" as "lastIntegratedCommit", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+from "chat_workspaces" as "d0"
+```
+
+**Find by primary key**: One row of chatWorkspaces, through the relational query API.
+
+```ts
+db.query.chatWorkspaces.findFirst({ where: { id: 1 } });
+```
+
+```sql
+select "d0"."id" as "id", "d0"."app_id" as "appId", "d0"."chat_id" as "chatId", "d0"."path" as "path", "d0"."app_subpath" as "appSubpath", "d0"."branch" as "branch", "d0"."target_branch" as "targetBranch", "d0"."status" as "status", "d0"."integration_status" as "integrationStatus", "d0"."integration_detail" as "integrationDetail", "d0"."integration_target_commit" as "integrationTargetCommit", "d0"."validation_json" as "validationJson", "d0"."repair_attempts" as "repairAttempts", "d0"."last_integrated_commit" as "lastIntegratedCommit", "d0"."created_at" as "createdAt", "d0"."updated_at" as "updatedAt"
+from "chat_workspaces" as "d0"
+where "d0"."id" = ?
+limit ?
+-- params: [1,1]
+```
+
+**Insert**: Adds a row to chatWorkspaces, giving the columns that have no default.
+
+```ts
+db.insert(chatWorkspaces).values({
+  id: 1,
+  appId: 1,
+  chatId: 1,
+  path: "path",
+  branch: "branch",
+  targetBranch: "targetBranch",
+  lastIntegratedCommit: "lastIntegratedCommit",
+});
+```
+
+```sql
+insert into "chat_workspaces" ("id", "app_id", "chat_id", "path", "app_subpath", "branch", "target_branch", "status", "integration_status", "integration_detail", "integration_target_commit", "validation_json", "repair_attempts", "last_integrated_commit", "created_at", "updated_at")
+values (?, ?, ?, ?, ?, ?, ?, ?, ?, null, null, null, ?, ?, (unixepoch()), (unixepoch()))
+-- params: [1,1,1,"path","","branch","targetBranch","creating","idle",0,"lastIntegratedCommit"]
+```
+
+**Update**: Changes a row of chatWorkspaces, found by its primary key.
+
+```ts
+db.update(chatWorkspaces).set({ appId: 1 }).where(eq(chatWorkspaces.id, 1));
+```
+
+```sql
+update "chat_workspaces"
+set "app_id" = ?
+where "chat_workspaces"."id" = ?
+-- params: [1,1]
+```
+
+**Delete**: Deletes a row of chatWorkspaces, found by its primary key.
+
+```ts
+db.delete(chatWorkspaces).where(eq(chatWorkspaces.id, 1));
+```
+
+```sql
+delete from "chat_workspaces"
+where "chat_workspaces"."id" = ?
 -- params: [1]
 ```
 

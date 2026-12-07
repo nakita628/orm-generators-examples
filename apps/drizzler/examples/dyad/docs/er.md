@@ -10,6 +10,8 @@ erDiagram
     agent_threads ||--o{ agent_messages : "(id) - (thread_id)"
     agent_threads ||--o{ agent_activities : "(id) - (thread_id)"
     apps ||--o{ versions : "(id) - (app_id)"
+    apps ||--o{ chat_workspaces : "(id) - (app_id)"
+    chats ||--o| chat_workspaces : "(id) - (chat_id)"
     apps ||--o{ security_fix_chats : "(id) - (app_id)"
     chats ||--o{ security_fix_chats : "(id) - (review_chat_id)"
     chats ||--o{ security_fix_chats : "(id) - (fix_chat_id)"
@@ -121,6 +123,7 @@ erDiagram
         text model_selection
         text referenced_app_ids "App ids referenced via `@app:Name` that stay available for the rest of the chat (agent-backed modes only). Stored on the chat rather than derived from message history so references survive compaction, which rewrites history. Ids, not paths: apps can be renamed or moved, so paths are resolved per turn."
         integer is_favorite
+        text restore_operation_id "The restore-to-message operation that created this chat as a fork. A restore that is retried after a restart finds its fork by this id instead of creating a second one."
     }
     messages {
         integer id PK
@@ -223,6 +226,24 @@ erDiagram
         text neon_db_timestamp
         integer is_favorite
         text note
+        integer created_at
+        integer updated_at
+    }
+    chat_workspaces {
+        integer id PK
+        integer app_id FK
+        integer chat_id FK
+        text path "Absolute path of the linked worktree's root."
+        text app_subpath "The app's location relative to its repository root ('' for the root), so an app imported from a subdirectory maps to the same subdirectory of its worktree."
+        text branch "Branch checked out in the worktree."
+        text target_branch "The app branch this workspace integrates into, captured when the workspace was assigned. Switching the original directory to another branch pauses integration instead of retargeting it."
+        text status
+        text integration_status
+        text integration_detail "User-facing explanation for paused/failed integration."
+        text integration_target_commit "Target commit captured for the merge currently in progress."
+        text validation_json "Validation results for the most recent combined result."
+        integer repair_attempts "Automatic conflict/validation repair turns started for this attempt."
+        text last_integrated_commit "Workspace commit whose content is already represented in the target. Initialized to the creation commit, then updated after integration or synchronization. The workspace is fully integrated while HEAD is still this commit."
         integer created_at
         integer updated_at
     }

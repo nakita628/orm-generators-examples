@@ -2,14 +2,14 @@
 
 The local SQLite schema of Dyad, a local, open-source AI app builder: apps, chats, messages, prompts, versions, MCP servers, custom models and providers, and more.
 
-- Source: [dyad-sh/dyad `src/db/schema.ts`](https://github.com/dyad-sh/dyad/blob/15b38419ee5d14e7626bebd8b31260d8acd98013/src/db/schema.ts), [`src/shared/inference_source.ts`](https://github.com/dyad-sh/dyad/blob/15b38419ee5d14e7626bebd8b31260d8acd98013/src/shared/inference_source.ts) and [`src/shared/chat_turn_outcome.ts`](https://github.com/dyad-sh/dyad/blob/15b38419ee5d14e7626bebd8b31260d8acd98013/src/shared/chat_turn_outcome.ts) (Apache-2.0)
+- Source: [dyad-sh/dyad `src/db/schema.ts`](https://github.com/dyad-sh/dyad/blob/2213b02c46609ead2c83fc112c98b556e6b4404c/src/db/schema.ts), [`src/shared/inference_source.ts`](https://github.com/dyad-sh/dyad/blob/2213b02c46609ead2c83fc112c98b556e6b4404c/src/shared/inference_source.ts), [`src/shared/chat_turn_outcome.ts`](https://github.com/dyad-sh/dyad/blob/2213b02c46609ead2c83fc112c98b556e6b4404c/src/shared/chat_turn_outcome.ts) and [`src/workspace_integration/state.ts`](https://github.com/dyad-sh/dyad/blob/2213b02c46609ead2c83fc112c98b556e6b4404c/src/workspace_integration/state.ts) (Apache-2.0)
 - Dialect: SQLite
 - Covers: imports through a tsconfig `paths` alias (`@/shared/...`), `text({ enum })` built from imported `as const` arrays, `integer` with `mode: "timestamp"` and `` .default(sql`(unixepoch())`) ``, `primaryKey({ autoIncrement: true })`, `unique` and `uniqueIndex`, long comments between columns, and v1 `relations`
 
 ## Changes from upstream
 
 - `relations` is imported from `drizzle-orm/_relations` instead of `drizzle-orm`, because drizzle-orm 1.0 moved the v1 relational API there.
-- `src/shared/inference_source.ts` and `src/shared/chat_turn_outcome.ts` are copied as they are. The types the schema imports from `@/lib/schemas`, `@/chat_stream/transport` and `ai` come from stand-ins (`src/lib/schemas.ts`, `src/chat_stream/transport.ts`, `src/types/ai.d.ts`).
+- `src/shared/inference_source.ts`, `src/shared/chat_turn_outcome.ts` and `src/workspace_integration/state.ts` are copied as they are. The types the schema imports from `@/lib/schemas`, `@/chat_stream/transport` and `ai` come from stand-ins (`src/lib/schemas.ts`, `src/chat_stream/transport.ts`, `src/types/ai.d.ts`).
 - `tsconfig.json` keeps only the `@/*` path alias.
 
 ## Generate

@@ -124,6 +124,7 @@ CREATE TABLE `developer_api_keys` (
 	`id` varchar(15) PRIMARY KEY,
 	`appId` varchar(15) NOT NULL,
 	`keyType` varchar(8) NOT NULL,
+	`mode` varchar(8) NOT NULL DEFAULT 'live',
 	`keyPrefix` varchar(12) NOT NULL,
 	`keyHash` varchar(64) NOT NULL,
 	`encryptedKey` text NOT NULL,
@@ -237,6 +238,7 @@ CREATE TABLE `developer_transcripts` (
 	`errorMessage` varchar(512),
 	`metadata` json,
 	`runId` varchar(32),
+	`test` boolean NOT NULL DEFAULT false,
 	`queuedAt` timestamp,
 	`startedAt` timestamp,
 	`completedAt` timestamp,
@@ -278,6 +280,7 @@ CREATE TABLE `developer_videos` (
 	`errorReason` varchar(512),
 	`processing` json,
 	`storagePaidUntil` timestamp,
+	`test` boolean NOT NULL DEFAULT false,
 	`deletedAt` timestamp,
 	`filesDeletedAt` timestamp,
 	`createdAt` timestamp NOT NULL DEFAULT (now()),
@@ -1026,6 +1029,8 @@ CREATE INDEX `dev_imports_app_state_idx` ON `developer_video_imports` (`appId`,`
 CREATE INDEX `dev_imports_key_created_idx` ON `developer_video_imports` (`keyId`,`createdAt`);
 
 CREATE INDEX `app_created_idx` ON `developer_videos` (`appId`,`createdAt`);
+
+CREATE INDEX `test_created_idx` ON `developer_videos` (`test`,`createdAt`);
 
 CREATE INDEX `app_user_idx` ON `developer_videos` (`appId`,`externalUserId`);
 
@@ -9553,17 +9558,18 @@ Table `developer_api_keys`.
 
 ![developerApiKeys and the tables it relates to](tables/developerApiKeys.svg)
 
-| Column         | Type        | Constraints                                         | Default         | Description |
-| -------------- | ----------- | --------------------------------------------------- | --------------- | ----------- |
-| `id`           | `varchar`   | PK NOT NULL                                         |                 |             |
-| `appId`        | `varchar`   | NOT NULL → [developerApps.id](#table-developerApps) |                 |             |
-| `keyType`      | `varchar`   | NOT NULL                                            |                 |             |
-| `keyPrefix`    | `varchar`   | NOT NULL                                            |                 |             |
-| `keyHash`      | `varchar`   | NOT NULL                                            |                 |             |
-| `encryptedKey` | `text`      | NOT NULL                                            |                 |             |
-| `lastUsedAt`   | `timestamp` | NULL                                                |                 |             |
-| `revokedAt`    | `timestamp` | NULL                                                |                 |             |
-| `createdAt`    | `timestamp` | NOT NULL                                            | `.defaultNow()` |             |
+| Column         | Type        | Constraints                                         | Default            | Description |
+| -------------- | ----------- | --------------------------------------------------- | ------------------ | ----------- |
+| `id`           | `varchar`   | PK NOT NULL                                         |                    |             |
+| `appId`        | `varchar`   | NOT NULL → [developerApps.id](#table-developerApps) |                    |             |
+| `keyType`      | `varchar`   | NOT NULL                                            |                    |             |
+| `mode`         | `varchar`   | NOT NULL                                            | `.default("live")` |             |
+| `keyPrefix`    | `varchar`   | NOT NULL                                            |                    |             |
+| `keyHash`      | `varchar`   | NOT NULL                                            |                    |             |
+| `encryptedKey` | `text`      | NOT NULL                                            |                    |             |
+| `lastUsedAt`   | `timestamp` | NULL                                                |                    |             |
+| `revokedAt`    | `timestamp` | NULL                                                |                    |             |
+| `createdAt`    | `timestamp` | NOT NULL                                            | `.defaultNow()`    |             |
 
 #### Definition
 
@@ -9572,6 +9578,7 @@ CREATE TABLE `developer_api_keys` (
 	`id` varchar(15) PRIMARY KEY,
 	`appId` varchar(15) NOT NULL,
 	`keyType` varchar(8) NOT NULL,
+	`mode` varchar(8) NOT NULL DEFAULT 'live',
 	`keyPrefix` varchar(12) NOT NULL,
 	`keyHash` varchar(64) NOT NULL,
 	`encryptedKey` text NOT NULL,
@@ -9605,7 +9612,7 @@ db.select().from(developerApiKeys);
 ```
 
 ```sql
-select `id`, `appId`, `keyType`, `keyPrefix`, `keyHash`, `encryptedKey`, `lastUsedAt`, `revokedAt`, `createdAt`
+select `id`, `appId`, `keyType`, `mode`, `keyPrefix`, `keyHash`, `encryptedKey`, `lastUsedAt`, `revokedAt`, `createdAt`
 from `developer_api_keys`
 ```
 
@@ -9627,7 +9634,7 @@ db.query.developerApiKeys.findMany();
 ```
 
 ```sql
-select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`keyType` as `keyType`, `d0`.`keyPrefix` as `keyPrefix`, `d0`.`keyHash` as `keyHash`, `d0`.`encryptedKey` as `encryptedKey`, `d0`.`lastUsedAt` as `lastUsedAt`, `d0`.`revokedAt` as `revokedAt`, `d0`.`createdAt` as `createdAt`
+select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`keyType` as `keyType`, `d0`.`mode` as `mode`, `d0`.`keyPrefix` as `keyPrefix`, `d0`.`keyHash` as `keyHash`, `d0`.`encryptedKey` as `encryptedKey`, `d0`.`lastUsedAt` as `lastUsedAt`, `d0`.`revokedAt` as `revokedAt`, `d0`.`createdAt` as `createdAt`
 from `developer_api_keys` as `d0`
 ```
 
@@ -9638,7 +9645,7 @@ db.query.developerApiKeys.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`keyType` as `keyType`, `d0`.`keyPrefix` as `keyPrefix`, `d0`.`keyHash` as `keyHash`, `d0`.`encryptedKey` as `encryptedKey`, `d0`.`lastUsedAt` as `lastUsedAt`, `d0`.`revokedAt` as `revokedAt`, `d0`.`createdAt` as `createdAt`
+select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`keyType` as `keyType`, `d0`.`mode` as `mode`, `d0`.`keyPrefix` as `keyPrefix`, `d0`.`keyHash` as `keyHash`, `d0`.`encryptedKey` as `encryptedKey`, `d0`.`lastUsedAt` as `lastUsedAt`, `d0`.`revokedAt` as `revokedAt`, `d0`.`createdAt` as `createdAt`
 from `developer_api_keys` as `d0`
 where `d0`.`id` = ?
 limit ?
@@ -9659,8 +9666,8 @@ db.insert(developerApiKeys).values({
 ```
 
 ```sql
-insert into `developer_api_keys` (`id`, `appId`, `keyType`, `keyPrefix`, `keyHash`, `encryptedKey`, `lastUsedAt`, `revokedAt`, `createdAt`)
-values (?, ?, ?, ?, ?, ?, default, default, default)
+insert into `developer_api_keys` (`id`, `appId`, `keyType`, `mode`, `keyPrefix`, `keyHash`, `encryptedKey`, `lastUsedAt`, `revokedAt`, `createdAt`)
+values (?, ?, ?, default, ?, ?, ?, default, default, default)
 -- params: ["id","appId","keyType","keyPrefix","keyHash","encryptedKey"]
 ```
 
@@ -9720,6 +9727,7 @@ Table `developer_videos`.
 | `errorReason`         | `varchar`   | NULL                                                |                         |             |
 | `processing`          | `json`      | NULL                                                |                         |             |
 | `storagePaidUntil`    | `timestamp` | NULL                                                |                         |             |
+| `test`                | `boolean`   | NOT NULL                                            | `.default(false)`       |             |
 | `deletedAt`           | `timestamp` | NULL                                                |                         |             |
 | `filesDeletedAt`      | `timestamp` | NULL                                                |                         |             |
 | `createdAt`           | `timestamp` | NOT NULL                                            | `.defaultNow()`         |             |
@@ -9748,6 +9756,7 @@ CREATE TABLE `developer_videos` (
 	`errorReason` varchar(512),
 	`processing` json,
 	`storagePaidUntil` timestamp,
+	`test` boolean NOT NULL DEFAULT false,
 	`deletedAt` timestamp,
 	`filesDeletedAt` timestamp,
 	`createdAt` timestamp NOT NULL DEFAULT (now()),
@@ -9756,6 +9765,8 @@ CREATE TABLE `developer_videos` (
 );
 
 CREATE INDEX `app_created_idx` ON `developer_videos` (`appId`,`createdAt`);
+
+CREATE INDEX `test_created_idx` ON `developer_videos` (`test`,`createdAt`);
 
 CREATE INDEX `app_user_idx` ON `developer_videos` (`appId`,`externalUserId`);
 
@@ -9773,6 +9784,7 @@ ALTER TABLE `developer_videos` ADD CONSTRAINT `developer_videos_appId_developer_
 #### Indexes
 
 - INDEX `appId`, `createdAt`
+- INDEX `test`, `createdAt`
 - INDEX `appId`, `externalUserId`
 - INDEX `appId`, `deletedAt`
 - UNIQUE `playbackId`
@@ -9794,7 +9806,7 @@ db.select().from(developerVideos);
 ```
 
 ```sql
-select `id`, `appId`, `externalUserId`, `name`, `duration`, `width`, `height`, `fps`, `s3Key`, `transcriptionStatus`, `metadata`, `status`, `playbackId`, `maxResolutionTier`, `renditions`, `storedBytes`, `errorReason`, `processing`, `storagePaidUntil`, `deletedAt`, `filesDeletedAt`, `createdAt`, `updatedAt`
+select `id`, `appId`, `externalUserId`, `name`, `duration`, `width`, `height`, `fps`, `s3Key`, `transcriptionStatus`, `metadata`, `status`, `playbackId`, `maxResolutionTier`, `renditions`, `storedBytes`, `errorReason`, `processing`, `storagePaidUntil`, `test`, `deletedAt`, `filesDeletedAt`, `createdAt`, `updatedAt`
 from `developer_videos`
 ```
 
@@ -9816,7 +9828,7 @@ db.query.developerVideos.findMany();
 ```
 
 ```sql
-select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`externalUserId` as `externalUserId`, `d0`.`name` as `name`, `d0`.`duration` as `duration`, `d0`.`width` as `width`, `d0`.`height` as `height`, `d0`.`fps` as `fps`, `d0`.`s3Key` as `s3Key`, `d0`.`transcriptionStatus` as `transcriptionStatus`, `d0`.`metadata` as `metadata`, `d0`.`status` as `status`, `d0`.`playbackId` as `playbackId`, `d0`.`maxResolutionTier` as `maxResolutionTier`, `d0`.`renditions` as `renditions`, `d0`.`storedBytes` as `storedBytes`, `d0`.`errorReason` as `errorReason`, `d0`.`processing` as `processing`, `d0`.`storagePaidUntil` as `storagePaidUntil`, `d0`.`deletedAt` as `deletedAt`, `d0`.`filesDeletedAt` as `filesDeletedAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
+select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`externalUserId` as `externalUserId`, `d0`.`name` as `name`, `d0`.`duration` as `duration`, `d0`.`width` as `width`, `d0`.`height` as `height`, `d0`.`fps` as `fps`, `d0`.`s3Key` as `s3Key`, `d0`.`transcriptionStatus` as `transcriptionStatus`, `d0`.`metadata` as `metadata`, `d0`.`status` as `status`, `d0`.`playbackId` as `playbackId`, `d0`.`maxResolutionTier` as `maxResolutionTier`, `d0`.`renditions` as `renditions`, `d0`.`storedBytes` as `storedBytes`, `d0`.`errorReason` as `errorReason`, `d0`.`processing` as `processing`, `d0`.`storagePaidUntil` as `storagePaidUntil`, `d0`.`test` as `test`, `d0`.`deletedAt` as `deletedAt`, `d0`.`filesDeletedAt` as `filesDeletedAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
 from `developer_videos` as `d0`
 ```
 
@@ -9827,7 +9839,7 @@ db.query.developerVideos.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`externalUserId` as `externalUserId`, `d0`.`name` as `name`, `d0`.`duration` as `duration`, `d0`.`width` as `width`, `d0`.`height` as `height`, `d0`.`fps` as `fps`, `d0`.`s3Key` as `s3Key`, `d0`.`transcriptionStatus` as `transcriptionStatus`, `d0`.`metadata` as `metadata`, `d0`.`status` as `status`, `d0`.`playbackId` as `playbackId`, `d0`.`maxResolutionTier` as `maxResolutionTier`, `d0`.`renditions` as `renditions`, `d0`.`storedBytes` as `storedBytes`, `d0`.`errorReason` as `errorReason`, `d0`.`processing` as `processing`, `d0`.`storagePaidUntil` as `storagePaidUntil`, `d0`.`deletedAt` as `deletedAt`, `d0`.`filesDeletedAt` as `filesDeletedAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
+select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`externalUserId` as `externalUserId`, `d0`.`name` as `name`, `d0`.`duration` as `duration`, `d0`.`width` as `width`, `d0`.`height` as `height`, `d0`.`fps` as `fps`, `d0`.`s3Key` as `s3Key`, `d0`.`transcriptionStatus` as `transcriptionStatus`, `d0`.`metadata` as `metadata`, `d0`.`status` as `status`, `d0`.`playbackId` as `playbackId`, `d0`.`maxResolutionTier` as `maxResolutionTier`, `d0`.`renditions` as `renditions`, `d0`.`storedBytes` as `storedBytes`, `d0`.`errorReason` as `errorReason`, `d0`.`processing` as `processing`, `d0`.`storagePaidUntil` as `storagePaidUntil`, `d0`.`test` as `test`, `d0`.`deletedAt` as `deletedAt`, `d0`.`filesDeletedAt` as `filesDeletedAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
 from `developer_videos` as `d0`
 where `d0`.`id` = ?
 limit ?
@@ -9841,8 +9853,8 @@ db.insert(developerVideos).values({ id: "id", appId: "appId" });
 ```
 
 ```sql
-insert into `developer_videos` (`id`, `appId`, `externalUserId`, `name`, `duration`, `width`, `height`, `fps`, `s3Key`, `transcriptionStatus`, `metadata`, `status`, `playbackId`, `maxResolutionTier`, `renditions`, `storedBytes`, `errorReason`, `processing`, `storagePaidUntil`, `deletedAt`, `filesDeletedAt`, `createdAt`, `updatedAt`)
-values (?, ?, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
+insert into `developer_videos` (`id`, `appId`, `externalUserId`, `name`, `duration`, `width`, `height`, `fps`, `s3Key`, `transcriptionStatus`, `metadata`, `status`, `playbackId`, `maxResolutionTier`, `renditions`, `storedBytes`, `errorReason`, `processing`, `storagePaidUntil`, `test`, `deletedAt`, `filesDeletedAt`, `createdAt`, `updatedAt`)
+values (?, ?, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["id","appId"]
 ```
 
@@ -9906,6 +9918,7 @@ Table `developer_transcripts`.
 | `errorMessage`         | `varchar`    | NULL                                                |                        |             |
 | `metadata`             | `json`       | NULL                                                |                        |             |
 | `runId`                | `varchar`    | NULL                                                |                        |             |
+| `test`                 | `boolean`    | NOT NULL                                            | `.default(false)`      |             |
 | `queuedAt`             | `timestamp`  | NULL                                                |                        |             |
 | `startedAt`            | `timestamp`  | NULL                                                |                        |             |
 | `completedAt`          | `timestamp`  | NULL                                                |                        |             |
@@ -9940,6 +9953,7 @@ CREATE TABLE `developer_transcripts` (
 	`errorMessage` varchar(512),
 	`metadata` json,
 	`runId` varchar(32),
+	`test` boolean NOT NULL DEFAULT false,
 	`queuedAt` timestamp,
 	`startedAt` timestamp,
 	`completedAt` timestamp,
@@ -9989,7 +10003,7 @@ db.select().from(developerTranscripts);
 ```
 
 ```sql
-select `id`, `appId`, `externalUserId`, `name`, `status`, `sourceType`, `sourceUrl`, `videoId`, `requestedAt`, `s3Key`, `resultKey`, `sourceBytes`, `durationSeconds`, `requestedLanguage`, `language`, `text`, `wordCount`, `reservedMicroCredits`, `billedMicroCredits`, `errorCode`, `errorMessage`, `metadata`, `runId`, `queuedAt`, `startedAt`, `completedAt`, `deletedAt`, `createdAt`, `updatedAt`
+select `id`, `appId`, `externalUserId`, `name`, `status`, `sourceType`, `sourceUrl`, `videoId`, `requestedAt`, `s3Key`, `resultKey`, `sourceBytes`, `durationSeconds`, `requestedLanguage`, `language`, `text`, `wordCount`, `reservedMicroCredits`, `billedMicroCredits`, `errorCode`, `errorMessage`, `metadata`, `runId`, `test`, `queuedAt`, `startedAt`, `completedAt`, `deletedAt`, `createdAt`, `updatedAt`
 from `developer_transcripts`
 ```
 
@@ -10011,7 +10025,7 @@ db.query.developerTranscripts.findMany();
 ```
 
 ```sql
-select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`externalUserId` as `externalUserId`, `d0`.`name` as `name`, `d0`.`status` as `status`, `d0`.`sourceType` as `sourceType`, `d0`.`sourceUrl` as `sourceUrl`, `d0`.`videoId` as `videoId`, `d0`.`requestedAt` as `requestedAt`, `d0`.`s3Key` as `s3Key`, `d0`.`resultKey` as `resultKey`, `d0`.`sourceBytes` as `sourceBytes`, `d0`.`durationSeconds` as `durationSeconds`, `d0`.`requestedLanguage` as `requestedLanguage`, `d0`.`language` as `language`, `d0`.`text` as `text`, `d0`.`wordCount` as `wordCount`, `d0`.`reservedMicroCredits` as `reservedMicroCredits`, `d0`.`billedMicroCredits` as `billedMicroCredits`, `d0`.`errorCode` as `errorCode`, `d0`.`errorMessage` as `errorMessage`, `d0`.`metadata` as `metadata`, `d0`.`runId` as `runId`, `d0`.`queuedAt` as `queuedAt`, `d0`.`startedAt` as `startedAt`, `d0`.`completedAt` as `completedAt`, `d0`.`deletedAt` as `deletedAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
+select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`externalUserId` as `externalUserId`, `d0`.`name` as `name`, `d0`.`status` as `status`, `d0`.`sourceType` as `sourceType`, `d0`.`sourceUrl` as `sourceUrl`, `d0`.`videoId` as `videoId`, `d0`.`requestedAt` as `requestedAt`, `d0`.`s3Key` as `s3Key`, `d0`.`resultKey` as `resultKey`, `d0`.`sourceBytes` as `sourceBytes`, `d0`.`durationSeconds` as `durationSeconds`, `d0`.`requestedLanguage` as `requestedLanguage`, `d0`.`language` as `language`, `d0`.`text` as `text`, `d0`.`wordCount` as `wordCount`, `d0`.`reservedMicroCredits` as `reservedMicroCredits`, `d0`.`billedMicroCredits` as `billedMicroCredits`, `d0`.`errorCode` as `errorCode`, `d0`.`errorMessage` as `errorMessage`, `d0`.`metadata` as `metadata`, `d0`.`runId` as `runId`, `d0`.`test` as `test`, `d0`.`queuedAt` as `queuedAt`, `d0`.`startedAt` as `startedAt`, `d0`.`completedAt` as `completedAt`, `d0`.`deletedAt` as `deletedAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
 from `developer_transcripts` as `d0`
 ```
 
@@ -10022,7 +10036,7 @@ db.query.developerTranscripts.findFirst({ where: { id: "id" } });
 ```
 
 ```sql
-select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`externalUserId` as `externalUserId`, `d0`.`name` as `name`, `d0`.`status` as `status`, `d0`.`sourceType` as `sourceType`, `d0`.`sourceUrl` as `sourceUrl`, `d0`.`videoId` as `videoId`, `d0`.`requestedAt` as `requestedAt`, `d0`.`s3Key` as `s3Key`, `d0`.`resultKey` as `resultKey`, `d0`.`sourceBytes` as `sourceBytes`, `d0`.`durationSeconds` as `durationSeconds`, `d0`.`requestedLanguage` as `requestedLanguage`, `d0`.`language` as `language`, `d0`.`text` as `text`, `d0`.`wordCount` as `wordCount`, `d0`.`reservedMicroCredits` as `reservedMicroCredits`, `d0`.`billedMicroCredits` as `billedMicroCredits`, `d0`.`errorCode` as `errorCode`, `d0`.`errorMessage` as `errorMessage`, `d0`.`metadata` as `metadata`, `d0`.`runId` as `runId`, `d0`.`queuedAt` as `queuedAt`, `d0`.`startedAt` as `startedAt`, `d0`.`completedAt` as `completedAt`, `d0`.`deletedAt` as `deletedAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
+select `d0`.`id` as `id`, `d0`.`appId` as `appId`, `d0`.`externalUserId` as `externalUserId`, `d0`.`name` as `name`, `d0`.`status` as `status`, `d0`.`sourceType` as `sourceType`, `d0`.`sourceUrl` as `sourceUrl`, `d0`.`videoId` as `videoId`, `d0`.`requestedAt` as `requestedAt`, `d0`.`s3Key` as `s3Key`, `d0`.`resultKey` as `resultKey`, `d0`.`sourceBytes` as `sourceBytes`, `d0`.`durationSeconds` as `durationSeconds`, `d0`.`requestedLanguage` as `requestedLanguage`, `d0`.`language` as `language`, `d0`.`text` as `text`, `d0`.`wordCount` as `wordCount`, `d0`.`reservedMicroCredits` as `reservedMicroCredits`, `d0`.`billedMicroCredits` as `billedMicroCredits`, `d0`.`errorCode` as `errorCode`, `d0`.`errorMessage` as `errorMessage`, `d0`.`metadata` as `metadata`, `d0`.`runId` as `runId`, `d0`.`test` as `test`, `d0`.`queuedAt` as `queuedAt`, `d0`.`startedAt` as `startedAt`, `d0`.`completedAt` as `completedAt`, `d0`.`deletedAt` as `deletedAt`, `d0`.`createdAt` as `createdAt`, `d0`.`updatedAt` as `updatedAt`
 from `developer_transcripts` as `d0`
 where `d0`.`id` = ?
 limit ?
@@ -10041,8 +10055,8 @@ db.insert(developerTranscripts).values({
 ```
 
 ```sql
-insert into `developer_transcripts` (`id`, `appId`, `externalUserId`, `name`, `status`, `sourceType`, `sourceUrl`, `videoId`, `requestedAt`, `s3Key`, `resultKey`, `sourceBytes`, `durationSeconds`, `requestedLanguage`, `language`, `text`, `wordCount`, `reservedMicroCredits`, `billedMicroCredits`, `errorCode`, `errorMessage`, `metadata`, `runId`, `queuedAt`, `startedAt`, `completedAt`, `deletedAt`, `createdAt`, `updatedAt`)
-values (?, ?, default, default, ?, ?, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
+insert into `developer_transcripts` (`id`, `appId`, `externalUserId`, `name`, `status`, `sourceType`, `sourceUrl`, `videoId`, `requestedAt`, `s3Key`, `resultKey`, `sourceBytes`, `durationSeconds`, `requestedLanguage`, `language`, `text`, `wordCount`, `reservedMicroCredits`, `billedMicroCredits`, `errorCode`, `errorMessage`, `metadata`, `runId`, `test`, `queuedAt`, `startedAt`, `completedAt`, `deletedAt`, `createdAt`, `updatedAt`)
+values (?, ?, default, default, ?, ?, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default)
 -- params: ["id","appId","status","sourceType"]
 ```
 

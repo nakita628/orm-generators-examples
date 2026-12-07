@@ -984,6 +984,7 @@ Table developer_api_keys {
   id varchar [pk, not null]
   appId varchar [not null]
   keyType varchar [not null]
+  mode varchar [not null]
   keyPrefix varchar [not null]
   keyHash varchar [not null]
   encryptedKey text [not null]
@@ -1016,12 +1017,14 @@ Table developer_videos {
   errorReason varchar
   processing json
   storagePaidUntil timestamp
+  test boolean [not null]
   deletedAt timestamp
   filesDeletedAt timestamp
   createdAt timestamp [not null]
   updatedAt timestamp [not null]
   indexes {
     (appId, createdAt) [name: 'app_created_idx']
+    (test, createdAt) [name: 'test_created_idx']
     (appId, externalUserId) [name: 'app_user_idx']
     (appId, deletedAt) [name: 'app_deleted_idx']
     (playbackId) [unique, name: 'playback_id_idx']
@@ -1055,6 +1058,7 @@ Table developer_transcripts {
   errorMessage varchar
   metadata json
   runId varchar
+  test boolean [not null]
   queuedAt timestamp
   startedAt timestamp
   completedAt timestamp
