@@ -1,0 +1,311 @@
+{
+  "source": "drizzle/better-auth-cloudflare",
+  "about": "the Drizzle schema of [apps/drizzler/examples/better-auth-cloudflare](../../../apps/drizzler/examples/better-auth-cloudflare)",
+  "dialect": "sqlite",
+  "tables": 5,
+  "models": 5,
+  "fixes": [
+    "accounts.created_at: dbgenerated(\"cast(unixepoch('subsecond') * 1000 as integer)\") -> dbgenerated(\"(cast(unixepoch('subsecond') * 1000 as integer))\") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)",
+    "sessions.created_at: dbgenerated(\"cast(unixepoch('subsecond') * 1000 as integer)\") -> dbgenerated(\"(cast(unixepoch('subsecond') * 1000 as integer))\") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)",
+    "users.created_at: dbgenerated(\"cast(unixepoch('subsecond') * 1000 as integer)\") -> dbgenerated(\"(cast(unixepoch('subsecond') * 1000 as integer))\") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)",
+    "users.updated_at: dbgenerated(\"cast(unixepoch('subsecond') * 1000 as integer)\") -> dbgenerated(\"(cast(unixepoch('subsecond') * 1000 as integer))\") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)",
+    "verifications.created_at: dbgenerated(\"cast(unixepoch('subsecond') * 1000 as integer)\") -> dbgenerated(\"(cast(unixepoch('subsecond') * 1000 as integer))\") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)",
+    "verifications.updated_at: dbgenerated(\"cast(unixepoch('subsecond') * 1000 as integer)\") -> dbgenerated(\"(cast(unixepoch('subsecond') * 1000 as integer))\") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)",
+    "rate_limits: the name \"sqlite_autoindex_rate_limits_2\" of the unique of key dropped (SQLite reserves the sqlite_autoindex_ prefix, so no ORM can create an index called that)",
+    "sessions: the name \"sqlite_autoindex_sessions_2\" of the unique of token dropped (SQLite reserves the sqlite_autoindex_ prefix, so no ORM can create an index called that)",
+    "users: the name \"sqlite_autoindex_users_2\" of the unique of email dropped (SQLite reserves the sqlite_autoindex_ prefix, so no ORM can create an index called that)",
+    "rate_limits.id: String? -> String (a key field has to be required; SQLite lets a primary key column that is not an INTEGER hold NULLs, so `prisma db pull` writes it up as optional)",
+    "sessions.id: String? -> String (a key field has to be required; SQLite lets a primary key column that is not an INTEGER hold NULLs, so `prisma db pull` writes it up as optional)",
+    "users.id: String? -> String (a key field has to be required; SQLite lets a primary key column that is not an INTEGER hold NULLs, so `prisma db pull` writes it up as optional)"
+  ],
+  "prisma": "8.1.0-dev.9",
+  "pulled_at": "2026-12-07T19:58:35.535Z",
+  "sql": {
+    "prisma": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "\"rate_limits\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"sessions\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"users\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": []
+    },
+    "drizzle": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "\"accounts\"",
+          "only": "source"
+        },
+        {
+          "name": "\"rate_limits\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"sessions\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"users\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"verifications\"",
+          "only": "source"
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "differs:2"
+    },
+    "kysely": {
+      "status": "none"
+    },
+    "sqlalchemy": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "\"accounts\"",
+          "only": "source"
+        },
+        {
+          "name": "\"rate_limits\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"sessions\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"users\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"verifications\"",
+          "only": "source"
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "differs:2"
+    },
+    "django": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "\"accounts\"",
+          "only": "source"
+        },
+        {
+          "name": "\"rate_limits\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"sessions\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL",
+            "- \"created_at\" INTEGER NOT NULL DEFAULT cast(unixepoch('subsecond') * 1000 as integer)",
+            "+ \"created_at\" INTEGER NOT NULL DEFAULT ((cast(unixepoch('subsecond') * 1000 as integer)))",
+            "- FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON UPDATE NO ACTION ON DELETE CASCADE",
+            "+ FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON UPDATE NO ACTION ON DELETE NO ACTION"
+          ]
+        },
+        {
+          "name": "\"users\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL",
+            "- \"email_verified\" INTEGER NOT NULL DEFAULT false",
+            "+ \"email_verified\" INTEGER NOT NULL DEFAULT (false)",
+            "- \"created_at\" INTEGER NOT NULL DEFAULT cast(unixepoch('subsecond') * 1000 as integer)",
+            "+ \"created_at\" INTEGER NOT NULL DEFAULT ((cast(unixepoch('subsecond') * 1000 as integer)))",
+            "- \"updated_at\" INTEGER NOT NULL DEFAULT cast(unixepoch('subsecond') * 1000 as integer)",
+            "+ \"updated_at\" INTEGER NOT NULL DEFAULT ((cast(unixepoch('subsecond') * 1000 as integer)))",
+            "- \"is_anonymous\" INTEGER DEFAULT false",
+            "+ \"is_anonymous\" INTEGER DEFAULT (false)"
+          ]
+        },
+        {
+          "name": "\"verifications\"",
+          "only": "source"
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "differs:4"
+    },
+    "gorm": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "\"accounts\"",
+          "only": "source"
+        },
+        {
+          "name": "\"rate_limits\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"sessions\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"users\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"verifications\"",
+          "only": "source"
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "differs:2"
+    },
+    "sea-orm": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "\"accounts\"",
+          "only": "source"
+        },
+        {
+          "name": "\"rate_limits\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"sessions\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL",
+            "- INDEX (\"user_id\")"
+          ]
+        },
+        {
+          "name": "\"users\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"verifications\"",
+          "only": "source"
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "differs:3"
+    },
+    "ecto": {
+      "status": "none"
+    },
+    "activerecord": {
+      "status": "none"
+    },
+    "eloquent": {
+      "status": "none"
+    },
+    "efcore": {
+      "status": "differs",
+      "tables": [
+        {
+          "name": "\"accounts\"",
+          "only": "source"
+        },
+        {
+          "name": "\"rate_limits\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL"
+          ]
+        },
+        {
+          "name": "\"sessions\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL",
+            "- \"created_at\" INTEGER NOT NULL DEFAULT cast(unixepoch('subsecond') * 1000 as integer)",
+            "+ \"created_at\" INTEGER NOT NULL DEFAULT (cast(unixepoch('subsecond') * 1000 as integer))"
+          ]
+        },
+        {
+          "name": "\"users\"",
+          "lines": [
+            "- \"id\" TEXT",
+            "+ \"id\" TEXT NOT NULL",
+            "- \"created_at\" INTEGER NOT NULL DEFAULT cast(unixepoch('subsecond') * 1000 as integer)",
+            "+ \"created_at\" INTEGER NOT NULL DEFAULT (cast(unixepoch('subsecond') * 1000 as integer))",
+            "- \"updated_at\" INTEGER NOT NULL DEFAULT cast(unixepoch('subsecond') * 1000 as integer)",
+            "+ \"updated_at\" INTEGER NOT NULL DEFAULT (cast(unixepoch('subsecond') * 1000 as integer))"
+          ]
+        },
+        {
+          "name": "\"verifications\"",
+          "only": "source"
+        }
+      ],
+      "onlySource": [],
+      "onlyHere": [],
+      "prisma": "differs:4"
+    },
+    "exposed": {
+      "status": "not-generated"
+    }
+  },
+  "hekireki": "0.61.0",
+  "checked_at": "2026-12-07T19:59:25.916Z"
+}

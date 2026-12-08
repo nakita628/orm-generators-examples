@@ -1,0 +1,765 @@
+{
+  "orms": [
+    {
+      "orm": "drizzle",
+      "fatal": false,
+      "generatorError": false,
+      "notGenerated": false,
+      "checks": {
+        "model": {
+          "ok": 20,
+          "total": 20
+        },
+        "insert": {
+          "ok": 20,
+          "total": 20
+        },
+        "read": {
+          "ok": 20,
+          "total": 20
+        },
+        "update": {
+          "ok": 15,
+          "total": 15
+        },
+        "relations": {
+          "ok": 52,
+          "total": 52
+        },
+        "delete": {
+          "ok": 20,
+          "total": 20
+        }
+      },
+      "findings": 0,
+      "ddl": "same"
+    },
+    {
+      "orm": "kysely",
+      "fatal": false,
+      "generatorError": false,
+      "notGenerated": false,
+      "checks": {
+        "model": {
+          "ok": 20,
+          "total": 20
+        },
+        "insert": {
+          "ok": 20,
+          "total": 20
+        },
+        "read": {
+          "ok": 20,
+          "total": 20
+        },
+        "update": {
+          "ok": 15,
+          "total": 15
+        },
+        "relations": {
+          "ok": 0,
+          "total": 0
+        },
+        "delete": {
+          "ok": 20,
+          "total": 20
+        }
+      },
+      "findings": 0,
+      "ddl": "na"
+    },
+    {
+      "orm": "sqlalchemy",
+      "fatal": false,
+      "generatorError": false,
+      "notGenerated": false,
+      "checks": {
+        "model": {
+          "ok": 20,
+          "total": 20
+        },
+        "insert": {
+          "ok": 20,
+          "total": 20
+        },
+        "read": {
+          "ok": 20,
+          "total": 20
+        },
+        "update": {
+          "ok": 15,
+          "total": 15
+        },
+        "relations": {
+          "ok": 52,
+          "total": 52
+        },
+        "delete": {
+          "ok": 20,
+          "total": 20
+        }
+      },
+      "findings": 0,
+      "ddl": "same"
+    },
+    {
+      "orm": "django",
+      "fatal": false,
+      "generatorError": false,
+      "notGenerated": false,
+      "checks": {
+        "model": {
+          "ok": 20,
+          "total": 20
+        },
+        "insert": {
+          "ok": 20,
+          "total": 20
+        },
+        "read": {
+          "ok": 20,
+          "total": 20
+        },
+        "update": {
+          "ok": 15,
+          "total": 15
+        },
+        "relations": {
+          "ok": 52,
+          "total": 52
+        },
+        "delete": {
+          "ok": 20,
+          "total": 20
+        }
+      },
+      "findings": 0,
+      "ddl": "differs"
+    },
+    {
+      "orm": "gorm",
+      "fatal": false,
+      "generatorError": false,
+      "notGenerated": false,
+      "checks": {
+        "model": {
+          "ok": 20,
+          "total": 20
+        },
+        "insert": {
+          "ok": 20,
+          "total": 20
+        },
+        "read": {
+          "ok": 20,
+          "total": 20
+        },
+        "update": {
+          "ok": 15,
+          "total": 15
+        },
+        "relations": {
+          "ok": 52,
+          "total": 52
+        },
+        "delete": {
+          "ok": 20,
+          "total": 20
+        }
+      },
+      "findings": 0,
+      "ddl": "same"
+    },
+    {
+      "orm": "sea-orm",
+      "fatal": false,
+      "generatorError": false,
+      "notGenerated": false,
+      "checks": {
+        "model": {
+          "ok": 20,
+          "total": 20
+        },
+        "insert": {
+          "ok": 20,
+          "total": 20
+        },
+        "read": {
+          "ok": 20,
+          "total": 20
+        },
+        "update": {
+          "ok": 15,
+          "total": 15
+        },
+        "relations": {
+          "ok": 50,
+          "total": 50
+        },
+        "delete": {
+          "ok": 20,
+          "total": 20
+        }
+      },
+      "findings": 0,
+      "ddl": "differs"
+    },
+    {
+      "orm": "ecto",
+      "fatal": false,
+      "generatorError": false,
+      "notGenerated": false,
+      "checks": {
+        "model": {
+          "ok": 20,
+          "total": 20
+        },
+        "insert": {
+          "ok": 20,
+          "total": 20
+        },
+        "read": {
+          "ok": 20,
+          "total": 20
+        },
+        "update": {
+          "ok": 15,
+          "total": 15
+        },
+        "relations": {
+          "ok": 52,
+          "total": 52
+        },
+        "delete": {
+          "ok": 20,
+          "total": 20
+        }
+      },
+      "findings": 0,
+      "ddl": "na"
+    },
+    {
+      "orm": "activerecord",
+      "fatal": false,
+      "generatorError": false,
+      "notGenerated": false,
+      "checks": {
+        "model": {
+          "ok": 20,
+          "total": 20
+        },
+        "insert": {
+          "ok": 20,
+          "total": 20
+        },
+        "read": {
+          "ok": 20,
+          "total": 20
+        },
+        "update": {
+          "ok": 15,
+          "total": 15
+        },
+        "relations": {
+          "ok": 52,
+          "total": 52
+        },
+        "delete": {
+          "ok": 20,
+          "total": 20
+        }
+      },
+      "findings": 0,
+      "ddl": "na"
+    },
+    {
+      "orm": "eloquent",
+      "fatal": false,
+      "generatorError": false,
+      "notGenerated": false,
+      "checks": {
+        "model": {
+          "ok": 20,
+          "total": 20
+        },
+        "insert": {
+          "ok": 20,
+          "total": 20
+        },
+        "read": {
+          "ok": 20,
+          "total": 20
+        },
+        "update": {
+          "ok": 15,
+          "total": 15
+        },
+        "relations": {
+          "ok": 52,
+          "total": 52
+        },
+        "delete": {
+          "ok": 20,
+          "total": 20
+        }
+      },
+      "findings": 0,
+      "ddl": "na"
+    },
+    {
+      "orm": "efcore",
+      "fatal": false,
+      "generatorError": false,
+      "notGenerated": false,
+      "checks": {
+        "model": {
+          "ok": 20,
+          "total": 20
+        },
+        "insert": {
+          "ok": 20,
+          "total": 20
+        },
+        "read": {
+          "ok": 20,
+          "total": 20
+        },
+        "update": {
+          "ok": 15,
+          "total": 15
+        },
+        "relations": {
+          "ok": 52,
+          "total": 52
+        },
+        "delete": {
+          "ok": 20,
+          "total": 20
+        }
+      },
+      "findings": 0,
+      "ddl": "same"
+    },
+    {
+      "orm": "exposed",
+      "fatal": false,
+      "generatorError": false,
+      "notGenerated": false,
+      "checks": {
+        "model": {
+          "ok": 20,
+          "total": 20
+        },
+        "insert": {
+          "ok": 20,
+          "total": 20
+        },
+        "read": {
+          "ok": 20,
+          "total": 20
+        },
+        "update": {
+          "ok": 15,
+          "total": 15
+        },
+        "relations": {
+          "ok": 52,
+          "total": 52
+        },
+        "delete": {
+          "ok": 20,
+          "total": 20
+        }
+      },
+      "findings": 0,
+      "ddl": "same"
+    }
+  ],
+  "results": [
+    {
+      "orm": "drizzle",
+      "crud": {
+        "counts": {
+          "model": {
+            "ok": 20,
+            "total": 20
+          },
+          "insert": {
+            "ok": 20,
+            "total": 20
+          },
+          "read": {
+            "ok": 20,
+            "total": 20
+          },
+          "update": {
+            "ok": 15,
+            "total": 15
+          },
+          "relations": {
+            "ok": 52,
+            "total": 52
+          },
+          "delete": {
+            "ok": 20,
+            "total": 20
+          }
+        },
+        "findings": []
+      },
+      "ddl": {
+        "diff": ""
+      }
+    },
+    {
+      "orm": "kysely",
+      "crud": {
+        "counts": {
+          "model": {
+            "ok": 20,
+            "total": 20
+          },
+          "insert": {
+            "ok": 20,
+            "total": 20
+          },
+          "read": {
+            "ok": 20,
+            "total": 20
+          },
+          "update": {
+            "ok": 15,
+            "total": 15
+          },
+          "relations": {
+            "ok": 0,
+            "total": 0
+          },
+          "delete": {
+            "ok": 20,
+            "total": 20
+          }
+        },
+        "findings": []
+      },
+      "ddl": {
+        "na": "hekireki-kysely writes types only; the tables come from Prisma."
+      }
+    },
+    {
+      "orm": "sqlalchemy",
+      "crud": {
+        "counts": {
+          "model": {
+            "ok": 20,
+            "total": 20
+          },
+          "insert": {
+            "ok": 20,
+            "total": 20
+          },
+          "read": {
+            "ok": 20,
+            "total": 20
+          },
+          "update": {
+            "ok": 15,
+            "total": 15
+          },
+          "relations": {
+            "ok": 52,
+            "total": 52
+          },
+          "delete": {
+            "ok": 20,
+            "total": 20
+          }
+        },
+        "findings": []
+      },
+      "ddl": {
+        "diff": ""
+      }
+    },
+    {
+      "orm": "django",
+      "crud": {
+        "counts": {
+          "model": {
+            "ok": 20,
+            "total": 20
+          },
+          "insert": {
+            "ok": 20,
+            "total": 20
+          },
+          "read": {
+            "ok": 20,
+            "total": 20
+          },
+          "update": {
+            "ok": 15,
+            "total": 15
+          },
+          "relations": {
+            "ok": 52,
+            "total": 52
+          },
+          "delete": {
+            "ok": 20,
+            "total": 20
+          }
+        },
+        "findings": []
+      },
+      "ddl": {
+        "diff": "-- RenameIndex\nALTER INDEX \"auth_group__group_i_56451c_idx\" RENAME TO \"auth_group_permissions_group_id_b120cbf9\";\n\n-- RenameIndex\nALTER INDEX \"auth_group__permiss_70720c_idx\" RENAME TO \"auth_group_permissions_permission_id_84c5c92e\";\n\n-- RenameIndex\nALTER INDEX \"auth_permis_content_2e1e7f_idx\" RENAME TO \"auth_permission_content_type_id_2f476e4b\";\n\n-- RenameIndex\nALTER INDEX \"auth_user_g_group_i_b1969d_idx\" RENAME TO \"auth_user_groups_group_id_97559544\";\n\n-- RenameIndex\nALTER INDEX \"auth_user_g_user_id_80d319_idx\" RENAME TO \"auth_user_groups_user_id_6a12ed8b\";\n\n-- RenameIndex\nALTER INDEX \"auth_user_u_permiss_9d102f_idx\" RENAME TO \"auth_user_user_permissions_permission_id_1fbb5f2c\";\n\n-- RenameIndex\nALTER INDEX \"auth_user_u_user_id_0249bb_idx\" RENAME TO \"auth_user_user_permissions_user_id_a95ead1b\";\n\n-- RenameIndex\nALTER INDEX \"django_admi_content_3bf227_idx\" RENAME TO \"django_admin_log_content_type_id_c4bce8eb\";\n\n-- RenameIndex\nALTER INDEX \"django_admi_user_id_a427ca_idx\" RENAME TO \"django_admin_log_user_id_c564eba6\";\n\n-- RenameIndex\nALTER INDEX \"django_sess_expire__73ed74_idx\" RENAME TO \"django_session_expire_date_a5c62663\";\n\n-- RenameIndex\nALTER INDEX \"plans_billi_created_7dae28_idx\" RENAME TO \"plans_billinginfo_created_e5762fb7\";\n\n-- RenameIndex\nALTER INDEX \"plans_billi_name_3c3f02_idx\" RENAME TO \"plans_billinginfo_name_e69c18c3\";\n\n-- RenameIndex\nALTER INDEX \"plans_billi_tax_num_74d32b_idx\" RENAME TO \"plans_billinginfo_tax_number_afb5dea3\";\n\n-- RenameIndex\nALTER INDEX \"plans_invoi_credit__8c975c_idx\" RENAME TO \"plans_invoice_credit_note_for_id_1da49395\";\n\n-- RenameIndex\nALTER INDEX \"plans_invoi_issued__50aff5_idx\" RENAME TO \"plans_invoice_issued_duplicate_3993f4e4\";\n\n-- RenameIndex\nALTER INDEX \"plans_invoi_order_i_0766f0_idx\" RENAME TO \"plans_invoice_order_id_85fdb39d\";\n\n-- RenameIndex\nALTER INDEX \"plans_invoi_payment_88e0df_idx\" RENAME TO \"plans_invoice_payment_date_165bea35\";\n\n-- RenameIndex\nALTER INDEX \"plans_invoi_require_6df8cb_idx\" RENAME TO \"plans_invoice_require_shipment_6591adce\";\n\n-- RenameIndex\nALTER INDEX \"plans_invoi_selling_d1bbbf_idx\" RENAME TO \"plans_invoice_selling_date_a8bf61a5\";\n\n-- RenameIndex\nALTER INDEX \"plans_order_pricing_7c56a1_idx\" RENAME TO \"plans_order_pricing_id_0dbc53e8\";\n\n-- RenameIndex\nALTER INDEX \"plans_order_userpla_9830ed_idx\" RENAME TO \"plans_order_userplan_plan_before_id_7b2d56f3\";\n\n-- RenameIndex\nALTER INDEX \"plans_plan_customi_4d0da0_idx\" RENAME TO \"plans_plan_customized_id_a5e0e78b\";\n\n-- RenameIndex\nALTER INDEX \"plans_planp_created_37bd49_idx\" RENAME TO \"plans_planpricing_created_e2beaf3d\";\n\n-- RenameIndex\nALTER INDEX \"plans_planp_plan_id_c1a1d1_idx\" RENAME TO \"plans_planpricing_plan_id_4072d329\";\n\n-- RenameIndex\nALTER INDEX \"plans_planp_price_89c80c_idx\" RENAME TO \"plans_planpricing_price_3d4f8940\";\n\n-- RenameIndex\nALTER INDEX \"plans_planp_pricing_37dc42_idx\" RENAME TO \"plans_planpricing_pricing_id_2c2b0761\";\n\n-- RenameIndex\nALTER INDEX \"plans_planq_created_a5cac9_idx\" RENAME TO \"plans_planquota_created_afe30275\";\n\n-- RenameIndex\nALTER INDEX \"plans_planq_plan_id_45eb5f_idx\" RENAME TO \"plans_planquota_plan_id_9d7fe141\";\n\n-- RenameIndex\nALTER INDEX \"plans_planq_quota_i_51e330_idx\" RENAME TO \"plans_planquota_quota_id_72a65bec\";\n\n-- RenameIndex\nALTER INDEX \"plans_recur_amount_bd04b9_idx\" RENAME TO \"plans_recurringuserplan_amount_bb726812\";\n\n-- RenameIndex\nALTER INDEX \"plans_recur_created_048a2d_idx\" RENAME TO \"plans_recurringuserplan_created_e1b360e5\";\n\n-- RenameIndex\nALTER INDEX \"plans_recur_pricing_71ae21_idx\" RENAME TO \"plans_recurringuserplan_pricing_id_d27a589c\";\n\n-- RenameIndex\nALTER INDEX \"plans_recur_renewal_e0f474_idx\" RENAME TO \"plans_recurringuserplan_renewal_triggered_by_c4ca3377\";\n\n-- RenameIndex\nALTER INDEX \"plans_recur_tax_39de83_idx\" RENAME TO \"plans_recurringuserplan_tax_fb303de5\";\n\n-- RenameIndex\nALTER INDEX \"plans_userp_created_37058e_idx\" RENAME TO \"plans_userplan_created_5193d3db\";\n\n-- RenameIndex\nALTER INDEX \"plans_userp_plan_id_367d5b_idx\" RENAME TO \"plans_userplan_plan_id_0d1d0b4b\";"
+      }
+    },
+    {
+      "orm": "gorm",
+      "crud": {
+        "counts": {
+          "model": {
+            "ok": 20,
+            "total": 20
+          },
+          "insert": {
+            "ok": 20,
+            "total": 20
+          },
+          "read": {
+            "ok": 20,
+            "total": 20
+          },
+          "update": {
+            "ok": 15,
+            "total": 15
+          },
+          "relations": {
+            "ok": 52,
+            "total": 52
+          },
+          "delete": {
+            "ok": 20,
+            "total": 20
+          }
+        },
+        "findings": []
+      },
+      "ddl": {
+        "diff": ""
+      }
+    },
+    {
+      "orm": "sea-orm",
+      "crud": {
+        "counts": {
+          "model": {
+            "ok": 20,
+            "total": 20
+          },
+          "insert": {
+            "ok": 20,
+            "total": 20
+          },
+          "read": {
+            "ok": 20,
+            "total": 20
+          },
+          "update": {
+            "ok": 15,
+            "total": 15
+          },
+          "relations": {
+            "ok": 50,
+            "total": 50
+          },
+          "delete": {
+            "ok": 20,
+            "total": 20
+          }
+        },
+        "findings": []
+      },
+      "ddl": {
+        "diff": "-- CreateIndex\nCREATE INDEX \"auth_group_name_a6ea08ec_like\" ON \"auth_group\"(\"name\");\n\n-- CreateIndex\nCREATE INDEX \"auth_group_permissions_group_id_b120cbf9\" ON \"auth_group_permissions\"(\"group_id\");\n\n-- CreateIndex\nCREATE INDEX \"auth_group_permissions_permission_id_84c5c92e\" ON \"auth_group_permissions\"(\"permission_id\");\n\n-- CreateIndex\nCREATE UNIQUE INDEX \"auth_group_permissions_group_id_permission_id_0cd325b0_uniq\" ON \"auth_group_permissions\"(\"group_id\", \"permission_id\");\n\n-- CreateIndex\nCREATE INDEX \"auth_permission_content_type_id_2f476e4b\" ON \"auth_permission\"(\"content_type_id\");\n\n-- CreateIndex\nCREATE UNIQUE INDEX \"auth_permission_content_type_id_codename_01ab375a_uniq\" ON \"auth_permission\"(\"content_type_id\", \"codename\");\n\n-- CreateIndex\nCREATE INDEX \"auth_user_username_6821ab7c_like\" ON \"auth_user\"(\"username\");\n\n-- CreateIndex\nCREATE INDEX \"auth_user_groups_group_id_97559544\" ON \"auth_user_groups\"(\"group_id\");\n\n-- CreateIndex\nCREATE INDEX \"auth_user_groups_user_id_6a12ed8b\" ON \"auth_user_groups\"(\"user_id\");\n\n-- CreateIndex\nCREATE UNIQUE INDEX \"auth_user_groups_user_id_group_id_94350c0c_uniq\" ON \"auth_user_groups\"(\"user_id\", \"group_id\");\n\n-- CreateIndex\nCREATE INDEX \"auth_user_user_permissions_permission_id_1fbb5f2c\" ON \"auth_user_user_permissions\"(\"permission_id\");\n\n-- CreateIndex\nCREATE INDEX \"auth_user_user_permissions_user_id_a95ead1b\" ON \"auth_user_user_permissions\"(\"user_id\");\n\n-- CreateIndex\nCREATE UNIQUE INDEX \"auth_user_user_permissions_user_id_permission_id_14a6b632_uniq\" ON \"auth_user_user_permissions\"(\"user_id\", \"permission_id\");\n\n-- CreateIndex\nCREATE INDEX \"django_admin_log_content_type_id_c4bce8eb\" ON \"django_admin_log\"(\"content_type_id\");\n\n-- CreateIndex\nCREATE INDEX \"django_admin_log_user_id_c564eba6\" ON \"django_admin_log\"(\"user_id\");\n\n-- CreateIndex\nCREATE UNIQUE INDEX \"django_content_type_app_label_model_76bd3d3b_uniq\" ON \"django_content_type\"(\"app_label\", \"model\");\n\n-- CreateIndex\nCREATE INDEX \"django_session_expire_date_a5c62663\" ON \"django_session\"(\"expire_date\");\n\n-- CreateIndex\nCREATE INDEX \"django_session_session_key_c0390e0f_like\" ON \"django_session\"(\"session_key\");\n\n-- CreateIndex\nCREATE INDEX \"django_site_domain_a2e37b91_like\" ON \"django_site\"(\"domain\");\n\n-- CreateIndex\nCREATE INDEX \"plans_billinginfo_created_e5762fb7\" ON \"plans_billinginfo\"(\"created\");\n\n-- CreateIndex\nCREATE INDEX \"plans_billinginfo_name_e69c18c3\" ON \"plans_billinginfo\"(\"name\");\n\n-- CreateIndex\nCREATE INDEX \"plans_billinginfo_name_e69c18c3_like\" ON \"plans_billinginfo\"(\"name\");\n\n-- CreateIndex\nCREATE INDEX \"plans_billinginfo_tax_number_afb5dea3\" ON \"plans_billinginfo\"(\"tax_number\");\n\n-- CreateIndex\nCREATE INDEX \"plans_billinginfo_tax_number_afb5dea3_like\" ON \"plans_billinginfo\"(\"tax_number\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_created_d7962606\" ON \"plans_invoice\"(\"created\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_credit_note_for_id_1da49395\" ON \"plans_invoice\"(\"credit_note_for_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_issued_74955383\" ON \"plans_invoice\"(\"issued\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_issued_duplicate_3993f4e4\" ON \"plans_invoice\"(\"issued_duplicate\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_number_029c6241\" ON \"plans_invoice\"(\"number\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_order_id_85fdb39d\" ON \"plans_invoice\"(\"order_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_payment_date_165bea35\" ON \"plans_invoice\"(\"payment_date\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_require_shipment_6591adce\" ON \"plans_invoice\"(\"require_shipment\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_selling_date_a8bf61a5\" ON \"plans_invoice\"(\"selling_date\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_tax_bbc119a4\" ON \"plans_invoice\"(\"tax\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_type_d48ee091\" ON \"plans_invoice\"(\"type\");\n\n-- CreateIndex\nCREATE INDEX \"plans_invoice_user_id_2acf7921\" ON \"plans_invoice\"(\"user_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_order_amount_b26e68f2\" ON \"plans_order\"(\"amount\");\n\n-- CreateIndex\nCREATE INDEX \"plans_order_completed_6c33dd84\" ON \"plans_order\"(\"completed\");\n\n-- CreateIndex\nCREATE INDEX \"plans_order_created_643392c9\" ON \"plans_order\"(\"created\");\n\n-- CreateIndex\nCREATE INDEX \"plans_order_plan_id_a7d62a45\" ON \"plans_order\"(\"plan_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_order_pricing_id_0dbc53e8\" ON \"plans_order\"(\"pricing_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_order_tax_1ee29bf0\" ON \"plans_order\"(\"tax\");\n\n-- CreateIndex\nCREATE INDEX \"plans_order_user_id_d59f4b51\" ON \"plans_order\"(\"user_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_order_userplan_plan_before_id_7b2d56f3\" ON \"plans_order\"(\"userplan_plan_before_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_plan_available_a258855c\" ON \"plans_plan\"(\"available\");\n\n-- CreateIndex\nCREATE INDEX \"plans_plan_created_07bdbc3f\" ON \"plans_plan\"(\"created\");\n\n-- CreateIndex\nCREATE INDEX \"plans_plan_customized_id_a5e0e78b\" ON \"plans_plan\"(\"customized_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_plan_order_579f69c5\" ON \"plans_plan\"(\"order\");\n\n-- CreateIndex\nCREATE INDEX \"plans_plan_slug_ac82072e_like\" ON \"plans_plan\"(\"slug\");\n\n-- CreateIndex\nCREATE INDEX \"plans_plan_visible_f04f078b\" ON \"plans_plan\"(\"visible\");\n\n-- CreateIndex\nCREATE INDEX \"plans_planpricing_created_e2beaf3d\" ON \"plans_planpricing\"(\"created\");\n\n-- CreateIndex\nCREATE INDEX \"plans_planpricing_plan_id_4072d329\" ON \"plans_planpricing\"(\"plan_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_planpricing_price_3d4f8940\" ON \"plans_planpricing\"(\"price\");\n\n-- CreateIndex\nCREATE INDEX \"plans_planpricing_pricing_id_2c2b0761\" ON \"plans_planpricing\"(\"pricing_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_planquota_created_afe30275\" ON \"plans_planquota\"(\"created\");\n\n-- CreateIndex\nCREATE INDEX \"plans_planquota_plan_id_9d7fe141\" ON \"plans_planquota\"(\"plan_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_planquota_quota_id_72a65bec\" ON \"plans_planquota\"(\"quota_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_pricing_created_211aacc8\" ON \"plans_pricing\"(\"created\");\n\n-- CreateIndex\nCREATE INDEX \"plans_pricing_period_db4f2428\" ON \"plans_pricing\"(\"period\");\n\n-- CreateIndex\nCREATE INDEX \"plans_quota_codename_4db005b7_like\" ON \"plans_quota\"(\"codename\");\n\n-- CreateIndex\nCREATE INDEX \"plans_quota_created_8ae02a42\" ON \"plans_quota\"(\"created\");\n\n-- CreateIndex\nCREATE INDEX \"plans_quota_order_dee24da3\" ON \"plans_quota\"(\"order\");\n\n-- CreateIndex\nCREATE INDEX \"plans_recurringuserplan_amount_bb726812\" ON \"plans_recurringuserplan\"(\"amount\");\n\n-- CreateIndex\nCREATE INDEX \"plans_recurringuserplan_created_e1b360e5\" ON \"plans_recurringuserplan\"(\"created\");\n\n-- CreateIndex\nCREATE INDEX \"plans_recurringuserplan_pricing_id_d27a589c\" ON \"plans_recurringuserplan\"(\"pricing_id\");\n\n-- CreateIndex\nCREATE INDEX \"plans_recurringuserplan_renewal_triggered_by_c4ca3377\" ON \"plans_recurringuserplan\"(\"renewal_triggered_by\");\n\n-- CreateIndex\nCREATE INDEX \"plans_recurringuserplan_tax_fb303de5\" ON \"plans_recurringuserplan\"(\"tax\");\n\n-- CreateIndex\nCREATE INDEX \"plans_userplan_active_d4023ffa\" ON \"plans_userplan\"(\"active\");\n\n-- CreateIndex\nCREATE INDEX \"plans_userplan_created_5193d3db\" ON \"plans_userplan\"(\"created\");\n\n-- CreateIndex\nCREATE INDEX \"plans_userplan_expire_f939a8c9\" ON \"plans_userplan\"(\"expire\");\n\n-- CreateIndex\nCREATE INDEX \"plans_userplan_plan_id_0d1d0b4b\" ON \"plans_userplan\"(\"plan_id\");"
+      }
+    },
+    {
+      "orm": "ecto",
+      "crud": {
+        "counts": {
+          "model": {
+            "ok": 20,
+            "total": 20
+          },
+          "insert": {
+            "ok": 20,
+            "total": 20
+          },
+          "read": {
+            "ok": 20,
+            "total": 20
+          },
+          "update": {
+            "ok": 15,
+            "total": 15
+          },
+          "relations": {
+            "ok": 52,
+            "total": 52
+          },
+          "delete": {
+            "ok": 20,
+            "total": 20
+          }
+        },
+        "findings": []
+      },
+      "ddl": {
+        "na": "Ecto schemas do not create tables (migrations are written by hand); the tables come from Prisma."
+      }
+    },
+    {
+      "orm": "activerecord",
+      "crud": {
+        "counts": {
+          "model": {
+            "ok": 20,
+            "total": 20
+          },
+          "insert": {
+            "ok": 20,
+            "total": 20
+          },
+          "read": {
+            "ok": 20,
+            "total": 20
+          },
+          "update": {
+            "ok": 15,
+            "total": 15
+          },
+          "relations": {
+            "ok": 52,
+            "total": 52
+          },
+          "delete": {
+            "ok": 20,
+            "total": 20
+          }
+        },
+        "findings": []
+      },
+      "ddl": {
+        "na": "hekireki-activerecord writes models only (no migrations or schema.rb); the tables come from Prisma."
+      }
+    },
+    {
+      "orm": "eloquent",
+      "crud": {
+        "counts": {
+          "model": {
+            "ok": 20,
+            "total": 20
+          },
+          "insert": {
+            "ok": 20,
+            "total": 20
+          },
+          "read": {
+            "ok": 20,
+            "total": 20
+          },
+          "update": {
+            "ok": 15,
+            "total": 15
+          },
+          "relations": {
+            "ok": 52,
+            "total": 52
+          },
+          "delete": {
+            "ok": 20,
+            "total": 20
+          }
+        },
+        "findings": []
+      },
+      "ddl": {
+        "na": "hekireki-eloquent writes models only (no migrations); the tables come from Prisma."
+      }
+    },
+    {
+      "orm": "efcore",
+      "crud": {
+        "counts": {
+          "model": {
+            "ok": 20,
+            "total": 20
+          },
+          "insert": {
+            "ok": 20,
+            "total": 20
+          },
+          "read": {
+            "ok": 20,
+            "total": 20
+          },
+          "update": {
+            "ok": 15,
+            "total": 15
+          },
+          "relations": {
+            "ok": 52,
+            "total": 52
+          },
+          "delete": {
+            "ok": 20,
+            "total": 20
+          }
+        },
+        "findings": []
+      },
+      "ddl": {
+        "diff": ""
+      }
+    },
+    {
+      "orm": "exposed",
+      "crud": {
+        "counts": {
+          "model": {
+            "ok": 20,
+            "total": 20
+          },
+          "insert": {
+            "ok": 20,
+            "total": 20
+          },
+          "read": {
+            "ok": 20,
+            "total": 20
+          },
+          "update": {
+            "ok": 15,
+            "total": 15
+          },
+          "relations": {
+            "ok": 52,
+            "total": 52
+          },
+          "delete": {
+            "ok": 20,
+            "total": 20
+          }
+        },
+        "findings": []
+      },
+      "ddl": {
+        "diff": ""
+      }
+    }
+  ]
+}

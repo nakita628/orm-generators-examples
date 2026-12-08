@@ -1,0 +1,96 @@
+// drizzle/better-auth-cloudflare: the tables that drizzle-kit creates from the Drizzle schema of apps/drizzler/examples/better-auth-cloudflare,
+// written up by `prisma db pull`. Written by pull/pull.mjs; do not edit.
+//
+// Changed from what `prisma db pull` wrote, which `prisma validate` or `prisma db push` refuses:
+// - accounts.created_at: dbgenerated("cast(unixepoch('subsecond') * 1000 as integer)") -> dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)
+// - sessions.created_at: dbgenerated("cast(unixepoch('subsecond') * 1000 as integer)") -> dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)
+// - users.created_at: dbgenerated("cast(unixepoch('subsecond') * 1000 as integer)") -> dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)
+// - users.updated_at: dbgenerated("cast(unixepoch('subsecond') * 1000 as integer)") -> dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)
+// - verifications.created_at: dbgenerated("cast(unixepoch('subsecond') * 1000 as integer)") -> dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)
+// - verifications.updated_at: dbgenerated("cast(unixepoch('subsecond') * 1000 as integer)") -> dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))") (an SQLite expression default has to be in parentheses, which `prisma db push` leaves out)
+// - rate_limits: the name "sqlite_autoindex_rate_limits_2" of the unique of key dropped (SQLite reserves the sqlite_autoindex_ prefix, so no ORM can create an index called that)
+// - sessions: the name "sqlite_autoindex_sessions_2" of the unique of token dropped (SQLite reserves the sqlite_autoindex_ prefix, so no ORM can create an index called that)
+// - users: the name "sqlite_autoindex_users_2" of the unique of email dropped (SQLite reserves the sqlite_autoindex_ prefix, so no ORM can create an index called that)
+// - rate_limits.id: String? -> String (a key field has to be required; SQLite lets a primary key column that is not an INTEGER hold NULLs, so `prisma db pull` writes it up as optional)
+// - sessions.id: String? -> String (a key field has to be required; SQLite lets a primary key column that is not an INTEGER hold NULLs, so `prisma db pull` writes it up as optional)
+// - users.id: String? -> String (a key field has to be required; SQLite lets a primary key column that is not an INTEGER hold NULLs, so `prisma db pull` writes it up as optional)
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model accounts {
+  id                       String? @id
+  account_id               String
+  provider_id              String
+  user_id                  String
+  access_token             String?
+  refresh_token            String?
+  id_token                 String?
+  access_token_expires_at  Int?
+  refresh_token_expires_at Int?
+  scope                    String?
+  password                 String?
+  created_at               Int     @default(dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))"))
+  updated_at               Int
+  users                    users   @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id], map: "accounts_userId_idx")
+  @@ignore
+}
+
+model rate_limits {
+  id           String @id
+  key          String  @unique
+  count        Int
+  last_request Int
+}
+
+model sessions {
+  id          String @id
+  expires_at  Int
+  token       String  @unique
+  created_at  Int     @default(dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))"))
+  updated_at  Int
+  ip_address  String?
+  user_agent  String?
+  user_id     String
+  timezone    String?
+  city        String?
+  country     String?
+  region      String?
+  region_code String?
+  colo        String?
+  latitude    String?
+  longitude   String?
+  users       users   @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id], map: "sessions_userId_idx")
+}
+
+model users {
+  id             String    @id
+  name           String
+  email          String     @unique
+  email_verified Int        @default(dbgenerated("false"))
+  image          String?
+  created_at     Int        @default(dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))"))
+  updated_at     Int        @default(dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))"))
+  is_anonymous   Int?       @default(dbgenerated("false"))
+  accounts       accounts[] @ignore
+  sessions       sessions[]
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model verifications {
+  id         String? @id
+  identifier String
+  value      String
+  expires_at Int
+  created_at Int     @default(dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))"))
+  updated_at Int     @default(dbgenerated("(cast(unixepoch('subsecond') * 1000 as integer))"))
+
+  @@index([identifier])
+  @@ignore
+}

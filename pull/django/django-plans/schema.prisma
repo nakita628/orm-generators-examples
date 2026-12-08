@@ -1,0 +1,409 @@
+// django/django-plans: the tables that Django creates from the models of apps/djangoer/examples/django-plans,
+// written up by `prisma db pull`. Written by pull/pull.mjs; do not edit.
+
+datasource db {
+  provider = "postgresql"
+}
+
+model auth_group {
+  id                     Int                      @id @default(autoincrement())
+  name                   String                   @unique @db.VarChar(150)
+  auth_group_permissions auth_group_permissions[]
+  auth_user_groups       auth_user_groups[]
+
+  @@index([name], map: "auth_group_name_a6ea08ec_like")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model auth_group_permissions {
+  id              Int             @id @default(autoincrement())
+  group_id        Int
+  permission_id   Int
+  auth_permission auth_permission @relation(fields: [permission_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "auth_group_permissio_permission_id_84c5c92e_fk_auth_perm")
+  auth_group      auth_group      @relation(fields: [group_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "auth_group_permissions_group_id_b120cbf9_fk_auth_group_id")
+
+  @@unique([group_id, permission_id], map: "auth_group_permissions_group_id_permission_id_0cd325b0_uniq")
+  @@index([group_id], map: "auth_group_permissions_group_id_b120cbf9")
+  @@index([permission_id], map: "auth_group_permissions_permission_id_84c5c92e")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model auth_permission {
+  id                         Int                          @id @default(autoincrement())
+  name                       String                       @db.VarChar(255)
+  content_type_id            Int
+  codename                   String                       @db.VarChar(100)
+  auth_group_permissions     auth_group_permissions[]
+  django_content_type        django_content_type          @relation(fields: [content_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "auth_permission_content_type_id_2f476e4b_fk_django_co")
+  auth_user_user_permissions auth_user_user_permissions[]
+
+  @@unique([content_type_id, codename], map: "auth_permission_content_type_id_codename_01ab375a_uniq")
+  @@index([content_type_id], map: "auth_permission_content_type_id_2f476e4b")
+}
+
+model auth_user {
+  id                         Int                          @id @default(autoincrement())
+  password                   String                       @db.VarChar(128)
+  last_login                 DateTime?                    @db.Timestamptz(6)
+  is_superuser               Boolean
+  username                   String                       @unique @db.VarChar(150)
+  first_name                 String                       @db.VarChar(150)
+  last_name                  String                       @db.VarChar(150)
+  email                      String                       @db.VarChar(254)
+  is_staff                   Boolean
+  is_active                  Boolean
+  date_joined                DateTime                     @db.Timestamptz(6)
+  auth_user_groups           auth_user_groups[]
+  auth_user_user_permissions auth_user_user_permissions[]
+  django_admin_log           django_admin_log[]
+  plans_billinginfo          plans_billinginfo?
+  plans_invoice              plans_invoice[]
+  plans_order                plans_order[]
+  plans_plan                 plans_plan[]
+  plans_userplan             plans_userplan?
+
+  @@index([username], map: "auth_user_username_6821ab7c_like")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model auth_user_groups {
+  id         Int        @id @default(autoincrement())
+  user_id    Int
+  group_id   Int
+  auth_group auth_group @relation(fields: [group_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "auth_user_groups_group_id_97559544_fk_auth_group_id")
+  auth_user  auth_user  @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "auth_user_groups_user_id_6a12ed8b_fk_auth_user_id")
+
+  @@unique([user_id, group_id], map: "auth_user_groups_user_id_group_id_94350c0c_uniq")
+  @@index([group_id], map: "auth_user_groups_group_id_97559544")
+  @@index([user_id], map: "auth_user_groups_user_id_6a12ed8b")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model auth_user_user_permissions {
+  id              Int             @id @default(autoincrement())
+  user_id         Int
+  permission_id   Int
+  auth_permission auth_permission @relation(fields: [permission_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "auth_user_user_permi_permission_id_1fbb5f2c_fk_auth_perm")
+  auth_user       auth_user       @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "auth_user_user_permissions_user_id_a95ead1b_fk_auth_user_id")
+
+  @@unique([user_id, permission_id], map: "auth_user_user_permissions_user_id_permission_id_14a6b632_uniq")
+  @@index([permission_id], map: "auth_user_user_permissions_permission_id_1fbb5f2c")
+  @@index([user_id], map: "auth_user_user_permissions_user_id_a95ead1b")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model django_admin_log {
+  id                  Int                  @id @default(autoincrement())
+  action_time         DateTime             @db.Timestamptz(6)
+  user_id             Int
+  content_type_id     Int?
+  object_id           String?
+  object_repr         String               @db.VarChar(200)
+  action_flag         Int                  @db.SmallInt
+  change_message      String
+  django_content_type django_content_type? @relation(fields: [content_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "django_admin_log_content_type_id_c4bce8eb_fk_django_co")
+  auth_user           auth_user            @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "django_admin_log_user_id_c564eba6_fk_auth_user_id")
+
+  @@index([content_type_id], map: "django_admin_log_content_type_id_c4bce8eb")
+  @@index([user_id], map: "django_admin_log_user_id_c564eba6")
+}
+
+model django_content_type {
+  id               Int                @id @default(autoincrement())
+  app_label        String             @db.VarChar(100)
+  model            String             @db.VarChar(100)
+  auth_permission  auth_permission[]
+  django_admin_log django_admin_log[]
+
+  @@unique([app_label, model], map: "django_content_type_app_label_model_76bd3d3b_uniq")
+}
+
+model django_session {
+  session_key  String   @id @db.VarChar(40)
+  session_data String
+  expire_date  DateTime @db.Timestamptz(6)
+
+  @@index([expire_date], map: "django_session_expire_date_a5c62663")
+  @@index([session_key], map: "django_session_session_key_c0390e0f_like")
+}
+
+model django_site {
+  id     Int    @id @default(autoincrement())
+  domain String @unique @db.VarChar(100)
+  name   String @db.VarChar(50)
+
+  @@index([domain], map: "django_site_domain_a2e37b91_like")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model plans_billinginfo {
+  id               BigInt    @id @default(autoincrement())
+  created          DateTime? @db.Timestamptz(6)
+  updated_at       DateTime? @db.Timestamptz(6)
+  user_id          Int       @unique
+  tax_number       String    @db.VarChar(200)
+  name             String    @db.VarChar(200)
+  street           String    @db.VarChar(200)
+  zipcode          String    @db.VarChar(200)
+  city             String    @db.VarChar(200)
+  country          String    @db.VarChar(2)
+  shipping_name    String    @db.VarChar(200)
+  shipping_street  String    @db.VarChar(200)
+  shipping_zipcode String    @db.VarChar(200)
+  shipping_city    String    @db.VarChar(200)
+  auth_user        auth_user @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_billinginfo_user_id_4e590872_fk_auth_user_id")
+
+  @@index([created], map: "plans_billinginfo_created_e5762fb7")
+  @@index([name], map: "plans_billinginfo_name_e69c18c3")
+  @@index([name], map: "plans_billinginfo_name_e69c18c3_like")
+  @@index([tax_number], map: "plans_billinginfo_tax_number_afb5dea3")
+  @@index([tax_number], map: "plans_billinginfo_tax_number_afb5dea3_like")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model plans_invoice {
+  id                  BigInt          @id @default(autoincrement())
+  created             DateTime?       @db.Timestamptz(6)
+  updated_at          DateTime?       @db.Timestamptz(6)
+  user_id             Int
+  order_id            BigInt
+  credit_note_for_id  BigInt?
+  number              Int
+  full_number         String          @db.VarChar(200)
+  type                Int
+  issued              DateTime        @db.Date
+  issued_duplicate    DateTime?       @db.Date
+  selling_date        DateTime?       @db.Date
+  payment_date        DateTime        @db.Date
+  unit_price_net      Decimal         @db.Decimal(7, 2)
+  quantity            Int
+  total_net           Decimal         @db.Decimal(7, 2)
+  total               Decimal         @db.Decimal(7, 2)
+  tax_total           Decimal         @db.Decimal(7, 2)
+  tax                 Decimal?        @db.Decimal(4, 2)
+  rebate              Decimal         @db.Decimal(4, 2)
+  currency            String          @db.VarChar(3)
+  item_description    String          @db.VarChar(200)
+  buyer_name          String          @db.VarChar(200)
+  buyer_street        String          @db.VarChar(200)
+  buyer_zipcode       String          @db.VarChar(200)
+  buyer_city          String          @db.VarChar(200)
+  buyer_country       String          @db.VarChar(2)
+  buyer_tax_number    String          @db.VarChar(200)
+  shipping_name       String          @db.VarChar(200)
+  shipping_street     String          @db.VarChar(200)
+  shipping_zipcode    String          @db.VarChar(200)
+  shipping_city       String          @db.VarChar(200)
+  shipping_country    String          @db.VarChar(2)
+  require_shipment    Boolean
+  issuer_name         String          @db.VarChar(200)
+  issuer_street       String          @db.VarChar(200)
+  issuer_zipcode      String          @db.VarChar(200)
+  issuer_city         String          @db.VarChar(200)
+  issuer_country      String          @db.VarChar(2)
+  issuer_tax_number   String          @db.VarChar(200)
+  cancellation_reason String
+  plans_invoice       plans_invoice?  @relation("plans_invoiceToplans_invoice", fields: [credit_note_for_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_invoice_credit_note_for_id_1da49395_fk_plans_invoice_id")
+  other_plans_invoice plans_invoice[] @relation("plans_invoiceToplans_invoice")
+  plans_order         plans_order     @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_invoice_order_id_85fdb39d_fk_plans_order_id")
+  auth_user           auth_user       @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_invoice_user_id_2acf7921_fk_auth_user_id")
+
+  @@index([created], map: "plans_invoice_created_d7962606")
+  @@index([credit_note_for_id], map: "plans_invoice_credit_note_for_id_1da49395")
+  @@index([issued], map: "plans_invoice_issued_74955383")
+  @@index([issued_duplicate], map: "plans_invoice_issued_duplicate_3993f4e4")
+  @@index([number], map: "plans_invoice_number_029c6241")
+  @@index([order_id], map: "plans_invoice_order_id_85fdb39d")
+  @@index([payment_date], map: "plans_invoice_payment_date_165bea35")
+  @@index([require_shipment], map: "plans_invoice_require_shipment_6591adce")
+  @@index([selling_date], map: "plans_invoice_selling_date_a8bf61a5")
+  @@index([tax], map: "plans_invoice_tax_bbc119a4")
+  @@index([type], map: "plans_invoice_type_d48ee091")
+  @@index([user_id], map: "plans_invoice_user_id_2acf7921")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model plans_order {
+  id                                                         BigInt          @id @default(autoincrement())
+  created                                                    DateTime?       @db.Timestamptz(6)
+  updated_at                                                 DateTime?       @db.Timestamptz(6)
+  user_id                                                    Int
+  flat_name                                                  String?         @db.VarChar(200)
+  plan_id                                                    BigInt
+  pricing_id                                                 BigInt?
+  completed                                                  DateTime?       @db.Timestamptz(6)
+  plan_extended_from                                         DateTime?       @db.Date
+  plan_extended_until                                        DateTime?       @db.Date
+  userplan_expire_before                                     DateTime?       @db.Date
+  userplan_active_before                                     Boolean?
+  userplan_plan_before_id                                    BigInt?
+  amount                                                     Decimal         @db.Decimal(7, 2)
+  tax                                                        Decimal?        @db.Decimal(4, 2)
+  gross_amount                                               Decimal?        @db.Decimal(7, 2)
+  currency                                                   String          @db.VarChar(3)
+  status                                                     Int
+  plans_invoice                                              plans_invoice[]
+  plans_plan_plans_order_plan_idToplans_plan                 plans_plan      @relation("plans_order_plan_idToplans_plan", fields: [plan_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_order_plan_id_a7d62a45_fk_plans_plan_id")
+  plans_pricing                                              plans_pricing?  @relation(fields: [pricing_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_order_pricing_id_0dbc53e8_fk_plans_pricing_id")
+  auth_user                                                  auth_user       @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_order_user_id_d59f4b51_fk_auth_user_id")
+  plans_plan_plans_order_userplan_plan_before_idToplans_plan plans_plan?     @relation("plans_order_userplan_plan_before_idToplans_plan", fields: [userplan_plan_before_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_order_userplan_plan_before_id_7b2d56f3_fk_plans_plan_id")
+
+  @@index([amount], map: "plans_order_amount_b26e68f2")
+  @@index([completed], map: "plans_order_completed_6c33dd84")
+  @@index([created], map: "plans_order_created_643392c9")
+  @@index([plan_id], map: "plans_order_plan_id_a7d62a45")
+  @@index([pricing_id], map: "plans_order_pricing_id_0dbc53e8")
+  @@index([tax], map: "plans_order_tax_1ee29bf0")
+  @@index([user_id], map: "plans_order_user_id_d59f4b51")
+  @@index([userplan_plan_before_id], map: "plans_order_userplan_plan_before_id_7b2d56f3")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model plans_plan {
+  id                                                          BigInt              @id @default(autoincrement())
+  order                                                       Int
+  created                                                     DateTime?           @db.Timestamptz(6)
+  updated_at                                                  DateTime?           @db.Timestamptz(6)
+  name                                                        String              @db.VarChar(100)
+  slug                                                        String              @unique @db.VarChar(100)
+  description                                                 String
+  default                                                     Boolean?            @unique
+  available                                                   Boolean
+  visible                                                     Boolean
+  customized_id                                               Int?
+  url                                                         String              @db.VarChar(200)
+  plans_order_plans_order_plan_idToplans_plan                 plans_order[]       @relation("plans_order_plan_idToplans_plan")
+  plans_order_plans_order_userplan_plan_before_idToplans_plan plans_order[]       @relation("plans_order_userplan_plan_before_idToplans_plan")
+  auth_user                                                   auth_user?          @relation(fields: [customized_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_plan_customized_id_a5e0e78b_fk_auth_user_id")
+  plans_planpricing                                           plans_planpricing[]
+  plans_planquota                                             plans_planquota[]
+  plans_userplan                                              plans_userplan[]
+
+  @@index([available], map: "plans_plan_available_a258855c")
+  @@index([created], map: "plans_plan_created_07bdbc3f")
+  @@index([customized_id], map: "plans_plan_customized_id_a5e0e78b")
+  @@index([order], map: "plans_plan_order_579f69c5")
+  @@index([slug], map: "plans_plan_slug_ac82072e_like")
+  @@index([visible], map: "plans_plan_visible_f04f078b")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model plans_planpricing {
+  id                    BigInt        @id @default(autoincrement())
+  created               DateTime?     @db.Timestamptz(6)
+  updated_at            DateTime?     @db.Timestamptz(6)
+  plan_id               BigInt
+  pricing_id            BigInt
+  price                 Decimal       @db.Decimal(7, 2)
+  order                 Int
+  has_automatic_renewal Boolean
+  visible               Boolean
+  plans_plan            plans_plan    @relation(fields: [plan_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_planpricing_plan_id_4072d329_fk_plans_plan_id")
+  plans_pricing         plans_pricing @relation(fields: [pricing_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_planpricing_pricing_id_2c2b0761_fk_plans_pricing_id")
+
+  @@index([created], map: "plans_planpricing_created_e2beaf3d")
+  @@index([plan_id], map: "plans_planpricing_plan_id_4072d329")
+  @@index([price], map: "plans_planpricing_price_3d4f8940")
+  @@index([pricing_id], map: "plans_planpricing_pricing_id_2c2b0761")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model plans_planquota {
+  id          BigInt      @id @default(autoincrement())
+  created     DateTime?   @db.Timestamptz(6)
+  updated_at  DateTime?   @db.Timestamptz(6)
+  plan_id     BigInt
+  quota_id    BigInt
+  value       BigInt?
+  plans_plan  plans_plan  @relation(fields: [plan_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_planquota_plan_id_9d7fe141_fk_plans_plan_id")
+  plans_quota plans_quota @relation(fields: [quota_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_planquota_quota_id_72a65bec_fk_plans_quota_id")
+
+  @@index([created], map: "plans_planquota_created_afe30275")
+  @@index([plan_id], map: "plans_planquota_plan_id_9d7fe141")
+  @@index([quota_id], map: "plans_planquota_quota_id_72a65bec")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model plans_pricing {
+  id                      BigInt                    @id @default(autoincrement())
+  created                 DateTime?                 @db.Timestamptz(6)
+  updated_at              DateTime?                 @db.Timestamptz(6)
+  name                    String                    @db.VarChar(100)
+  period                  Int?
+  url                     String                    @db.VarChar(200)
+  plans_order             plans_order[]
+  plans_planpricing       plans_planpricing[]
+  plans_recurringuserplan plans_recurringuserplan[]
+
+  @@index([created], map: "plans_pricing_created_211aacc8")
+  @@index([period], map: "plans_pricing_period_db4f2428")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model plans_quota {
+  id              BigInt            @id @default(autoincrement())
+  order           Int
+  created         DateTime?         @db.Timestamptz(6)
+  updated_at      DateTime?         @db.Timestamptz(6)
+  codename        String            @unique @db.VarChar(50)
+  name            String            @db.VarChar(100)
+  unit            String            @db.VarChar(100)
+  description     String
+  is_boolean      Boolean
+  url             String            @db.VarChar(200)
+  plans_planquota plans_planquota[]
+
+  @@index([codename], map: "plans_quota_codename_4db005b7_like")
+  @@index([created], map: "plans_quota_created_8ae02a42")
+  @@index([order], map: "plans_quota_order_dee24da3")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model plans_recurringuserplan {
+  id                    BigInt         @id @default(autoincrement())
+  created               DateTime?      @db.Timestamptz(6)
+  updated_at            DateTime?      @db.Timestamptz(6)
+  user_plan_id          BigInt         @unique
+  token                 String?        @db.VarChar(255)
+  payment_provider      String?        @db.VarChar(255)
+  pricing_id            BigInt?
+  amount                Decimal?       @db.Decimal(7, 2)
+  tax                   Decimal?       @db.Decimal(4, 2)
+  currency              String?        @db.VarChar(3)
+  renewal_triggered_by  Int
+  has_automatic_renewal Boolean
+  token_verified        Boolean
+  card_expire_year      Int?
+  card_expire_month     Int?
+  card_masked_number    String?        @db.VarChar(255)
+  last_renewal_attempt  DateTime?      @db.Timestamptz(6)
+  plans_userplan        plans_userplan @relation(fields: [user_plan_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_recurringuserp_user_plan_id_9128bc03_fk_plans_use")
+  plans_pricing         plans_pricing? @relation(fields: [pricing_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_recurringuserplan_pricing_id_d27a589c_fk_plans_pricing_id")
+
+  @@index([amount], map: "plans_recurringuserplan_amount_bb726812")
+  @@index([created], map: "plans_recurringuserplan_created_e1b360e5")
+  @@index([pricing_id], map: "plans_recurringuserplan_pricing_id_d27a589c")
+  @@index([renewal_triggered_by], map: "plans_recurringuserplan_renewal_triggered_by_c4ca3377")
+  @@index([tax], map: "plans_recurringuserplan_tax_fb303de5")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model plans_userplan {
+  id                      BigInt                   @id @default(autoincrement())
+  created                 DateTime?                @db.Timestamptz(6)
+  updated_at              DateTime?                @db.Timestamptz(6)
+  user_id                 Int                      @unique
+  plan_id                 BigInt
+  expire                  DateTime?                @db.Date
+  active                  Boolean
+  plans_recurringuserplan plans_recurringuserplan?
+  plans_plan              plans_plan               @relation(fields: [plan_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_userplan_plan_id_0d1d0b4b_fk_plans_plan_id")
+  auth_user               auth_user                @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "plans_userplan_user_id_80dd1e54_fk_auth_user_id")
+
+  @@index([active], map: "plans_userplan_active_d4023ffa")
+  @@index([created], map: "plans_userplan_created_5193d3db")
+  @@index([expire], map: "plans_userplan_expire_f939a8c9")
+  @@index([plan_id], map: "plans_userplan_plan_id_0d1d0b4b")
+}

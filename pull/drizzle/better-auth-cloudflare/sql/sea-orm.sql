@@ -1,0 +1,5 @@
+CREATE TABLE "rate_limits" ( "id" text NOT NULL PRIMARY KEY, "key" text NOT NULL UNIQUE, "count" integer NOT NULL, "last_request" integer NOT NULL );
+
+CREATE TABLE "users" ( "id" text NOT NULL PRIMARY KEY, "name" text NOT NULL, "email" text NOT NULL UNIQUE, "email_verified" integer NOT NULL DEFAULT false, "image" text, "created_at" integer NOT NULL DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)), "updated_at" integer NOT NULL DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)), "is_anonymous" integer DEFAULT false );
+
+CREATE TABLE "sessions" ( "id" text NOT NULL PRIMARY KEY, "expires_at" integer NOT NULL, "token" text NOT NULL UNIQUE, "created_at" integer NOT NULL DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)), "updated_at" integer NOT NULL, "ip_address" text, "user_agent" text, "user_id" text NOT NULL, "timezone" text, "city" text, "country" text, "region" text, "region_code" text, "colo" text, "latitude" text, "longitude" text, FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE NO ACTION );
