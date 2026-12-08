@@ -49,8 +49,9 @@ pull/
   (an integer foreign key on a bigint id, a default on an `Unsupported` field, a Gin index over
   column types Prisma does not take together, an SQLite expression default without the
   parentheses `prisma db push` needs, an index called `sqlite_autoindex_*`, a name SQLite
-  reserves), pull.mjs makes the smallest change that validates and lists it in the header and in
-  `source.json`'s `fixes`.
+  reserves, an `@id` or `@@id` field written as optional because SQLite lets a primary key column
+  that is not an INTEGER hold NULLs), pull.mjs makes the smallest change that validates and lists
+  it in the header and in `source.json`'s `fixes`.
 
 ## The SQL
 

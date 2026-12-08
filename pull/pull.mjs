@@ -390,7 +390,9 @@ ${fixes.map((f) => `// - ${f}`).join('\n')}`
 // - a default on an Unsupported(...) field, which only dbgenerated() may be, is dropped;
 // - a Gin index over column types Prisma does not take together is dropped;
 // - on SQLite, the parentheses around an expression default (dbgenerated("(unixepoch())")) are put back,
-//   and the sqlite_autoindex_* name of a unique index, which SQLite reserves, is dropped.
+//   and the sqlite_autoindex_* name of a unique index, which SQLite reserves, is dropped;
+// - a key field (@id, @@id) that `prisma db pull` wrote as optional, which SQLite allows a
+//   PRIMARY KEY column that is not an INTEGER to be, becomes required.
 // Each change is listed in the schema's header and in source.json. Anything else is a schema
 // Prisma cannot read, and the pull stops there.
 function validate(source, pulledModels, work, url) {
@@ -456,6 +458,28 @@ function validate(source, pulledModels, work, url) {
         }
       } else if (/The Gin index type does not support the type of the field/.test(message) && /^\s*@@index\(/.test(lines[index] ?? '')) {
         gin.add(index)
+      } else if (/Fields that are marked as id must be required/.test(message) && index >= 0 && index < lines.length) {
+        // SQLite lets a PRIMARY KEY column that is not an INTEGER hold NULLs (`id text primary key`
+        // has no NOT NULL), so `prisma db pull` writes it up as `String? @id`, which Prisma refuses.
+        const before = lines[index]
+        lines[index] = before.replace(/^(\s*\w+\s+\w+)\?/, '$1')
+        if (lines[index] !== before) {
+          fixes.push(optionalIdFix(lines, index, before))
+          changed = true
+        }
+      } else if (/The id definition refers to the optional fields?/.test(message)) {
+        // The same for @@id([a, b]): Prisma names the model and the optional fields.
+        const model = /Error validating model "(\w+)"/.exec(message)?.[1]
+        for (const [, field] of message.matchAll(/`(\w+)`/g)) {
+          const at = model ? fieldLine(lines, model, field) : -1
+          if (at < 0) continue
+          const before = lines[at]
+          lines[at] = before.replace(/^(\s*\w+\s+\w+)\?/, '$1')
+          if (lines[at] !== before) {
+            fixes.push(optionalIdFix(lines, at, before))
+            changed = true
+          }
+        }
       }
     }
     // A Gin index over text and integer columns together (Django's GinIndex with btree_gin):
@@ -469,6 +493,12 @@ function validate(source, pulledModels, work, url) {
     if (!changed) throw new Error(`the pulled schema does not validate: ${tail(run)}`)
   }
   throw new Error('the pulled schema still does not validate after 10 rounds of changes')
+}
+
+// The header line for a key field made required: `before` is the field's line as `prisma db pull` wrote it.
+function optionalIdFix(lines, index, before) {
+  const [field, type] = before.trim().split(/\s+/)
+  return `${modelOf(lines, index)}.${field}: ${type} -> ${type.slice(0, -1)} (a key field has to be required; SQLite lets a primary key column that is not an INTEGER hold NULLs, so \`prisma db pull\` writes it up as optional)`
 }
 
 function fieldLine(lines, model, field) {
