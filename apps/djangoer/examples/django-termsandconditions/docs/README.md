@@ -26,7 +26,7 @@ CREATE TABLE "django_content_type" ("id" integer NOT NULL PRIMARY KEY AUTOINCREM
 
 CREATE TABLE "django_session" ("session_key" varchar(40) NOT NULL PRIMARY KEY, "session_data" text NOT NULL, "expire_date" datetime NOT NULL);
 
-CREATE TABLE "termsandconditions_usertermsandconditions" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "user_id" integer NOT NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "terms_id" bigint NOT NULL REFERENCES "termsandconditions_termsandconditions" ("id") DEFERRABLE INITIALLY DEFERRED, "ip_address" char(39) NULL, "date_accepted" datetime NOT NULL);
+CREATE TABLE "termsandconditions_usertermsandconditions" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "user_id" integer NOT NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "terms_id" bigint NOT NULL REFERENCES "termsandconditions_termsandconditions" ("id") DEFERRABLE INITIALLY DEFERRED, "ip_address" char(39) NULL, "date_accepted" datetime NOT NULL, CONSTRAINT "termsandconditions_unique_user_terms" UNIQUE ("user_id", "terms_id"));
 
 CREATE TABLE "termsandconditions_termsandconditions" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "slug" varchar(50) NOT NULL, "name" text NOT NULL, "version_number" decimal NOT NULL, "text" text NOT NULL, "info" text NOT NULL, "date_active" datetime NULL, "date_created" datetime NOT NULL);
 
@@ -59,8 +59,6 @@ CREATE INDEX "auth_user_user_permissions_permission_id_1fbb5f2c" ON "auth_user_u
 CREATE UNIQUE INDEX "django_content_type_app_label_model_76bd3d3b_uniq" ON "django_content_type" ("app_label", "model");
 
 CREATE INDEX "django_session_expire_date_a5c62663" ON "django_session" ("expire_date");
-
-CREATE UNIQUE INDEX "termsandconditions_usertermsandconditions_user_id_terms_id_70b65566_uniq" ON "termsandconditions_usertermsandconditions" ("user_id", "terms_id");
 
 CREATE INDEX "termsandconditions_usertermsandconditions_user_id_2786c9a2" ON "termsandconditions_usertermsandconditions" ("user_id");
 
@@ -269,7 +267,7 @@ Indexes:
 
 Table `termsandconditions_usertermsandconditions`, app `termsandconditions`.
 
-Holds mapping between TermsAndConditions and Users
+Records that a user accepted a particular version of some terms.
 
 ![UserTermsAndConditions and the models it relates to](tables/UserTermsAndConditions.svg)
 
@@ -285,7 +283,7 @@ Indexes:
 
 - index `termsandconditions_usertermsandconditions_user_id_2786c9a2` on `user_id`
 - index `termsandconditions_usertermsandconditions_terms_id_eacdbcc7` on `terms_id`
-- unique `termsandconditions_usertermsandconditions_user_id_terms_id_70b65566_uniq` on `user_id`, `terms_id`
+- unique `termsandconditions_unique_user_terms` on `user_id`, `terms_id`
 
 Relations:
 
@@ -296,15 +294,17 @@ Relations:
 
 Table `termsandconditions_termsandconditions`, app `termsandconditions`.
 
-Holds Versions of TermsAndConditions
-Active one for a given slug is: date_active is not Null and is latest not in future
+One version of one set of terms.
+
+For a given slug the active version is the most recent one whose
+``date_active`` is set and is not in the future.
 
 ![TermsAndConditions and the models it relates to](tables/TermsAndConditions.svg)
 
 | Column | Field | Type | Null | Key | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | `BigAutoField` | `integer` |  | PK | `autoincrement()` |  |
-| `slug` | `SlugField` | `varchar(50)` |  |  | `'site-terms'` |  |
+| `slug` | `SlugField` | `varchar(50)` |  |  | `get_default_terms_slug()` |  |
 | `name` | `TextField` | `text` |  |  |  |  |
 | `version_number` | `DecimalField(6, 2)` | `decimal` |  |  | `1.0` |  |
 | `text` | `TextField` | `text` |  |  | `''` |  |

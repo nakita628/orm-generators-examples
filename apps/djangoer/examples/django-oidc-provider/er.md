@@ -79,7 +79,11 @@ erDiagram
         BooleanField require_consent "If disabled, the Server will NEVER ask the user for consent."
         TextField _redirect_uris "Enter each URI on a new line."
         TextField _post_logout_redirect_uris "Enter each URI on a new line."
-        TextField _scope "Specifies the authorized scope values for the client app."
+        TextField _scope "Scopes for the client_credentials and password grants, and token introspection permissions. Login flows only check it when OIDC_RESTRICT_SCOPES_TO_CLIENT is enabled."
+        CharField frontchannel_logout_uri "Client URL loaded in an iframe when the user logs out, so it can end its session. Same scheme, host and port as one of the redirect URIs."
+        BooleanField frontchannel_logout_session_required "If enabled, iss and sid are added to the Front-Channel Logout URI."
+        CharField backchannel_logout_uri "Client URL that receives a Logout Token by POST when the user logs out."
+        BooleanField backchannel_logout_session_required "If enabled, the Logout Token always includes sid."
     }
     oidc_provider_code {
         BigAutoField id PK
@@ -90,8 +94,10 @@ erDiagram
         CharField code UK
         CharField nonce
         BooleanField is_authentication
+        TextField redirect_uri "The redirect_uri of the authorization request."
         CharField code_challenge
         CharField code_challenge_method
+        CharField sid "The sid for the ID Token, for clients with a logout URI."
     }
     oidc_provider_token {
         BigAutoField id PK
@@ -101,7 +107,9 @@ erDiagram
         ForeignKey user_id FK
         CharField access_token UK
         CharField refresh_token UK
+        DateTimeField refresh_expires_at
         TextField _id_token
+        CharField code_hash "SHA-256 of the authorization code the token comes from, to revoke it if the code is used again."
     }
     oidc_provider_userconsent {
         BigAutoField id PK

@@ -149,6 +149,7 @@ Table guardian_userobjectpermission {
     (user_id, permission_id, object_pk) [unique, name: 'guardian_userobjectpermission_user_id_permission_id_object_pk_b0b3d2fc_uniq']
     (permission_id, user_id, content_type_id, object_pk) [name: 'guardian_us_permiss_e5749c_idx']
     (user_id, content_type_id, object_pk) [name: 'guardian_us_user_id_8eae14_idx']
+    (content_type_id, object_pk) [name: 'guardian_us_content_179ed2_idx']
   }
 
   Note: '''The default implementation of the UserObjectPermissionAbstract model.
@@ -182,6 +183,7 @@ Table guardian_groupobjectpermission {
     (group_id, permission_id, object_pk) [unique, name: 'guardian_groupobjectpermission_group_id_permission_id_object_pk_3f189f7c_uniq']
     (permission_id, group_id, content_type_id, object_pk) [name: 'guardian_gr_permiss_83545c_idx']
     (group_id, content_type_id, object_pk) [name: 'guardian_gr_group_i_9e7d12_idx']
+    (content_type_id, object_pk) [name: 'guardian_gr_content_ae6aec_idx']
   }
 
   Note: '''The default implementation of the GroupObjectPermissionAbstract model.

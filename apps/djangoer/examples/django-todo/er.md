@@ -63,13 +63,13 @@ erDiagram
         CharField name
     }
     todo_tasklist {
-        BigAutoField id PK
+        AutoField id PK
         CharField name
         SlugField slug
         ForeignKey group_id FK
     }
     todo_task {
-        BigAutoField id PK
+        AutoField id PK
         CharField title
         ForeignKey task_list_id FK
         DateField created_date
@@ -81,7 +81,7 @@ erDiagram
         PositiveIntegerField priority
     }
     todo_comment {
-        BigAutoField id PK
+        AutoField id PK
         ForeignKey author_id FK
         ForeignKey task_id FK
         DateTimeField date
@@ -90,7 +90,7 @@ erDiagram
         TextField body
     }
     todo_attachment {
-        BigAutoField id PK
+        AutoField id PK
         ForeignKey task_id FK
         ForeignKey added_by_id FK
         DateTimeField timestamp

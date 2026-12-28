@@ -68,6 +68,8 @@ erDiagram
     openedx_content_publishableentityversion ||--o| openedx_content_containerversion : "(id) - (publishable_entity_version_id)"
     openedx_content_container ||--o{ openedx_content_containerversion : "(publishable_entity_id) - (container_id)"
     openedx_content_entitylist ||--o{ openedx_content_containerversion : "(id) - (entity_list_id)"
+    openedx_catalog_courserun ||--o| openedx_content_coursecontent : "(id) - (course_run_id)"
+    openedx_content_learningpackage ||--o{ openedx_content_coursecontent : "(id) - (learning_package_id)"
     openedx_content_container ||--o| openedx_content_unit : "is a, by container_id"
     openedx_content_containerversion ||--o| openedx_content_unitversion : "is a, by container_version_id"
     openedx_content_container ||--o| openedx_content_subsection : "is a, by container_id"
@@ -272,6 +274,7 @@ erDiagram
         OneToOneField publishable_entity_id PK
         ForeignKey learning_package_id FK
         MultiCollationCharField path
+        MultiCollationCharField legacy_flat_path
         AssetPermissions permissions
         BooleanField allow_scripts
     }
@@ -343,6 +346,10 @@ erDiagram
         OneToOneField publishable_entity_version_id PK
         ForeignKey container_id FK
         ForeignKey entity_list_id FK
+    }
+    openedx_content_coursecontent {
+        OneToOneField course_run_id PK
+        ForeignKey learning_package_id FK
     }
     openedx_content_unit {
         OneToOneField container_id PK

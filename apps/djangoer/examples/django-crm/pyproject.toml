@@ -9,3 +9,6 @@ package = false
 
 [tool.example]
 all = true
+# crm.settings refuses a SECRET_KEY that is empty, a django-insecure placeholder or under 32 bytes
+# (it signs the JWTs) unless DEBUG is on, and it checks before this example's settings.py sets its own.
+env = { SECRET_KEY = "example-secret-key-of-at-least-32-bytes" }

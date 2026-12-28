@@ -1421,6 +1421,8 @@ Table constance_constance {
   id integer [pk, increment]
   key varchar(255) [unique, not null]
   value text
+
+  Note: '''Proxy models: Config.'''
 }
 
 Table aldryn_forms_webhook {

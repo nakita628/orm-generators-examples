@@ -86,10 +86,15 @@ erDiagram
     core_remote ||..o{ core_grouprole : "(pulp_id) - (object_id)"
     core_content ||--o{ core_repositorycontent : "(pulp_id) - (content_id)"
     core_repository ||--o{ core_repositorycontent : "(pulp_id) - (repository_id)"
-    core_repositoryversion ||--o{ core_repositorycontent : "(pulp_id) - (version_added_id)"
+    core_repositoryversion |o--o{ core_repositorycontent : "(pulp_id) - (version_added_id)"
     core_repositoryversion |o--o{ core_repositorycontent : "(pulp_id) - (version_removed_id)"
     core_repositorycontent ||..o{ core_userrole : "(pulp_id) - (object_id)"
     core_repositorycontent ||..o{ core_grouprole : "(pulp_id) - (object_id)"
+    core_repository ||--o{ core_repositorycontentartifact : "(pulp_id) - (repository_id)"
+    core_domain ||--o{ core_repositorycontentartifact : "(pulp_id) - (pulp_domain_id)"
+    core_contentartifact |o--o{ core_repositorycontentartifact : "(pulp_id) - (content_artifact_id)"
+    core_repositorycontentartifact ||..o{ core_userrole : "(pulp_id) - (object_id)"
+    core_repositorycontentartifact ||..o{ core_grouprole : "(pulp_id) - (object_id)"
     core_repository ||--o{ core_repositoryversion : "(pulp_id) - (repository_id)"
     core_repositoryversion |o--o{ core_repositoryversion : "(pulp_id) - (base_version_id)"
     core_repositoryversion ||..o{ core_userrole : "(pulp_id) - (object_id)"
@@ -259,67 +264,6 @@ erDiagram
     core_alternatecontentsource ||--o| file_filealternatecontentsource : "is a, by alternatecontentsource_ptr_id"
     file_filealternatecontentsource ||..o{ core_userrole : "(alternatecontentsource_ptr_id) - (object_id)"
     file_filealternatecontentsource ||..o{ core_grouprole : "(alternatecontentsource_ptr_id) - (object_id)"
-    core_content ||--o| container_blob : "is a, by content_ptr_id"
-    core_domain ||--o{ container_blob : "(pulp_id) - (_pulp_domain_id)"
-    container_blob ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
-    container_blob ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
-    core_content ||--o| container_manifest : "is a, by content_ptr_id"
-    container_blob |o--o{ container_manifest : "(content_ptr_id) - (config_blob_id)"
-    core_domain ||--o{ container_manifest : "(pulp_id) - (_pulp_domain_id)"
-    container_manifest ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
-    container_manifest ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
-    container_manifest ||--o{ container_blobmanifest : "(content_ptr_id) - (manifest_id)"
-    container_blob ||--o{ container_blobmanifest : "(content_ptr_id) - (manifest_blob_id)"
-    container_manifest ||--o{ container_manifestlistmanifest : "(content_ptr_id) - (image_manifest_id)"
-    container_manifest ||--o{ container_manifestlistmanifest : "(content_ptr_id) - (manifest_list_id)"
-    core_content ||--o| container_tag : "is a, by content_ptr_id"
-    container_manifest ||--o{ container_tag : "(content_ptr_id) - (tagged_manifest_id)"
-    core_domain ||--o{ container_tag : "(pulp_id) - (_pulp_domain_id)"
-    container_tag ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
-    container_tag ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
-    core_content ||--o| container_manifestsignature : "is a, by content_ptr_id"
-    container_manifest ||--o{ container_manifestsignature : "(content_ptr_id) - (signed_manifest_id)"
-    core_domain ||--o{ container_manifestsignature : "(pulp_id) - (_pulp_domain_id)"
-    container_manifestsignature ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
-    container_manifestsignature ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
-    core_domain ||--o{ container_containernamespace : "(pulp_id) - (pulp_domain_id)"
-    container_containernamespace ||..o{ core_userrole : "(pulp_id) - (object_id)"
-    container_containernamespace ||..o{ core_grouprole : "(pulp_id) - (object_id)"
-    core_remote ||--o| container_containerremote : "is a, by remote_ptr_id"
-    container_containerremote ||..o{ core_userrole : "(remote_ptr_id) - (object_id)"
-    container_containerremote ||..o{ core_grouprole : "(remote_ptr_id) - (object_id)"
-    core_remote ||--o| container_containerpullthroughremote : "is a, by remote_ptr_id"
-    container_containerpullthroughremote ||..o{ core_userrole : "(remote_ptr_id) - (object_id)"
-    container_containerpullthroughremote ||..o{ core_grouprole : "(remote_ptr_id) - (object_id)"
-    core_signingservice ||--o| container_manifestsigningservice : "is a, by signingservice_ptr_id"
-    container_manifestsigningservice ||..o{ core_userrole : "(signingservice_ptr_id) - (object_id)"
-    container_manifestsigningservice ||..o{ core_grouprole : "(signingservice_ptr_id) - (object_id)"
-    core_repository ||--o| container_containerrepository : "is a, by repository_ptr_id"
-    container_manifestsigningservice |o--o{ container_containerrepository : "(signingservice_ptr_id) - (manifest_signing_service_id)"
-    container_containerrepository }o--o{ container_blob : "(pending_blobs) - (container_containerrepository)"
-    container_containerrepository }o--o{ container_manifest : "(pending_manifests) - (container_containerrepository)"
-    container_containerrepository ||..o{ core_userrole : "(repository_ptr_id) - (object_id)"
-    container_containerrepository ||..o{ core_grouprole : "(repository_ptr_id) - (object_id)"
-    core_repository ||--o| container_containerpushrepository : "is a, by repository_ptr_id"
-    container_manifestsigningservice |o--o{ container_containerpushrepository : "(signingservice_ptr_id) - (manifest_signing_service_id)"
-    container_containerpushrepository }o--o{ container_blob : "(pending_blobs) - (container_containerpushrepository)"
-    container_containerpushrepository }o--o{ container_manifest : "(pending_manifests) - (container_containerpushrepository)"
-    container_containerpushrepository ||..o{ core_userrole : "(repository_ptr_id) - (object_id)"
-    container_containerpushrepository ||..o{ core_grouprole : "(repository_ptr_id) - (object_id)"
-    core_distribution ||--o| container_containerpullthroughdistribution : "is a, by distribution_ptr_id"
-    container_containernamespace |o--o{ container_containerpullthroughdistribution : "(pulp_id) - (namespace_id)"
-    container_containerpullthroughdistribution ||..o{ core_userrole : "(distribution_ptr_id) - (object_id)"
-    container_containerpullthroughdistribution ||..o{ core_grouprole : "(distribution_ptr_id) - (object_id)"
-    core_distribution ||--o| container_containerdistribution : "is a, by distribution_ptr_id"
-    container_containernamespace |o--o{ container_containerdistribution : "(pulp_id) - (namespace_id)"
-    container_containerpullthroughdistribution |o--o{ container_containerdistribution : "(distribution_ptr_id) - (pull_through_distribution_id)"
-    container_containerdistribution ||..o{ core_userrole : "(distribution_ptr_id) - (object_id)"
-    container_containerdistribution ||..o{ core_grouprole : "(distribution_ptr_id) - (object_id)"
-    core_upload ||--o| container_upload : "is a, by upload_ptr_id"
-    core_repository ||--o{ container_upload : "(pulp_id) - (repository_id)"
-    core_artifact |o--o{ container_upload : "(pulp_id) - (artifact_id)"
-    container_upload ||..o{ core_userrole : "(upload_ptr_id) - (object_id)"
-    container_upload ||..o{ core_grouprole : "(upload_ptr_id) - (object_id)"
     core_content ||--o| ansible_role : "is a, by content_ptr_id"
     core_domain ||--o{ ansible_role : "(pulp_id) - (_pulp_domain_id)"
     ansible_role ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
@@ -412,6 +356,67 @@ erDiagram
     python_pythonrepository ||--o{ python_pythonblocklistentry : "(repository_ptr_id) - (repository_id)"
     python_pythonblocklistentry ||..o{ core_userrole : "(pulp_id) - (object_id)"
     python_pythonblocklistentry ||..o{ core_grouprole : "(pulp_id) - (object_id)"
+    core_content ||--o| container_blob : "is a, by content_ptr_id"
+    core_domain ||--o{ container_blob : "(pulp_id) - (_pulp_domain_id)"
+    container_blob ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
+    container_blob ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
+    core_content ||--o| container_manifest : "is a, by content_ptr_id"
+    container_blob |o--o{ container_manifest : "(content_ptr_id) - (config_blob_id)"
+    core_domain ||--o{ container_manifest : "(pulp_id) - (_pulp_domain_id)"
+    container_manifest ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
+    container_manifest ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
+    container_manifest ||--o{ container_blobmanifest : "(content_ptr_id) - (manifest_id)"
+    container_blob ||--o{ container_blobmanifest : "(content_ptr_id) - (manifest_blob_id)"
+    container_manifest ||--o{ container_manifestlistmanifest : "(content_ptr_id) - (image_manifest_id)"
+    container_manifest ||--o{ container_manifestlistmanifest : "(content_ptr_id) - (manifest_list_id)"
+    core_content ||--o| container_tag : "is a, by content_ptr_id"
+    container_manifest ||--o{ container_tag : "(content_ptr_id) - (tagged_manifest_id)"
+    core_domain ||--o{ container_tag : "(pulp_id) - (_pulp_domain_id)"
+    container_tag ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
+    container_tag ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
+    core_content ||--o| container_manifestsignature : "is a, by content_ptr_id"
+    container_manifest ||--o{ container_manifestsignature : "(content_ptr_id) - (signed_manifest_id)"
+    core_domain ||--o{ container_manifestsignature : "(pulp_id) - (_pulp_domain_id)"
+    container_manifestsignature ||..o{ core_userrole : "(content_ptr_id) - (object_id)"
+    container_manifestsignature ||..o{ core_grouprole : "(content_ptr_id) - (object_id)"
+    core_domain ||--o{ container_containernamespace : "(pulp_id) - (pulp_domain_id)"
+    container_containernamespace ||..o{ core_userrole : "(pulp_id) - (object_id)"
+    container_containernamespace ||..o{ core_grouprole : "(pulp_id) - (object_id)"
+    core_remote ||--o| container_containerremote : "is a, by remote_ptr_id"
+    container_containerremote ||..o{ core_userrole : "(remote_ptr_id) - (object_id)"
+    container_containerremote ||..o{ core_grouprole : "(remote_ptr_id) - (object_id)"
+    core_remote ||--o| container_containerpullthroughremote : "is a, by remote_ptr_id"
+    container_containerpullthroughremote ||..o{ core_userrole : "(remote_ptr_id) - (object_id)"
+    container_containerpullthroughremote ||..o{ core_grouprole : "(remote_ptr_id) - (object_id)"
+    core_signingservice ||--o| container_manifestsigningservice : "is a, by signingservice_ptr_id"
+    container_manifestsigningservice ||..o{ core_userrole : "(signingservice_ptr_id) - (object_id)"
+    container_manifestsigningservice ||..o{ core_grouprole : "(signingservice_ptr_id) - (object_id)"
+    core_repository ||--o| container_containerrepository : "is a, by repository_ptr_id"
+    container_manifestsigningservice |o--o{ container_containerrepository : "(signingservice_ptr_id) - (manifest_signing_service_id)"
+    container_containerrepository }o--o{ container_blob : "(pending_blobs) - (container_containerrepository)"
+    container_containerrepository }o--o{ container_manifest : "(pending_manifests) - (container_containerrepository)"
+    container_containerrepository ||..o{ core_userrole : "(repository_ptr_id) - (object_id)"
+    container_containerrepository ||..o{ core_grouprole : "(repository_ptr_id) - (object_id)"
+    core_repository ||--o| container_containerpushrepository : "is a, by repository_ptr_id"
+    container_manifestsigningservice |o--o{ container_containerpushrepository : "(signingservice_ptr_id) - (manifest_signing_service_id)"
+    container_containerpushrepository }o--o{ container_blob : "(pending_blobs) - (container_containerpushrepository)"
+    container_containerpushrepository }o--o{ container_manifest : "(pending_manifests) - (container_containerpushrepository)"
+    container_containerpushrepository ||..o{ core_userrole : "(repository_ptr_id) - (object_id)"
+    container_containerpushrepository ||..o{ core_grouprole : "(repository_ptr_id) - (object_id)"
+    core_distribution ||--o| container_containerpullthroughdistribution : "is a, by distribution_ptr_id"
+    container_containernamespace |o--o{ container_containerpullthroughdistribution : "(pulp_id) - (namespace_id)"
+    container_containerpullthroughdistribution ||..o{ core_userrole : "(distribution_ptr_id) - (object_id)"
+    container_containerpullthroughdistribution ||..o{ core_grouprole : "(distribution_ptr_id) - (object_id)"
+    core_distribution ||--o| container_containerdistribution : "is a, by distribution_ptr_id"
+    container_containernamespace |o--o{ container_containerdistribution : "(pulp_id) - (namespace_id)"
+    container_containerpullthroughdistribution |o--o{ container_containerdistribution : "(distribution_ptr_id) - (pull_through_distribution_id)"
+    container_containerdistribution ||..o{ core_userrole : "(distribution_ptr_id) - (object_id)"
+    container_containerdistribution ||..o{ core_grouprole : "(distribution_ptr_id) - (object_id)"
+    core_upload ||--o| container_upload : "is a, by upload_ptr_id"
+    core_repository ||--o{ container_upload : "(pulp_id) - (repository_id)"
+    core_artifact |o--o{ container_upload : "(pulp_id) - (artifact_id)"
+    container_upload ||..o{ core_userrole : "(upload_ptr_id) - (object_id)"
+    container_upload ||..o{ core_grouprole : "(upload_ptr_id) - (object_id)"
     auth_permission {
         AutoField id PK
         CharField name
@@ -667,6 +672,7 @@ erDiagram
         PositiveIntegerField retain_repo_versions
         PositiveIntegerField retain_checkpoints
         BooleanField user_hidden
+        BooleanField versioned
         ForeignKey remote_id FK
         ForeignKey pulp_domain_id FK
     }
@@ -706,6 +712,21 @@ erDiagram
         ForeignKey repository_id FK
         ForeignKey version_added_id FK
         ForeignKey version_removed_id FK
+    }
+    core_repositorycontentartifact {
+        UUIDField pulp_id PK
+        DateTimeField pulp_created
+        DateTimeField pulp_last_updated
+        ForeignKey repository_id FK
+        ForeignKey pulp_domain_id FK
+        ForeignKey content_artifact_id FK
+        TextField relative_path
+        TextField parent_dir
+        TextField child_name
+        BooleanField is_dir
+        BigIntegerField size
+        DateTimeField last_modified
+        PositiveIntegerField child_count
     }
     core_repositoryversion {
         UUIDField pulp_id PK
@@ -1040,115 +1061,6 @@ erDiagram
     file_filealternatecontentsource {
         OneToOneField alternatecontentsource_ptr_id PK
     }
-    container_blob {
-        OneToOneField content_ptr_id PK
-        TextField digest
-        ForeignKey _pulp_domain_id FK
-    }
-    container_manifest {
-        OneToOneField content_ptr_id PK
-        TextField digest
-        IntegerField schema_version
-        ManifestMediaType media_type
-        CharField type
-        TextField data
-        JSONField annotations
-        JSONField labels
-        TextField architecture
-        TextField os
-        BigIntegerField compressed_image_size
-        BooleanField is_bootable
-        BooleanField is_flatpak
-        ForeignKey config_blob_id FK
-        ForeignKey _pulp_domain_id FK
-    }
-    container_blobmanifest {
-        AutoField id PK
-        ForeignKey manifest_id FK
-        ForeignKey manifest_blob_id FK
-    }
-    container_manifestlistmanifest {
-        AutoField id PK
-        TextField architecture
-        TextField os
-        TextField os_version
-        TextField os_features
-        TextField features
-        TextField variant
-        ForeignKey image_manifest_id FK
-        ForeignKey manifest_list_id FK
-    }
-    container_tag {
-        OneToOneField content_ptr_id PK
-        TextField name
-        ForeignKey tagged_manifest_id FK
-        ForeignKey _pulp_domain_id FK
-    }
-    container_manifestsignature {
-        OneToOneField content_ptr_id PK
-        TextField name
-        TextField digest
-        ManifestSignatureType type
-        TextField key_id
-        TextField fingerprint
-        PositiveIntegerField timestamp
-        TextField creator
-        TextField data
-        ForeignKey signed_manifest_id FK
-        ForeignKey _pulp_domain_id FK
-    }
-    container_containernamespace {
-        UUIDField pulp_id PK
-        DateTimeField pulp_created
-        DateTimeField pulp_last_updated
-        TextField name
-        ForeignKey pulp_domain_id FK
-        HStoreField pulp_labels
-    }
-    container_containerremote {
-        OneToOneField remote_ptr_id PK
-        TextField upstream_name
-        BooleanField include_foreign_layers
-        ArrayField includes
-        ArrayField excludes
-        TextField sigstore
-        ArrayField include_tags
-        ArrayField exclude_tags
-    }
-    container_containerpullthroughremote {
-        OneToOneField remote_ptr_id PK
-        ArrayField includes
-        ArrayField excludes
-    }
-    container_manifestsigningservice {
-        OneToOneField signingservice_ptr_id PK
-    }
-    container_containerrepository {
-        OneToOneField repository_ptr_id PK
-        ForeignKey manifest_signing_service_id FK
-    }
-    container_containerpushrepository {
-        OneToOneField repository_ptr_id PK
-        ForeignKey manifest_signing_service_id FK
-    }
-    container_containerpullthroughdistribution {
-        OneToOneField distribution_ptr_id PK
-        ForeignKey namespace_id FK
-        BooleanField private "Restrict pull access to explicitly authorized users. Related distributions inherit this value. Defaults to unrestricted pull access."
-        TextField description
-    }
-    container_containerdistribution {
-        OneToOneField distribution_ptr_id PK
-        ForeignKey namespace_id FK
-        BooleanField private "Restrict pull access to explicitly authorized users. Defaults to unrestricted pull access."
-        TextField description
-        ForeignKey pull_through_distribution_id FK
-    }
-    container_upload {
-        OneToOneField upload_ptr_id PK
-        ForeignKey repository_id FK
-        ForeignKey artifact_id FK
-    }
     ansible_role {
         OneToOneField content_ptr_id PK
         CharField namespace
@@ -1380,5 +1292,114 @@ erDiagram
         TextField filename
         TextField added_by
         ForeignKey repository_id FK
+    }
+    container_blob {
+        OneToOneField content_ptr_id PK
+        TextField digest
+        ForeignKey _pulp_domain_id FK
+    }
+    container_manifest {
+        OneToOneField content_ptr_id PK
+        TextField digest
+        IntegerField schema_version
+        ManifestMediaType media_type
+        CharField type
+        TextField data
+        JSONField annotations
+        JSONField labels
+        TextField architecture
+        TextField os
+        BigIntegerField compressed_image_size
+        BooleanField is_bootable
+        BooleanField is_flatpak
+        ForeignKey config_blob_id FK
+        ForeignKey _pulp_domain_id FK
+    }
+    container_blobmanifest {
+        AutoField id PK
+        ForeignKey manifest_id FK
+        ForeignKey manifest_blob_id FK
+    }
+    container_manifestlistmanifest {
+        AutoField id PK
+        TextField architecture
+        TextField os
+        TextField os_version
+        TextField os_features
+        TextField features
+        TextField variant
+        ForeignKey image_manifest_id FK
+        ForeignKey manifest_list_id FK
+    }
+    container_tag {
+        OneToOneField content_ptr_id PK
+        TextField name
+        ForeignKey tagged_manifest_id FK
+        ForeignKey _pulp_domain_id FK
+    }
+    container_manifestsignature {
+        OneToOneField content_ptr_id PK
+        TextField name
+        TextField digest
+        ManifestSignatureType type
+        TextField key_id
+        TextField fingerprint
+        PositiveIntegerField timestamp
+        TextField creator
+        TextField data
+        ForeignKey signed_manifest_id FK
+        ForeignKey _pulp_domain_id FK
+    }
+    container_containernamespace {
+        UUIDField pulp_id PK
+        DateTimeField pulp_created
+        DateTimeField pulp_last_updated
+        TextField name
+        ForeignKey pulp_domain_id FK
+        HStoreField pulp_labels
+    }
+    container_containerremote {
+        OneToOneField remote_ptr_id PK
+        TextField upstream_name
+        BooleanField include_foreign_layers
+        ArrayField includes
+        ArrayField excludes
+        TextField sigstore
+        ArrayField include_tags
+        ArrayField exclude_tags
+    }
+    container_containerpullthroughremote {
+        OneToOneField remote_ptr_id PK
+        ArrayField includes
+        ArrayField excludes
+    }
+    container_manifestsigningservice {
+        OneToOneField signingservice_ptr_id PK
+    }
+    container_containerrepository {
+        OneToOneField repository_ptr_id PK
+        ForeignKey manifest_signing_service_id FK
+    }
+    container_containerpushrepository {
+        OneToOneField repository_ptr_id PK
+        ForeignKey manifest_signing_service_id FK
+    }
+    container_containerpullthroughdistribution {
+        OneToOneField distribution_ptr_id PK
+        ForeignKey namespace_id FK
+        BooleanField private "Restrict pull access to explicitly authorized users. Related distributions inherit this value. Defaults to unrestricted pull access."
+        TextField description
+    }
+    container_containerdistribution {
+        OneToOneField distribution_ptr_id PK
+        ForeignKey namespace_id FK
+        BooleanField private "Restrict pull access to explicitly authorized users. Defaults to unrestricted pull access."
+        TextField description
+        ForeignKey pull_through_distribution_id FK
+    }
+    container_upload {
+        OneToOneField upload_ptr_id PK
+        ForeignKey repository_id FK
+        ForeignKey artifact_id FK
     }
 ```

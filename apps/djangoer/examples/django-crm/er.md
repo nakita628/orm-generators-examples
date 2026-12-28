@@ -13,6 +13,7 @@ erDiagram
     organization ||--o{ address : "(id) - (org_id)"
     users |o--o{ organization : "(id) - (created_by_id)"
     users |o--o{ organization : "(id) - (updated_by_id)"
+    users |o--o{ organization : "(id) - (deletion_requested_by_id)"
     users |o--o{ tags : "(id) - (created_by_id)"
     users |o--o{ tags : "(id) - (updated_by_id)"
     organization ||--o{ tags : "(id) - (org_id)"
@@ -51,6 +52,14 @@ erDiagram
     users |o--o{ activity : "(id) - (updated_by_id)"
     profile |o--o{ activity : "(id) - (user_id)"
     organization ||--o{ activity : "(id) - (org_id)"
+    users |o--o{ record_change : "(id) - (created_by_id)"
+    users |o--o{ record_change : "(id) - (updated_by_id)"
+    organization ||--o{ record_change : "(id) - (org_id)"
+    profile |o--o{ record_change : "(id) - (actor_id)"
+    users |o--o{ deleted_record : "(id) - (created_by_id)"
+    users |o--o{ deleted_record : "(id) - (updated_by_id)"
+    organization ||--o{ deleted_record : "(id) - (org_id)"
+    profile |o--o{ deleted_record : "(id) - (deleted_by_id)"
     users |o--o{ notification : "(id) - (created_by_id)"
     users |o--o{ notification : "(id) - (updated_by_id)"
     profile ||--o{ notification : "(id) - (recipient_id)"
@@ -229,6 +238,9 @@ erDiagram
     organization ||--o{ lead_intake_event : "(id) - (org_id)"
     lead_intake ||--o{ lead_intake_event : "(id) - (intake_id)"
     lead |o--o{ lead_intake_event : "(id) - (lead_id)"
+    users |o--o{ ad_spend : "(id) - (created_by_id)"
+    users |o--o{ ad_spend : "(id) - (updated_by_id)"
+    organization ||--o{ ad_spend : "(id) - (org_id)"
     users |o--o{ opportunity_pipeline : "(id) - (created_by_id)"
     users |o--o{ opportunity_pipeline : "(id) - (updated_by_id)"
     organization ||--o{ opportunity_pipeline : "(id) - (org_id)"
@@ -291,6 +303,7 @@ erDiagram
     case |o--o{ task : "(id) - (case_id)"
     lead |o--o{ task : "(id) - (lead_id)"
     project |o--o{ task : "(id) - (project_id)"
+    task |o--o{ task : "(id) - (parent_id)"
     organization ||--o{ task : "(id) - (org_id)"
     task_stage |o--o{ task : "(id) - (stage_id)"
     task }o--o{ contacts : "(contacts) - (task_contacts)"
@@ -355,6 +368,17 @@ erDiagram
     invoice ||--o{ invoice_history : "(id) - (invoice_id)"
     profile |o--o{ invoice_history : "(id) - (updated_by_id)"
     organization ||--o{ invoice_history : "(id) - (org_id)"
+    users |o--o{ estimate_approval_rule : "(id) - (created_by_id)"
+    users |o--o{ estimate_approval_rule : "(id) - (updated_by_id)"
+    organization ||--o{ estimate_approval_rule : "(id) - (org_id)"
+    estimate_approval_rule }o--o{ profile : "(approvers) - (estimate_approval_rules)"
+    users |o--o{ estimate_approval : "(id) - (created_by_id)"
+    users |o--o{ estimate_approval : "(id) - (updated_by_id)"
+    organization ||--o{ estimate_approval : "(id) - (org_id)"
+    estimate ||--o{ estimate_approval : "(id) - (estimate_id)"
+    estimate_approval_rule ||--o{ estimate_approval : "(id) - (rule_id)"
+    profile |o--o{ estimate_approval : "(id) - (requested_by_id)"
+    profile |o--o{ estimate_approval : "(id) - (approver_id)"
     users |o--o{ orders : "(id) - (created_by_id)"
     users |o--o{ orders : "(id) - (updated_by_id)"
     organization ||--o{ orders : "(id) - (org_id)"
@@ -415,11 +439,23 @@ erDiagram
     users |o--o{ automation_rule : "(id) - (updated_by_id)"
     organization ||--o{ automation_rule : "(id) - (org_id)"
     profile |o--o{ automation_rule : "(id) - (owner_id)"
+    users |o--o{ validation_rule : "(id) - (created_by_id)"
+    users |o--o{ validation_rule : "(id) - (updated_by_id)"
+    organization ||--o{ validation_rule : "(id) - (org_id)"
+    users |o--o{ scoring_rule : "(id) - (created_by_id)"
+    users |o--o{ scoring_rule : "(id) - (updated_by_id)"
+    organization ||--o{ scoring_rule : "(id) - (org_id)"
     users |o--o{ automation_run : "(id) - (created_by_id)"
     users |o--o{ automation_run : "(id) - (updated_by_id)"
     organization ||--o{ automation_run : "(id) - (org_id)"
     automation_rule ||--o{ automation_run : "(id) - (rule_id)"
     automation_run |o--o{ automation_run : "(id) - (triggered_by_id)"
+    profile |o--o{ automation_run : "(id) - (clicked_by_id)"
+    users |o--o{ automation_wait : "(id) - (created_by_id)"
+    users |o--o{ automation_wait : "(id) - (updated_by_id)"
+    organization ||--o{ automation_wait : "(id) - (org_id)"
+    automation_rule ||--o{ automation_wait : "(id) - (rule_id)"
+    automation_run |o--o{ automation_wait : "(id) - (triggered_by_id)"
     users |o--o{ automation_rotation : "(id) - (created_by_id)"
     users |o--o{ automation_rotation : "(id) - (updated_by_id)"
     organization ||--o{ automation_rotation : "(id) - (org_id)"
@@ -499,6 +535,7 @@ erDiagram
     django_ses_blacklistedemail {
         AutoField id PK
         EmailField email UK
+        TextField reason "Why the email was blacklisted, such as the bounce or complaint details SES sent."
     }
     users {
         CharField password
@@ -512,6 +549,7 @@ erDiagram
         DateTimeField key_expires
         BooleanField is_active
         BooleanField is_staff
+        DateTimeField deletion_requested_at
     }
     address {
         DateTimeField created_at
@@ -536,6 +574,8 @@ erDiagram
         CharField name
         TextField api_key UK
         BooleanField is_active
+        ForeignKey deletion_requested_by_id FK
+        BooleanField deletion_paused
         CharField company_name "Legal company name for invoices"
         ImageField logo "Company logo"
         CharField address_line
@@ -561,7 +601,11 @@ erDiagram
         DateTimeField lead_response_since
         DateTimeField lead_outcomes_since
         OrgLeadReminderMinutes lead_reminder_minutes
+        BooleanField lead_reminder_business_hours
         DateTimeField lead_reminder_since
+        BooleanField has_timed_rules
+        BooleanField has_escalations
+        BooleanField has_webhooks
         BooleanField help_center_enabled
         CharField help_center_slug
         CharField invoice_number_prefix
@@ -602,7 +646,13 @@ erDiagram
         DateField date_of_joining
         BooleanField lead_alerts_email
         BooleanField lead_alerts_push
+        BooleanField task_alerts_push
+        BooleanField ticket_alerts_push
+        BooleanField estimate_alerts_push
+        BooleanField daily_email
+        DateField daily_email_sent_on
         BooleanField is_app
+        BooleanField deletion_paused
     }
     comment {
         DateTimeField created_at
@@ -703,6 +753,34 @@ erDiagram
         JSONField metadata
         ForeignKey org_id FK
     }
+    record_change {
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey created_by_id FK
+        ForeignKey updated_by_id FK
+        UUIDField id PK
+        ForeignKey org_id FK "Organization this record belongs to"
+        CharField object_key
+        UUIDField record_id
+        ForeignKey actor_id FK
+        RecordChangeSource source
+        CharField source_name
+        JSONField changes
+    }
+    deleted_record {
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey created_by_id FK
+        ForeignKey updated_by_id FK
+        UUIDField id PK
+        ForeignKey org_id FK "Organization this record belongs to"
+        CharField object_key
+        UUIDField record_id
+        CharField name
+        ForeignKey deleted_by_id FK
+        JSONField counts
+        JSONField data
+    }
     notification {
         DateTimeField created_at
         DateTimeField updated_at
@@ -772,6 +850,7 @@ erDiagram
         CharField label
         CustomFieldDefinitionFieldType field_type
         JSONField options "List of {value, label} pairs for dropdown fields."
+        TextField formula "Set on a calculated field, whose value the server works out."
         BooleanField is_required
         BooleanField is_filterable
         PositiveIntegerField display_order
@@ -948,6 +1027,8 @@ erDiagram
         PositiveIntegerField sla_paused_seconds
         DateTimeField last_escalation_fired_at
         PositiveSmallIntegerField escalation_count
+        DateTimeField first_response_warned_at
+        DateTimeField resolution_warned_at
         CharField external_thread_id
         ForeignKey merged_into_id FK
         DateTimeField merged_at
@@ -1046,6 +1127,7 @@ erDiagram
         PositiveIntegerField first_response_hours "Target hours for first response. Blank uses the built-in default."
         PositiveIntegerField resolution_hours "Target hours for resolution. Blank uses the built-in default."
         PositiveIntegerField next_response_hours "Target hours for each reply after the first. Blank uses the built-in default."
+        PositiveSmallIntegerField warn_minutes "Minutes before a first response or resolution deadline to tell the ticket's assignees. Blank sends no warning."
         EscalationPolicyFirstResponseAction first_response_action
         EscalationPolicyResolutionAction resolution_action
         ForeignKey first_response_target_id FK "Profile reassigned to and/or notified on first-response breach."
@@ -1072,6 +1154,7 @@ erDiagram
         InboundMailboxDefaultCaseType default_case_type
         ForeignKey default_assignee_id FK
         BooleanField is_active
+        BooleanField send_acknowledgment "Email the sender their ticket number when an email here opens a ticket. Unused by a leads mailbox."
         InboundMailboxCreates creates
         CharField lead_source
         CharField lead_source_detail
@@ -1183,6 +1266,9 @@ erDiagram
         ForeignKey created_by_id FK
         ForeignKey updated_by_id FK
         UUIDField id PK
+        ContactMarketingConsent marketing_consent
+        DateTimeField marketing_consent_at
+        CharField marketing_consent_source
         CharField first_name
         CharField last_name
         EmailField email
@@ -1202,6 +1288,7 @@ erDiagram
         CharField source
         CharField source_detail
         CharField source_ref
+        JSONField campaign_tags
         BooleanField is_active
         BooleanField is_sample "True only for demo rows created by common.packs.applier._apply_sample_data. Server-set exclusively, never expose this as a writable field on any serializer. It is the sole key common.packs.applier.clear_sample_data uses to decide what to delete, so a client-writable path here would let a user mark an arbitrary real record as sample and have it deleted."
         BooleanField auto_created "True when the contact was created by an inbound channel (e.g. email-to-ticket) rather than a human; flagged for admin review."
@@ -1215,6 +1302,9 @@ erDiagram
         ForeignKey created_by_id FK
         ForeignKey updated_by_id FK
         UUIDField id PK
+        LeadMarketingConsent marketing_consent
+        DateTimeField marketing_consent_at
+        CharField marketing_consent_source
         CharField title "Lead name/subject (e.g., 'Enterprise Deal', 'Website Inquiry')"
         CharField salutation "e.g., Mr, Mrs, Ms, Dr"
         CharField first_name
@@ -1229,6 +1319,7 @@ erDiagram
         CharField source
         CharField source_detail
         CharField source_ref
+        JSONField campaign_tags
         LeadIndustry industry
         LeadRating rating
         DecimalField opportunity_amount
@@ -1299,6 +1390,7 @@ erDiagram
         CharField label
         BooleanField is_active
         IntegerField order
+        LeadSourceReminderMinutes reminder_minutes
     }
     lead_intake {
         DateTimeField created_at
@@ -1334,6 +1426,18 @@ erDiagram
         CharField external_id
         TextField error
         JSONField payload
+    }
+    ad_spend {
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey created_by_id FK
+        ForeignKey updated_by_id FK
+        UUIDField id PK
+        ForeignKey org_id FK "Organization this record belongs to"
+        CharField campaign
+        DateField day
+        CharField currency
+        DecimalField amount
     }
     opportunity_pipeline {
         DateTimeField created_at
@@ -1379,6 +1483,7 @@ erDiagram
         CharField lead_source
         CharField source_detail
         CharField source_ref
+        JSONField campaign_tags
         ForeignKey closed_by_id FK
         TextField description
         JSONField custom_fields "Per-org schema extension; values are validated against common.CustomFieldDefinition."
@@ -1528,6 +1633,7 @@ erDiagram
         ForeignKey case_id FK
         ForeignKey lead_id FK
         ForeignKey project_id FK
+        ForeignKey parent_id FK
         ForeignKey org_id FK
         BooleanField is_sample "True only for demo rows created by common.packs.applier._apply_sample_data. Server-set exclusively, never expose this as a writable field on any serializer. It is the sole key common.packs.applier.clear_sample_data uses to decide what to delete, so a client-writable path here would let a user mark an arbitrary real record as sample and have it deleted."
         DecimalField kanban_order "Order within the kanban column for drag-drop positioning"
@@ -1807,6 +1913,37 @@ erDiagram
         TextField details
         ForeignKey org_id FK
     }
+    estimate_approval_rule {
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey created_by_id FK
+        ForeignKey updated_by_id FK
+        UUIDField id PK
+        ForeignKey org_id FK
+        CharField name
+        DecimalField min_discount_percent
+        DecimalField min_total
+        EstimateApprovalRuleCurrency currency
+        EstimateApprovalRuleApproverRole approver_role
+        BooleanField is_active
+    }
+    estimate_approval {
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey created_by_id FK
+        ForeignKey updated_by_id FK
+        UUIDField id PK
+        ForeignKey org_id FK
+        ForeignKey estimate_id FK
+        ForeignKey rule_id FK
+        CharField fingerprint
+        ForeignKey requested_by_id FK
+        ForeignKey approver_id FK
+        EstimateApprovalState state
+        TextField note
+        TextField decision_note
+        DateTimeField decided_at
+    }
     orders {
         DateTimeField created_at
         DateTimeField updated_at
@@ -1927,10 +2064,12 @@ erDiagram
         WebFormAssignmentMode assignment_mode
         ForeignKey assign_to_id FK
         PositiveIntegerField rotation_cap
+        BooleanField rotation_pass_on
         ForeignKey rotation_last_assigned_id FK
         CharField lead_source
         WebFormTicketPriority ticket_priority
         WebFormTicketType ticket_type
+        CharField consent_text
         WebFormCaptchaProvider captcha_provider
         CharField captcha_site_key
         CharField captcha_secret
@@ -2030,10 +2169,42 @@ erDiagram
         JSONField actions
         BooleanField is_active
         PositiveIntegerField position
+        BooleanField stop_processing
+        PositiveSmallIntegerField wait_hours
         ForeignKey owner_id FK
         DateTimeField switched_on_at
         CharField paused_reason
         DateTimeField last_failure_notice_at
+        DateField swept_on
+        UUIDField swept_to
+    }
+    validation_rule {
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey created_by_id FK
+        ForeignKey updated_by_id FK
+        UUIDField id PK
+        ForeignKey org_id FK "Organization this record belongs to"
+        CharField name
+        CharField object_key
+        ValidationRuleMatch match
+        JSONField conditions
+        CharField message
+        CharField field
+        BooleanField is_active
+    }
+    scoring_rule {
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey created_by_id FK
+        ForeignKey updated_by_id FK
+        UUIDField id PK
+        ForeignKey org_id FK "Organization this record belongs to"
+        CharField name
+        ScoringRuleMatch match
+        JSONField conditions
+        SmallIntegerField points
+        BooleanField is_active
     }
     automation_run {
         DateTimeField created_at
@@ -2052,8 +2223,24 @@ erDiagram
         PositiveSmallIntegerField depth
         ForeignKey triggered_by_id FK
         JSONField steps
+        ForeignKey clicked_by_id FK
+        CharField answer
         PositiveIntegerField skipped_count
         DateTimeField window_start
+    }
+    automation_wait {
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey created_by_id FK
+        ForeignKey updated_by_id FK
+        UUIDField id PK
+        ForeignKey org_id FK "Organization this record belongs to"
+        ForeignKey rule_id FK
+        UUIDField record_id
+        DateTimeField due_at
+        JSONField previous
+        PositiveSmallIntegerField depth
+        ForeignKey triggered_by_id FK
     }
     automation_rotation {
         DateTimeField created_at

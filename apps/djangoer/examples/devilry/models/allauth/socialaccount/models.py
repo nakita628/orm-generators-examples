@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.shortcuts import get_current_site
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.db import models
 from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
@@ -17,6 +17,7 @@ from allauth.account.adapter import get_adapter as get_account_adapter
 from allauth.account.models import EmailAddress
 from allauth.account.utils import setup_user_email
 from allauth.core import context
+from allauth.core.internal.modelkit import safe_save
 from allauth.socialaccount import app_settings, providers, signals
 from allauth.socialaccount.adapter import get_adapter
 
@@ -345,18 +346,21 @@ class SocialLogin:
             a = SocialAccount.objects.get(
                 provider=self.account.provider, uid=self.account.uid
             )
-            # Update account
-            a.extra_data = self.account.extra_data
-            self.account = a
-            self.user = self.account.user
-            a.save()
-            signals.social_account_updated.send(
-                sender=SocialLogin, request=context.request, sociallogin=self
-            )
-            self._store_token()
-            return True
         except SocialAccount.DoesNotExist:
             return False
+
+        a.extra_data = self.account.extra_data
+        self.account = a
+        self.user = a.user
+        safe_save(
+            a, update_fields=["extra_data", "last_login"], exception=PermissionDenied
+        )
+
+        signals.social_account_updated.send(
+            sender=SocialLogin, request=context.request, sociallogin=self
+        )
+        self._store_token()
+        return True
 
     def _store_token(self) -> None:
         # Update token
@@ -389,12 +393,12 @@ class SocialLogin:
             self._did_authenticate_by_email = user_email[1]
 
     def _accept_login(self, request: HttpRequest) -> None:
-        from allauth.socialaccount.internal.flows.email_authentication import (
-            wipe_password,
-        )
+        from allauth.account.internal.flows.login import wipe_credentials_if_unverified
 
         if self._did_authenticate_by_email and self.user:
-            wipe_password(request, self.user, self._did_authenticate_by_email)
+            wipe_credentials_if_unverified(
+                request, self.user, email=self._did_authenticate_by_email
+            )
             if app_settings.EMAIL_AUTHENTICATION_AUTO_CONNECT:
                 self.connect(context.request, self.user)
 

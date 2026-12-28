@@ -1177,17 +1177,21 @@ Table openedx_content_asset {
   publishable_entity_id bigint [pk]
   learning_package_id integer [not null]
   path varchar(480) [not null]
+  legacy_flat_path varchar(480)
   permissions AssetPermissions [default: 'public', not null]
   allow_scripts bool [default: false, not null]
 
   indexes {
     (learning_package_id) [name: 'openedx_content_asset_learning_package_id_e3eaf6d1']
     (learning_package_id, path) [unique, name: 'oe_content_asset_uniq_path']
+    (learning_package_id, legacy_flat_path) [unique, name: 'oe_content_asset_uniq_legacy_flat_path']
   }
 
   checks {
     `"path" REGEXP '^(?![^\x00-\x1f\x7f]*[\x00-\x1f\x7f])(?!.*(?:^|/)\.{1,2}(?:/|$))[^/\\*\s](?:[^/\\*]*[^/\\*\s])?(?:/[^/\\*\s](?:[^/\\*]*[^/\\*\s])?)*$'` [name: 'oe_content_asset_valid_path']
     `LENGTH("path") <= 480` [name: 'oe_content_asset_valid_path_maxlength']
+    `("legacy_flat_path" REGEXP '^(?![^\x00-\x1f\x7f]*[\x00-\x1f\x7f])[^/\\*\s]+$' OR "legacy_flat_path" IS NULL)` [name: 'oe_content_asset_valid_legacy_flat_path']
+    `(LENGTH("legacy_flat_path") <= 480 OR "legacy_flat_path" IS NULL)` [name: 'oe_content_asset_legacy_flat_path_maxlength']
     `"permissions" IN ('public', 'enrolled', 'staff')` [name: 'oe_content_asset_permissions_enum']
   }
 
@@ -1510,6 +1514,30 @@ It also just makes things easier to reason about if we say that
 Columns from PublishableEntityVersionMixin (abstract): publishable_entity_version_id.'''
 }
 
+Table openedx_content_coursecontent {
+  course_run_id bigint [pk]
+  learning_package_id integer [not null]
+
+  indexes {
+    (learning_package_id) [name: 'openedx_content_coursecontent_learning_package_id_30b1be92']
+  }
+
+  Note: '''Maps a :class:`CourseRun` to the :class:`LearningPackage` that holds its
+content.
+
+Each course run has zero or one ``CourseContent`` rows. By convention, each
+course run gets its own Learning Package, but this is deliberately *not*
+enforced: several ``CourseContent`` rows may point to the same
+:class:`LearningPackage`. Code must not assume that the relationship is
+1:1, and code that needs the course run(s) for a Learning Package must
+handle receiving more than one.
+
+This is not the canonical "Course" model, and should not be used as a
+foreign key target; use :class:`CourseRun` for that.
+
+.. no_pii:'''
+}
+
 Table openedx_content_unit {
   container_id bigint [pk, note: 'parent link: a Unit is a openedx_content.Container (multi-table inheritance)']
 
@@ -1684,7 +1712,10 @@ is used), and so we still store a link to the original Taxonomy and Tag, so that
 over the original name:value used.
 
 Also, if an ObjectTag is associated with free-text Taxonomy, then the tag\'s value won\'t be stored as a standalone
-Tag in the database -- it\'ll be stored here.'''
+Tag in the database -- it\'ll be stored here.
+
+Calling ``delete()`` on an ObjectTag, or on a queryset of them, archives an object tag that is deletion-locked
+instead of removing it. The returned counts include archived object tags, and raw SQL bypasses this.'''
 }
 
 Table oel_tagging_tagimporttask {
@@ -1972,6 +2003,10 @@ Ref openedx_content_containerversion_publishable_entity_version_id_fk: openedx_c
 Ref openedx_content_containerversion_container_id_fk: openedx_content_containerversion.container_id > openedx_content_container.publishable_entity_id [delete: cascade]
 
 Ref openedx_content_containerversion_entity_list_id_fk: openedx_content_containerversion.entity_list_id > openedx_content_entitylist.id [delete: restrict]
+
+Ref openedx_content_coursecontent_course_run_id_fk: openedx_content_coursecontent.course_run_id - openedx_catalog_courserun.id [delete: cascade]
+
+Ref openedx_content_coursecontent_learning_package_id_fk: openedx_content_coursecontent.learning_package_id > openedx_content_learningpackage.id [delete: restrict]
 
 Ref openedx_content_unit_container_id_fk: openedx_content_unit.container_id - openedx_content_container.publishable_entity_id [delete: cascade]
 

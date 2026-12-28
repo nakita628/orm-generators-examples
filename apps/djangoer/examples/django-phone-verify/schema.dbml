@@ -147,6 +147,7 @@ Table sms_verification {
 
   indexes {
     (security_code, phone_number, session_token) [unique, name: 'sms_verification_security_code_phone_number_session_token_7e72282c_uniq']
+    (phone_number) [name: 'sms_verification_phone_idx']
   }
 
   Note: '''Columns from TimeStampedUUIDModel (abstract): created_at, modified_at.

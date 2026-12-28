@@ -139,6 +139,8 @@ Table constance_constance {
   id integer [pk, increment]
   key varchar(255) [unique, not null]
   value text
+
+  Note: '''Proxy models: Config.'''
 }
 
 Ref django_admin_log_user_id_fk: django_admin_log.user_id > auth_user.id [delete: cascade]

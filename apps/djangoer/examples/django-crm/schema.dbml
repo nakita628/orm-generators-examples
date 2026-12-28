@@ -805,6 +805,7 @@ Enum TagsColor {
 
 Enum ProfileRole {
   "ADMIN"
+  "MANAGER"
   "USER"
 }
 
@@ -850,6 +851,7 @@ Enum ActivityAction {
   "UNLINKED_PARENT"
   "PARENT_CLOSED_CASCADE"
   "TIME_LOGGED"
+  "RESTORED"
 }
 
 Enum ActivityEntityType {
@@ -864,6 +866,15 @@ Enum ActivityEntityType {
   "Document"
   "Team"
   "CustomRecord"
+}
+
+Enum RecordChangeSource {
+  "person"
+  "automation"
+  "import"
+  "bulk"
+  "api"
+  "system"
 }
 
 Enum DeviceTokenPlatform {
@@ -921,6 +932,8 @@ Enum SecurityAuditLogEventType {
   "WEBHOOK_REENABLED"
   "WEBHOOK_CHANGED"
   "RECORD_MERGED"
+  "PERSON_EXPORTED"
+  "PERSON_ERASED"
   "CALENDAR_FEED_ENABLED"
   "CALENDAR_FEED_REGENERATED"
   "CALENDAR_FEED_DISABLED"
@@ -931,6 +944,10 @@ Enum SecurityAuditLogEventType {
   "APP_INSTALLED"
   "APP_UPGRADED"
   "APP_REMOVED"
+  "ACCOUNT_DELETION_REQUESTED"
+  "ACCOUNT_RESTORED"
+  "ACCOUNT_DELETED"
+  "ORG_DELETED"
 }
 
 Enum InstalledAppStatus {
@@ -1398,6 +1415,11 @@ Enum ApprovalState {
   "cancelled"
 }
 
+Enum ContactMarketingConsent {
+  "given"
+  "withdrawn"
+}
+
 Enum ContactCountry {
   "GB"
   "AF"
@@ -1645,6 +1667,11 @@ Enum ContactCountry {
   "YE"
   "ZM"
   "ZW"
+}
+
+Enum LeadMarketingConsent {
+  "given"
+  "withdrawn"
 }
 
 Enum LeadStatus {
@@ -1972,6 +1999,13 @@ Enum LeadStageMapsToStatus {
   "converted"
   "recycled"
   "closed"
+}
+
+Enum LeadSourceReminderMinutes {
+  "5"
+  "15"
+  "30"
+  "60"
 }
 
 Enum LeadIntakePreset {
@@ -3034,6 +3068,35 @@ Enum InvoiceHistoryCurrency {
   "ZAR"
 }
 
+Enum EstimateApprovalRuleCurrency {
+  "USD"
+  "EUR"
+  "GBP"
+  "INR"
+  "CAD"
+  "AUD"
+  "JPY"
+  "CNY"
+  "CHF"
+  "SGD"
+  "AED"
+  "BRL"
+  "MXN"
+  "ZAR"
+}
+
+Enum EstimateApprovalRuleApproverRole {
+  "ADMIN"
+  "MANAGER"
+}
+
+Enum EstimateApprovalState {
+  "pending"
+  "approved"
+  "rejected"
+  "cancelled"
+}
+
 Enum OrderStatus {
   "DRAFT"
   "ACTIVATED"
@@ -3650,6 +3713,16 @@ Enum AutomationRuleMatch {
   "any"
 }
 
+Enum ValidationRuleMatch {
+  "all"
+  "any"
+}
+
+Enum ScoringRuleMatch {
+  "all"
+  "any"
+}
+
 Enum AutomationRunStatus {
   "done"
   "failed"
@@ -3866,6 +3939,7 @@ Table django_ses_sesstat {
 Table django_ses_blacklistedemail {
   id integer [pk, increment]
   email varchar(255) [unique, not null]
+  reason text [default: '', not null, note: 'Why the email was blacklisted, such as the bounce or complaint details SES sent.']
 }
 
 Table users {
@@ -3880,6 +3954,7 @@ Table users {
   key_expires datetime
   is_active bool [default: true, not null]
   is_staff bool [default: false, not null]
+  deletion_requested_at datetime
 
   Note: '''Columns from AbstractBaseUser (abstract): password, last_login.
 
@@ -3922,6 +3997,8 @@ Table organization {
   name varchar(100)
   api_key text [unique, not null, note: 'default in Python: generate_unique_key()']
   is_active bool [default: true, not null]
+  deletion_requested_by_id char(32)
+  deletion_paused bool [default: 0, not null]
   company_name varchar(255) [not null, note: 'Legal company name for invoices']
   logo varchar(100) [note: 'Company logo']
   address_line varchar(255) [not null]
@@ -3947,7 +4024,11 @@ Table organization {
   lead_response_since datetime [not null, note: 'default in Python: now()']
   lead_outcomes_since datetime [not null, note: 'default in Python: now()']
   lead_reminder_minutes OrgLeadReminderMinutes
+  lead_reminder_business_hours bool [default: false, not null]
   lead_reminder_since datetime [default: `(STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'))`, not null]
+  has_timed_rules bool [default: 1, not null]
+  has_escalations bool [default: 1, not null]
+  has_webhooks bool [default: 1, not null]
   help_center_enabled bool [default: false, not null]
   help_center_slug varchar(50)
   invoice_number_prefix varchar(20) [default: 'INV-', not null]
@@ -3959,6 +4040,7 @@ Table organization {
   indexes {
     (created_by_id) [name: 'organization_created_by_id_35551e36']
     (updated_by_id) [name: 'organization_updated_by_id_c42b9ae6']
+    (deletion_requested_by_id) [name: 'organization_deletion_requested_by_id_5b914dc3']
     (`LOWER("help_center_slug")`) [unique, name: 'org_help_center_slug_ci_unique']
   }
 
@@ -4022,7 +4104,13 @@ Table profile {
   date_of_joining date
   lead_alerts_email bool [default: 1, not null]
   lead_alerts_push bool [default: 1, not null]
+  task_alerts_push bool [default: 1, not null]
+  ticket_alerts_push bool [default: 1, not null]
+  estimate_alerts_push bool [default: 1, not null]
+  daily_email bool [default: 1, not null]
+  daily_email_sent_on date
   is_app bool [default: 0, not null]
+  deletion_paused bool [default: 0, not null]
 
   indexes {
     (created_by_id) [name: 'profile_created_by_id_4d154033']
@@ -4292,6 +4380,74 @@ Columns from TimeAuditModel (abstract): created_at, updated_at.
 Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
 }
 
+Table record_change {
+  created_at datetime [not null, note: 'default in Python: now()']
+  updated_at datetime [not null, note: 'default in Python: now()']
+  created_by_id char(32)
+  updated_by_id char(32)
+  id char(32) [pk, note: 'default in Python: uuid4()']
+  org_id char(32) [not null, note: 'Organization this record belongs to']
+  object_key varchar(64) [not null]
+  record_id char(32) [not null]
+  actor_id char(32)
+  source RecordChangeSource [not null]
+  source_name varchar(120) [default: '', not null]
+  changes text [not null]
+
+  indexes {
+    (created_by_id) [name: 'record_change_created_by_id_5f6e07b3']
+    (updated_by_id) [name: 'record_change_updated_by_id_851f7cd0']
+    (org_id) [name: 'record_change_org_id_48781167']
+    (actor_id) [name: 'record_change_actor_id_b9699d6e']
+    (org_id, created_at) [name: 'record_chan_org_id_853e5a_idx', note: 'descending: created_at']
+    (org_id, record_id, created_at) [name: 'record_chan_org_id_ba8dca_idx', note: 'descending: created_at']
+  }
+
+  Note: '''What one request, rule or job changed on one record (`common.history`).
+
+Columns from BaseOrgModel (abstract): org_id.
+
+Columns from BaseModel (abstract): id.
+
+Columns from TimeAuditModel (abstract): created_at, updated_at.
+
+Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
+}
+
+Table deleted_record {
+  created_at datetime [not null, note: 'default in Python: now()']
+  updated_at datetime [not null, note: 'default in Python: now()']
+  created_by_id char(32)
+  updated_by_id char(32)
+  id char(32) [pk, note: 'default in Python: uuid4()']
+  org_id char(32) [not null, note: 'Organization this record belongs to']
+  object_key varchar(64) [not null]
+  record_id char(32) [not null]
+  name varchar(255) [default: '', not null]
+  deleted_by_id char(32)
+  counts text [not null, note: 'default in Python: dict()']
+  data text [not null]
+
+  indexes {
+    (created_by_id) [name: 'deleted_record_created_by_id_ece06114']
+    (updated_by_id) [name: 'deleted_record_updated_by_id_448d2440']
+    (org_id) [name: 'deleted_record_org_id_461cf8ad']
+    (deleted_by_id) [name: 'deleted_record_deleted_by_id_d98d075c']
+    (org_id, created_at) [name: 'deleted_rec_org_id_de1914_idx', note: 'descending: created_at']
+  }
+
+  Note: '''A deleted record and all that went with it, until it is restored or its
+time runs out (`common.recycle_bin`). `created_at` is when it was deleted.
+
+Columns from BaseOrgModel (abstract): org_id.
+
+Columns from BaseModel (abstract): id.
+
+Columns from TimeAuditModel (abstract): created_at, updated_at.
+
+Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
+}
+
 Table notification {
   created_at datetime [not null, note: 'default in Python: now()']
   updated_at datetime [not null, note: 'default in Python: now()']
@@ -4441,6 +4597,7 @@ Table custom_field_definition {
   label varchar(128) [not null]
   field_type CustomFieldDefinitionFieldType [not null]
   options text [note: 'List of {value, label} pairs for dropdown fields.']
+  formula text [default: '', not null, note: 'Set on a calculated field, whose value the server works out.']
   is_required bool [default: false, not null]
   is_filterable bool [default: false, not null]
   display_order "integer unsigned" [default: 0, not null]
@@ -4887,6 +5044,8 @@ Table case {
   sla_paused_seconds "integer unsigned" [default: 0, not null]
   last_escalation_fired_at datetime
   escalation_count "smallint unsigned" [default: 0, not null]
+  first_response_warned_at datetime
+  resolution_warned_at datetime
   external_thread_id varchar(255)
   merged_into_id char(32)
   merged_at datetime
@@ -5141,6 +5300,7 @@ Table escalation_policy {
   first_response_hours "integer unsigned" [note: 'Target hours for first response. Blank uses the built-in default.']
   resolution_hours "integer unsigned" [note: 'Target hours for resolution. Blank uses the built-in default.']
   next_response_hours "integer unsigned" [note: 'Target hours for each reply after the first. Blank uses the built-in default.']
+  warn_minutes "smallint unsigned" [note: 'Minutes before a first response or resolution deadline to tell the ticket\'s assignees. Blank sends no warning.']
   first_response_action EscalationPolicyFirstResponseAction [default: 'notify', not null]
   resolution_action EscalationPolicyResolutionAction [default: 'notify', not null]
   first_response_target_id char(32) [note: 'Profile reassigned to and/or notified on first-response breach.']
@@ -5189,6 +5349,7 @@ Table inbound_mailbox {
   default_case_type InboundMailboxDefaultCaseType
   default_assignee_id char(32)
   is_active bool [default: true, not null]
+  send_acknowledgment bool [default: false, not null, note: 'Email the sender their ticket number when an email here opens a ticket. Unused by a leads mailbox.']
   creates InboundMailboxCreates [default: 'tickets', not null]
   lead_source varchar(64) [default: 'email', not null]
   lead_source_detail varchar(100) [default: '', not null]
@@ -5477,6 +5638,9 @@ Table contacts {
   created_by_id char(32)
   updated_by_id char(32)
   id char(32) [pk, note: 'default in Python: uuid4()']
+  marketing_consent ContactMarketingConsent [default: '', not null]
+  marketing_consent_at datetime
+  marketing_consent_source varchar(255) [default: '', not null]
   first_name varchar(255) [not null]
   last_name varchar(255) [not null]
   email varchar(254)
@@ -5496,6 +5660,7 @@ Table contacts {
   source varchar(255) [default: '', not null]
   source_detail varchar(100) [default: '', not null]
   source_ref varchar(255) [default: '', not null]
+  campaign_tags text [not null, note: 'default in Python: dict()']
   is_active bool [default: true, not null]
   is_sample bool [default: false, not null, note: 'True only for demo rows created by common.packs.applier._apply_sample_data. Server-set exclusively, never expose this as a writable field on any serializer. It is the sole key common.packs.applier.clear_sample_data uses to decide what to delete, so a client-writable path here would let a user mark an arbitrary real record as sample and have it deleted.']
   auto_created bool [default: false, not null, note: 'True when the contact was created by an inbound channel (e.g. email-to-ticket) rather than a human; flagged for admin review.']
@@ -5521,7 +5686,9 @@ Columns from BaseModel (abstract): id.
 
 Columns from TimeAuditModel (abstract): created_at, updated_at.
 
-Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
+Columns from UserAuditModel (abstract): created_by_id, updated_by_id.
+
+Columns from MarketingConsentModel (abstract): marketing_consent, marketing_consent_at, marketing_consent_source.'''
 }
 
 Table lead {
@@ -5530,6 +5697,9 @@ Table lead {
   created_by_id char(32)
   updated_by_id char(32)
   id char(32) [pk, note: 'default in Python: uuid4()']
+  marketing_consent LeadMarketingConsent [default: '', not null]
+  marketing_consent_at datetime
+  marketing_consent_source varchar(255) [default: '', not null]
   title varchar(255) [note: 'Lead name/subject (e.g., \'Enterprise Deal\', \'Website Inquiry\')']
   salutation varchar(64) [note: 'e.g., Mr, Mrs, Ms, Dr']
   first_name varchar(255)
@@ -5544,6 +5714,7 @@ Table lead {
   source varchar(255)
   source_detail varchar(100) [default: '', not null]
   source_ref varchar(255) [default: '', not null]
+  campaign_tags text [not null, note: 'default in Python: dict()']
   industry LeadIndustry
   rating LeadRating
   opportunity_amount decimal [note: 'declared max_digits=12, decimal_places=2, which the database does not enforce']
@@ -5607,7 +5778,9 @@ Columns from BaseModel (abstract): id.
 
 Columns from TimeAuditModel (abstract): created_at, updated_at.
 
-Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
+Columns from UserAuditModel (abstract): created_by_id, updated_by_id.
+
+Columns from MarketingConsentModel (abstract): marketing_consent, marketing_consent_at, marketing_consent_source.'''
 }
 
 Table lead_pipeline {
@@ -5690,6 +5863,7 @@ Table lead_source {
   label varchar(100) [not null]
   is_active bool [default: true, not null]
   order integer [default: 0, not null]
+  reminder_minutes LeadSourceReminderMinutes
 
   indexes {
     (created_by_id) [name: 'lead_source_created_by_id_8503d44e']
@@ -5781,6 +5955,38 @@ Table lead_intake_event {
   }
 
   Note: '''One delivery to a `LeadIntake`, whatever its outcome.
+
+Columns from BaseOrgModel (abstract): org_id.
+
+Columns from BaseModel (abstract): id.
+
+Columns from TimeAuditModel (abstract): created_at, updated_at.
+
+Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
+}
+
+Table ad_spend {
+  created_at datetime [not null, note: 'default in Python: now()']
+  updated_at datetime [not null, note: 'default in Python: now()']
+  created_by_id char(32)
+  updated_by_id char(32)
+  id char(32) [pk, note: 'default in Python: uuid4()']
+  org_id char(32) [not null, note: 'Organization this record belongs to']
+  campaign varchar(500) [not null]
+  day date [not null]
+  currency varchar(3) [not null]
+  amount decimal [not null, note: 'declared max_digits=12, decimal_places=2, which the database does not enforce']
+
+  indexes {
+    (created_by_id) [name: 'ad_spend_created_by_id_241bfd75']
+    (updated_by_id) [name: 'ad_spend_updated_by_id_85ecebec']
+    (org_id) [name: 'ad_spend_org_id_12da8241']
+    (org_id, campaign, day, currency) [unique, name: 'unique_ad_spend_per_campaign_day']
+    (org_id, created_at) [name: 'ad_spend_org_id_4ac38d_idx', note: 'descending: created_at']
+    (org_id, day) [name: 'ad_spend_org_id_8b55d6_idx']
+  }
+
+  Note: '''What one campaign cost on one day (`leads.ad_spend`).
 
 Columns from BaseOrgModel (abstract): org_id.
 
@@ -5887,6 +6093,7 @@ Table opportunity {
   lead_source varchar(255)
   source_detail varchar(100) [default: '', not null]
   source_ref varchar(255) [default: '', not null]
+  campaign_tags text [not null, note: 'default in Python: dict()']
   closed_by_id char(32)
   description text
   custom_fields text [not null, note: 'Per-org schema extension; values are validated against common.CustomFieldDefinition.. default in Python: dict()']
@@ -6214,6 +6421,7 @@ Table task {
   case_id char(32)
   lead_id char(32)
   project_id char(32)
+  parent_id char(32)
   org_id char(32) [not null]
   is_sample bool [default: false, not null, note: 'True only for demo rows created by common.packs.applier._apply_sample_data. Server-set exclusively, never expose this as a writable field on any serializer. It is the sole key common.packs.applier.clear_sample_data uses to decide what to delete, so a client-writable path here would let a user mark an arbitrary real record as sample and have it deleted.']
   kanban_order decimal [default: 0, not null, note: 'Order within the kanban column for drag-drop positioning. declared max_digits=15, decimal_places=6, which the database does not enforce']
@@ -6227,6 +6435,7 @@ Table task {
     (case_id) [name: 'task_case_id_c691f6ba']
     (lead_id) [name: 'task_lead_id_f532c66c']
     (project_id) [name: 'task_project_id_963d6354']
+    (parent_id) [name: 'task_parent_id_6630f82a']
     (org_id) [name: 'task_org_id_f74c3353']
     (stage_id) [name: 'task_stage_id_059ed990']
     (status) [name: 'task_status_e9a322_idx']
@@ -6721,6 +6930,74 @@ Columns from TimeAuditModel (abstract): created_at, updated_at.
 Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
 }
 
+Table estimate_approval_rule {
+  created_at datetime [not null, note: 'default in Python: now()']
+  updated_at datetime [not null, note: 'default in Python: now()']
+  created_by_id char(32)
+  updated_by_id char(32)
+  id char(32) [pk, note: 'default in Python: uuid4()']
+  org_id char(32) [not null]
+  name varchar(128) [not null]
+  min_discount_percent decimal [note: 'declared max_digits=5, decimal_places=2, which the database does not enforce']
+  min_total decimal [note: 'declared max_digits=12, decimal_places=2, which the database does not enforce']
+  currency EstimateApprovalRuleCurrency [default: '', not null]
+  approver_role EstimateApprovalRuleApproverRole [default: 'ADMIN', not null]
+  is_active bool [default: true, not null]
+
+  indexes {
+    (created_by_id) [name: 'estimate_approval_rule_created_by_id_dbd29dab']
+    (updated_by_id) [name: 'estimate_approval_rule_updated_by_id_dd610243']
+    (org_id) [name: 'estimate_approval_rule_org_id_f6a4fea6']
+    (org_id, is_active) [name: 'est_appr_rule_org_idx']
+  }
+
+  Note: '''Which estimates need approval, and from whom. A blank condition matches
+every estimate; two conditions must both hold.
+
+Columns from BaseModel (abstract): id.
+
+Columns from TimeAuditModel (abstract): created_at, updated_at.
+
+Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
+}
+
+Table estimate_approval {
+  created_at datetime [not null, note: 'default in Python: now()']
+  updated_at datetime [not null, note: 'default in Python: now()']
+  created_by_id char(32)
+  updated_by_id char(32)
+  id char(32) [pk, note: 'default in Python: uuid4()']
+  org_id char(32) [not null]
+  estimate_id char(32) [not null]
+  rule_id char(32) [not null]
+  fingerprint varchar(64) [not null]
+  requested_by_id char(32)
+  approver_id char(32)
+  state EstimateApprovalState [default: 'pending', not null]
+  note text [default: '', not null]
+  decision_note text [default: '', not null]
+  decided_at datetime
+
+  indexes {
+    (created_by_id) [name: 'estimate_approval_created_by_id_19a98ea9']
+    (updated_by_id) [name: 'estimate_approval_updated_by_id_91bcb990']
+    (org_id) [name: 'estimate_approval_org_id_80733785']
+    (estimate_id) [name: 'estimate_approval_estimate_id_971171bb']
+    (rule_id) [name: 'estimate_approval_rule_id_4b6d704f']
+    (requested_by_id) [name: 'estimate_approval_requested_by_id_9e09f5a6']
+    (approver_id) [name: 'estimate_approval_approver_id_c02e3419']
+    (org_id, state) [name: 'est_appr_org_state_idx']
+  }
+
+  Note: '''One request: an estimate, at its prices when asked, under one rule.
+
+Columns from BaseModel (abstract): id.
+
+Columns from TimeAuditModel (abstract): created_at, updated_at.
+
+Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
+}
+
 Table orders {
   created_at datetime [not null, note: 'default in Python: now()']
   updated_at datetime [not null, note: 'default in Python: now()']
@@ -6958,10 +7235,12 @@ Table web_form {
   assignment_mode WebFormAssignmentMode [default: 'person', not null]
   assign_to_id char(32)
   rotation_cap "integer unsigned"
+  rotation_pass_on bool [default: false, not null]
   rotation_last_assigned_id char(32)
   lead_source varchar(64) [default: 'web form', not null]
   ticket_priority WebFormTicketPriority [default: 'Normal', not null]
   ticket_type WebFormTicketType [default: '', not null]
+  consent_text varchar(500) [default: '', not null]
   captcha_provider WebFormCaptchaProvider [default: '', not null]
   captcha_site_key varchar(255) [default: '', not null]
   captcha_secret varchar(255) [default: '', not null]
@@ -7227,10 +7506,14 @@ Table automation_rule {
   actions text [not null, note: 'default in Python: list()']
   is_active bool [default: false, not null]
   position "integer unsigned" [default: 0, not null]
+  stop_processing bool [default: 0, not null]
+  wait_hours "smallint unsigned"
   owner_id char(32)
   switched_on_at datetime
   paused_reason varchar(32) [default: '', not null]
   last_failure_notice_at datetime
+  swept_on date
+  swept_to char(32)
 
   indexes {
     (created_by_id) [name: 'automation_rule_created_by_id_6e971b32']
@@ -7242,6 +7525,71 @@ Table automation_rule {
   }
 
   Note: '''Columns from BaseOrgModel (abstract): org_id.
+
+Columns from BaseModel (abstract): id.
+
+Columns from TimeAuditModel (abstract): created_at, updated_at.
+
+Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
+}
+
+Table validation_rule {
+  created_at datetime [not null, note: 'default in Python: now()']
+  updated_at datetime [not null, note: 'default in Python: now()']
+  created_by_id char(32)
+  updated_by_id char(32)
+  id char(32) [pk, note: 'default in Python: uuid4()']
+  org_id char(32) [not null, note: 'Organization this record belongs to']
+  name varchar(120) [not null]
+  object_key varchar(64) [not null]
+  match ValidationRuleMatch [default: 'all', not null]
+  conditions text [not null, note: 'default in Python: list()']
+  message varchar(200) [not null]
+  field varchar(80) [default: '', not null]
+  is_active bool [default: true, not null]
+
+  indexes {
+    (created_by_id) [name: 'validation_rule_created_by_id_2bf695d9']
+    (updated_by_id) [name: 'validation_rule_updated_by_id_a69ee238']
+    (org_id) [name: 'validation_rule_org_id_427a2f3a']
+    (org_id, created_at) [name: 'validation__org_id_ed4bb2_idx', note: 'descending: created_at']
+    (org_id, is_active, object_key) [name: 'validation__org_id_860654_idx']
+  }
+
+  Note: '''A record that must not be saved, and what to say. See `automation.save_rules`.
+
+Columns from BaseOrgModel (abstract): org_id.
+
+Columns from BaseModel (abstract): id.
+
+Columns from TimeAuditModel (abstract): created_at, updated_at.
+
+Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
+}
+
+Table scoring_rule {
+  created_at datetime [not null, note: 'default in Python: now()']
+  updated_at datetime [not null, note: 'default in Python: now()']
+  created_by_id char(32)
+  updated_by_id char(32)
+  id char(32) [pk, note: 'default in Python: uuid4()']
+  org_id char(32) [not null, note: 'Organization this record belongs to']
+  name varchar(120) [not null]
+  match ScoringRuleMatch [default: 'all', not null]
+  conditions text [not null, note: 'default in Python: list()']
+  points smallint [not null]
+  is_active bool [default: true, not null]
+
+  indexes {
+    (created_by_id) [name: 'scoring_rule_created_by_id_04844181']
+    (updated_by_id) [name: 'scoring_rule_updated_by_id_c501d622']
+    (org_id) [name: 'scoring_rule_org_id_50dcb03b']
+    (org_id, created_at) [name: 'scoring_rul_org_id_0255e0_idx', note: 'descending: created_at']
+  }
+
+  Note: '''Points a lead gets while its conditions hold. See `automation.scoring`.
+
+Columns from BaseOrgModel (abstract): org_id.
 
 Columns from BaseModel (abstract): id.
 
@@ -7267,6 +7615,8 @@ Table automation_run {
   depth "smallint unsigned" [default: 1, not null]
   triggered_by_id char(32)
   steps text [not null, note: 'default in Python: list()']
+  clicked_by_id char(32)
+  answer varchar(500) [default: '', not null]
   skipped_count "integer unsigned" [default: 0, not null]
   window_start datetime
 
@@ -7276,12 +7626,50 @@ Table automation_run {
     (org_id) [name: 'automation_run_org_id_528984b4']
     (rule_id) [name: 'automation_run_rule_id_32fa26f9']
     (triggered_by_id) [name: 'automation_run_triggered_by_id_4cc87b10']
+    (clicked_by_id) [name: 'automation_run_clicked_by_id_744131cc']
     (rule_id, window_start) [unique, name: 'uniq_automation_skip_window', note: 'where "status" = \'skipped\'']
     (org_id, created_at) [name: 'automation__org_id_3ac042_idx', note: 'descending: created_at']
     (rule_id, created_at) [name: 'automation__rule_id_429de4_idx', note: 'descending: created_at']
   }
 
   Note: '''Columns from BaseOrgModel (abstract): org_id.
+
+Columns from BaseModel (abstract): id.
+
+Columns from TimeAuditModel (abstract): created_at, updated_at.
+
+Columns from UserAuditModel (abstract): created_by_id, updated_by_id.'''
+}
+
+Table automation_wait {
+  created_at datetime [not null, note: 'default in Python: now()']
+  updated_at datetime [not null, note: 'default in Python: now()']
+  created_by_id char(32)
+  updated_by_id char(32)
+  id char(32) [pk, note: 'default in Python: uuid4()']
+  org_id char(32) [not null, note: 'Organization this record belongs to']
+  rule_id char(32) [not null]
+  record_id char(32) [not null]
+  due_at datetime [not null]
+  previous text [not null, note: 'default in Python: dict()']
+  depth "smallint unsigned" [default: 1, not null]
+  triggered_by_id char(32)
+
+  indexes {
+    (created_by_id) [name: 'automation_wait_created_by_id_3a67bbf6']
+    (updated_by_id) [name: 'automation_wait_updated_by_id_c1d7628c']
+    (org_id) [name: 'automation_wait_org_id_4b9d85a5']
+    (rule_id) [name: 'automation_wait_rule_id_1df36689']
+    (triggered_by_id) [name: 'automation_wait_triggered_by_id_d3f32a95']
+    (rule_id, record_id) [unique, name: 'uniq_automation_wait']
+    (org_id, created_at) [name: 'automation__org_id_a92916_idx', note: 'descending: created_at']
+    (org_id, due_at) [name: 'automation__org_id_6d6a6f_idx']
+  }
+
+  Note: '''A record a rule with `wait_hours` will act on at `due_at`, if it still
+matches then. One per rule and record: set off again, the wait starts over.
+
+Columns from BaseOrgModel (abstract): org_id.
 
 Columns from BaseModel (abstract): id.
 
@@ -7553,6 +7941,8 @@ Ref organization_created_by_id_fk: organization.created_by_id > users.id [delete
 
 Ref organization_updated_by_id_fk: organization.updated_by_id > users.id [delete: set null]
 
+Ref organization_deletion_requested_by_id_fk: organization.deletion_requested_by_id > users.id [delete: set null]
+
 Ref tags_created_by_id_fk: tags.created_by_id > users.id [delete: set null]
 
 Ref tags_updated_by_id_fk: tags.updated_by_id > users.id [delete: set null]
@@ -7684,6 +8074,22 @@ Ref activity_updated_by_id_fk: activity.updated_by_id > users.id [delete: set nu
 Ref activity_user_id_fk: activity.user_id > profile.id [delete: set null]
 
 Ref activity_org_id_fk: activity.org_id > organization.id [delete: cascade]
+
+Ref record_change_created_by_id_fk: record_change.created_by_id > users.id [delete: set null]
+
+Ref record_change_updated_by_id_fk: record_change.updated_by_id > users.id [delete: set null]
+
+Ref record_change_org_id_fk: record_change.org_id > organization.id [delete: cascade]
+
+Ref record_change_actor_id_fk: record_change.actor_id > profile.id [delete: set null]
+
+Ref deleted_record_created_by_id_fk: deleted_record.created_by_id > users.id [delete: set null]
+
+Ref deleted_record_updated_by_id_fk: deleted_record.updated_by_id > users.id [delete: set null]
+
+Ref deleted_record_org_id_fk: deleted_record.org_id > organization.id [delete: cascade]
+
+Ref deleted_record_deleted_by_id_fk: deleted_record.deleted_by_id > profile.id [delete: set null]
 
 Ref notification_created_by_id_fk: notification.created_by_id > users.id [delete: set null]
 
@@ -8349,6 +8755,12 @@ Ref lead_intake_event_intake_id_fk: lead_intake_event.intake_id > lead_intake.id
 
 Ref lead_intake_event_lead_id_fk: lead_intake_event.lead_id > lead.id [delete: set null]
 
+Ref ad_spend_created_by_id_fk: ad_spend.created_by_id > users.id [delete: set null]
+
+Ref ad_spend_updated_by_id_fk: ad_spend.updated_by_id > users.id [delete: set null]
+
+Ref ad_spend_org_id_fk: ad_spend.org_id > organization.id [delete: cascade]
+
 Ref opportunity_pipeline_created_by_id_fk: opportunity_pipeline.created_by_id > users.id [delete: set null]
 
 Ref opportunity_pipeline_updated_by_id_fk: opportunity_pipeline.updated_by_id > users.id [delete: set null]
@@ -8542,6 +8954,8 @@ Ref task_case_id_fk: task.case_id > case.id [delete: set null]
 Ref task_lead_id_fk: task.lead_id > lead.id [delete: set null]
 
 Ref task_project_id_fk: task.project_id > project.id [delete: set null]
+
+Ref task_parent_id_fk: task.parent_id > task.id [delete: set null]
 
 Ref task_org_id_fk: task.org_id > organization.id [delete: cascade]
 
@@ -8811,6 +9225,42 @@ Ref invoice_history_updated_by_id_fk: invoice_history.updated_by_id > profile.id
 
 Ref invoice_history_org_id_fk: invoice_history.org_id > organization.id [delete: cascade]
 
+Ref estimate_approval_rule_created_by_id_fk: estimate_approval_rule.created_by_id > users.id [delete: set null]
+
+Ref estimate_approval_rule_updated_by_id_fk: estimate_approval_rule.updated_by_id > users.id [delete: set null]
+
+Ref estimate_approval_rule_org_id_fk: estimate_approval_rule.org_id > organization.id [delete: cascade]
+
+Table estimate_approval_rule_approvers {
+  id integer [pk, increment]
+  estimateapprovalrule_id char(32) [not null]
+  profile_id char(32) [not null]
+
+  indexes {
+    (estimateapprovalrule_id) [name: 'estimate_approval_rule_approvers_estimateapprovalrule_id_58dffc70']
+    (profile_id) [name: 'estimate_approval_rule_approvers_profile_id_61f54b05']
+    (estimateapprovalrule_id, profile_id) [unique, name: 'estimate_approval_rule_approvers_estimateapprovalrule_id_profile_id_3fae9d19_uniq']
+  }
+}
+
+Ref estimate_approval_rule_approvers_estimateapprovalrule_id_fk: estimate_approval_rule_approvers.estimateapprovalrule_id > estimate_approval_rule.id [delete: cascade]
+
+Ref estimate_approval_rule_approvers_profile_id_fk: estimate_approval_rule_approvers.profile_id > profile.id [delete: cascade]
+
+Ref estimate_approval_created_by_id_fk: estimate_approval.created_by_id > users.id [delete: set null]
+
+Ref estimate_approval_updated_by_id_fk: estimate_approval.updated_by_id > users.id [delete: set null]
+
+Ref estimate_approval_org_id_fk: estimate_approval.org_id > organization.id [delete: cascade]
+
+Ref estimate_approval_estimate_id_fk: estimate_approval.estimate_id > estimate.id [delete: cascade]
+
+Ref estimate_approval_rule_id_fk: estimate_approval.rule_id > estimate_approval_rule.id [delete: restrict]
+
+Ref estimate_approval_requested_by_id_fk: estimate_approval.requested_by_id > profile.id [delete: set null]
+
+Ref estimate_approval_approver_id_fk: estimate_approval.approver_id > profile.id [delete: set null]
+
 Ref orders_created_by_id_fk: orders.created_by_id > users.id [delete: set null]
 
 Ref orders_updated_by_id_fk: orders.updated_by_id > users.id [delete: set null]
@@ -9001,6 +9451,18 @@ Ref automation_rule_org_id_fk: automation_rule.org_id > organization.id [delete:
 
 Ref automation_rule_owner_id_fk: automation_rule.owner_id > profile.id [delete: set null]
 
+Ref validation_rule_created_by_id_fk: validation_rule.created_by_id > users.id [delete: set null]
+
+Ref validation_rule_updated_by_id_fk: validation_rule.updated_by_id > users.id [delete: set null]
+
+Ref validation_rule_org_id_fk: validation_rule.org_id > organization.id [delete: cascade]
+
+Ref scoring_rule_created_by_id_fk: scoring_rule.created_by_id > users.id [delete: set null]
+
+Ref scoring_rule_updated_by_id_fk: scoring_rule.updated_by_id > users.id [delete: set null]
+
+Ref scoring_rule_org_id_fk: scoring_rule.org_id > organization.id [delete: cascade]
+
 Ref automation_run_created_by_id_fk: automation_run.created_by_id > users.id [delete: set null]
 
 Ref automation_run_updated_by_id_fk: automation_run.updated_by_id > users.id [delete: set null]
@@ -9010,6 +9472,18 @@ Ref automation_run_org_id_fk: automation_run.org_id > organization.id [delete: c
 Ref automation_run_rule_id_fk: automation_run.rule_id > automation_rule.id [delete: cascade]
 
 Ref automation_run_triggered_by_id_fk: automation_run.triggered_by_id > automation_run.id [delete: set null]
+
+Ref automation_run_clicked_by_id_fk: automation_run.clicked_by_id > profile.id [delete: set null]
+
+Ref automation_wait_created_by_id_fk: automation_wait.created_by_id > users.id [delete: set null]
+
+Ref automation_wait_updated_by_id_fk: automation_wait.updated_by_id > users.id [delete: set null]
+
+Ref automation_wait_org_id_fk: automation_wait.org_id > organization.id [delete: cascade]
+
+Ref automation_wait_rule_id_fk: automation_wait.rule_id > automation_rule.id [delete: cascade]
+
+Ref automation_wait_triggered_by_id_fk: automation_wait.triggered_by_id > automation_run.id [delete: set null]
 
 Ref automation_rotation_created_by_id_fk: automation_rotation.created_by_id > users.id [delete: set null]
 

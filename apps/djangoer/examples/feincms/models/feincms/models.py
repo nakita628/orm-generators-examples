@@ -13,7 +13,7 @@ from functools import reduce
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ImproperlyConfigured
-from django.db import connections, models
+from django.db import connections, models, transaction
 from django.db.models import Q
 from django.forms.widgets import Media
 from django.utils.encoding import force_str
@@ -536,7 +536,7 @@ def create_base_model(inherit_from=models.Model):
                     stacklevel=2,
                 )
 
-            cls._feincms_content_model = type(str(name), (models.Model,), attrs)
+            cls._feincms_content_model = type(name, (models.Model,), attrs)
 
             # list of concrete content types
             cls._feincms_content_types = []
@@ -595,7 +595,7 @@ def create_base_model(inherit_from=models.Model):
             argument. Please note that this will have an effect on the entries
             in ``django_content_type``, on ``related_name`` and on the table
             name used and should therefore not be changed after running
-            ``syncdb`` for the first time.
+            ``migrate`` for the first time.
 
             Name clashes will also happen if a content type has defined a
             relationship and you try to register that content type to more than
@@ -663,7 +663,7 @@ def create_base_model(inherit_from=models.Model):
                 "Meta": Meta,
             }
 
-            new_type = type(str(class_name), (model, feincms_content_base), attrs)
+            new_type = type(class_name, (model, feincms_content_base), attrs)
             cls._feincms_content_types.append(new_type)
 
             if callable(getattr(new_type, "process", None)):
@@ -767,40 +767,45 @@ def create_base_model(inherit_from=models.Model):
                     f" content type for the {cls.__name__} model."
                 )
 
-        def copy_content_from(self, obj):
+        def copy_content_from(self, obj, *, content_types=None):
             """
             Copy all content blocks over to another CMS base object. (Must be
             of the same type, but this is not enforced. It will crash if you
-            try to copy content from another CMS base type.)
+            try to copy content from another CMS base type.) Atomic, so a
+            failing copy doesn't leave half of the content behind.
+
+            ``content_types`` limits the copy to the given content types.
             """
 
-            for cls in self._feincms_content_types:
-                for content in cls.objects.filter(parent=obj):
-                    new = copy_model_instance(content, exclude=("id", "parent"))
-                    new.parent = self
-                    new.save()
+            if content_types is None:
+                content_types = self._feincms_content_types
+            with transaction.atomic():
+                for cls in content_types:
+                    for content in cls.objects.filter(parent=obj):
+                        new = copy_model_instance(content, exclude=("id", "parent"))
+                        new.parent = self
+                        new.save()
 
         def replace_content_with(self, obj):
             """
             Replace the content of the current object with content of another.
 
             Deletes all content blocks and calls ``copy_content_from``
-            afterwards.
+            afterwards. Atomic, so a failing copy doesn't leave the object
+            without content.
             """
 
-            for cls in self._feincms_content_types:
-                cls.objects.filter(parent=self).delete()
-            self.copy_content_from(obj)
+            with transaction.atomic():
+                for cls in self._feincms_content_types:
+                    cls.objects.filter(parent=self).delete()
+                self.copy_content_from(obj)
 
         @classmethod
         def register_with_reversion(cls, **kwargs):
             try:
-                from reversion.revisions import register
+                from reversion import register
             except ImportError:
-                try:
-                    from reversion import register
-                except ImportError:
-                    raise OSError("django-reversion is not installed")
+                raise OSError("django-reversion is not installed")
 
             follow = []
             for content_type in cls._feincms_content_types:

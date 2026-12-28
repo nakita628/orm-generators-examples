@@ -2437,6 +2437,8 @@ Indexes:
 
 Table `constance_constance`, app `constance`.
 
+Proxy models, on this table: `Config`.
+
 | Column | Field | Type | Null | Key | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |

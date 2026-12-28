@@ -11,6 +11,7 @@ Enum ResponseTypeValue {
   "code token"
   "code id_token"
   "code id_token token"
+  "token"
 }
 
 Enum ClientClientType {
@@ -177,7 +178,11 @@ Table oidc_provider_client {
   require_consent bool [default: true, not null, note: 'If disabled, the Server will NEVER ask the user for consent.']
   _redirect_uris text [default: '', not null, note: 'Enter each URI on a new line.']
   _post_logout_redirect_uris text [default: '', not null, note: 'Enter each URI on a new line.']
-  _scope text [default: '', not null, note: 'Specifies the authorized scope values for the client app.']
+  _scope text [default: '', not null, note: 'Scopes for the client_credentials and password grants, and token introspection permissions. Login flows only check it when OIDC_RESTRICT_SCOPES_TO_CLIENT is enabled.']
+  frontchannel_logout_uri varchar(255) [default: '', not null, note: 'Client URL loaded in an iframe when the user logs out, so it can end its session. Same scheme, host and port as one of the redirect URIs.']
+  frontchannel_logout_session_required bool [default: false, not null, note: 'If enabled, iss and sid are added to the Front-Channel Logout URI.']
+  backchannel_logout_uri varchar(255) [default: '', not null, note: 'Client URL that receives a Logout Token by POST when the user logs out.']
+  backchannel_logout_session_required bool [default: false, not null, note: 'If enabled, the Logout Token always includes sid.']
 
   indexes {
     (owner_id) [name: 'oidc_provider_client_owner_id_735e6178']
@@ -193,12 +198,15 @@ Table oidc_provider_code {
   code varchar(255) [unique, not null]
   nonce varchar(255) [default: '', not null]
   is_authentication bool [default: false, not null]
+  redirect_uri text [default: '', not null, note: 'The redirect_uri of the authorization request.']
   code_challenge varchar(255)
   code_challenge_method varchar(255)
+  sid varchar(255) [default: '', not null, note: 'The sid for the ID Token, for clients with a logout URI.']
 
   indexes {
     (client_id) [name: 'oidc_provider_code_client_id_2449f20c']
     (user_id) [name: 'oidc_provider_code_user_id_14775b3f']
+    (expires_at) [name: 'oidc_code_expires_idx']
   }
 
   Note: '''Columns from BaseCodeTokenModel (abstract): client_id, expires_at, _scope.'''
@@ -212,11 +220,16 @@ Table oidc_provider_token {
   user_id integer
   access_token varchar(255) [unique, not null]
   refresh_token varchar(255) [unique, not null]
+  refresh_expires_at datetime
   _id_token text [not null]
+  code_hash varchar(64) [default: '', not null, note: 'SHA-256 of the authorization code the token comes from, to revoke it if the code is used again.']
 
   indexes {
     (client_id) [name: 'oidc_provider_token_client_id_86a72d16']
     (user_id) [name: 'oidc_provider_token_user_id_c61045ea']
+    (expires_at) [name: 'oidc_token_expires_idx']
+    (user_id, expires_at) [name: 'oidc_token_user_expires_idx']
+    (code_hash) [name: 'oidc_token_code_hash_idx']
   }
 
   Note: '''Columns from BaseCodeTokenModel (abstract): client_id, expires_at, _scope.'''

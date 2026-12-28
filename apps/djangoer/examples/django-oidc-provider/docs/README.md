@@ -28,13 +28,13 @@ CREATE TABLE "django_session" ("session_key" varchar(40) NOT NULL PRIMARY KEY, "
 
 CREATE TABLE "oidc_provider_responsetype" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "value" varchar(30) NOT NULL UNIQUE, "description" varchar(50) NOT NULL);
 
-CREATE TABLE "oidc_provider_client" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "name" varchar(100) NOT NULL, "owner_id" integer NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "client_type" varchar(30) NOT NULL, "client_id" varchar(255) NOT NULL UNIQUE, "client_secret" varchar(255) NOT NULL, "jwt_alg" varchar(10) NOT NULL, "date_created" date NOT NULL, "website_url" varchar(255) NOT NULL, "terms_url" varchar(255) NOT NULL, "contact_email" varchar(255) NOT NULL, "logo" varchar(100) NOT NULL, "reuse_consent" bool NOT NULL, "require_consent" bool NOT NULL, "_redirect_uris" text NOT NULL, "_post_logout_redirect_uris" text NOT NULL, "_scope" text NOT NULL);
+CREATE TABLE "oidc_provider_client" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "name" varchar(100) NOT NULL, "owner_id" integer NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "client_type" varchar(30) NOT NULL, "client_id" varchar(255) NOT NULL UNIQUE, "client_secret" varchar(255) NOT NULL, "jwt_alg" varchar(10) NOT NULL, "date_created" date NOT NULL, "website_url" varchar(255) NOT NULL, "terms_url" varchar(255) NOT NULL, "contact_email" varchar(255) NOT NULL, "logo" varchar(100) NOT NULL, "reuse_consent" bool NOT NULL, "require_consent" bool NOT NULL, "_redirect_uris" text NOT NULL, "_post_logout_redirect_uris" text NOT NULL, "_scope" text NOT NULL, "frontchannel_logout_uri" varchar(255) NOT NULL, "frontchannel_logout_session_required" bool NOT NULL, "backchannel_logout_uri" varchar(255) NOT NULL, "backchannel_logout_session_required" bool NOT NULL);
 
 CREATE TABLE "oidc_provider_client_response_types" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "client_id" bigint NOT NULL REFERENCES "oidc_provider_client" ("id") DEFERRABLE INITIALLY DEFERRED, "responsetype_id" bigint NOT NULL REFERENCES "oidc_provider_responsetype" ("id") DEFERRABLE INITIALLY DEFERRED);
 
-CREATE TABLE "oidc_provider_code" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "client_id" bigint NOT NULL REFERENCES "oidc_provider_client" ("id") DEFERRABLE INITIALLY DEFERRED, "expires_at" datetime NOT NULL, "_scope" text NOT NULL, "user_id" integer NOT NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "code" varchar(255) NOT NULL UNIQUE, "nonce" varchar(255) NOT NULL, "is_authentication" bool NOT NULL, "code_challenge" varchar(255) NULL, "code_challenge_method" varchar(255) NULL);
+CREATE TABLE "oidc_provider_code" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "client_id" bigint NOT NULL REFERENCES "oidc_provider_client" ("id") DEFERRABLE INITIALLY DEFERRED, "expires_at" datetime NOT NULL, "_scope" text NOT NULL, "user_id" integer NOT NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "code" varchar(255) NOT NULL UNIQUE, "nonce" varchar(255) NOT NULL, "is_authentication" bool NOT NULL, "redirect_uri" text NOT NULL, "code_challenge" varchar(255) NULL, "code_challenge_method" varchar(255) NULL, "sid" varchar(255) NOT NULL);
 
-CREATE TABLE "oidc_provider_token" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "client_id" bigint NOT NULL REFERENCES "oidc_provider_client" ("id") DEFERRABLE INITIALLY DEFERRED, "expires_at" datetime NOT NULL, "_scope" text NOT NULL, "user_id" integer NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "access_token" varchar(255) NOT NULL UNIQUE, "refresh_token" varchar(255) NOT NULL UNIQUE, "_id_token" text NOT NULL);
+CREATE TABLE "oidc_provider_token" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "client_id" bigint NOT NULL REFERENCES "oidc_provider_client" ("id") DEFERRABLE INITIALLY DEFERRED, "expires_at" datetime NOT NULL, "_scope" text NOT NULL, "user_id" integer NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "access_token" varchar(255) NOT NULL UNIQUE, "refresh_token" varchar(255) NOT NULL UNIQUE, "refresh_expires_at" datetime NULL, "_id_token" text NOT NULL, "code_hash" varchar(64) NOT NULL);
 
 CREATE TABLE "oidc_provider_userconsent" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "client_id" bigint NOT NULL REFERENCES "oidc_provider_client" ("id") DEFERRABLE INITIALLY DEFERRED, "expires_at" datetime NOT NULL, "_scope" text NOT NULL, "user_id" integer NOT NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "date_given" datetime NOT NULL);
 
@@ -82,9 +82,17 @@ CREATE INDEX "oidc_provider_code_client_id_2449f20c" ON "oidc_provider_code" ("c
 
 CREATE INDEX "oidc_provider_code_user_id_14775b3f" ON "oidc_provider_code" ("user_id");
 
+CREATE INDEX "oidc_code_expires_idx" ON "oidc_provider_code" ("expires_at");
+
 CREATE INDEX "oidc_provider_token_client_id_86a72d16" ON "oidc_provider_token" ("client_id");
 
 CREATE INDEX "oidc_provider_token_user_id_c61045ea" ON "oidc_provider_token" ("user_id");
+
+CREATE INDEX "oidc_token_expires_idx" ON "oidc_provider_token" ("expires_at");
+
+CREATE INDEX "oidc_token_user_expires_idx" ON "oidc_provider_token" ("user_id", "expires_at");
+
+CREATE INDEX "oidc_token_code_hash_idx" ON "oidc_provider_token" ("code_hash");
 
 CREATE UNIQUE INDEX "oidc_provider_userconsent_user_id_client_id_1c2032f6_uniq" ON "oidc_provider_userconsent" ("user_id", "client_id");
 
@@ -331,7 +339,11 @@ Table `oidc_provider_client`, app `oidc_provider`.
 | `require_consent` | `BooleanField` | `bool` |  |  | `True` | If disabled, the Server will NEVER ask the user for consent. |
 | `_redirect_uris` | `TextField` | `text` |  |  | `''` | Enter each URI on a new line. |
 | `_post_logout_redirect_uris` | `TextField` | `text` |  |  | `''` | Enter each URI on a new line. |
-| `_scope` | `TextField` | `text` |  |  | `''` | Specifies the authorized scope values for the client app. |
+| `_scope` | `TextField` | `text` |  |  | `''` | Scopes for the client_credentials and password grants, and token introspection permissions. Login flows only check it when OIDC_RESTRICT_SCOPES_TO_CLIENT is enabled. |
+| `frontchannel_logout_uri` | `CharField` | `varchar(255)` |  |  | `''` | Client URL loaded in an iframe when the user logs out, so it can end its session. Same scheme, host and port as one of the redirect URIs. |
+| `frontchannel_logout_session_required` | `BooleanField` | `bool` |  |  | `False` | If enabled, iss and sid are added to the Front-Channel Logout URI. |
+| `backchannel_logout_uri` | `CharField` | `varchar(255)` |  |  | `''` | Client URL that receives a Logout Token by POST when the user logs out. |
+| `backchannel_logout_session_required` | `BooleanField` | `bool` |  |  | `False` | If enabled, the Logout Token always includes sid. |
 
 Indexes:
 
@@ -363,13 +375,16 @@ Columns from `BaseCodeTokenModel` (abstract): `client_id`, `expires_at`, `_scope
 | `code` | `CharField` | `varchar(255)` |  | unique |  |  |
 | `nonce` | `CharField` | `varchar(255)` |  |  | `''` |  |
 | `is_authentication` | `BooleanField` | `bool` |  |  | `False` |  |
+| `redirect_uri` | `TextField` | `text` |  |  | `''` | The redirect_uri of the authorization request. |
 | `code_challenge` | `CharField` | `varchar(255)` | yes |  |  |  |
 | `code_challenge_method` | `CharField` | `varchar(255)` | yes |  |  |  |
+| `sid` | `CharField` | `varchar(255)` |  |  | `''` | The sid for the ID Token, for clients with a logout URI. |
 
 Indexes:
 
 - index `oidc_provider_code_client_id_2449f20c` on `client_id`
 - index `oidc_provider_code_user_id_14775b3f` on `user_id`
+- index `oidc_code_expires_idx` on `expires_at`
 
 Relations:
 
@@ -393,12 +408,17 @@ Columns from `BaseCodeTokenModel` (abstract): `client_id`, `expires_at`, `_scope
 | `user_id` | `ForeignKey` | `integer` | yes | FK |  |  |
 | `access_token` | `CharField` | `varchar(255)` |  | unique |  |  |
 | `refresh_token` | `CharField` | `varchar(255)` |  | unique |  |  |
+| `refresh_expires_at` | `DateTimeField` | `datetime` | yes |  |  |  |
 | `_id_token` | `TextField` | `text` |  |  |  |  |
+| `code_hash` | `CharField` | `varchar(64)` |  |  | `''` | SHA-256 of the authorization code the token comes from, to revoke it if the code is used again. |
 
 Indexes:
 
 - index `oidc_provider_token_client_id_86a72d16` on `client_id`
 - index `oidc_provider_token_user_id_c61045ea` on `user_id`
+- index `oidc_token_expires_idx` on `expires_at`
+- index `oidc_token_user_expires_idx` on `user_id`, `expires_at`
+- index `oidc_token_code_hash_idx` on `code_hash`
 
 Relations:
 
@@ -462,6 +482,7 @@ Table `oidc_provider_rsakey`, app `oidc_provider`.
 | `code token (Hybrid Flow)` | `code token` |
 | `code id_token (Hybrid Flow)` | `code id_token` |
 | `code id_token token (Hybrid Flow)` | `code id_token token` |
+| `token (OAuth2 Implicit Flow)` | `token` |
 
 ## ClientClientType
 

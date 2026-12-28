@@ -85,7 +85,7 @@ CREATE INDEX "django_session_session_key_c0390e0f_like" ON "django_session" ("se
 CREATE INDEX "django_session_expire_date_a5c62663" ON "django_session" ("expire_date");
 
 -- Not collected: what is added to these tables needs the database, which is down.
--- Notification: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: No such file or directory
+-- Notification: connection is bad: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: No such file or directory
 ```
 
 </details>

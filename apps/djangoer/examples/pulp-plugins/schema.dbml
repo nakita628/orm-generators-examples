@@ -66,18 +66,6 @@ Enum FilePublicationSha256Sums {
   "directory"
 }
 
-Enum ManifestMediaType {
-  "application/vnd.docker.distribution.manifest.v1+json"
-  "application/vnd.docker.distribution.manifest.v2+json"
-  "application/vnd.docker.distribution.manifest.list.v2+json"
-  "application/vnd.oci.image.manifest.v1+json"
-  "application/vnd.oci.image.index.v1+json"
-}
-
-Enum ManifestSignatureType {
-  "atomic"
-}
-
 Enum PythonPackageContentPackagetype {
   "bdist_dmg"
   "bdist_dumb"
@@ -105,6 +93,18 @@ Enum PythonRemoteExcludePlatforms {
   "macos"
   "freebsd"
   "linux"
+}
+
+Enum ManifestMediaType {
+  "application/vnd.docker.distribution.manifest.v1+json"
+  "application/vnd.docker.distribution.manifest.v2+json"
+  "application/vnd.docker.distribution.manifest.list.v2+json"
+  "application/vnd.oci.image.manifest.v1+json"
+  "application/vnd.oci.image.index.v1+json"
+}
+
+Enum ManifestSignatureType {
+  "atomic"
 }
 
 Table auth_permission {
@@ -665,7 +665,7 @@ Table core_userrole {
   user_id integer [not null]
   role_id uuid [not null]
   content_type_id integer
-  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.user_roles, Domain.user_roles, AlternateContentSource.user_roles, AlternateContentSourcePath.user_roles, Artifact.user_roles, PulpTemporaryFile.user_roles, Content.user_roles, ContentArtifact.user_roles, RemoteArtifact.user_roles, SigningService.user_roles, AsciiArmoredDetachedSigningService.user_roles, AppStatus.user_roles, core.Role.user_roles, UserRole.user_roles, GroupRole.user_roles, ProfileArtifact.user_roles, Task.user_roles, TaskGroup.user_roles, CreatedResource.user_roles, TaskSchedule.user_roles, Repository.user_roles, Remote.user_roles, RepositoryContent.user_roles, RepositoryVersion.user_roles, Export.user_roles, ExportedResource.user_roles, Exporter.user_roles, FilesystemExport.user_roles, FilesystemExporter.user_roles, PulpExport.user_roles, PulpExporter.user_roles, Import.user_roles, Importer.user_roles, PulpImporter.user_roles, PulpImporterRepository.user_roles, PulpImport.user_roles, Publication.user_roles, PublishedArtifact.user_roles, PublishedMetadata.user_roles, ContentGuard.user_roles, RBACContentGuard.user_roles, ContentRedirectContentGuard.user_roles, HeaderContentGuard.user_roles, EnvVarHeaderContentGuard.user_roles, CompositeContentGuard.user_roles, Distribution.user_roles, ArtifactDistribution.user_roles, DistributedPublication.user_roles, core.Upload.user_roles, UploadChunk.user_roles, VulnerabilityReport.user_roles, ProgressReport.user_roles, GroupProgressReport.user_roles, UpstreamPulp.user_roles, OpenPGPPublicKey.user_roles, OpenPGPPublicSubkey.user_roles, OpenPGPUserID.user_roles, OpenPGPUserAttribute.user_roles, OpenPGPSignature.user_roles, OpenPGPKeyring.user_roles, OpenPGPDistribution.user_roles, RHSMCertGuard.user_roles, X509CertGuard.user_roles, FileContent.user_roles, FileRemote.user_roles, FileGitRemote.user_roles, FileRepository.user_roles, FilePublication.user_roles, FileDistribution.user_roles, FileAlternateContentSource.user_roles, Blob.user_roles, Manifest.user_roles, Tag.user_roles, ManifestSignature.user_roles, ContainerNamespace.user_roles, ContainerRemote.user_roles, ContainerPullThroughRemote.user_roles, ManifestSigningService.user_roles, ContainerRepository.user_roles, ContainerPushRepository.user_roles, ContainerPullThroughDistribution.user_roles, ContainerDistribution.user_roles, container.Upload.user_roles, ansible.Role.user_roles, Collection.user_roles, AnsibleNamespace.user_roles, CollectionVersion.user_roles, CollectionVersionMark.user_roles, CollectionVersionSignature.user_roles, AnsibleNamespaceMetadata.user_roles, DownloadLog.user_roles, CollectionDownloadCount.user_roles, RoleRemote.user_roles, CollectionRemote.user_roles, GitRemote.user_roles, AnsibleCollectionDeprecated.user_roles, AnsibleRepository.user_roles, AnsibleDistribution.user_roles, PythonDistribution.user_roles, PythonPackageContent.user_roles, PackageProvenance.user_roles, PackageYank.user_roles, PythonPublication.user_roles, PythonRemote.user_roles, PythonRepository.user_roles, PythonBlocklistEntry.user_roles)']
+  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.user_roles, Domain.user_roles, AlternateContentSource.user_roles, AlternateContentSourcePath.user_roles, Artifact.user_roles, PulpTemporaryFile.user_roles, Content.user_roles, ContentArtifact.user_roles, RemoteArtifact.user_roles, SigningService.user_roles, AsciiArmoredDetachedSigningService.user_roles, AppStatus.user_roles, core.Role.user_roles, UserRole.user_roles, GroupRole.user_roles, ProfileArtifact.user_roles, Task.user_roles, TaskGroup.user_roles, CreatedResource.user_roles, TaskSchedule.user_roles, Repository.user_roles, Remote.user_roles, RepositoryContent.user_roles, RepositoryContentArtifact.user_roles, RepositoryVersion.user_roles, Export.user_roles, ExportedResource.user_roles, Exporter.user_roles, FilesystemExport.user_roles, FilesystemExporter.user_roles, PulpExport.user_roles, PulpExporter.user_roles, Import.user_roles, Importer.user_roles, PulpImporter.user_roles, PulpImporterRepository.user_roles, PulpImport.user_roles, Publication.user_roles, PublishedArtifact.user_roles, PublishedMetadata.user_roles, ContentGuard.user_roles, RBACContentGuard.user_roles, ContentRedirectContentGuard.user_roles, HeaderContentGuard.user_roles, EnvVarHeaderContentGuard.user_roles, CompositeContentGuard.user_roles, Distribution.user_roles, ArtifactDistribution.user_roles, DistributedPublication.user_roles, core.Upload.user_roles, UploadChunk.user_roles, VulnerabilityReport.user_roles, ProgressReport.user_roles, GroupProgressReport.user_roles, UpstreamPulp.user_roles, OpenPGPPublicKey.user_roles, OpenPGPPublicSubkey.user_roles, OpenPGPUserID.user_roles, OpenPGPUserAttribute.user_roles, OpenPGPSignature.user_roles, OpenPGPKeyring.user_roles, OpenPGPDistribution.user_roles, RHSMCertGuard.user_roles, X509CertGuard.user_roles, FileContent.user_roles, FileRemote.user_roles, FileGitRemote.user_roles, FileRepository.user_roles, FilePublication.user_roles, FileDistribution.user_roles, FileAlternateContentSource.user_roles, ansible.Role.user_roles, Collection.user_roles, AnsibleNamespace.user_roles, CollectionVersion.user_roles, CollectionVersionMark.user_roles, CollectionVersionSignature.user_roles, AnsibleNamespaceMetadata.user_roles, DownloadLog.user_roles, CollectionDownloadCount.user_roles, RoleRemote.user_roles, CollectionRemote.user_roles, GitRemote.user_roles, AnsibleCollectionDeprecated.user_roles, AnsibleRepository.user_roles, AnsibleDistribution.user_roles, PythonDistribution.user_roles, PythonPackageContent.user_roles, PackageProvenance.user_roles, PackageYank.user_roles, PythonPublication.user_roles, PythonRemote.user_roles, PythonRepository.user_roles, PythonBlocklistEntry.user_roles, Blob.user_roles, Manifest.user_roles, Tag.user_roles, ManifestSignature.user_roles, ContainerNamespace.user_roles, ContainerRemote.user_roles, ContainerPullThroughRemote.user_roles, ManifestSigningService.user_roles, ContainerRepository.user_roles, ContainerPushRepository.user_roles, ContainerPullThroughDistribution.user_roles, ContainerDistribution.user_roles, container.Upload.user_roles)']
   domain_id uuid
 
   indexes {
@@ -698,7 +698,7 @@ Table core_grouprole {
   group_id integer [not null]
   role_id uuid [not null]
   content_type_id integer
-  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.group_roles, Domain.group_roles, AlternateContentSource.group_roles, AlternateContentSourcePath.group_roles, Artifact.group_roles, PulpTemporaryFile.group_roles, Content.group_roles, ContentArtifact.group_roles, RemoteArtifact.group_roles, SigningService.group_roles, AsciiArmoredDetachedSigningService.group_roles, AppStatus.group_roles, core.Role.group_roles, UserRole.group_roles, GroupRole.group_roles, ProfileArtifact.group_roles, Task.group_roles, TaskGroup.group_roles, CreatedResource.group_roles, TaskSchedule.group_roles, Repository.group_roles, Remote.group_roles, RepositoryContent.group_roles, RepositoryVersion.group_roles, Export.group_roles, ExportedResource.group_roles, Exporter.group_roles, FilesystemExport.group_roles, FilesystemExporter.group_roles, PulpExport.group_roles, PulpExporter.group_roles, Import.group_roles, Importer.group_roles, PulpImporter.group_roles, PulpImporterRepository.group_roles, PulpImport.group_roles, Publication.group_roles, PublishedArtifact.group_roles, PublishedMetadata.group_roles, ContentGuard.group_roles, RBACContentGuard.group_roles, ContentRedirectContentGuard.group_roles, HeaderContentGuard.group_roles, EnvVarHeaderContentGuard.group_roles, CompositeContentGuard.group_roles, Distribution.group_roles, ArtifactDistribution.group_roles, DistributedPublication.group_roles, core.Upload.group_roles, UploadChunk.group_roles, VulnerabilityReport.group_roles, ProgressReport.group_roles, GroupProgressReport.group_roles, UpstreamPulp.group_roles, OpenPGPPublicKey.group_roles, OpenPGPPublicSubkey.group_roles, OpenPGPUserID.group_roles, OpenPGPUserAttribute.group_roles, OpenPGPSignature.group_roles, OpenPGPKeyring.group_roles, OpenPGPDistribution.group_roles, RHSMCertGuard.group_roles, X509CertGuard.group_roles, FileContent.group_roles, FileRemote.group_roles, FileGitRemote.group_roles, FileRepository.group_roles, FilePublication.group_roles, FileDistribution.group_roles, FileAlternateContentSource.group_roles, Blob.group_roles, Manifest.group_roles, Tag.group_roles, ManifestSignature.group_roles, ContainerNamespace.group_roles, ContainerRemote.group_roles, ContainerPullThroughRemote.group_roles, ManifestSigningService.group_roles, ContainerRepository.group_roles, ContainerPushRepository.group_roles, ContainerPullThroughDistribution.group_roles, ContainerDistribution.group_roles, container.Upload.group_roles, ansible.Role.group_roles, Collection.group_roles, AnsibleNamespace.group_roles, CollectionVersion.group_roles, CollectionVersionMark.group_roles, CollectionVersionSignature.group_roles, AnsibleNamespaceMetadata.group_roles, DownloadLog.group_roles, CollectionDownloadCount.group_roles, RoleRemote.group_roles, CollectionRemote.group_roles, GitRemote.group_roles, AnsibleCollectionDeprecated.group_roles, AnsibleRepository.group_roles, AnsibleDistribution.group_roles, PythonDistribution.group_roles, PythonPackageContent.group_roles, PackageProvenance.group_roles, PackageYank.group_roles, PythonPublication.group_roles, PythonRemote.group_roles, PythonRepository.group_roles, PythonBlocklistEntry.group_roles)']
+  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.group_roles, Domain.group_roles, AlternateContentSource.group_roles, AlternateContentSourcePath.group_roles, Artifact.group_roles, PulpTemporaryFile.group_roles, Content.group_roles, ContentArtifact.group_roles, RemoteArtifact.group_roles, SigningService.group_roles, AsciiArmoredDetachedSigningService.group_roles, AppStatus.group_roles, core.Role.group_roles, UserRole.group_roles, GroupRole.group_roles, ProfileArtifact.group_roles, Task.group_roles, TaskGroup.group_roles, CreatedResource.group_roles, TaskSchedule.group_roles, Repository.group_roles, Remote.group_roles, RepositoryContent.group_roles, RepositoryContentArtifact.group_roles, RepositoryVersion.group_roles, Export.group_roles, ExportedResource.group_roles, Exporter.group_roles, FilesystemExport.group_roles, FilesystemExporter.group_roles, PulpExport.group_roles, PulpExporter.group_roles, Import.group_roles, Importer.group_roles, PulpImporter.group_roles, PulpImporterRepository.group_roles, PulpImport.group_roles, Publication.group_roles, PublishedArtifact.group_roles, PublishedMetadata.group_roles, ContentGuard.group_roles, RBACContentGuard.group_roles, ContentRedirectContentGuard.group_roles, HeaderContentGuard.group_roles, EnvVarHeaderContentGuard.group_roles, CompositeContentGuard.group_roles, Distribution.group_roles, ArtifactDistribution.group_roles, DistributedPublication.group_roles, core.Upload.group_roles, UploadChunk.group_roles, VulnerabilityReport.group_roles, ProgressReport.group_roles, GroupProgressReport.group_roles, UpstreamPulp.group_roles, OpenPGPPublicKey.group_roles, OpenPGPPublicSubkey.group_roles, OpenPGPUserID.group_roles, OpenPGPUserAttribute.group_roles, OpenPGPSignature.group_roles, OpenPGPKeyring.group_roles, OpenPGPDistribution.group_roles, RHSMCertGuard.group_roles, X509CertGuard.group_roles, FileContent.group_roles, FileRemote.group_roles, FileGitRemote.group_roles, FileRepository.group_roles, FilePublication.group_roles, FileDistribution.group_roles, FileAlternateContentSource.group_roles, ansible.Role.group_roles, Collection.group_roles, AnsibleNamespace.group_roles, CollectionVersion.group_roles, CollectionVersionMark.group_roles, CollectionVersionSignature.group_roles, AnsibleNamespaceMetadata.group_roles, DownloadLog.group_roles, CollectionDownloadCount.group_roles, RoleRemote.group_roles, CollectionRemote.group_roles, GitRemote.group_roles, AnsibleCollectionDeprecated.group_roles, AnsibleRepository.group_roles, AnsibleDistribution.group_roles, PythonDistribution.group_roles, PythonPackageContent.group_roles, PackageProvenance.group_roles, PackageYank.group_roles, PythonPublication.group_roles, PythonRemote.group_roles, PythonRepository.group_roles, PythonBlocklistEntry.group_roles, Blob.group_roles, Manifest.group_roles, Tag.group_roles, ManifestSignature.group_roles, ContainerNamespace.group_roles, ContainerRemote.group_roles, ContainerPullThroughRemote.group_roles, ManifestSigningService.group_roles, ContainerRepository.group_roles, ContainerPushRepository.group_roles, ContainerPullThroughDistribution.group_roles, ContainerDistribution.group_roles, container.Upload.group_roles)']
   domain_id uuid
 
   indexes {
@@ -904,6 +904,7 @@ Table core_repository {
   retain_repo_versions integer [default: null]
   retain_checkpoints integer [default: null]
   user_hidden boolean [default: false, not null]
+  versioned boolean [default: true, not null]
   remote_id uuid
   pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
 
@@ -930,6 +931,9 @@ Fields:
     retain_checkpoints (models.PositiveIntegerField): Number of checkpoint publications to
         keep as checkpoints.
     user_hidden (models.BooleanField): Whether to expose this repo to users via the API
+    versioned (models.BooleanField): Whether the repository tracks its content in repository
+        versions. Unversioned repositories keep their content directly in RepositoryContent.
+        Can only be set on creation.
 
 Relations:
 
@@ -1034,7 +1038,7 @@ Table core_repositorycontent {
   pulp_last_updated "timestamp with time zone" [note: 'default in Python: now()']
   content_id uuid [not null]
   repository_id uuid [not null]
-  version_added_id uuid [not null]
+  version_added_id uuid
   version_removed_id uuid
 
   indexes {
@@ -1044,6 +1048,7 @@ Table core_repositorycontent {
     (version_removed_id) [name: 'core_repositorycontent_version_removed_id_4d75bc32']
     (repository_id, content_id, version_added_id) [unique, name: 'core_repositorycontent_repository_id_content_id_fb06c181_uniq']
     (repository_id, content_id, version_removed_id) [unique, name: 'core_repositorycontent_repository_id_content_id_df902e11_uniq']
+    (repository_id, content_id) [unique, name: 'unique_unversioned_repository_content', note: 'where "version_added_id" IS NULL']
   }
 
   Note: '''Association between a repository and its contained content.
@@ -1057,9 +1062,73 @@ Relations:
     content (models.ForeignKey): The associated content.
     repository (models.ForeignKey): The associated repository.
     version_added (models.ForeignKey): The RepositoryVersion which added the referenced
-        Content.
+        Content. Null for content of unversioned repositories.
     version_removed (models.ForeignKey): The RepositoryVersion which removed the referenced
         Content.
+
+Columns from BaseModel (abstract): pulp_id, pulp_created, pulp_last_updated.'''
+}
+
+Table core_repositorycontentartifact {
+  pulp_id uuid [pk, note: 'default in Python: pulp_uuid()']
+  pulp_created "timestamp with time zone" [not null, note: 'default in Python: now()']
+  pulp_last_updated "timestamp with time zone" [note: 'default in Python: now()']
+  repository_id uuid [not null]
+  pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
+  content_artifact_id uuid
+  relative_path text [not null]
+  parent_dir text [not null]
+  child_name text [not null]
+  is_dir boolean [default: false, not null]
+  size bigint
+  last_modified "timestamp with time zone"
+  child_count integer [default: 0, not null]
+
+  indexes {
+    (repository_id) [name: 'core_repositorycontentartifact_repository_id_44d36f9f']
+    (pulp_domain_id) [name: 'core_repositorycontentartifact_pulp_domain_id_d9fa14ac']
+    (content_artifact_id) [name: 'core_repositorycontentartifact_content_artifact_id_e23fc835']
+    (pulp_domain_id, repository_id, relative_path) [unique, name: 'unique_repository_content_artifact_path']
+    (repository_id, parent_dir) [name: 'core_rca_parent_dir_idx']
+  }
+
+  Note: '''The current-state path index of an unversioned repository.
+
+A live-only index of the content an unversioned repository serves right now,
+maintained incrementally on the unversioned write path. It plays two roles with one structure:
+
+* **File (leaf) rows** (`is_dir=False`) key the content at a path. The partial-free
+  `UNIQUE (pulp_domain, repository, relative_path)` is the write serialization point that
+  keeps one live unit per path (concurrent adds at a path contend per-path, last writer wins),
+  and the point-probe that makes a no-match path lookup O(1) instead of an instance-wide scan.
+* **Directory rows** (`is_dir=True`) carry `child_count` as a refcount of their direct
+  children, so a directory listing is one equality scan on `(repository, parent_dir)` —
+  O(children), not O(repo) — returning the immediate children with metadata inline.
+
+All invariant maintenance (the displaced-content removal from RepositoryContent and the
+directory refcounting) is enforced by PL/pgSQL triggers on this table, so no writer can leave
+it inconsistent. See the migrations installing those triggers.
+
+Fields:
+
+    relative_path (models.TextField): Full path of the entry within the repository.
+    parent_dir (models.TextField): Immediate parent directory, with a trailing slash; the
+        empty string for entries at the root.
+    child_name (models.TextField): The entry\'s name within `parent_dir`; a trailing slash
+        when `is_dir`.
+    is_dir (models.BooleanField): Whether the row is a directory (True) or a file (False).
+    size (models.BigIntegerField): File size in bytes, when known; null for directories and
+        on-demand files of unknown size.
+    last_modified (models.DateTimeField): The newest contributing change; for a directory the
+        maximum over its children.
+    child_count (models.PositiveIntegerField): Directory rows only: number of direct children.
+
+Relations:
+
+    repository (models.ForeignKey): The unversioned repository this entry belongs to.
+    pulp_domain (models.ForeignKey): The domain the entry is a part of.
+    content_artifact (models.ForeignKey): The content artifact served at this path; null for
+        directory rows.
 
 Columns from BaseModel (abstract): pulp_id, pulp_created, pulp_last_updated.'''
 }
@@ -2120,349 +2189,6 @@ Table file_filealternatecontentsource {
   Note: '''Alternate Content Source for \'file" content.'''
 }
 
-Table container_blob {
-  content_ptr_id uuid [pk, note: 'parent link: a Blob is a Content (multi-table inheritance)']
-  digest text [not null]
-  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
-
-  indexes {
-    (digest) [name: 'container_blob_digest_c5346679']
-    (digest) [name: 'container_blob_digest_c5346679_like', note: 'text_pattern_ops']
-    (_pulp_domain_id) [name: 'container_blob__pulp_domain_id_2b86fe9d']
-    (digest, _pulp_domain_id) [unique, name: 'container_blob_digest__pulp_domain_id_b6e4dc87_uniq']
-  }
-
-  Note: '''A blob defined within a manifest.
-
-The actual blob file is stored as an artifact.
-
-Fields:
-    digest (models.TextField): The blob digest.
-
-Relations:
-    manifest (models.ForeignKey): Many-to-one relationship with Manifest.'''
-}
-
-Table container_manifest {
-  content_ptr_id uuid [pk, note: 'parent link: a Manifest is a Content (multi-table inheritance)']
-  digest text [not null]
-  schema_version integer [not null]
-  media_type ManifestMediaType [not null]
-  type varchar
-  data text
-  annotations jsonb [not null, note: 'default in Python: dict()']
-  labels jsonb [not null, note: 'default in Python: dict()']
-  architecture text
-  os text
-  compressed_image_size bigint
-  is_bootable boolean [default: false, not null]
-  is_flatpak boolean [default: false, not null]
-  config_blob_id uuid
-  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
-
-  indexes {
-    (digest) [name: 'container_manifest_digest_d362b1f0']
-    (digest) [name: 'container_manifest_digest_d362b1f0_like', note: 'text_pattern_ops']
-    (config_blob_id) [name: 'container_manifest_config_blob_id_cdbfab2b']
-    (_pulp_domain_id) [name: 'container_manifest__pulp_domain_id_e4b06bf3']
-    (digest, _pulp_domain_id) [unique, name: 'container_manifest_digest__pulp_domain_id_f58b0590_uniq']
-  }
-
-  Note: '''A container manifest.
-
-This content has one artifact.
-
-Fields:
-    digest (models.TextField): The manifest digest.
-    schema_version (models.IntegerField): The manifest schema version.
-    media_type (models.TextField): The manifest media type.
-    type (models.TextField): The manifest\'s type (flatpak, bootable, signature, etc.).
-    data (models.TextField): The manifest\'s data in text format.
-    annotations (models.JSONField): Metadata stored inside the image manifest.
-    labels (models.JSONField): Metadata stored inside the image configuration.
-    is_bootable (models.BooleanField): Indicates whether the image is bootable or not.
-    is_flatpak (models.BooleanField): Indicates whether the image is a flatpak package or not.
-    architecture (models.TextField): CPU architecture for which the binaries in the image are
-        designed to run.
-    os (models.TextField): Operating System which the image is built to run on.
-    compressed_image_size (models.IntegerField): Sum of the sizes, in bytes, of all compressed
-        layers.
-
-Relations:
-    blobs (models.ManyToManyField): Many-to-many relationship with Blob.
-    config_blob (models.ForeignKey): Blob that contains configuration for this Manifest.
-    listed_manifests (models.ManyToManyField): Many-to-many relationship with Manifest. This
-        field is used only for a manifest-list type Manifests.'''
-}
-
-Table container_blobmanifest {
-  id integer [pk, increment]
-  manifest_id uuid [not null]
-  manifest_blob_id uuid [not null]
-
-  indexes {
-    (manifest_id) [name: 'container_blobmanifest_manifest_id_a9f8feee']
-    (manifest_blob_id) [name: 'container_blobmanifest_manifest_blob_id_8382ada3']
-    (manifest_id, manifest_blob_id) [unique, name: 'container_blobmanifest_manifest_id_manifest_blo_05da3e8d_uniq']
-  }
-
-  Note: '''Many-to-many relationship between Blobs and Manifests.'''
-}
-
-Table container_manifestlistmanifest {
-  id integer [pk, increment]
-  architecture text [default: '', not null]
-  os text [default: '', not null]
-  os_version text [default: '', not null]
-  os_features text [default: '', not null]
-  features text [default: '', not null]
-  variant text [default: '', not null]
-  image_manifest_id uuid [not null]
-  manifest_list_id uuid [not null]
-
-  indexes {
-    (image_manifest_id) [name: 'container_manifestlistmanifest_image_manifest_id_dfef7fa1']
-    (manifest_list_id) [name: 'container_manifestlistmanifest_manifest_list_id_56c413df']
-    (image_manifest_id, manifest_list_id) [unique, name: 'container_manifestlistma_image_manifest_id_manife_d1193c3b_uniq']
-  }
-
-  Note: '''The manifest referenced by a manifest list.
-
-Fields:
-    architecture (models.TextField): The platform architecture.
-    variant (models.TextField): The platform variant.
-    features (models.TextField): The platform features.
-    os (models.TextField): The platform OS name.
-    os_version (models.TextField): The platform OS version.
-    os_features (models.TextField): The platform OS features.
-
-Relations:
-    image_manifest (models.ForeignKey): Many-to-one relationship with Manifest.
-    manifest_list (models.ForeignKey): Many-to-one relationship with ManifestList.'''
-}
-
-Table container_tag {
-  content_ptr_id uuid [pk, note: 'parent link: a Tag is a Content (multi-table inheritance)']
-  name text [not null]
-  tagged_manifest_id uuid [not null]
-  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
-
-  indexes {
-    (name) [name: 'container_tag_name_415c334a']
-    (name) [name: 'container_tag_name_415c334a_like', note: 'text_pattern_ops']
-    (tagged_manifest_id) [name: 'container_tag_tagged_manifest_id_e9ace947']
-    (_pulp_domain_id) [name: 'container_tag__pulp_domain_id_14b34e92']
-    (name, tagged_manifest_id, _pulp_domain_id) [unique, name: 'container_tag_name_tagged_manifest_id__5006d312_uniq']
-  }
-
-  Note: '''A tagged Manifest.
-
-Fields:
-    name (models.TextField): The tag name.
-
-Relations:
-    tagged_manifest (models.ForeignKey): A referenced Manifest.'''
-}
-
-Table container_manifestsignature {
-  content_ptr_id uuid [pk, note: 'parent link: a ManifestSignature is a Content (multi-table inheritance)']
-  name text [not null]
-  digest text [not null]
-  type ManifestSignatureType [not null]
-  key_id text [not null]
-  fingerprint text
-  timestamp integer [not null]
-  creator text [not null]
-  data text [not null]
-  signed_manifest_id uuid [not null]
-  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
-
-  indexes {
-    (name) [name: 'container_manifestsignature_name_ab51eb5d']
-    (name) [name: 'container_manifestsignature_name_ab51eb5d_like', note: 'text_pattern_ops']
-    (key_id) [name: 'container_manifestsignature_key_id_94a89359']
-    (key_id) [name: 'container_manifestsignature_key_id_94a89359_like', note: 'text_pattern_ops']
-    (fingerprint) [name: 'container_manifestsignature_fingerprint_85591d0a']
-    (fingerprint) [name: 'container_manifestsignature_fingerprint_85591d0a_like', note: 'text_pattern_ops']
-    (signed_manifest_id) [name: 'container_manifestsignature_signed_manifest_id_2b052f16']
-    (_pulp_domain_id) [name: 'container_manifestsignature__pulp_domain_id_9312ca41']
-    (digest, _pulp_domain_id) [unique, name: 'container_manifestsignat_digest__pulp_domain_id_3b91b79a_uniq']
-  }
-
-  Note: '''A signature for a manifest.
-
-Fields:
-    name (models.TextField): A signature name in the \'manifest_digest@random_name\' format.
-    digest (models.TextField): A signature sha256 digest prepended with its algorithm `sha256:`.
-    type (models.TextField): A signature type as specified in signature metadata. Currently
-                             it\'s only "atomic container signature".
-    key_id (models.TextField): A PGP key id (last 8 bytes of the fingerprint).
-    fingerprint (models.TextField): A PGP key fingerprint
-    timestamp (models.PositiveIntegerField): A signature timestamp identified by gpg.
-    creator (models.TextField): A signature creator.
-    data (models.TextField): A signature, base64 encoded.
-
-Relations:
-    signed_manifest (models.ForeignKey): A manifest this signature is relevant to.'''
-}
-
-Table container_containernamespace {
-  pulp_id uuid [pk, note: 'default in Python: pulp_uuid()']
-  pulp_created "timestamp with time zone" [not null, note: 'default in Python: now()']
-  pulp_last_updated "timestamp with time zone" [note: 'default in Python: now()']
-  name text [not null]
-  pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
-  pulp_labels hstore [not null, note: 'default in Python: dict()']
-
-  indexes {
-    (name) [name: 'container_containernamespace_name_d554fc3d']
-    (name) [name: 'container_containernamespace_name_d554fc3d_like', note: 'text_pattern_ops']
-    (pulp_domain_id) [name: 'container_containernamespace_pulp_domain_id_da32318a']
-    (name, pulp_domain_id) [unique, name: 'container_containernamespace_name_pulp_domain_id_b6b076cf_uniq']
-  }
-
-  Note: '''Namespace for the container registry.
-
-Fields:
-    name (models.TextField): The name of the namespace.
-    pulp_labels (HStoreField): Key-value pairs for labeling and organizing namespaces.
-
-Columns from BaseModel (abstract): pulp_id, pulp_created, pulp_last_updated.'''
-}
-
-Table container_containerremote {
-  remote_ptr_id uuid [pk, note: 'parent link: a ContainerRemote is a Remote (multi-table inheritance)']
-  upstream_name text [not null]
-  include_foreign_layers boolean [default: false, not null]
-  includes text[]
-  excludes text[]
-  sigstore text
-  include_tags text[]
-  exclude_tags text[]
-
-  indexes {
-    (upstream_name) [name: 'container_containerremote_upstream_name_7fbaf0d4']
-    (upstream_name) [name: 'container_containerremote_upstream_name_7fbaf0d4_like', note: 'text_pattern_ops']
-  }
-
-  Note: '''A Remote for ContainerContent.
-
-Fields:
-    upstream_name (models.TextField): The name of the image at the remote.
-    include_foreign_layers (models.BooleanField): Foreign layers in the remote
-        are included. They are not included by default.
-    includes (fields.ArrayField): List of tags (with optional wildcards) and/or
-        digests (sha256:<hex>) to sync.
-    excludes (fields.ArrayField): List of tag patterns to exclude from sync.
-    sigstore (models.TextField): The URL to a sigstore where signatures of container images
-        should be synced from.'''
-}
-
-Table container_containerpullthroughremote {
-  remote_ptr_id uuid [pk, note: 'parent link: a ContainerPullThroughRemote is a Remote (multi-table inheritance)']
-  includes text[]
-  excludes text[]
-
-  Note: '''A remote for pull-through caching, omitting the requirement for the upstream name.
-
-This remote is used for instantiating new regular container remotes with the upstream name.
-Configuring credentials and everything related to container workflows can be therefore done
-from within a single instance of this remote.'''
-}
-
-Table container_manifestsigningservice {
-  signingservice_ptr_id uuid [pk, note: 'parent link: a ManifestSigningService is a SigningService (multi-table inheritance)']
-
-  Note: '''Signing service used for creating container signatures.'''
-}
-
-Table container_containerrepository {
-  repository_ptr_id uuid [pk, note: 'parent link: a ContainerRepository is a Repository (multi-table inheritance)']
-  manifest_signing_service_id uuid
-
-  indexes {
-    (manifest_signing_service_id) [name: 'container_containerreposit_manifest_signing_service_i_1de73dc2']
-  }
-
-  Note: '''Repository for "container" content.
-
-This Repository type is designed for standard pulp operations, and can be distributed as a
-read only registry.
-
-Relations:
-    manifest_signing_service (models.ForeignKey): ManifestSigningService this repository will
-                                                  use for signing content.'''
-}
-
-Table container_containerpushrepository {
-  repository_ptr_id uuid [pk, note: 'parent link: a ContainerPushRepository is a Repository (multi-table inheritance)']
-  manifest_signing_service_id uuid
-
-  indexes {
-    (manifest_signing_service_id) [name: 'container_containerpushrep_manifest_signing_service_i_1641bcab']
-  }
-
-  Note: '''Repository for "container" content.
-
-This repository type is designed for the read and write registry usecase. It will be
-automatically instantiated on authorised push to nonexisting repositories.
-With this repository type, all but the latest repository_version are solely of historical
-interest.
-
-Relations:
-    manifest_signing_service (models.ForeignKey): ManifestSigningService this repository will
-                                                  use for signing content.'''
-}
-
-Table container_containerpullthroughdistribution {
-  distribution_ptr_id uuid [pk, note: 'parent link: a ContainerPullThroughDistribution is a Distribution (multi-table inheritance)']
-  namespace_id uuid
-  private boolean [default: false, not null, note: 'Restrict pull access to explicitly authorized users. Related distributions inherit this value. Defaults to unrestricted pull access.']
-  description text
-
-  indexes {
-    (namespace_id) [name: 'container_containerpullthr_namespace_id_4e8843c7']
-  }
-
-  Note: '''A distribution for pull-through caching, referencing normal distributions.'''
-}
-
-Table container_containerdistribution {
-  distribution_ptr_id uuid [pk, note: 'parent link: a ContainerDistribution is a Distribution (multi-table inheritance)']
-  namespace_id uuid
-  private boolean [default: false, not null, note: 'Restrict pull access to explicitly authorized users. Defaults to unrestricted pull access.']
-  description text
-  pull_through_distribution_id uuid
-
-  indexes {
-    (namespace_id) [name: 'container_containerdistribution_namespace_id_dad12f4c']
-    (pull_through_distribution_id) [name: 'container_containerdistrib_pull_through_distribution__41e3cefa']
-  }
-
-  Note: '''A container distribution defines how a repository version is distributed by Pulp\'s webserver.
-
-Fields:
-    private (models.BooleanField): Whether the distribution is private or public.
-                                   Public by default.
-    descripion (models.TextField): Description of the distribution.
-
-Relations:
-    namespace (models.ForeignKey): Namespace the distribution belonds to.'''
-}
-
-Table container_upload {
-  upload_ptr_id uuid [pk, note: 'parent link: a container.Upload is a core.Upload (multi-table inheritance)']
-  repository_id uuid [not null]
-  artifact_id uuid
-
-  indexes {
-    (repository_id) [name: 'container_upload_repository_id_df854aa2']
-    (artifact_id) [name: 'container_upload_artifact_id_d1e92ba6']
-  }
-
-  Note: '''Model for tracking Blob uploads.'''
-}
-
 Table ansible_role {
   content_ptr_id uuid [pk, note: 'parent link: a ansible.Role is a Content (multi-table inheritance)']
   namespace varchar(64) [not null]
@@ -2966,6 +2692,349 @@ or exact `filename`. Exactly one of `name` or `filename` must be provided.
 Columns from BaseModel (abstract): pulp_id, pulp_created, pulp_last_updated.'''
 }
 
+Table container_blob {
+  content_ptr_id uuid [pk, note: 'parent link: a Blob is a Content (multi-table inheritance)']
+  digest text [not null]
+  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
+
+  indexes {
+    (digest) [name: 'container_blob_digest_c5346679']
+    (digest) [name: 'container_blob_digest_c5346679_like', note: 'text_pattern_ops']
+    (_pulp_domain_id) [name: 'container_blob__pulp_domain_id_2b86fe9d']
+    (digest, _pulp_domain_id) [unique, name: 'container_blob_digest__pulp_domain_id_b6e4dc87_uniq']
+  }
+
+  Note: '''A blob defined within a manifest.
+
+The actual blob file is stored as an artifact.
+
+Fields:
+    digest (models.TextField): The blob digest.
+
+Relations:
+    manifest (models.ForeignKey): Many-to-one relationship with Manifest.'''
+}
+
+Table container_manifest {
+  content_ptr_id uuid [pk, note: 'parent link: a Manifest is a Content (multi-table inheritance)']
+  digest text [not null]
+  schema_version integer [not null]
+  media_type ManifestMediaType [not null]
+  type varchar
+  data text
+  annotations jsonb [not null, note: 'default in Python: dict()']
+  labels jsonb [not null, note: 'default in Python: dict()']
+  architecture text
+  os text
+  compressed_image_size bigint
+  is_bootable boolean [default: false, not null]
+  is_flatpak boolean [default: false, not null]
+  config_blob_id uuid
+  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
+
+  indexes {
+    (digest) [name: 'container_manifest_digest_d362b1f0']
+    (digest) [name: 'container_manifest_digest_d362b1f0_like', note: 'text_pattern_ops']
+    (config_blob_id) [name: 'container_manifest_config_blob_id_cdbfab2b']
+    (_pulp_domain_id) [name: 'container_manifest__pulp_domain_id_e4b06bf3']
+    (digest, _pulp_domain_id) [unique, name: 'container_manifest_digest__pulp_domain_id_f58b0590_uniq']
+  }
+
+  Note: '''A container manifest.
+
+This content has one artifact.
+
+Fields:
+    digest (models.TextField): The manifest digest.
+    schema_version (models.IntegerField): The manifest schema version.
+    media_type (models.TextField): The manifest media type.
+    type (models.TextField): The manifest\'s type (flatpak, bootable, signature, etc.).
+    data (models.TextField): The manifest\'s data in text format.
+    annotations (models.JSONField): Metadata stored inside the image manifest.
+    labels (models.JSONField): Metadata stored inside the image configuration.
+    is_bootable (models.BooleanField): Indicates whether the image is bootable or not.
+    is_flatpak (models.BooleanField): Indicates whether the image is a flatpak package or not.
+    architecture (models.TextField): CPU architecture for which the binaries in the image are
+        designed to run.
+    os (models.TextField): Operating System which the image is built to run on.
+    compressed_image_size (models.IntegerField): Sum of the sizes, in bytes, of all compressed
+        layers.
+
+Relations:
+    blobs (models.ManyToManyField): Many-to-many relationship with Blob.
+    config_blob (models.ForeignKey): Blob that contains configuration for this Manifest.
+    listed_manifests (models.ManyToManyField): Many-to-many relationship with Manifest. This
+        field is used only for a manifest-list type Manifests.'''
+}
+
+Table container_blobmanifest {
+  id integer [pk, increment]
+  manifest_id uuid [not null]
+  manifest_blob_id uuid [not null]
+
+  indexes {
+    (manifest_id) [name: 'container_blobmanifest_manifest_id_a9f8feee']
+    (manifest_blob_id) [name: 'container_blobmanifest_manifest_blob_id_8382ada3']
+    (manifest_id, manifest_blob_id) [unique, name: 'container_blobmanifest_manifest_id_manifest_blo_05da3e8d_uniq']
+  }
+
+  Note: '''Many-to-many relationship between Blobs and Manifests.'''
+}
+
+Table container_manifestlistmanifest {
+  id integer [pk, increment]
+  architecture text [default: '', not null]
+  os text [default: '', not null]
+  os_version text [default: '', not null]
+  os_features text [default: '', not null]
+  features text [default: '', not null]
+  variant text [default: '', not null]
+  image_manifest_id uuid [not null]
+  manifest_list_id uuid [not null]
+
+  indexes {
+    (image_manifest_id) [name: 'container_manifestlistmanifest_image_manifest_id_dfef7fa1']
+    (manifest_list_id) [name: 'container_manifestlistmanifest_manifest_list_id_56c413df']
+    (image_manifest_id, manifest_list_id) [unique, name: 'container_manifestlistma_image_manifest_id_manife_d1193c3b_uniq']
+  }
+
+  Note: '''The manifest referenced by a manifest list.
+
+Fields:
+    architecture (models.TextField): The platform architecture.
+    variant (models.TextField): The platform variant.
+    features (models.TextField): The platform features.
+    os (models.TextField): The platform OS name.
+    os_version (models.TextField): The platform OS version.
+    os_features (models.TextField): The platform OS features.
+
+Relations:
+    image_manifest (models.ForeignKey): Many-to-one relationship with Manifest.
+    manifest_list (models.ForeignKey): Many-to-one relationship with ManifestList.'''
+}
+
+Table container_tag {
+  content_ptr_id uuid [pk, note: 'parent link: a Tag is a Content (multi-table inheritance)']
+  name text [not null]
+  tagged_manifest_id uuid [not null]
+  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
+
+  indexes {
+    (name) [name: 'container_tag_name_415c334a']
+    (name) [name: 'container_tag_name_415c334a_like', note: 'text_pattern_ops']
+    (tagged_manifest_id) [name: 'container_tag_tagged_manifest_id_e9ace947']
+    (_pulp_domain_id) [name: 'container_tag__pulp_domain_id_14b34e92']
+    (name, tagged_manifest_id, _pulp_domain_id) [unique, name: 'container_tag_name_tagged_manifest_id__5006d312_uniq']
+  }
+
+  Note: '''A tagged Manifest.
+
+Fields:
+    name (models.TextField): The tag name.
+
+Relations:
+    tagged_manifest (models.ForeignKey): A referenced Manifest.'''
+}
+
+Table container_manifestsignature {
+  content_ptr_id uuid [pk, note: 'parent link: a ManifestSignature is a Content (multi-table inheritance)']
+  name text [not null]
+  digest text [not null]
+  type ManifestSignatureType [not null]
+  key_id text [not null]
+  fingerprint text
+  timestamp integer [not null]
+  creator text [not null]
+  data text [not null]
+  signed_manifest_id uuid [not null]
+  _pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
+
+  indexes {
+    (name) [name: 'container_manifestsignature_name_ab51eb5d']
+    (name) [name: 'container_manifestsignature_name_ab51eb5d_like', note: 'text_pattern_ops']
+    (key_id) [name: 'container_manifestsignature_key_id_94a89359']
+    (key_id) [name: 'container_manifestsignature_key_id_94a89359_like', note: 'text_pattern_ops']
+    (fingerprint) [name: 'container_manifestsignature_fingerprint_85591d0a']
+    (fingerprint) [name: 'container_manifestsignature_fingerprint_85591d0a_like', note: 'text_pattern_ops']
+    (signed_manifest_id) [name: 'container_manifestsignature_signed_manifest_id_2b052f16']
+    (_pulp_domain_id) [name: 'container_manifestsignature__pulp_domain_id_9312ca41']
+    (digest, _pulp_domain_id) [unique, name: 'container_manifestsignat_digest__pulp_domain_id_3b91b79a_uniq']
+  }
+
+  Note: '''A signature for a manifest.
+
+Fields:
+    name (models.TextField): A signature name in the \'manifest_digest@random_name\' format.
+    digest (models.TextField): A signature sha256 digest prepended with its algorithm `sha256:`.
+    type (models.TextField): A signature type as specified in signature metadata. Currently
+                             it\'s only "atomic container signature".
+    key_id (models.TextField): A PGP key id (last 8 bytes of the fingerprint).
+    fingerprint (models.TextField): A PGP key fingerprint
+    timestamp (models.PositiveIntegerField): A signature timestamp identified by gpg.
+    creator (models.TextField): A signature creator.
+    data (models.TextField): A signature, base64 encoded.
+
+Relations:
+    signed_manifest (models.ForeignKey): A manifest this signature is relevant to.'''
+}
+
+Table container_containernamespace {
+  pulp_id uuid [pk, note: 'default in Python: pulp_uuid()']
+  pulp_created "timestamp with time zone" [not null, note: 'default in Python: now()']
+  pulp_last_updated "timestamp with time zone" [note: 'default in Python: now()']
+  name text [not null]
+  pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
+  pulp_labels hstore [not null, note: 'default in Python: dict()']
+
+  indexes {
+    (name) [name: 'container_containernamespace_name_d554fc3d']
+    (name) [name: 'container_containernamespace_name_d554fc3d_like', note: 'text_pattern_ops']
+    (pulp_domain_id) [name: 'container_containernamespace_pulp_domain_id_da32318a']
+    (name, pulp_domain_id) [unique, name: 'container_containernamespace_name_pulp_domain_id_b6b076cf_uniq']
+  }
+
+  Note: '''Namespace for the container registry.
+
+Fields:
+    name (models.TextField): The name of the namespace.
+    pulp_labels (HStoreField): Key-value pairs for labeling and organizing namespaces.
+
+Columns from BaseModel (abstract): pulp_id, pulp_created, pulp_last_updated.'''
+}
+
+Table container_containerremote {
+  remote_ptr_id uuid [pk, note: 'parent link: a ContainerRemote is a Remote (multi-table inheritance)']
+  upstream_name text [not null]
+  include_foreign_layers boolean [default: false, not null]
+  includes text[]
+  excludes text[]
+  sigstore text
+  include_tags text[]
+  exclude_tags text[]
+
+  indexes {
+    (upstream_name) [name: 'container_containerremote_upstream_name_7fbaf0d4']
+    (upstream_name) [name: 'container_containerremote_upstream_name_7fbaf0d4_like', note: 'text_pattern_ops']
+  }
+
+  Note: '''A Remote for ContainerContent.
+
+Fields:
+    upstream_name (models.TextField): The name of the image at the remote.
+    include_foreign_layers (models.BooleanField): Foreign layers in the remote
+        are included. They are not included by default.
+    includes (fields.ArrayField): List of tags (with optional wildcards) and/or
+        digests (sha256:<hex>) to sync.
+    excludes (fields.ArrayField): List of tag patterns to exclude from sync.
+    sigstore (models.TextField): The URL to a sigstore where signatures of container images
+        should be synced from.'''
+}
+
+Table container_containerpullthroughremote {
+  remote_ptr_id uuid [pk, note: 'parent link: a ContainerPullThroughRemote is a Remote (multi-table inheritance)']
+  includes text[]
+  excludes text[]
+
+  Note: '''A remote for pull-through caching, omitting the requirement for the upstream name.
+
+This remote is used for instantiating new regular container remotes with the upstream name.
+Configuring credentials and everything related to container workflows can be therefore done
+from within a single instance of this remote.'''
+}
+
+Table container_manifestsigningservice {
+  signingservice_ptr_id uuid [pk, note: 'parent link: a ManifestSigningService is a SigningService (multi-table inheritance)']
+
+  Note: '''Signing service used for creating container signatures.'''
+}
+
+Table container_containerrepository {
+  repository_ptr_id uuid [pk, note: 'parent link: a ContainerRepository is a Repository (multi-table inheritance)']
+  manifest_signing_service_id uuid
+
+  indexes {
+    (manifest_signing_service_id) [name: 'container_containerreposit_manifest_signing_service_i_1de73dc2']
+  }
+
+  Note: '''Repository for "container" content.
+
+This Repository type is designed for standard pulp operations, and can be distributed as a
+read only registry.
+
+Relations:
+    manifest_signing_service (models.ForeignKey): ManifestSigningService this repository will
+                                                  use for signing content.'''
+}
+
+Table container_containerpushrepository {
+  repository_ptr_id uuid [pk, note: 'parent link: a ContainerPushRepository is a Repository (multi-table inheritance)']
+  manifest_signing_service_id uuid
+
+  indexes {
+    (manifest_signing_service_id) [name: 'container_containerpushrep_manifest_signing_service_i_1641bcab']
+  }
+
+  Note: '''Repository for "container" content.
+
+This repository type is designed for the read and write registry usecase. It will be
+automatically instantiated on authorised push to nonexisting repositories.
+With this repository type, all but the latest repository_version are solely of historical
+interest.
+
+Relations:
+    manifest_signing_service (models.ForeignKey): ManifestSigningService this repository will
+                                                  use for signing content.'''
+}
+
+Table container_containerpullthroughdistribution {
+  distribution_ptr_id uuid [pk, note: 'parent link: a ContainerPullThroughDistribution is a Distribution (multi-table inheritance)']
+  namespace_id uuid
+  private boolean [default: false, not null, note: 'Restrict pull access to explicitly authorized users. Related distributions inherit this value. Defaults to unrestricted pull access.']
+  description text
+
+  indexes {
+    (namespace_id) [name: 'container_containerpullthr_namespace_id_4e8843c7']
+  }
+
+  Note: '''A distribution for pull-through caching, referencing normal distributions.'''
+}
+
+Table container_containerdistribution {
+  distribution_ptr_id uuid [pk, note: 'parent link: a ContainerDistribution is a Distribution (multi-table inheritance)']
+  namespace_id uuid
+  private boolean [default: false, not null, note: 'Restrict pull access to explicitly authorized users. Defaults to unrestricted pull access.']
+  description text
+  pull_through_distribution_id uuid
+
+  indexes {
+    (namespace_id) [name: 'container_containerdistribution_namespace_id_dad12f4c']
+    (pull_through_distribution_id) [name: 'container_containerdistrib_pull_through_distribution__41e3cefa']
+  }
+
+  Note: '''A container distribution defines how a repository version is distributed by Pulp\'s webserver.
+
+Fields:
+    private (models.BooleanField): Whether the distribution is private or public.
+                                   Public by default.
+    descripion (models.TextField): Description of the distribution.
+
+Relations:
+    namespace (models.ForeignKey): Namespace the distribution belonds to.'''
+}
+
+Table container_upload {
+  upload_ptr_id uuid [pk, note: 'parent link: a container.Upload is a core.Upload (multi-table inheritance)']
+  repository_id uuid [not null]
+  artifact_id uuid
+
+  indexes {
+    (repository_id) [name: 'container_upload_repository_id_df854aa2']
+    (artifact_id) [name: 'container_upload_artifact_id_d1e92ba6']
+  }
+
+  Note: '''Model for tracking Blob uploads.'''
+}
+
 Ref auth_permission_content_type_id_fk: auth_permission.content_type_id > django_content_type.id [delete: cascade]
 
 Table auth_group_permissions {
@@ -3109,6 +3178,12 @@ Ref core_repositorycontent_repository_id_fk: core_repositorycontent.repository_i
 Ref core_repositorycontent_version_added_id_fk: core_repositorycontent.version_added_id > core_repositoryversion.pulp_id [delete: restrict]
 
 Ref core_repositorycontent_version_removed_id_fk: core_repositorycontent.version_removed_id > core_repositoryversion.pulp_id [delete: restrict]
+
+Ref core_repositorycontentartifact_repository_id_fk: core_repositorycontentartifact.repository_id > core_repository.pulp_id [delete: cascade]
+
+Ref core_repositorycontentartifact_pulp_domain_id_fk: core_repositorycontentartifact.pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref core_repositorycontentartifact_content_artifact_id_fk: core_repositorycontentartifact.content_artifact_id > core_contentartifact.pulp_id [delete: cascade]
 
 Ref core_repositoryversion_repository_id_fk: core_repositoryversion.repository_id > core_repository.pulp_id [delete: cascade]
 
@@ -3302,6 +3377,98 @@ Ref file_filedistribution_distribution_ptr_id_fk: file_filedistribution.distribu
 
 Ref file_filealternatecontentsource_alternatecontentsource_ptr_id_fk: file_filealternatecontentsource.alternatecontentsource_ptr_id - core_alternatecontentsource.pulp_id [delete: cascade]
 
+Ref ansible_role_content_ptr_id_fk: ansible_role.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref ansible_role__pulp_domain_id_fk: ansible_role._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref ansible_collection_pulp_domain_id_fk: ansible_collection.pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref ansible_collectionimport_task_id_fk: ansible_collectionimport.task_id - core_task.pulp_id [delete: cascade]
+
+Ref ansible_ansiblenamespace_pulp_domain_id_fk: ansible_ansiblenamespace.pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref ansible_collectionversion_content_ptr_id_fk: ansible_collectionversion.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref ansible_collectionversion_collection_id_fk: ansible_collectionversion.collection_id > ansible_collection.pulp_id [delete: restrict]
+
+Ref ansible_collectionversion__pulp_domain_id_fk: ansible_collectionversion._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref ansible_collectionversionmark_content_ptr_id_fk: ansible_collectionversionmark.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref ansible_collectionversionmark_marked_collection_id_fk: ansible_collectionversionmark.marked_collection_id > ansible_collectionversion.content_ptr_id [delete: cascade]
+
+Ref ansible_collectionversionmark__pulp_domain_id_fk: ansible_collectionversionmark._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref ansible_collectionversionsignature_content_ptr_id_fk: ansible_collectionversionsignature.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref ansible_collectionversionsignature_signed_collection_id_fk: ansible_collectionversionsignature.signed_collection_id > ansible_collectionversion.content_ptr_id [delete: cascade]
+
+Ref ansible_collectionversionsignature_signing_service_id_fk: ansible_collectionversionsignature.signing_service_id > core_signingservice.pulp_id [delete: set null]
+
+Ref ansible_collectionversionsignature__pulp_domain_id_fk: ansible_collectionversionsignature._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref ansible_ansiblenamespacemetadata_content_ptr_id_fk: ansible_ansiblenamespacemetadata.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref ansible_ansiblenamespacemetadata_namespace_id_fk: ansible_ansiblenamespacemetadata.namespace_id > ansible_ansiblenamespace.pulp_id [delete: restrict]
+
+Ref ansible_ansiblenamespacemetadata__pulp_domain_id_fk: ansible_ansiblenamespacemetadata._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref ansible_downloadlog_content_unit_id_fk: ansible_downloadlog.content_unit_id > core_content.pulp_id [delete: cascade]
+
+Ref ansible_downloadlog_user_id_fk: ansible_downloadlog.user_id > auth_user.id [delete: cascade]
+
+Ref ansible_downloadlog_repository_id_fk: ansible_downloadlog.repository_id > core_repository.pulp_id [delete: cascade]
+
+Ref ansible_downloadlog_repository_version_id_fk: ansible_downloadlog.repository_version_id > core_repositoryversion.pulp_id [delete: set null]
+
+Ref ansible_collectiondownloadcount_pulp_domain_id_fk: ansible_collectiondownloadcount.pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref ansible_roleremote_remote_ptr_id_fk: ansible_roleremote.remote_ptr_id - core_remote.pulp_id [delete: cascade]
+
+Ref ansible_collectionremote_remote_ptr_id_fk: ansible_collectionremote.remote_ptr_id - core_remote.pulp_id [delete: cascade]
+
+Ref ansible_gitremote_remote_ptr_id_fk: ansible_gitremote.remote_ptr_id - core_remote.pulp_id [delete: cascade]
+
+Ref ansible_ansiblecollectiondeprecated_content_ptr_id_fk: ansible_ansiblecollectiondeprecated.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref ansible_ansiblecollectiondeprecated__pulp_domain_id_fk: ansible_ansiblecollectiondeprecated._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref ansible_ansiblerepository_repository_ptr_id_fk: ansible_ansiblerepository.repository_ptr_id - core_repository.pulp_id [delete: cascade]
+
+Ref ansible_ansibledistribution_distribution_ptr_id_fk: ansible_ansibledistribution.distribution_ptr_id - core_distribution.pulp_id [delete: cascade]
+
+Ref ansible_crossrepositorycollectionversionindex_repository_id_fk: ansible_crossrepositorycollectionversionindex.repository_id > ansible_ansiblerepository.repository_ptr_id [delete: cascade]
+
+Ref ansible_crossrepositorycollectionversionindex_repository_version_id_fk: ansible_crossrepositorycollectionversionindex.repository_version_id > core_repositoryversion.pulp_id [delete: cascade]
+
+Ref ansible_crossrepositorycollectionversionindex_collection_version_id_fk: ansible_crossrepositorycollectionversionindex.collection_version_id > ansible_collectionversion.content_ptr_id [delete: cascade]
+
+Ref ansible_crossrepositorycollectionversionindex_namespace_metadata_id_fk: ansible_crossrepositorycollectionversionindex.namespace_metadata_id > ansible_ansiblenamespacemetadata.content_ptr_id [delete: set null]
+
+Ref python_pythondistribution_distribution_ptr_id_fk: python_pythondistribution.distribution_ptr_id - core_distribution.pulp_id [delete: cascade]
+
+Ref python_pythonpackagecontent_content_ptr_id_fk: python_pythonpackagecontent.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref python_pythonpackagecontent__pulp_domain_id_fk: python_pythonpackagecontent._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref python_packageprovenance_content_ptr_id_fk: python_packageprovenance.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref python_packageprovenance_package_id_fk: python_packageprovenance.package_id > python_pythonpackagecontent.content_ptr_id [delete: cascade]
+
+Ref python_packageprovenance__pulp_domain_id_fk: python_packageprovenance._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref python_packageyank_content_ptr_id_fk: python_packageyank.content_ptr_id - core_content.pulp_id [delete: cascade]
+
+Ref python_packageyank__pulp_domain_id_fk: python_packageyank._pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref python_pythonpublication_publication_ptr_id_fk: python_pythonpublication.publication_ptr_id - core_publication.pulp_id [delete: cascade]
+
+Ref python_pythonremote_remote_ptr_id_fk: python_pythonremote.remote_ptr_id - core_remote.pulp_id [delete: cascade]
+
+Ref python_pythonrepository_repository_ptr_id_fk: python_pythonrepository.repository_ptr_id - core_repository.pulp_id [delete: cascade]
+
+Ref python_pythonblocklistentry_repository_id_fk: python_pythonblocklistentry.repository_id > python_pythonrepository.repository_ptr_id [delete: cascade]
+
 Ref container_blob_content_ptr_id_fk: container_blob.content_ptr_id - core_content.pulp_id [delete: cascade]
 
 Ref container_blob__pulp_domain_id_fk: container_blob._pulp_domain_id > core_domain.pulp_id [delete: restrict]
@@ -3427,95 +3594,3 @@ Ref container_upload_upload_ptr_id_fk: container_upload.upload_ptr_id - core_upl
 Ref container_upload_repository_id_fk: container_upload.repository_id > core_repository.pulp_id [delete: cascade]
 
 Ref container_upload_artifact_id_fk: container_upload.artifact_id > core_artifact.pulp_id [delete: set null]
-
-Ref ansible_role_content_ptr_id_fk: ansible_role.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref ansible_role__pulp_domain_id_fk: ansible_role._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref ansible_collection_pulp_domain_id_fk: ansible_collection.pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref ansible_collectionimport_task_id_fk: ansible_collectionimport.task_id - core_task.pulp_id [delete: cascade]
-
-Ref ansible_ansiblenamespace_pulp_domain_id_fk: ansible_ansiblenamespace.pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref ansible_collectionversion_content_ptr_id_fk: ansible_collectionversion.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref ansible_collectionversion_collection_id_fk: ansible_collectionversion.collection_id > ansible_collection.pulp_id [delete: restrict]
-
-Ref ansible_collectionversion__pulp_domain_id_fk: ansible_collectionversion._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref ansible_collectionversionmark_content_ptr_id_fk: ansible_collectionversionmark.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref ansible_collectionversionmark_marked_collection_id_fk: ansible_collectionversionmark.marked_collection_id > ansible_collectionversion.content_ptr_id [delete: cascade]
-
-Ref ansible_collectionversionmark__pulp_domain_id_fk: ansible_collectionversionmark._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref ansible_collectionversionsignature_content_ptr_id_fk: ansible_collectionversionsignature.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref ansible_collectionversionsignature_signed_collection_id_fk: ansible_collectionversionsignature.signed_collection_id > ansible_collectionversion.content_ptr_id [delete: cascade]
-
-Ref ansible_collectionversionsignature_signing_service_id_fk: ansible_collectionversionsignature.signing_service_id > core_signingservice.pulp_id [delete: set null]
-
-Ref ansible_collectionversionsignature__pulp_domain_id_fk: ansible_collectionversionsignature._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref ansible_ansiblenamespacemetadata_content_ptr_id_fk: ansible_ansiblenamespacemetadata.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref ansible_ansiblenamespacemetadata_namespace_id_fk: ansible_ansiblenamespacemetadata.namespace_id > ansible_ansiblenamespace.pulp_id [delete: restrict]
-
-Ref ansible_ansiblenamespacemetadata__pulp_domain_id_fk: ansible_ansiblenamespacemetadata._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref ansible_downloadlog_content_unit_id_fk: ansible_downloadlog.content_unit_id > core_content.pulp_id [delete: cascade]
-
-Ref ansible_downloadlog_user_id_fk: ansible_downloadlog.user_id > auth_user.id [delete: cascade]
-
-Ref ansible_downloadlog_repository_id_fk: ansible_downloadlog.repository_id > core_repository.pulp_id [delete: cascade]
-
-Ref ansible_downloadlog_repository_version_id_fk: ansible_downloadlog.repository_version_id > core_repositoryversion.pulp_id [delete: set null]
-
-Ref ansible_collectiondownloadcount_pulp_domain_id_fk: ansible_collectiondownloadcount.pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref ansible_roleremote_remote_ptr_id_fk: ansible_roleremote.remote_ptr_id - core_remote.pulp_id [delete: cascade]
-
-Ref ansible_collectionremote_remote_ptr_id_fk: ansible_collectionremote.remote_ptr_id - core_remote.pulp_id [delete: cascade]
-
-Ref ansible_gitremote_remote_ptr_id_fk: ansible_gitremote.remote_ptr_id - core_remote.pulp_id [delete: cascade]
-
-Ref ansible_ansiblecollectiondeprecated_content_ptr_id_fk: ansible_ansiblecollectiondeprecated.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref ansible_ansiblecollectiondeprecated__pulp_domain_id_fk: ansible_ansiblecollectiondeprecated._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref ansible_ansiblerepository_repository_ptr_id_fk: ansible_ansiblerepository.repository_ptr_id - core_repository.pulp_id [delete: cascade]
-
-Ref ansible_ansibledistribution_distribution_ptr_id_fk: ansible_ansibledistribution.distribution_ptr_id - core_distribution.pulp_id [delete: cascade]
-
-Ref ansible_crossrepositorycollectionversionindex_repository_id_fk: ansible_crossrepositorycollectionversionindex.repository_id > ansible_ansiblerepository.repository_ptr_id [delete: cascade]
-
-Ref ansible_crossrepositorycollectionversionindex_repository_version_id_fk: ansible_crossrepositorycollectionversionindex.repository_version_id > core_repositoryversion.pulp_id [delete: cascade]
-
-Ref ansible_crossrepositorycollectionversionindex_collection_version_id_fk: ansible_crossrepositorycollectionversionindex.collection_version_id > ansible_collectionversion.content_ptr_id [delete: cascade]
-
-Ref ansible_crossrepositorycollectionversionindex_namespace_metadata_id_fk: ansible_crossrepositorycollectionversionindex.namespace_metadata_id > ansible_ansiblenamespacemetadata.content_ptr_id [delete: set null]
-
-Ref python_pythondistribution_distribution_ptr_id_fk: python_pythondistribution.distribution_ptr_id - core_distribution.pulp_id [delete: cascade]
-
-Ref python_pythonpackagecontent_content_ptr_id_fk: python_pythonpackagecontent.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref python_pythonpackagecontent__pulp_domain_id_fk: python_pythonpackagecontent._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref python_packageprovenance_content_ptr_id_fk: python_packageprovenance.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref python_packageprovenance_package_id_fk: python_packageprovenance.package_id > python_pythonpackagecontent.content_ptr_id [delete: cascade]
-
-Ref python_packageprovenance__pulp_domain_id_fk: python_packageprovenance._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref python_packageyank_content_ptr_id_fk: python_packageyank.content_ptr_id - core_content.pulp_id [delete: cascade]
-
-Ref python_packageyank__pulp_domain_id_fk: python_packageyank._pulp_domain_id > core_domain.pulp_id [delete: restrict]
-
-Ref python_pythonpublication_publication_ptr_id_fk: python_pythonpublication.publication_ptr_id - core_publication.pulp_id [delete: cascade]
-
-Ref python_pythonremote_remote_ptr_id_fk: python_pythonremote.remote_ptr_id - core_remote.pulp_id [delete: cascade]
-
-Ref python_pythonrepository_repository_ptr_id_fk: python_pythonrepository.repository_ptr_id - core_repository.pulp_id [delete: cascade]
-
-Ref python_pythonblocklistentry_repository_id_fk: python_pythonblocklistentry.repository_id > python_pythonrepository.repository_ptr_id [delete: cascade]

@@ -2,7 +2,7 @@
 
 ![ER diagram](er.svg)
 
-[Permission](#permission) · [Group](#group) · [LogEntry](#logentry) · [ContentType](#contenttype) · [Session](#session) · [OutstandingToken](#outstandingtoken) · [BlacklistedToken](#blacklistedtoken) · [SESStat](#sesstat) · [BlacklistedEmail](#blacklistedemail) · [User](#user) · [Address](#address) · [Org](#org) · [Tags](#tags) · [Profile](#profile) · [Comment](#comment) · [CommentFiles](#commentfiles) · [Attachments](#attachments) · [Document](#document) · [APISettings](#apisettings) · [MagicLinkToken](#magiclinktoken) · [PortalLoginToken](#portallogintoken) · [Activity](#activity) · [Notification](#notification) · [DeviceToken](#devicetoken) · [Teams](#teams) · [ContactFormSubmission](#contactformsubmission) · [CustomFieldDefinition](#customfielddefinition) · [PersonalAccessToken](#personalaccesstoken) · [CalendarFeedToken](#calendarfeedtoken) · [PortalAccessToken](#portalaccesstoken) · [SecurityAuditLog](#securityauditlog) · [PackApplication](#packapplication) · [InstalledApp](#installedapp) · [SavedView](#savedview) · [Account](#account) · [AccountEmail](#accountemail) · [AccountEmailLog](#accountemaillog) · [Case](#case) · [CaseWatcher](#casewatcher) · [CsatSurvey](#csatsurvey) · [Solution](#solution) · [CasePipeline](#casepipeline) · [CaseStage](#casestage) · [ReopenPolicy](#reopenpolicy) · [EscalationPolicy](#escalationpolicy) · [InboundMailbox](#inboundmailbox) · [EmailMessage](#emailmessage) · [RoutingRule](#routingrule) · [RoutingRuleState](#routingrulestate) · [TimeEntry](#timeentry) · [ApprovalRule](#approvalrule) · [Approval](#approval) · [Contact](#contact) · [Lead](#lead) · [LeadPipeline](#leadpipeline) · [LeadStage](#leadstage) · [LeadSource](#leadsource) · [LeadIntake](#leadintake) · [LeadIntakeEvent](#leadintakeevent) · [DealPipeline](#dealpipeline) · [DealStage](#dealstage) · [Opportunity](#opportunity) · [OpportunityLineItem](#opportunitylineitem) · [SalesGoal](#salesgoal) · [Board](#board) · [BoardMember](#boardmember) · [BoardColumn](#boardcolumn) · [BoardTask](#boardtask) · [TaskPipeline](#taskpipeline) · [TaskStage](#taskstage) · [Task](#task) · [InvoiceTemplate](#invoicetemplate) · [Product](#product) · [Invoice](#invoice) · [InvoiceLineItem](#invoicelineitem) · [Payment](#payment) · [Estimate](#estimate) · [EstimateLineItem](#estimatelineitem) · [RecurringInvoice](#recurringinvoice) · [RecurringInvoiceLineItem](#recurringinvoicelineitem) · [InvoiceHistory](#invoicehistory) · [Order](#order) · [OrderLineItem](#orderlineitem) · [BusinessCalendar](#businesscalendar) · [BusinessHoliday](#businessholiday) · [Macro](#macro) · [WebForm](#webform) · [WebFormField](#webformfield) · [WebFormSubmission](#webformsubmission) · [WebFormDailyStat](#webformdailystat) · [WebhookEndpoint](#webhookendpoint) · [WebhookDelivery](#webhookdelivery) · [AutomationRule](#automationrule) · [AutomationRun](#automationrun) · [AutomationRotation](#automationrotation) · [Interaction](#interaction) · [Project](#project) · [ProjectRate](#projectrate)
+[Permission](#permission) · [Group](#group) · [LogEntry](#logentry) · [ContentType](#contenttype) · [Session](#session) · [OutstandingToken](#outstandingtoken) · [BlacklistedToken](#blacklistedtoken) · [SESStat](#sesstat) · [BlacklistedEmail](#blacklistedemail) · [User](#user) · [Address](#address) · [Org](#org) · [Tags](#tags) · [Profile](#profile) · [Comment](#comment) · [CommentFiles](#commentfiles) · [Attachments](#attachments) · [Document](#document) · [APISettings](#apisettings) · [MagicLinkToken](#magiclinktoken) · [PortalLoginToken](#portallogintoken) · [Activity](#activity) · [RecordChange](#recordchange) · [DeletedRecord](#deletedrecord) · [Notification](#notification) · [DeviceToken](#devicetoken) · [Teams](#teams) · [ContactFormSubmission](#contactformsubmission) · [CustomFieldDefinition](#customfielddefinition) · [PersonalAccessToken](#personalaccesstoken) · [CalendarFeedToken](#calendarfeedtoken) · [PortalAccessToken](#portalaccesstoken) · [SecurityAuditLog](#securityauditlog) · [PackApplication](#packapplication) · [InstalledApp](#installedapp) · [SavedView](#savedview) · [Account](#account) · [AccountEmail](#accountemail) · [AccountEmailLog](#accountemaillog) · [Case](#case) · [CaseWatcher](#casewatcher) · [CsatSurvey](#csatsurvey) · [Solution](#solution) · [CasePipeline](#casepipeline) · [CaseStage](#casestage) · [ReopenPolicy](#reopenpolicy) · [EscalationPolicy](#escalationpolicy) · [InboundMailbox](#inboundmailbox) · [EmailMessage](#emailmessage) · [RoutingRule](#routingrule) · [RoutingRuleState](#routingrulestate) · [TimeEntry](#timeentry) · [ApprovalRule](#approvalrule) · [Approval](#approval) · [Contact](#contact) · [Lead](#lead) · [LeadPipeline](#leadpipeline) · [LeadStage](#leadstage) · [LeadSource](#leadsource) · [LeadIntake](#leadintake) · [LeadIntakeEvent](#leadintakeevent) · [AdSpend](#adspend) · [DealPipeline](#dealpipeline) · [DealStage](#dealstage) · [Opportunity](#opportunity) · [OpportunityLineItem](#opportunitylineitem) · [SalesGoal](#salesgoal) · [Board](#board) · [BoardMember](#boardmember) · [BoardColumn](#boardcolumn) · [BoardTask](#boardtask) · [TaskPipeline](#taskpipeline) · [TaskStage](#taskstage) · [Task](#task) · [InvoiceTemplate](#invoicetemplate) · [Product](#product) · [Invoice](#invoice) · [InvoiceLineItem](#invoicelineitem) · [Payment](#payment) · [Estimate](#estimate) · [EstimateLineItem](#estimatelineitem) · [RecurringInvoice](#recurringinvoice) · [RecurringInvoiceLineItem](#recurringinvoicelineitem) · [InvoiceHistory](#invoicehistory) · [EstimateApprovalRule](#estimateapprovalrule) · [EstimateApproval](#estimateapproval) · [Order](#order) · [OrderLineItem](#orderlineitem) · [BusinessCalendar](#businesscalendar) · [BusinessHoliday](#businessholiday) · [Macro](#macro) · [WebForm](#webform) · [WebFormField](#webformfield) · [WebFormSubmission](#webformsubmission) · [WebFormDailyStat](#webformdailystat) · [WebhookEndpoint](#webhookendpoint) · [WebhookDelivery](#webhookdelivery) · [AutomationRule](#automationrule) · [ValidationRule](#validationrule) · [ScoringRule](#scoringrule) · [AutomationRun](#automationrun) · [AutomationWait](#automationwait) · [AutomationRotation](#automationrotation) · [Interaction](#interaction) · [Project](#project) · [ProjectRate](#projectrate)
 
 <details>
 <summary>The whole schema as SQL</summary>
@@ -26,9 +26,9 @@ CREATE TABLE "token_blacklist_blacklistedtoken" ("id" integer NOT NULL PRIMARY K
 
 CREATE TABLE "django_ses_sesstat" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "date" date NOT NULL UNIQUE, "delivery_attempts" integer unsigned NOT NULL CHECK ("delivery_attempts" >= 0), "bounces" integer unsigned NOT NULL CHECK ("bounces" >= 0), "complaints" integer unsigned NOT NULL CHECK ("complaints" >= 0), "rejects" integer unsigned NOT NULL CHECK ("rejects" >= 0));
 
-CREATE TABLE "django_ses_blacklistedemail" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "email" varchar(255) NOT NULL UNIQUE);
+CREATE TABLE "django_ses_blacklistedemail" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "email" varchar(255) NOT NULL UNIQUE, "reason" text NOT NULL);
 
-CREATE TABLE "users" ("password" varchar(128) NOT NULL, "last_login" datetime NULL, "is_superuser" bool NOT NULL, "id" char(32) NOT NULL PRIMARY KEY, "email" varchar(254) NOT NULL UNIQUE, "name" varchar(255) NOT NULL, "profile_pic" varchar(1000) NULL, "activation_key" varchar(150) NULL, "key_expires" datetime NULL, "is_active" bool NOT NULL, "is_staff" bool NOT NULL);
+CREATE TABLE "users" ("password" varchar(128) NOT NULL, "last_login" datetime NULL, "is_superuser" bool NOT NULL, "id" char(32) NOT NULL PRIMARY KEY, "email" varchar(254) NOT NULL UNIQUE, "name" varchar(255) NOT NULL, "profile_pic" varchar(1000) NULL, "activation_key" varchar(150) NULL, "key_expires" datetime NULL, "is_active" bool NOT NULL, "is_staff" bool NOT NULL, "deletion_requested_at" datetime NULL);
 
 CREATE TABLE "users_groups" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "user_id" char(32) NOT NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "group_id" integer NOT NULL REFERENCES "auth_group" ("id") DEFERRABLE INITIALLY DEFERRED);
 
@@ -36,11 +36,11 @@ CREATE TABLE "users_user_permissions" ("id" integer NOT NULL PRIMARY KEY AUTOINC
 
 CREATE TABLE "address" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "address_line" varchar(255) NOT NULL, "street" varchar(55) NOT NULL, "city" varchar(255) NOT NULL, "state" varchar(255) NOT NULL, "postcode" varchar(64) NOT NULL, "country" varchar(3) NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED);
 
-CREATE TABLE "organization" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "name" varchar(100) NULL, "api_key" text NOT NULL UNIQUE, "is_active" bool NOT NULL, "company_name" varchar(255) NOT NULL, "logo" varchar(100) NULL, "address_line" varchar(255) NOT NULL, "city" varchar(100) NOT NULL, "state" varchar(100) NOT NULL, "postcode" varchar(20) NOT NULL, "country" varchar(3) NOT NULL, "phone" varchar(25) NOT NULL, "email" varchar(254) NOT NULL, "website" varchar(200) NOT NULL, "tax_id" varchar(50) NOT NULL, "default_currency" varchar(3) NOT NULL, "default_country" varchar(2) NULL, "timezone" varchar(64) NOT NULL, "csat_enabled" bool NOT NULL, "auto_close_children_on_parent_close" bool NOT NULL, "signup_source" text NOT NULL CHECK ((JSON_VALID("signup_source") OR "signup_source" IS NULL)), "vertical" varchar(64) NOT NULL, "terminology" text NOT NULL CHECK ((JSON_VALID("terminology") OR "terminology" IS NULL)), "modules_off" text NOT NULL CHECK ((JSON_VALID("modules_off") OR "modules_off" IS NULL)), "module_order" text NOT NULL CHECK ((JSON_VALID("module_order") OR "module_order" IS NULL)), "modules_on_at" text NOT NULL CHECK ((JSON_VALID("modules_on_at") OR "modules_on_at" IS NULL)), "lead_response_since" datetime NOT NULL, "lead_outcomes_since" datetime NOT NULL, "lead_reminder_minutes" smallint unsigned NULL CHECK ("lead_reminder_minutes" >= 0), "lead_reminder_since" datetime DEFAULT (STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')) NOT NULL, "help_center_enabled" bool NOT NULL, "help_center_slug" varchar(50) NULL, "invoice_number_prefix" varchar(20) NOT NULL, "estimate_number_prefix" varchar(20) NOT NULL, "number_date_part" varchar(5) NOT NULL, "number_padding" smallint unsigned NOT NULL CHECK ("number_padding" >= 0), "invoice_number_start" integer unsigned NOT NULL CHECK ("invoice_number_start" >= 0), CONSTRAINT "org_help_center_enabled_needs_slug" CHECK (("help_center_enabled" = 0 OR "help_center_slug" IS NOT NULL)), CONSTRAINT "org_invoice_number_start_needs_undated" CHECK (("number_date_part" = 'NONE' OR "invoice_number_start" = 1)));
+CREATE TABLE "organization" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "name" varchar(100) NULL, "api_key" text NOT NULL UNIQUE, "is_active" bool NOT NULL, "deletion_requested_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "deletion_paused" bool DEFAULT 0 NOT NULL, "company_name" varchar(255) NOT NULL, "logo" varchar(100) NULL, "address_line" varchar(255) NOT NULL, "city" varchar(100) NOT NULL, "state" varchar(100) NOT NULL, "postcode" varchar(20) NOT NULL, "country" varchar(3) NOT NULL, "phone" varchar(25) NOT NULL, "email" varchar(254) NOT NULL, "website" varchar(200) NOT NULL, "tax_id" varchar(50) NOT NULL, "default_currency" varchar(3) NOT NULL, "default_country" varchar(2) NULL, "timezone" varchar(64) NOT NULL, "csat_enabled" bool NOT NULL, "auto_close_children_on_parent_close" bool NOT NULL, "signup_source" text NOT NULL CHECK ((JSON_VALID("signup_source") OR "signup_source" IS NULL)), "vertical" varchar(64) NOT NULL, "terminology" text NOT NULL CHECK ((JSON_VALID("terminology") OR "terminology" IS NULL)), "modules_off" text NOT NULL CHECK ((JSON_VALID("modules_off") OR "modules_off" IS NULL)), "module_order" text NOT NULL CHECK ((JSON_VALID("module_order") OR "module_order" IS NULL)), "modules_on_at" text NOT NULL CHECK ((JSON_VALID("modules_on_at") OR "modules_on_at" IS NULL)), "lead_response_since" datetime NOT NULL, "lead_outcomes_since" datetime NOT NULL, "lead_reminder_minutes" smallint unsigned NULL CHECK ("lead_reminder_minutes" >= 0), "lead_reminder_business_hours" bool NOT NULL, "lead_reminder_since" datetime DEFAULT (STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')) NOT NULL, "has_timed_rules" bool DEFAULT 1 NOT NULL, "has_escalations" bool DEFAULT 1 NOT NULL, "has_webhooks" bool DEFAULT 1 NOT NULL, "help_center_enabled" bool NOT NULL, "help_center_slug" varchar(50) NULL, "invoice_number_prefix" varchar(20) NOT NULL, "estimate_number_prefix" varchar(20) NOT NULL, "number_date_part" varchar(5) NOT NULL, "number_padding" smallint unsigned NOT NULL CHECK ("number_padding" >= 0), "invoice_number_start" integer unsigned NOT NULL CHECK ("invoice_number_start" >= 0), CONSTRAINT "org_help_center_enabled_needs_slug" CHECK (("help_center_enabled" = 0 OR "help_center_slug" IS NOT NULL)), CONSTRAINT "org_invoice_number_start_needs_undated" CHECK (("number_date_part" = 'NONE' OR "invoice_number_start" = 1)));
 
 CREATE TABLE "tags" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "name" varchar(50) NOT NULL, "slug" varchar(50) NOT NULL, "color" varchar(20) NOT NULL, "description" text NOT NULL, "is_active" bool NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED);
 
-CREATE TABLE "profile" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "user_id" char(32) NOT NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "phone" varchar(20) NULL, "alternate_phone" varchar(20) NULL, "address_id" char(32) NULL REFERENCES "address" ("id") DEFERRABLE INITIALLY DEFERRED, "role" varchar(50) NOT NULL, "has_sales_access" bool NOT NULL, "has_marketing_access" bool NOT NULL, "is_active" bool NOT NULL, "is_organization_admin" bool NOT NULL, "date_of_joining" date NULL, "lead_alerts_email" bool DEFAULT 1 NOT NULL, "lead_alerts_push" bool DEFAULT 1 NOT NULL, "is_app" bool DEFAULT 0 NOT NULL);
+CREATE TABLE "profile" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "user_id" char(32) NOT NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "phone" varchar(20) NULL, "alternate_phone" varchar(20) NULL, "address_id" char(32) NULL REFERENCES "address" ("id") DEFERRABLE INITIALLY DEFERRED, "role" varchar(50) NOT NULL, "has_sales_access" bool NOT NULL, "has_marketing_access" bool NOT NULL, "is_active" bool NOT NULL, "is_organization_admin" bool NOT NULL, "date_of_joining" date NULL, "lead_alerts_email" bool DEFAULT 1 NOT NULL, "lead_alerts_push" bool DEFAULT 1 NOT NULL, "task_alerts_push" bool DEFAULT 1 NOT NULL, "ticket_alerts_push" bool DEFAULT 1 NOT NULL, "estimate_alerts_push" bool DEFAULT 1 NOT NULL, "daily_email" bool DEFAULT 1 NOT NULL, "daily_email_sent_on" date NULL, "is_app" bool DEFAULT 0 NOT NULL, "deletion_paused" bool DEFAULT 0 NOT NULL);
 
 CREATE TABLE "comment" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "content_type_id" integer NOT NULL REFERENCES "django_content_type" ("id") DEFERRABLE INITIALLY DEFERRED, "object_id" char(32) NOT NULL, "comment" text NOT NULL, "commented_on" datetime NOT NULL, "commented_by_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "commented_by_contact_id" char(32) NULL REFERENCES "contacts" ("id") DEFERRABLE INITIALLY DEFERRED, "is_internal" bool NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, CONSTRAINT "comment_single_author" CHECK (("commented_by_id" IS NULL OR "commented_by_contact_id" IS NULL)));
 
@@ -66,6 +66,10 @@ CREATE TABLE "portal_login_token" ("id" char(32) NOT NULL PRIMARY KEY, "org_id" 
 
 CREATE TABLE "activity" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "user_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "action" varchar(32) NOT NULL, "entity_type" varchar(50) NOT NULL, "entity_id" char(32) NOT NULL, "entity_name" varchar(255) NOT NULL, "description" text NOT NULL, "metadata" text NOT NULL CHECK ((JSON_VALID("metadata") OR "metadata" IS NULL)), "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED);
 
+CREATE TABLE "record_change" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "object_key" varchar(64) NOT NULL, "record_id" char(32) NOT NULL, "actor_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "source" varchar(12) NOT NULL, "source_name" varchar(120) NOT NULL, "changes" text NOT NULL CHECK ((JSON_VALID("changes") OR "changes" IS NULL)));
+
+CREATE TABLE "deleted_record" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "object_key" varchar(64) NOT NULL, "record_id" char(32) NOT NULL, "name" varchar(255) NOT NULL, "deleted_by_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "counts" text NOT NULL CHECK ((JSON_VALID("counts") OR "counts" IS NULL)), "data" text NOT NULL CHECK ((JSON_VALID("data") OR "data" IS NULL)));
+
 CREATE TABLE "notification" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "recipient_id" char(32) NOT NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "verb" varchar(64) NOT NULL, "actor_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "entity_type" varchar(50) NOT NULL, "entity_id" char(32) NULL, "entity_name" varchar(255) NOT NULL, "data" text NOT NULL CHECK ((JSON_VALID("data") OR "data" IS NULL)), "link" varchar(500) NOT NULL, "read_at" datetime NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED);
 
 CREATE TABLE "device_token" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "user_id" char(32) NOT NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "token" varchar(4096) NOT NULL, "platform" varchar(10) NOT NULL, "app_version" varchar(32) NOT NULL, "last_seen_at" datetime NOT NULL, CONSTRAINT "unique_device_token_per_org" UNIQUE ("org_id", "token"));
@@ -76,7 +80,7 @@ CREATE TABLE "teams_users" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "te
 
 CREATE TABLE "contact_form_submission" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "name" varchar(255) NOT NULL, "email" varchar(254) NOT NULL, "message" text NOT NULL, "reason" varchar(100) NOT NULL, "ip_address" char(39) NULL, "user_agent" text NULL, "referrer" varchar(500) NULL, "status" varchar(20) NOT NULL, "replied_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "replied_at" datetime NULL);
 
-CREATE TABLE "custom_field_definition" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "target_model" varchar(32) NOT NULL, "key" varchar(64) NOT NULL, "label" varchar(128) NOT NULL, "field_type" varchar(16) NOT NULL, "options" text NULL CHECK ((JSON_VALID("options") OR "options" IS NULL)), "is_required" bool NOT NULL, "is_filterable" bool NOT NULL, "display_order" integer unsigned NOT NULL CHECK ("display_order" >= 0), "is_active" bool NOT NULL, CONSTRAINT "uniq_custom_field_per_org_target" UNIQUE ("org_id", "target_model", "key"));
+CREATE TABLE "custom_field_definition" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "target_model" varchar(32) NOT NULL, "key" varchar(64) NOT NULL, "label" varchar(128) NOT NULL, "field_type" varchar(16) NOT NULL, "options" text NULL CHECK ((JSON_VALID("options") OR "options" IS NULL)), "formula" text NOT NULL, "is_required" bool NOT NULL, "is_filterable" bool NOT NULL, "display_order" integer unsigned NOT NULL CHECK ("display_order" >= 0), "is_active" bool NOT NULL, CONSTRAINT "uniq_custom_field_per_org_target" UNIQUE ("org_id", "target_model", "key"));
 
 CREATE TABLE "personal_access_token" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "profile_id" char(32) NOT NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(255) NOT NULL, "token_hash" varchar(64) NOT NULL UNIQUE, "token_prefix" varchar(20) NOT NULL, "scopes" text NOT NULL CHECK ((JSON_VALID("scopes") OR "scopes" IS NULL)), "expires_at" datetime NULL, "last_used_at" datetime NULL, "revoked_at" datetime NULL);
 
@@ -108,7 +112,7 @@ CREATE TABLE "account_email_recipients" ("id" integer NOT NULL PRIMARY KEY AUTOI
 
 CREATE TABLE "emailLogs" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "email_id" char(32) NULL REFERENCES "account_email" ("id") DEFERRABLE INITIALLY DEFERRED, "contact_id" char(32) NULL REFERENCES "contacts" ("id") DEFERRABLE INITIALLY DEFERRED, "is_sent" bool NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED);
 
-CREATE TABLE "case" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "name" varchar(64) NOT NULL, "status" varchar(64) NOT NULL, "priority" varchar(64) NOT NULL, "case_type" varchar(255) NULL, "account_id" char(32) NULL REFERENCES "accounts" ("id") DEFERRABLE INITIALLY DEFERRED, "closed_on" date NULL, "description" text NULL, "is_active" bool NOT NULL, "is_sample" bool NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "first_response_at" datetime NULL, "resolved_at" datetime NULL, "sla_first_response_hours" integer unsigned NULL CHECK ("sla_first_response_hours" >= 0), "sla_resolution_hours" integer unsigned NULL CHECK ("sla_resolution_hours" >= 0), "stage_id" char(32) NULL REFERENCES "case_stage" ("id") DEFERRABLE INITIALLY DEFERRED, "kanban_order" decimal NOT NULL, "custom_fields" text NOT NULL CHECK ((JSON_VALID("custom_fields") OR "custom_fields" IS NULL)), "sla_paused_at" datetime NULL, "sla_paused_seconds" integer unsigned NOT NULL CHECK ("sla_paused_seconds" >= 0), "last_escalation_fired_at" datetime NULL, "escalation_count" smallint unsigned NOT NULL CHECK ("escalation_count" >= 0), "external_thread_id" varchar(255) NULL, "merged_into_id" char(32) NULL REFERENCES "case" ("id") DEFERRABLE INITIALLY DEFERRED, "merged_at" datetime NULL, "merged_by_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "alt_thread_ids" text NOT NULL CHECK ((JSON_VALID("alt_thread_ids") OR "alt_thread_ids" IS NULL)), "merge_record" text NULL CHECK ((JSON_VALID("merge_record") OR "merge_record" IS NULL)), "parent_id" char(32) NULL REFERENCES "case" ("id") DEFERRABLE INITIALLY DEFERRED, "is_problem" bool NOT NULL);
+CREATE TABLE "case" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "name" varchar(64) NOT NULL, "status" varchar(64) NOT NULL, "priority" varchar(64) NOT NULL, "case_type" varchar(255) NULL, "account_id" char(32) NULL REFERENCES "accounts" ("id") DEFERRABLE INITIALLY DEFERRED, "closed_on" date NULL, "description" text NULL, "is_active" bool NOT NULL, "is_sample" bool NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "first_response_at" datetime NULL, "resolved_at" datetime NULL, "sla_first_response_hours" integer unsigned NULL CHECK ("sla_first_response_hours" >= 0), "sla_resolution_hours" integer unsigned NULL CHECK ("sla_resolution_hours" >= 0), "stage_id" char(32) NULL REFERENCES "case_stage" ("id") DEFERRABLE INITIALLY DEFERRED, "kanban_order" decimal NOT NULL, "custom_fields" text NOT NULL CHECK ((JSON_VALID("custom_fields") OR "custom_fields" IS NULL)), "sla_paused_at" datetime NULL, "sla_paused_seconds" integer unsigned NOT NULL CHECK ("sla_paused_seconds" >= 0), "last_escalation_fired_at" datetime NULL, "escalation_count" smallint unsigned NOT NULL CHECK ("escalation_count" >= 0), "first_response_warned_at" datetime NULL, "resolution_warned_at" datetime NULL, "external_thread_id" varchar(255) NULL, "merged_into_id" char(32) NULL REFERENCES "case" ("id") DEFERRABLE INITIALLY DEFERRED, "merged_at" datetime NULL, "merged_by_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "alt_thread_ids" text NOT NULL CHECK ((JSON_VALID("alt_thread_ids") OR "alt_thread_ids" IS NULL)), "merge_record" text NULL CHECK ((JSON_VALID("merge_record") OR "merge_record" IS NULL)), "parent_id" char(32) NULL REFERENCES "case" ("id") DEFERRABLE INITIALLY DEFERRED, "is_problem" bool NOT NULL);
 
 CREATE TABLE "case_contacts" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "case_id" char(32) NOT NULL REFERENCES "case" ("id") DEFERRABLE INITIALLY DEFERRED, "contact_id" char(32) NOT NULL REFERENCES "contacts" ("id") DEFERRABLE INITIALLY DEFERRED);
 
@@ -134,9 +138,9 @@ CREATE TABLE "case_stage" ("created_at" datetime NOT NULL, "updated_at" datetime
 
 CREATE TABLE "reopen_policy" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL UNIQUE REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "is_enabled" bool NOT NULL, "reopen_window_days" smallint unsigned NOT NULL CHECK ("reopen_window_days" >= 0), "reopen_to_status" varchar(64) NOT NULL, "notify_assigned" bool NOT NULL);
 
-CREATE TABLE "escalation_policy" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "priority" varchar(64) NOT NULL, "first_response_hours" integer unsigned NULL CHECK ("first_response_hours" >= 0), "resolution_hours" integer unsigned NULL CHECK ("resolution_hours" >= 0), "next_response_hours" integer unsigned NULL CHECK ("next_response_hours" >= 0), "first_response_action" varchar(32) NOT NULL, "resolution_action" varchar(32) NOT NULL, "first_response_target_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "resolution_target_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "notify_team_id" char(32) NULL REFERENCES "teams" ("id") DEFERRABLE INITIALLY DEFERRED, "is_active" bool NOT NULL, CONSTRAINT "uniq_escalation_policy_per_org_priority" UNIQUE ("org_id", "priority"));
+CREATE TABLE "escalation_policy" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "priority" varchar(64) NOT NULL, "first_response_hours" integer unsigned NULL CHECK ("first_response_hours" >= 0), "resolution_hours" integer unsigned NULL CHECK ("resolution_hours" >= 0), "next_response_hours" integer unsigned NULL CHECK ("next_response_hours" >= 0), "warn_minutes" smallint unsigned NULL CHECK ("warn_minutes" >= 0), "first_response_action" varchar(32) NOT NULL, "resolution_action" varchar(32) NOT NULL, "first_response_target_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "resolution_target_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "notify_team_id" char(32) NULL REFERENCES "teams" ("id") DEFERRABLE INITIALLY DEFERRED, "is_active" bool NOT NULL, CONSTRAINT "uniq_escalation_policy_per_org_priority" UNIQUE ("org_id", "priority"));
 
-CREATE TABLE "inbound_mailbox" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "address" varchar(254) NOT NULL, "provider" varchar(16) NOT NULL, "webhook_secret" varchar(128) NOT NULL, "topic_arn" varchar(256) NOT NULL, "imap_host" varchar(255) NOT NULL, "imap_port" integer unsigned NULL CHECK ("imap_port" >= 0), "imap_username" varchar(255) NOT NULL, "imap_password_enc" varchar(512) NOT NULL, "default_priority" varchar(64) NOT NULL, "default_case_type" varchar(255) NULL, "default_assignee_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "is_active" bool NOT NULL, "creates" varchar(16) NOT NULL, "lead_source" varchar(64) NOT NULL, "lead_source_detail" varchar(100) NOT NULL, "is_generated" bool NOT NULL, CONSTRAINT "uniq_inbound_mailbox_per_org_address" UNIQUE ("org_id", "address"));
+CREATE TABLE "inbound_mailbox" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "address" varchar(254) NOT NULL, "provider" varchar(16) NOT NULL, "webhook_secret" varchar(128) NOT NULL, "topic_arn" varchar(256) NOT NULL, "imap_host" varchar(255) NOT NULL, "imap_port" integer unsigned NULL CHECK ("imap_port" >= 0), "imap_username" varchar(255) NOT NULL, "imap_password_enc" varchar(512) NOT NULL, "default_priority" varchar(64) NOT NULL, "default_case_type" varchar(255) NULL, "default_assignee_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "is_active" bool NOT NULL, "send_acknowledgment" bool NOT NULL, "creates" varchar(16) NOT NULL, "lead_source" varchar(64) NOT NULL, "lead_source_detail" varchar(100) NOT NULL, "is_generated" bool NOT NULL, CONSTRAINT "uniq_inbound_mailbox_per_org_address" UNIQUE ("org_id", "address"));
 
 CREATE TABLE "email_message" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "case_id" char(32) NULL REFERENCES "case" ("id") DEFERRABLE INITIALLY DEFERRED, "mailbox_id" char(32) NULL REFERENCES "inbound_mailbox" ("id") DEFERRABLE INITIALLY DEFERRED, "direction" varchar(16) NOT NULL, "message_id" varchar(512) NOT NULL, "in_reply_to" varchar(512) NOT NULL, "references" text NOT NULL, "from_address" varchar(254) NOT NULL, "to_addresses" text NOT NULL, "cc_addresses" text NOT NULL, "subject" varchar(512) NOT NULL, "body_text" text NOT NULL, "body_html" text NOT NULL, "received_at" datetime NOT NULL, "drop_reason" varchar(64) NOT NULL, CONSTRAINT "uniq_email_message_per_org_id" UNIQUE ("org_id", "message_id"));
 
@@ -154,7 +158,7 @@ CREATE TABLE "approval_rule_approvers" ("id" integer NOT NULL PRIMARY KEY AUTOIN
 
 CREATE TABLE "approval" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "case_id" char(32) NOT NULL REFERENCES "case" ("id") DEFERRABLE INITIALLY DEFERRED, "rule_id" char(32) NOT NULL REFERENCES "approval_rule" ("id") DEFERRABLE INITIALLY DEFERRED, "requested_by_id" char(32) NOT NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "approver_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "state" varchar(16) NOT NULL, "note" text NOT NULL, "reason" text NOT NULL, "decided_at" datetime NULL);
 
-CREATE TABLE "contacts" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "first_name" varchar(255) NOT NULL, "last_name" varchar(255) NOT NULL, "email" varchar(254) NULL, "phone" varchar(25) NULL, "phone_e164" varchar(32) NOT NULL, "organization" varchar(255) NULL, "title" varchar(255) NULL, "department" varchar(255) NULL, "do_not_call" bool NOT NULL, "linkedin_url" varchar(200) NULL, "address_line" varchar(255) NULL, "city" varchar(255) NULL, "state" varchar(255) NULL, "postcode" varchar(64) NULL, "country" varchar(3) NULL, "description" text NULL, "source" varchar(255) NOT NULL, "source_detail" varchar(100) NOT NULL, "source_ref" varchar(255) NOT NULL, "is_active" bool NOT NULL, "is_sample" bool NOT NULL, "auto_created" bool NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "account_id" char(32) NULL REFERENCES "accounts" ("id") DEFERRABLE INITIALLY DEFERRED, "custom_fields" text NOT NULL CHECK ((JSON_VALID("custom_fields") OR "custom_fields" IS NULL)));
+CREATE TABLE "contacts" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "marketing_consent" varchar(16) NOT NULL, "marketing_consent_at" datetime NULL, "marketing_consent_source" varchar(255) NOT NULL, "first_name" varchar(255) NOT NULL, "last_name" varchar(255) NOT NULL, "email" varchar(254) NULL, "phone" varchar(25) NULL, "phone_e164" varchar(32) NOT NULL, "organization" varchar(255) NULL, "title" varchar(255) NULL, "department" varchar(255) NULL, "do_not_call" bool NOT NULL, "linkedin_url" varchar(200) NULL, "address_line" varchar(255) NULL, "city" varchar(255) NULL, "state" varchar(255) NULL, "postcode" varchar(64) NULL, "country" varchar(3) NULL, "description" text NULL, "source" varchar(255) NOT NULL, "source_detail" varchar(100) NOT NULL, "source_ref" varchar(255) NOT NULL, "campaign_tags" text NOT NULL CHECK ((JSON_VALID("campaign_tags") OR "campaign_tags" IS NULL)), "is_active" bool NOT NULL, "is_sample" bool NOT NULL, "auto_created" bool NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "account_id" char(32) NULL REFERENCES "accounts" ("id") DEFERRABLE INITIALLY DEFERRED, "custom_fields" text NOT NULL CHECK ((JSON_VALID("custom_fields") OR "custom_fields" IS NULL)));
 
 CREATE TABLE "contacts_assigned_to" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "contact_id" char(32) NOT NULL REFERENCES "contacts" ("id") DEFERRABLE INITIALLY DEFERRED, "profile_id" char(32) NOT NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED);
 
@@ -162,7 +166,7 @@ CREATE TABLE "contacts_teams" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, 
 
 CREATE TABLE "contacts_tags" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "contact_id" char(32) NOT NULL REFERENCES "contacts" ("id") DEFERRABLE INITIALLY DEFERRED, "tags_id" char(32) NOT NULL REFERENCES "tags" ("id") DEFERRABLE INITIALLY DEFERRED);
 
-CREATE TABLE "lead" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "title" varchar(255) NULL, "salutation" varchar(64) NULL, "first_name" varchar(255) NULL, "last_name" varchar(255) NULL, "email" varchar(254) NULL, "phone" varchar(25) NULL, "phone_e164" varchar(32) NOT NULL, "job_title" varchar(255) NULL, "website" varchar(255) NULL, "linkedin_url" varchar(500) NULL, "status" varchar(255) NULL, "source" varchar(255) NULL, "source_detail" varchar(100) NOT NULL, "source_ref" varchar(255) NOT NULL, "industry" varchar(255) NULL, "rating" varchar(10) NULL, "opportunity_amount" decimal NULL, "currency" varchar(3) NULL, "probability" integer NULL, "close_date" date NULL, "address_line" varchar(255) NULL, "city" varchar(255) NULL, "state" varchar(255) NULL, "postcode" varchar(64) NULL, "country" varchar(3) NULL, "last_contacted" date NULL, "next_follow_up" date NULL, "description" text NULL, "is_active" bool NOT NULL, "is_sample" bool NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "company_name" varchar(255) NULL, "stage_id" char(32) NULL REFERENCES "lead_stage" ("id") DEFERRABLE INITIALLY DEFERRED, "kanban_order" decimal NOT NULL, "custom_fields" text NOT NULL CHECK ((JSON_VALID("custom_fields") OR "custom_fields" IS NULL)), "external_source" varchar(100) NOT NULL, "external_id" varchar(255) NOT NULL, "last_enquiry_at" datetime NULL, "first_response_at" datetime NULL, "first_response_by_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "last_outbound_at" datetime NULL, "waiting_reminded_at" datetime NULL, "won_at" datetime NULL, "lost_at" datetime NULL, CONSTRAINT "lead_probability_range" CHECK (("probability" >= 0 AND "probability" <= 100)), CONSTRAINT "lead_amount_non_negative" CHECK (("opportunity_amount" >= '0' OR "opportunity_amount" IS NULL)));
+CREATE TABLE "lead" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "marketing_consent" varchar(16) NOT NULL, "marketing_consent_at" datetime NULL, "marketing_consent_source" varchar(255) NOT NULL, "title" varchar(255) NULL, "salutation" varchar(64) NULL, "first_name" varchar(255) NULL, "last_name" varchar(255) NULL, "email" varchar(254) NULL, "phone" varchar(25) NULL, "phone_e164" varchar(32) NOT NULL, "job_title" varchar(255) NULL, "website" varchar(255) NULL, "linkedin_url" varchar(500) NULL, "status" varchar(255) NULL, "source" varchar(255) NULL, "source_detail" varchar(100) NOT NULL, "source_ref" varchar(255) NOT NULL, "campaign_tags" text NOT NULL CHECK ((JSON_VALID("campaign_tags") OR "campaign_tags" IS NULL)), "industry" varchar(255) NULL, "rating" varchar(10) NULL, "opportunity_amount" decimal NULL, "currency" varchar(3) NULL, "probability" integer NULL, "close_date" date NULL, "address_line" varchar(255) NULL, "city" varchar(255) NULL, "state" varchar(255) NULL, "postcode" varchar(64) NULL, "country" varchar(3) NULL, "last_contacted" date NULL, "next_follow_up" date NULL, "description" text NULL, "is_active" bool NOT NULL, "is_sample" bool NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "company_name" varchar(255) NULL, "stage_id" char(32) NULL REFERENCES "lead_stage" ("id") DEFERRABLE INITIALLY DEFERRED, "kanban_order" decimal NOT NULL, "custom_fields" text NOT NULL CHECK ((JSON_VALID("custom_fields") OR "custom_fields" IS NULL)), "external_source" varchar(100) NOT NULL, "external_id" varchar(255) NOT NULL, "last_enquiry_at" datetime NULL, "first_response_at" datetime NULL, "first_response_by_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "last_outbound_at" datetime NULL, "waiting_reminded_at" datetime NULL, "won_at" datetime NULL, "lost_at" datetime NULL, CONSTRAINT "lead_probability_range" CHECK (("probability" >= 0 AND "probability" <= 100)), CONSTRAINT "lead_amount_non_negative" CHECK (("opportunity_amount" >= '0' OR "opportunity_amount" IS NULL)));
 
 CREATE TABLE "lead_assigned_to" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "lead_id" char(32) NOT NULL REFERENCES "lead" ("id") DEFERRABLE INITIALLY DEFERRED, "profile_id" char(32) NOT NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED);
 
@@ -176,7 +180,7 @@ CREATE TABLE "lead_pipeline" ("created_at" datetime NOT NULL, "updated_at" datet
 
 CREATE TABLE "lead_stage" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "pipeline_id" char(32) NOT NULL REFERENCES "lead_pipeline" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(100) NOT NULL, "order" integer unsigned NOT NULL CHECK ("order" >= 0), "color" varchar(7) NOT NULL, "stage_type" varchar(10) NOT NULL, "maps_to_status" varchar(255) NULL, "win_probability" integer NOT NULL, "wip_limit" integer unsigned NULL CHECK ("wip_limit" >= 0), "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, CONSTRAINT "lead_stage_win_probability_range" CHECK (("win_probability" >= 0 AND "win_probability" <= 100)));
 
-CREATE TABLE "lead_source" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "key" varchar(64) NOT NULL, "label" varchar(100) NOT NULL, "is_active" bool NOT NULL, "order" integer NOT NULL, CONSTRAINT "unique_lead_source_key_per_org" UNIQUE ("org_id", "key"));
+CREATE TABLE "lead_source" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "key" varchar(64) NOT NULL, "label" varchar(100) NOT NULL, "is_active" bool NOT NULL, "order" integer NOT NULL, "reminder_minutes" smallint unsigned NULL CHECK ("reminder_minutes" >= 0), CONSTRAINT "unique_lead_source_key_per_org" UNIQUE ("org_id", "key"));
 
 CREATE TABLE "lead_intake" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(100) NOT NULL, "preset" varchar(32) NOT NULL, "key" varchar(64) NOT NULL, "previous_key" varchar(64) NOT NULL, "previous_key_expires_at" datetime NULL, "mapping" text NOT NULL CHECK ((JSON_VALID("mapping") OR "mapping" IS NULL)), "default_source" varchar(64) NOT NULL, "source_detail" varchar(100) NOT NULL, "assignee_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "is_active" bool NOT NULL, "last_received_at" datetime NULL, "last_error" text NOT NULL);
 
@@ -184,11 +188,13 @@ CREATE TABLE "lead_intake_tags" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT
 
 CREATE TABLE "lead_intake_event" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "intake_id" char(32) NOT NULL REFERENCES "lead_intake" ("id") DEFERRABLE INITIALLY DEFERRED, "received_at" datetime NOT NULL, "result" varchar(16) NOT NULL, "lead_id" char(32) NULL REFERENCES "lead" ("id") DEFERRABLE INITIALLY DEFERRED, "external_id" varchar(255) NOT NULL, "error" text NOT NULL, "payload" text NULL CHECK ((JSON_VALID("payload") OR "payload" IS NULL)));
 
+CREATE TABLE "ad_spend" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "campaign" varchar(500) NOT NULL, "day" date NOT NULL, "currency" varchar(3) NOT NULL, "amount" decimal NOT NULL, CONSTRAINT "unique_ad_spend_per_campaign_day" UNIQUE ("org_id", "campaign", "day", "currency"));
+
 CREATE TABLE "opportunity_pipeline" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(100) NOT NULL, "is_default" bool NOT NULL, CONSTRAINT "unique_deal_pipeline_name_per_org" UNIQUE ("org_id", "name"));
 
 CREATE TABLE "opportunity_pipeline_stage" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "pipeline_id" char(32) NOT NULL REFERENCES "opportunity_pipeline" ("id") DEFERRABLE INITIALLY DEFERRED, "code" varchar(64) NOT NULL, "label" varchar(100) NOT NULL, "order" integer unsigned NOT NULL CHECK ("order" >= 0), "kind" varchar(10) NOT NULL, "expected_days" integer unsigned NULL CHECK ("expected_days" >= 0), "warning_days" integer unsigned NULL CHECK ("warning_days" >= 0), CONSTRAINT "unique_deal_stage_code_per_pipeline" UNIQUE ("pipeline_id", "code"));
 
-CREATE TABLE "opportunity" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "name" varchar(255) NOT NULL, "account_id" char(32) NULL REFERENCES "accounts" ("id") DEFERRABLE INITIALLY DEFERRED, "stage" varchar(64) NOT NULL, "pipeline_id" char(32) NOT NULL REFERENCES "opportunity_pipeline" ("id") DEFERRABLE INITIALLY DEFERRED, "opportunity_type" varchar(64) NULL, "currency" varchar(3) NULL, "amount" decimal NULL, "amount_source" varchar(20) NOT NULL, "probability" integer NULL, "closed_on" date NULL, "lead_source" varchar(255) NULL, "source_detail" varchar(100) NOT NULL, "source_ref" varchar(255) NOT NULL, "closed_by_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "description" text NULL, "custom_fields" text NOT NULL CHECK ((JSON_VALID("custom_fields") OR "custom_fields" IS NULL)), "stage_changed_at" datetime NULL, "kanban_order" decimal NOT NULL, "is_active" bool NOT NULL, "is_sample" bool NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, CONSTRAINT "opportunity_probability_range" CHECK (("probability" >= 0 AND "probability" <= 100)), CONSTRAINT "opportunity_amount_non_negative" CHECK (("amount" >= '0' OR "amount" IS NULL)));
+CREATE TABLE "opportunity" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "name" varchar(255) NOT NULL, "account_id" char(32) NULL REFERENCES "accounts" ("id") DEFERRABLE INITIALLY DEFERRED, "stage" varchar(64) NOT NULL, "pipeline_id" char(32) NOT NULL REFERENCES "opportunity_pipeline" ("id") DEFERRABLE INITIALLY DEFERRED, "opportunity_type" varchar(64) NULL, "currency" varchar(3) NULL, "amount" decimal NULL, "amount_source" varchar(20) NOT NULL, "probability" integer NULL, "closed_on" date NULL, "lead_source" varchar(255) NULL, "source_detail" varchar(100) NOT NULL, "source_ref" varchar(255) NOT NULL, "campaign_tags" text NOT NULL CHECK ((JSON_VALID("campaign_tags") OR "campaign_tags" IS NULL)), "closed_by_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "description" text NULL, "custom_fields" text NOT NULL CHECK ((JSON_VALID("custom_fields") OR "custom_fields" IS NULL)), "stage_changed_at" datetime NULL, "kanban_order" decimal NOT NULL, "is_active" bool NOT NULL, "is_sample" bool NOT NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, CONSTRAINT "opportunity_probability_range" CHECK (("probability" >= 0 AND "probability" <= 100)), CONSTRAINT "opportunity_amount_non_negative" CHECK (("amount" >= '0' OR "amount" IS NULL)));
 
 CREATE TABLE "opportunity_contacts" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "opportunity_id" char(32) NOT NULL REFERENCES "opportunity" ("id") DEFERRABLE INITIALLY DEFERRED, "contact_id" char(32) NOT NULL REFERENCES "contacts" ("id") DEFERRABLE INITIALLY DEFERRED);
 
@@ -216,7 +222,7 @@ CREATE TABLE "task_pipeline" ("created_at" datetime NOT NULL, "updated_at" datet
 
 CREATE TABLE "task_stage" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "pipeline_id" char(32) NOT NULL REFERENCES "task_pipeline" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(100) NOT NULL, "order" integer unsigned NOT NULL CHECK ("order" >= 0), "color" varchar(7) NOT NULL, "stage_type" varchar(20) NOT NULL, "maps_to_status" varchar(50) NULL, "wip_limit" integer unsigned NULL CHECK ("wip_limit" >= 0), "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED);
 
-CREATE TABLE "task" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "title" varchar(200) NOT NULL, "status" varchar(50) NOT NULL, "priority" varchar(50) NOT NULL, "due_date" date NULL, "description" text NULL, "custom_fields" text NOT NULL CHECK ((JSON_VALID("custom_fields") OR "custom_fields" IS NULL)), "account_id" char(32) NULL REFERENCES "accounts" ("id") DEFERRABLE INITIALLY DEFERRED, "opportunity_id" char(32) NULL REFERENCES "opportunity" ("id") DEFERRABLE INITIALLY DEFERRED, "case_id" char(32) NULL REFERENCES "case" ("id") DEFERRABLE INITIALLY DEFERRED, "lead_id" char(32) NULL REFERENCES "lead" ("id") DEFERRABLE INITIALLY DEFERRED, "project_id" char(32) NULL REFERENCES "project" ("id") DEFERRABLE INITIALLY DEFERRED, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "is_sample" bool NOT NULL, "kanban_order" decimal NOT NULL, "stage_id" char(32) NULL REFERENCES "task_stage" ("id") DEFERRABLE INITIALLY DEFERRED);
+CREATE TABLE "task" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "title" varchar(200) NOT NULL, "status" varchar(50) NOT NULL, "priority" varchar(50) NOT NULL, "due_date" date NULL, "description" text NULL, "custom_fields" text NOT NULL CHECK ((JSON_VALID("custom_fields") OR "custom_fields" IS NULL)), "account_id" char(32) NULL REFERENCES "accounts" ("id") DEFERRABLE INITIALLY DEFERRED, "opportunity_id" char(32) NULL REFERENCES "opportunity" ("id") DEFERRABLE INITIALLY DEFERRED, "case_id" char(32) NULL REFERENCES "case" ("id") DEFERRABLE INITIALLY DEFERRED, "lead_id" char(32) NULL REFERENCES "lead" ("id") DEFERRABLE INITIALLY DEFERRED, "project_id" char(32) NULL REFERENCES "project" ("id") DEFERRABLE INITIALLY DEFERRED, "parent_id" char(32) NULL REFERENCES "task" ("id") DEFERRABLE INITIALLY DEFERRED, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "is_sample" bool NOT NULL, "kanban_order" decimal NOT NULL, "stage_id" char(32) NULL REFERENCES "task_stage" ("id") DEFERRABLE INITIALLY DEFERRED);
 
 CREATE TABLE "task_contacts" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "task_id" char(32) NOT NULL REFERENCES "task" ("id") DEFERRABLE INITIALLY DEFERRED, "contact_id" char(32) NOT NULL REFERENCES "contacts" ("id") DEFERRABLE INITIALLY DEFERRED);
 
@@ -258,6 +264,12 @@ CREATE TABLE "recurring_invoice_line_item" ("created_at" datetime NOT NULL, "upd
 
 CREATE TABLE "invoice_history" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "invoice_id" char(32) NOT NULL REFERENCES "invoice" ("id") DEFERRABLE INITIALLY DEFERRED, "invoice_title" varchar(100) NOT NULL, "invoice_number" varchar(50) NOT NULL, "status" varchar(20) NOT NULL, "client_name" varchar(255) NOT NULL, "client_email" varchar(254) NOT NULL, "total_amount" decimal NOT NULL, "amount_due" decimal NOT NULL, "currency" varchar(3) NULL, "due_date" date NULL, "updated_by_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "details" text NULL, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED);
 
+CREATE TABLE "estimate_approval_rule" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(128) NOT NULL, "min_discount_percent" decimal NULL, "min_total" decimal NULL, "currency" varchar(3) NOT NULL, "approver_role" varchar(16) NOT NULL, "is_active" bool NOT NULL);
+
+CREATE TABLE "estimate_approval_rule_approvers" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "estimateapprovalrule_id" char(32) NOT NULL REFERENCES "estimate_approval_rule" ("id") DEFERRABLE INITIALLY DEFERRED, "profile_id" char(32) NOT NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED);
+
+CREATE TABLE "estimate_approval" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "estimate_id" char(32) NOT NULL REFERENCES "estimate" ("id") DEFERRABLE INITIALLY DEFERRED, "rule_id" char(32) NOT NULL REFERENCES "estimate_approval_rule" ("id") DEFERRABLE INITIALLY DEFERRED, "fingerprint" varchar(64) NOT NULL, "requested_by_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "approver_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "state" varchar(16) NOT NULL, "note" text NOT NULL, "decision_note" text NOT NULL, "decided_at" datetime NULL);
+
 CREATE TABLE "orders" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(255) NOT NULL, "order_number" varchar(100) NOT NULL, "status" varchar(20) NOT NULL, "account_id" char(32) NOT NULL REFERENCES "accounts" ("id") DEFERRABLE INITIALLY DEFERRED, "contact_id" char(32) NULL REFERENCES "contacts" ("id") DEFERRABLE INITIALLY DEFERRED, "opportunity_id" char(32) NULL REFERENCES "opportunity" ("id") DEFERRABLE INITIALLY DEFERRED, "currency" varchar(3) NOT NULL, "subtotal" decimal NOT NULL, "discount_amount" decimal NOT NULL, "tax_amount" decimal NOT NULL, "total_amount" decimal NOT NULL, "order_date" date NULL, "activated_date" date NULL, "shipped_date" date NULL, "billing_address_line" varchar(255) NOT NULL, "billing_city" varchar(100) NOT NULL, "billing_state" varchar(100) NOT NULL, "billing_postcode" varchar(20) NOT NULL, "billing_country" varchar(3) NOT NULL, "shipping_address_line" varchar(255) NOT NULL, "shipping_city" varchar(100) NOT NULL, "shipping_state" varchar(100) NOT NULL, "shipping_postcode" varchar(20) NOT NULL, "shipping_country" varchar(3) NOT NULL, "description" text NOT NULL);
 
 CREATE TABLE "order_line_item" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "order_id" char(32) NOT NULL REFERENCES "orders" ("id") DEFERRABLE INITIALLY DEFERRED, "product_id" char(32) NULL REFERENCES "product" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(255) NOT NULL, "description" text NOT NULL, "quantity" decimal NOT NULL, "unit_price" decimal NOT NULL, "discount_amount" decimal NOT NULL, "total" decimal NOT NULL, "sort_order" integer NOT NULL);
@@ -272,7 +284,7 @@ CREATE TABLE "macro_set_assignees" ("id" integer NOT NULL PRIMARY KEY AUTOINCREM
 
 CREATE TABLE "macro_tags" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "macro_id" char(32) NOT NULL REFERENCES "macro" ("id") DEFERRABLE INITIALLY DEFERRED, "tags_id" char(32) NOT NULL REFERENCES "tags" ("id") DEFERRABLE INITIALLY DEFERRED);
 
-CREATE TABLE "web_form" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(255) NOT NULL, "target" varchar(16) NOT NULL, "is_published" bool NOT NULL, "allowed_origins" text NOT NULL CHECK ((JSON_VALID("allowed_origins") OR "allowed_origins" IS NULL)), "submit_button_label" varchar(64) NOT NULL, "success_mode" varchar(16) NOT NULL, "success_message" text NOT NULL, "redirect_url" varchar(500) NOT NULL, "assignment_mode" varchar(16) NOT NULL, "assign_to_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "rotation_cap" integer unsigned NULL CHECK ("rotation_cap" >= 0), "rotation_last_assigned_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "lead_source" varchar(64) NOT NULL, "ticket_priority" varchar(64) NOT NULL, "ticket_type" varchar(255) NOT NULL, "captcha_provider" varchar(16) NOT NULL, "captcha_site_key" varchar(255) NOT NULL, "captcha_secret" varchar(255) NOT NULL, "reject_disposable_email" bool NOT NULL, "legacy_api_setting_id" char(32) NULL UNIQUE REFERENCES "apiSettings" ("id") DEFERRABLE INITIALLY DEFERRED);
+CREATE TABLE "web_form" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(255) NOT NULL, "target" varchar(16) NOT NULL, "is_published" bool NOT NULL, "allowed_origins" text NOT NULL CHECK ((JSON_VALID("allowed_origins") OR "allowed_origins" IS NULL)), "submit_button_label" varchar(64) NOT NULL, "success_mode" varchar(16) NOT NULL, "success_message" text NOT NULL, "redirect_url" varchar(500) NOT NULL, "assignment_mode" varchar(16) NOT NULL, "assign_to_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "rotation_cap" integer unsigned NULL CHECK ("rotation_cap" >= 0), "rotation_pass_on" bool NOT NULL, "rotation_last_assigned_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "lead_source" varchar(64) NOT NULL, "ticket_priority" varchar(64) NOT NULL, "ticket_type" varchar(255) NOT NULL, "consent_text" varchar(500) NOT NULL, "captcha_provider" varchar(16) NOT NULL, "captcha_site_key" varchar(255) NOT NULL, "captcha_secret" varchar(255) NOT NULL, "reject_disposable_email" bool NOT NULL, "legacy_api_setting_id" char(32) NULL UNIQUE REFERENCES "apiSettings" ("id") DEFERRABLE INITIALLY DEFERRED);
 
 CREATE TABLE "web_form_rotation_members" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "webform_id" char(32) NOT NULL REFERENCES "web_form" ("id") DEFERRABLE INITIALLY DEFERRED, "profile_id" char(32) NOT NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED);
 
@@ -290,9 +302,15 @@ CREATE TABLE "webhook_endpoint" ("created_at" datetime NOT NULL, "updated_at" da
 
 CREATE TABLE "webhook_delivery" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "endpoint_id" char(32) NOT NULL REFERENCES "webhook_endpoint" ("id") DEFERRABLE INITIALLY DEFERRED, "event" varchar(64) NOT NULL, "event_id" char(32) NOT NULL, "payload" text NOT NULL CHECK ((JSON_VALID("payload") OR "payload" IS NULL)), "status" varchar(10) NOT NULL, "attempts" smallint unsigned NOT NULL CHECK ("attempts" >= 0), "response_status" smallint unsigned NULL CHECK ("response_status" >= 0), "error" varchar(255) NOT NULL, "next_attempt_at" datetime NULL, "last_attempt_at" datetime NULL);
 
-CREATE TABLE "automation_rule" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(120) NOT NULL, "object_key" varchar(64) NOT NULL, "trigger" text NOT NULL CHECK ((JSON_VALID("trigger") OR "trigger" IS NULL)), "match" varchar(3) NOT NULL, "conditions" text NOT NULL CHECK ((JSON_VALID("conditions") OR "conditions" IS NULL)), "actions" text NOT NULL CHECK ((JSON_VALID("actions") OR "actions" IS NULL)), "is_active" bool NOT NULL, "position" integer unsigned NOT NULL CHECK ("position" >= 0), "owner_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "switched_on_at" datetime NULL, "paused_reason" varchar(32) NOT NULL, "last_failure_notice_at" datetime NULL);
+CREATE TABLE "automation_rule" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(120) NOT NULL, "object_key" varchar(64) NOT NULL, "trigger" text NOT NULL CHECK ((JSON_VALID("trigger") OR "trigger" IS NULL)), "match" varchar(3) NOT NULL, "conditions" text NOT NULL CHECK ((JSON_VALID("conditions") OR "conditions" IS NULL)), "actions" text NOT NULL CHECK ((JSON_VALID("actions") OR "actions" IS NULL)), "is_active" bool NOT NULL, "position" integer unsigned NOT NULL CHECK ("position" >= 0), "stop_processing" bool DEFAULT 0 NOT NULL, "wait_hours" smallint unsigned NULL CHECK ("wait_hours" >= 0), "owner_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "switched_on_at" datetime NULL, "paused_reason" varchar(32) NOT NULL, "last_failure_notice_at" datetime NULL, "swept_on" date NULL, "swept_to" char(32) NULL);
 
-CREATE TABLE "automation_run" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "rule_id" char(32) NOT NULL REFERENCES "automation_rule" ("id") DEFERRABLE INITIALLY DEFERRED, "object_key" varchar(64) NOT NULL, "record_id" char(32) NOT NULL, "record_name" varchar(255) NOT NULL, "status" varchar(8) NOT NULL, "reason" varchar(255) NOT NULL, "chain_id" char(32) NOT NULL, "depth" smallint unsigned NOT NULL CHECK ("depth" >= 0), "triggered_by_id" char(32) NULL REFERENCES "automation_run" ("id") DEFERRABLE INITIALLY DEFERRED, "steps" text NOT NULL CHECK ((JSON_VALID("steps") OR "steps" IS NULL)), "skipped_count" integer unsigned NOT NULL CHECK ("skipped_count" >= 0), "window_start" datetime NULL);
+CREATE TABLE "validation_rule" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(120) NOT NULL, "object_key" varchar(64) NOT NULL, "match" varchar(3) NOT NULL, "conditions" text NOT NULL CHECK ((JSON_VALID("conditions") OR "conditions" IS NULL)), "message" varchar(200) NOT NULL, "field" varchar(80) NOT NULL, "is_active" bool NOT NULL);
+
+CREATE TABLE "scoring_rule" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "name" varchar(120) NOT NULL, "match" varchar(3) NOT NULL, "conditions" text NOT NULL CHECK ((JSON_VALID("conditions") OR "conditions" IS NULL)), "points" smallint NOT NULL, "is_active" bool NOT NULL);
+
+CREATE TABLE "automation_run" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "rule_id" char(32) NOT NULL REFERENCES "automation_rule" ("id") DEFERRABLE INITIALLY DEFERRED, "object_key" varchar(64) NOT NULL, "record_id" char(32) NOT NULL, "record_name" varchar(255) NOT NULL, "status" varchar(8) NOT NULL, "reason" varchar(255) NOT NULL, "chain_id" char(32) NOT NULL, "depth" smallint unsigned NOT NULL CHECK ("depth" >= 0), "triggered_by_id" char(32) NULL REFERENCES "automation_run" ("id") DEFERRABLE INITIALLY DEFERRED, "steps" text NOT NULL CHECK ((JSON_VALID("steps") OR "steps" IS NULL)), "clicked_by_id" char(32) NULL REFERENCES "profile" ("id") DEFERRABLE INITIALLY DEFERRED, "answer" varchar(500) DEFAULT '' NOT NULL, "skipped_count" integer unsigned NOT NULL CHECK ("skipped_count" >= 0), "window_start" datetime NULL);
+
+CREATE TABLE "automation_wait" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "rule_id" char(32) NOT NULL REFERENCES "automation_rule" ("id") DEFERRABLE INITIALLY DEFERRED, "record_id" char(32) NOT NULL, "due_at" datetime NOT NULL, "previous" text NOT NULL CHECK ((JSON_VALID("previous") OR "previous" IS NULL)), "depth" smallint unsigned NOT NULL CHECK ("depth" >= 0), "triggered_by_id" char(32) NULL REFERENCES "automation_run" ("id") DEFERRABLE INITIALLY DEFERRED, CONSTRAINT "uniq_automation_wait" UNIQUE ("rule_id", "record_id"));
 
 CREATE TABLE "automation_rotation" ("created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "created_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "updated_by_id" char(32) NULL REFERENCES "users" ("id") DEFERRABLE INITIALLY DEFERRED, "id" char(32) NOT NULL PRIMARY KEY, "org_id" char(32) NOT NULL REFERENCES "organization" ("id") DEFERRABLE INITIALLY DEFERRED, "rule_id" char(32) NOT NULL REFERENCES "automation_rule" ("id") DEFERRABLE INITIALLY DEFERRED, "action_index" smallint unsigned NOT NULL CHECK ("action_index" >= 0), "next_index" integer unsigned NOT NULL CHECK ("next_index" >= 0), CONSTRAINT "uniq_automation_rotation" UNIQUE ("rule_id", "action_index"));
 
@@ -349,6 +367,8 @@ CREATE UNIQUE INDEX "org_help_center_slug_ci_unique" ON "organization" ((LOWER("
 CREATE INDEX "organization_created_by_id_35551e36" ON "organization" ("created_by_id");
 
 CREATE INDEX "organization_updated_by_id_c42b9ae6" ON "organization" ("updated_by_id");
+
+CREATE INDEX "organization_deletion_requested_by_id_5b914dc3" ON "organization" ("deletion_requested_by_id");
 
 CREATE UNIQUE INDEX "tags_slug_org_id_50d862b2_uniq" ON "tags" ("slug", "org_id");
 
@@ -471,6 +491,28 @@ CREATE INDEX "activity_org_id_832f39_idx" ON "activity" ("org_id", "created_at" 
 CREATE INDEX "activity_entity__e33c9a_idx" ON "activity" ("entity_type", "entity_id");
 
 CREATE INDEX "activity_analytics_idx" ON "activity" ("org_id", "entity_type", "action", "created_at");
+
+CREATE INDEX "record_change_created_by_id_5f6e07b3" ON "record_change" ("created_by_id");
+
+CREATE INDEX "record_change_updated_by_id_851f7cd0" ON "record_change" ("updated_by_id");
+
+CREATE INDEX "record_change_org_id_48781167" ON "record_change" ("org_id");
+
+CREATE INDEX "record_change_actor_id_b9699d6e" ON "record_change" ("actor_id");
+
+CREATE INDEX "record_chan_org_id_853e5a_idx" ON "record_change" ("org_id", "created_at" DESC);
+
+CREATE INDEX "record_chan_org_id_ba8dca_idx" ON "record_change" ("org_id", "record_id", "created_at" DESC);
+
+CREATE INDEX "deleted_record_created_by_id_ece06114" ON "deleted_record" ("created_by_id");
+
+CREATE INDEX "deleted_record_updated_by_id_448d2440" ON "deleted_record" ("updated_by_id");
+
+CREATE INDEX "deleted_record_org_id_461cf8ad" ON "deleted_record" ("org_id");
+
+CREATE INDEX "deleted_record_deleted_by_id_d98d075c" ON "deleted_record" ("deleted_by_id");
+
+CREATE INDEX "deleted_rec_org_id_de1914_idx" ON "deleted_record" ("org_id", "created_at" DESC);
 
 CREATE INDEX "notification_created_by_id_942e754a" ON "notification" ("created_by_id");
 
@@ -1104,6 +1146,16 @@ CREATE INDEX "lead_intake_org_id_110f2a_idx" ON "lead_intake_event" ("org_id", "
 
 CREATE INDEX "lead_intake_intake__0a1873_idx" ON "lead_intake_event" ("intake_id", "received_at");
 
+CREATE INDEX "ad_spend_created_by_id_241bfd75" ON "ad_spend" ("created_by_id");
+
+CREATE INDEX "ad_spend_updated_by_id_85ecebec" ON "ad_spend" ("updated_by_id");
+
+CREATE INDEX "ad_spend_org_id_12da8241" ON "ad_spend" ("org_id");
+
+CREATE INDEX "ad_spend_org_id_4ac38d_idx" ON "ad_spend" ("org_id", "created_at" DESC);
+
+CREATE INDEX "ad_spend_org_id_8b55d6_idx" ON "ad_spend" ("org_id", "day");
+
 CREATE UNIQUE INDEX "unique_default_deal_pipeline_per_org" ON "opportunity_pipeline" ("org_id") WHERE "is_default" = 1;
 
 CREATE INDEX "opportunity_pipeline_created_by_id_5d592d8d" ON "opportunity_pipeline" ("created_by_id");
@@ -1291,6 +1343,8 @@ CREATE INDEX "task_case_id_c691f6ba" ON "task" ("case_id");
 CREATE INDEX "task_lead_id_f532c66c" ON "task" ("lead_id");
 
 CREATE INDEX "task_project_id_963d6354" ON "task" ("project_id");
+
+CREATE INDEX "task_parent_id_6630f82a" ON "task" ("parent_id");
 
 CREATE INDEX "task_org_id_f74c3353" ON "task" ("org_id");
 
@@ -1518,6 +1572,36 @@ CREATE INDEX "invoice_his_org_id_45400e_idx" ON "invoice_history" ("org_id", "cr
 
 CREATE INDEX "invoice_his_invoice_f9dc9c_idx" ON "invoice_history" ("invoice_id");
 
+CREATE INDEX "estimate_approval_rule_created_by_id_dbd29dab" ON "estimate_approval_rule" ("created_by_id");
+
+CREATE INDEX "estimate_approval_rule_updated_by_id_dd610243" ON "estimate_approval_rule" ("updated_by_id");
+
+CREATE INDEX "estimate_approval_rule_org_id_f6a4fea6" ON "estimate_approval_rule" ("org_id");
+
+CREATE INDEX "est_appr_rule_org_idx" ON "estimate_approval_rule" ("org_id", "is_active");
+
+CREATE UNIQUE INDEX "estimate_approval_rule_approvers_estimateapprovalrule_id_profile_id_3fae9d19_uniq" ON "estimate_approval_rule_approvers" ("estimateapprovalrule_id", "profile_id");
+
+CREATE INDEX "estimate_approval_rule_approvers_estimateapprovalrule_id_58dffc70" ON "estimate_approval_rule_approvers" ("estimateapprovalrule_id");
+
+CREATE INDEX "estimate_approval_rule_approvers_profile_id_61f54b05" ON "estimate_approval_rule_approvers" ("profile_id");
+
+CREATE INDEX "estimate_approval_created_by_id_19a98ea9" ON "estimate_approval" ("created_by_id");
+
+CREATE INDEX "estimate_approval_updated_by_id_91bcb990" ON "estimate_approval" ("updated_by_id");
+
+CREATE INDEX "estimate_approval_org_id_80733785" ON "estimate_approval" ("org_id");
+
+CREATE INDEX "estimate_approval_estimate_id_971171bb" ON "estimate_approval" ("estimate_id");
+
+CREATE INDEX "estimate_approval_rule_id_4b6d704f" ON "estimate_approval" ("rule_id");
+
+CREATE INDEX "estimate_approval_requested_by_id_9e09f5a6" ON "estimate_approval" ("requested_by_id");
+
+CREATE INDEX "estimate_approval_approver_id_c02e3419" ON "estimate_approval" ("approver_id");
+
+CREATE INDEX "est_appr_org_state_idx" ON "estimate_approval" ("org_id", "state");
+
 CREATE INDEX "orders_created_by_id_b9de303d" ON "orders" ("created_by_id");
 
 CREATE INDEX "orders_updated_by_id_04a74b30" ON "orders" ("updated_by_id");
@@ -1704,6 +1788,24 @@ CREATE INDEX "automation__org_id_d0acd9_idx" ON "automation_rule" ("org_id", "cr
 
 CREATE INDEX "automation__org_id_4eb9f4_idx" ON "automation_rule" ("org_id", "is_active", "object_key", "position");
 
+CREATE INDEX "validation_rule_created_by_id_2bf695d9" ON "validation_rule" ("created_by_id");
+
+CREATE INDEX "validation_rule_updated_by_id_a69ee238" ON "validation_rule" ("updated_by_id");
+
+CREATE INDEX "validation_rule_org_id_427a2f3a" ON "validation_rule" ("org_id");
+
+CREATE INDEX "validation__org_id_ed4bb2_idx" ON "validation_rule" ("org_id", "created_at" DESC);
+
+CREATE INDEX "validation__org_id_860654_idx" ON "validation_rule" ("org_id", "is_active", "object_key");
+
+CREATE INDEX "scoring_rule_created_by_id_04844181" ON "scoring_rule" ("created_by_id");
+
+CREATE INDEX "scoring_rule_updated_by_id_c501d622" ON "scoring_rule" ("updated_by_id");
+
+CREATE INDEX "scoring_rule_org_id_50dcb03b" ON "scoring_rule" ("org_id");
+
+CREATE INDEX "scoring_rul_org_id_0255e0_idx" ON "scoring_rule" ("org_id", "created_at" DESC);
+
 CREATE UNIQUE INDEX "uniq_automation_skip_window" ON "automation_run" ("rule_id", "window_start") WHERE "status" = 'skipped';
 
 CREATE INDEX "automation_run_created_by_id_5d0d43a8" ON "automation_run" ("created_by_id");
@@ -1716,9 +1818,25 @@ CREATE INDEX "automation_run_rule_id_32fa26f9" ON "automation_run" ("rule_id");
 
 CREATE INDEX "automation_run_triggered_by_id_4cc87b10" ON "automation_run" ("triggered_by_id");
 
+CREATE INDEX "automation_run_clicked_by_id_744131cc" ON "automation_run" ("clicked_by_id");
+
 CREATE INDEX "automation__org_id_3ac042_idx" ON "automation_run" ("org_id", "created_at" DESC);
 
 CREATE INDEX "automation__rule_id_429de4_idx" ON "automation_run" ("rule_id", "created_at" DESC);
+
+CREATE INDEX "automation_wait_created_by_id_3a67bbf6" ON "automation_wait" ("created_by_id");
+
+CREATE INDEX "automation_wait_updated_by_id_c1d7628c" ON "automation_wait" ("updated_by_id");
+
+CREATE INDEX "automation_wait_org_id_4b9d85a5" ON "automation_wait" ("org_id");
+
+CREATE INDEX "automation_wait_rule_id_1df36689" ON "automation_wait" ("rule_id");
+
+CREATE INDEX "automation_wait_triggered_by_id_d3f32a95" ON "automation_wait" ("triggered_by_id");
+
+CREATE INDEX "automation__org_id_a92916_idx" ON "automation_wait" ("org_id", "created_at" DESC);
+
+CREATE INDEX "automation__org_id_6d6a6f_idx" ON "automation_wait" ("org_id", "due_at");
 
 CREATE INDEX "automation_rotation_created_by_id_f313ca44" ON "automation_rotation" ("created_by_id");
 
@@ -2019,6 +2137,7 @@ Table `django_ses_blacklistedemail`, app `django_ses`.
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
 | `email` | `EmailField` | `varchar(255)` |  | unique |  |  |
+| `reason` | `TextField` | `text` |  |  | `''` | Why the email was blacklisted, such as the bounce or complaint details SES sent. |
 
 ## User
 
@@ -2043,6 +2162,7 @@ Columns from `PermissionsMixin` (abstract): `is_superuser`.
 | `key_expires` | `DateTimeField` | `datetime` | yes |  |  |  |
 | `is_active` | `BooleanField` | `bool` |  |  | `True` |  |
 | `is_staff` | `BooleanField` | `bool` |  |  | `False` |  |
+| `deletion_requested_at` | `DateTimeField` | `datetime` | yes |  |  |  |
 
 Relations:
 
@@ -2054,6 +2174,7 @@ Relations:
 - [Address](#address).`updated_by_id` → `id`, on delete set null
 - [Org](#org).`created_by_id` → `id`, on delete set null
 - [Org](#org).`updated_by_id` → `id`, on delete set null
+- [Org](#org).`deletion_requested_by_id` → `id`, on delete set null
 - [Tags](#tags).`created_by_id` → `id`, on delete set null
 - [Tags](#tags).`updated_by_id` → `id`, on delete set null
 - [Profile](#profile).`created_by_id` → `id`, on delete set null
@@ -2071,6 +2192,10 @@ Relations:
 - [APISettings](#apisettings).`updated_by_id` → `id`, on delete set null
 - [Activity](#activity).`created_by_id` → `id`, on delete set null
 - [Activity](#activity).`updated_by_id` → `id`, on delete set null
+- [RecordChange](#recordchange).`created_by_id` → `id`, on delete set null
+- [RecordChange](#recordchange).`updated_by_id` → `id`, on delete set null
+- [DeletedRecord](#deletedrecord).`created_by_id` → `id`, on delete set null
+- [DeletedRecord](#deletedrecord).`updated_by_id` → `id`, on delete set null
 - [Notification](#notification).`created_by_id` → `id`, on delete set null
 - [Notification](#notification).`updated_by_id` → `id`, on delete set null
 - [DeviceToken](#devicetoken).`created_by_id` → `id`, on delete set null
@@ -2146,6 +2271,8 @@ Relations:
 - [LeadIntake](#leadintake).`updated_by_id` → `id`, on delete set null
 - [LeadIntakeEvent](#leadintakeevent).`created_by_id` → `id`, on delete set null
 - [LeadIntakeEvent](#leadintakeevent).`updated_by_id` → `id`, on delete set null
+- [AdSpend](#adspend).`created_by_id` → `id`, on delete set null
+- [AdSpend](#adspend).`updated_by_id` → `id`, on delete set null
 - [DealPipeline](#dealpipeline).`created_by_id` → `id`, on delete set null
 - [DealPipeline](#dealpipeline).`updated_by_id` → `id`, on delete set null
 - [DealStage](#dealstage).`created_by_id` → `id`, on delete set null
@@ -2189,6 +2316,10 @@ Relations:
 - [RecurringInvoiceLineItem](#recurringinvoicelineitem).`created_by_id` → `id`, on delete set null
 - [RecurringInvoiceLineItem](#recurringinvoicelineitem).`updated_by_id` → `id`, on delete set null
 - [InvoiceHistory](#invoicehistory).`created_by_id` → `id`, on delete set null
+- [EstimateApprovalRule](#estimateapprovalrule).`created_by_id` → `id`, on delete set null
+- [EstimateApprovalRule](#estimateapprovalrule).`updated_by_id` → `id`, on delete set null
+- [EstimateApproval](#estimateapproval).`created_by_id` → `id`, on delete set null
+- [EstimateApproval](#estimateapproval).`updated_by_id` → `id`, on delete set null
 - [Order](#order).`created_by_id` → `id`, on delete set null
 - [Order](#order).`updated_by_id` → `id`, on delete set null
 - [OrderLineItem](#orderlineitem).`created_by_id` → `id`, on delete set null
@@ -2213,8 +2344,14 @@ Relations:
 - [WebhookDelivery](#webhookdelivery).`updated_by_id` → `id`, on delete set null
 - [AutomationRule](#automationrule).`created_by_id` → `id`, on delete set null
 - [AutomationRule](#automationrule).`updated_by_id` → `id`, on delete set null
+- [ValidationRule](#validationrule).`created_by_id` → `id`, on delete set null
+- [ValidationRule](#validationrule).`updated_by_id` → `id`, on delete set null
+- [ScoringRule](#scoringrule).`created_by_id` → `id`, on delete set null
+- [ScoringRule](#scoringrule).`updated_by_id` → `id`, on delete set null
 - [AutomationRun](#automationrun).`created_by_id` → `id`, on delete set null
 - [AutomationRun](#automationrun).`updated_by_id` → `id`, on delete set null
+- [AutomationWait](#automationwait).`created_by_id` → `id`, on delete set null
+- [AutomationWait](#automationwait).`updated_by_id` → `id`, on delete set null
 - [AutomationRotation](#automationrotation).`created_by_id` → `id`, on delete set null
 - [AutomationRotation](#automationrotation).`updated_by_id` → `id`, on delete set null
 - [Interaction](#interaction).`created_by_id` → `id`, on delete set null
@@ -2286,6 +2423,8 @@ Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
 | `name` | `CharField` | `varchar(100)` | yes |  |  |  |
 | `api_key` | `TextField` | `text` |  | unique | `generate_unique_key()` |  |
 | `is_active` | `BooleanField` | `bool` |  |  | `True` |  |
+| `deletion_requested_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `deletion_paused` | `BooleanField` | `bool` |  |  | `0` (database) |  |
 | `company_name` | `CharField` | `varchar(255)` |  |  |  | Legal company name for invoices |
 | `logo` | `ImageField` | `varchar(100)` | yes |  |  | Company logo |
 | `address_line` | `CharField` | `varchar(255)` |  |  |  |  |
@@ -2311,7 +2450,11 @@ Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
 | `lead_response_since` | `DateTimeField` | `datetime` |  |  | `now()` |  |
 | `lead_outcomes_since` | `DateTimeField` | `datetime` |  |  | `now()` |  |
 | `lead_reminder_minutes` | `OrgLeadReminderMinutes` | `smallint unsigned` | yes |  |  |  |
+| `lead_reminder_business_hours` | `BooleanField` | `bool` |  |  | `False` |  |
 | `lead_reminder_since` | `DateTimeField` | `datetime` |  |  | `(STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'))` (database) |  |
+| `has_timed_rules` | `BooleanField` | `bool` |  |  | `1` (database) |  |
+| `has_escalations` | `BooleanField` | `bool` |  |  | `1` (database) |  |
+| `has_webhooks` | `BooleanField` | `bool` |  |  | `1` (database) |  |
 | `help_center_enabled` | `BooleanField` | `bool` |  |  | `False` |  |
 | `help_center_slug` | `CharField` | `varchar(50)` | yes |  |  |  |
 | `invoice_number_prefix` | `CharField` | `varchar(20)` |  |  | `'INV-'` |  |
@@ -2324,6 +2467,7 @@ Indexes:
 
 - index `organization_created_by_id_35551e36` on `created_by_id`
 - index `organization_updated_by_id_c42b9ae6` on `updated_by_id`
+- index `organization_deletion_requested_by_id_5b914dc3` on `deletion_requested_by_id`
 - unique `org_help_center_slug_ci_unique` on `LOWER("help_center_slug")`
 
 Checks:
@@ -2336,6 +2480,7 @@ Relations:
 - [Address](#address).`org_id` → `id`, on delete cascade
 - `created_by_id` → [User](#user).`id`, on delete set null
 - `updated_by_id` → [User](#user).`id`, on delete set null
+- `deletion_requested_by_id` → [User](#user).`id`, on delete set null
 - [Tags](#tags).`org_id` → `id`, on delete cascade
 - [Profile](#profile).`org_id` → `id`, on delete cascade
 - [Comment](#comment).`org_id` → `id`, on delete cascade
@@ -2345,6 +2490,8 @@ Relations:
 - [APISettings](#apisettings).`org_id` → `id`, on delete cascade
 - [PortalLoginToken](#portallogintoken).`org_id` → `id`, on delete cascade
 - [Activity](#activity).`org_id` → `id`, on delete cascade
+- [RecordChange](#recordchange).`org_id` → `id`, on delete cascade
+- [DeletedRecord](#deletedrecord).`org_id` → `id`, on delete cascade
 - [Notification](#notification).`org_id` → `id`, on delete cascade
 - [DeviceToken](#devicetoken).`org_id` → `id`, on delete cascade
 - [Teams](#teams).`org_id` → `id`, on delete cascade
@@ -2381,6 +2528,7 @@ Relations:
 - [LeadSource](#leadsource).`org_id` → `id`, on delete cascade
 - [LeadIntake](#leadintake).`org_id` → `id`, on delete cascade
 - [LeadIntakeEvent](#leadintakeevent).`org_id` → `id`, on delete cascade
+- [AdSpend](#adspend).`org_id` → `id`, on delete cascade
 - [DealPipeline](#dealpipeline).`org_id` → `id`, on delete cascade
 - [DealStage](#dealstage).`org_id` → `id`, on delete cascade
 - [Opportunity](#opportunity).`org_id` → `id`, on delete cascade
@@ -2403,6 +2551,8 @@ Relations:
 - [RecurringInvoice](#recurringinvoice).`org_id` → `id`, on delete cascade
 - [RecurringInvoiceLineItem](#recurringinvoicelineitem).`org_id` → `id`, on delete cascade
 - [InvoiceHistory](#invoicehistory).`org_id` → `id`, on delete cascade
+- [EstimateApprovalRule](#estimateapprovalrule).`org_id` → `id`, on delete cascade
+- [EstimateApproval](#estimateapproval).`org_id` → `id`, on delete cascade
 - [Order](#order).`org_id` → `id`, on delete cascade
 - [OrderLineItem](#orderlineitem).`org_id` → `id`, on delete cascade
 - [BusinessCalendar](#businesscalendar).`org_id` → `id`, on delete cascade
@@ -2415,7 +2565,10 @@ Relations:
 - [WebhookEndpoint](#webhookendpoint).`org_id` → `id`, on delete cascade
 - [WebhookDelivery](#webhookdelivery).`org_id` → `id`, on delete cascade
 - [AutomationRule](#automationrule).`org_id` → `id`, on delete cascade
+- [ValidationRule](#validationrule).`org_id` → `id`, on delete cascade
+- [ScoringRule](#scoringrule).`org_id` → `id`, on delete cascade
 - [AutomationRun](#automationrun).`org_id` → `id`, on delete cascade
+- [AutomationWait](#automationwait).`org_id` → `id`, on delete cascade
 - [AutomationRotation](#automationrotation).`org_id` → `id`, on delete cascade
 - [Interaction](#interaction).`org_id` → `id`, on delete cascade
 - [Project](#project).`org_id` → `id`, on delete cascade
@@ -2506,7 +2659,13 @@ Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
 | `date_of_joining` | `DateField` | `date` | yes |  |  |  |
 | `lead_alerts_email` | `BooleanField` | `bool` |  |  | `1` (database) |  |
 | `lead_alerts_push` | `BooleanField` | `bool` |  |  | `1` (database) |  |
+| `task_alerts_push` | `BooleanField` | `bool` |  |  | `1` (database) |  |
+| `ticket_alerts_push` | `BooleanField` | `bool` |  |  | `1` (database) |  |
+| `estimate_alerts_push` | `BooleanField` | `bool` |  |  | `1` (database) |  |
+| `daily_email` | `BooleanField` | `bool` |  |  | `1` (database) |  |
+| `daily_email_sent_on` | `DateField` | `date` | yes |  |  |  |
 | `is_app` | `BooleanField` | `bool` |  |  | `0` (database) |  |
+| `deletion_paused` | `BooleanField` | `bool` |  |  | `0` (database) |  |
 
 Indexes:
 
@@ -2531,6 +2690,8 @@ Relations:
 - `document_shared_to` — many to many with [Document](#document)
 - `lead_assignee_users` — many to many with [APISettings](#apisettings)
 - [Activity](#activity).`user_id` → `id`, on delete set null
+- [RecordChange](#recordchange).`actor_id` → `id`, on delete set null
+- [DeletedRecord](#deletedrecord).`deleted_by_id` → `id`, on delete set null
 - [Notification](#notification).`recipient_id` → `id`, on delete cascade
 - [Notification](#notification).`actor_id` → `id`, on delete set null
 - `user_teams` — many to many with [Teams](#teams)
@@ -2566,6 +2727,9 @@ Relations:
 - `estimate_assigned_to` — many to many with [Estimate](#estimate)
 - `recurring_invoice_assigned_to` — many to many with [RecurringInvoice](#recurringinvoice)
 - [InvoiceHistory](#invoicehistory).`updated_by_id` → `id`, on delete set null
+- `estimate_approval_rules` — many to many with [EstimateApprovalRule](#estimateapprovalrule)
+- [EstimateApproval](#estimateapproval).`requested_by_id` → `id`, on delete set null
+- [EstimateApproval](#estimateapproval).`approver_id` → `id`, on delete set null
 - [Macro](#macro).`owner_id` → `id`, on delete cascade
 - `macros_assigning` — many to many with [Macro](#macro)
 - [WebForm](#webform).`assign_to_id` → `id`, on delete set null
@@ -2574,6 +2738,7 @@ Relations:
 - `webforms_notified` — many to many with [WebForm](#webform)
 - [WebhookEndpoint](#webhookendpoint).`app_id` → `id`, on delete cascade
 - [AutomationRule](#automationrule).`owner_id` → `id`, on delete set null
+- [AutomationRun](#automationrun).`clicked_by_id` → `id`, on delete set null
 - [Interaction](#interaction).`logged_by_id` → `id`, on delete set null
 - `assigned_projects` — many to many with [Project](#project)
 - [ProjectRate](#projectrate).`profile_id` → `id`, on delete cascade
@@ -2930,6 +3095,100 @@ Relations:
 - `user_id` → [Profile](#profile).`id`, on delete set null
 - `org_id` → [Org](#org).`id`, on delete cascade
 
+## RecordChange
+
+Table `record_change`, app `common`.
+
+Columns from `BaseOrgModel` (abstract): `org_id`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+Columns from `TimeAuditModel` (abstract): `created_at`, `updated_at`.
+
+Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
+
+What one request, rule or job changed on one record (`common.history`).
+
+![RecordChange and the models it relates to](tables/RecordChange.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `created_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `updated_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `created_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `updated_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `id` | `UUIDField` | `char(32)` |  | PK | `uuid4()` |  |
+| `org_id` | `ForeignKey` | `char(32)` |  | FK |  | Organization this record belongs to |
+| `object_key` | `CharField` | `varchar(64)` |  |  |  |  |
+| `record_id` | `UUIDField` | `char(32)` |  |  |  |  |
+| `actor_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `source` | `RecordChangeSource` | `varchar(12)` |  |  |  |  |
+| `source_name` | `CharField` | `varchar(120)` |  |  | `''` |  |
+| `changes` | `JSONField` | `text` |  |  |  |  |
+
+Indexes:
+
+- index `record_change_created_by_id_5f6e07b3` on `created_by_id`
+- index `record_change_updated_by_id_851f7cd0` on `updated_by_id`
+- index `record_change_org_id_48781167` on `org_id`
+- index `record_change_actor_id_b9699d6e` on `actor_id`
+- index `record_chan_org_id_853e5a_idx` on `org_id`, `created_at` desc
+- index `record_chan_org_id_ba8dca_idx` on `org_id`, `record_id`, `created_at` desc
+
+Relations:
+
+- `created_by_id` → [User](#user).`id`, on delete set null
+- `updated_by_id` → [User](#user).`id`, on delete set null
+- `org_id` → [Org](#org).`id`, on delete cascade
+- `actor_id` → [Profile](#profile).`id`, on delete set null
+
+## DeletedRecord
+
+Table `deleted_record`, app `common`.
+
+Columns from `BaseOrgModel` (abstract): `org_id`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+Columns from `TimeAuditModel` (abstract): `created_at`, `updated_at`.
+
+Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
+
+A deleted record and all that went with it, until it is restored or its
+time runs out (`common.recycle_bin`). `created_at` is when it was deleted.
+
+![DeletedRecord and the models it relates to](tables/DeletedRecord.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `created_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `updated_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `created_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `updated_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `id` | `UUIDField` | `char(32)` |  | PK | `uuid4()` |  |
+| `org_id` | `ForeignKey` | `char(32)` |  | FK |  | Organization this record belongs to |
+| `object_key` | `CharField` | `varchar(64)` |  |  |  |  |
+| `record_id` | `UUIDField` | `char(32)` |  |  |  |  |
+| `name` | `CharField` | `varchar(255)` |  |  | `''` |  |
+| `deleted_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `counts` | `JSONField` | `text` |  |  | `dict()` |  |
+| `data` | `JSONField` | `text` |  |  |  |  |
+
+Indexes:
+
+- index `deleted_record_created_by_id_ece06114` on `created_by_id`
+- index `deleted_record_updated_by_id_448d2440` on `updated_by_id`
+- index `deleted_record_org_id_461cf8ad` on `org_id`
+- index `deleted_record_deleted_by_id_d98d075c` on `deleted_by_id`
+- index `deleted_rec_org_id_de1914_idx` on `org_id`, `created_at` desc
+
+Relations:
+
+- `created_by_id` → [User](#user).`id`, on delete set null
+- `updated_by_id` → [User](#user).`id`, on delete set null
+- `org_id` → [Org](#org).`id`, on delete cascade
+- `deleted_by_id` → [Profile](#profile).`id`, on delete set null
+
 ## Notification
 
 Table `notification`, app `common`.
@@ -3167,6 +3426,7 @@ See docs/cases/tier1/custom-fields.md.
 | `label` | `CharField` | `varchar(128)` |  |  |  |  |
 | `field_type` | `CustomFieldDefinitionFieldType` | `varchar(16)` |  |  |  |  |
 | `options` | `JSONField` | `text` | yes |  |  | List of {value, label} pairs for dropdown fields. |
+| `formula` | `TextField` | `text` |  |  | `''` | Set on a calculated field, whose value the server works out. |
 | `is_required` | `BooleanField` | `bool` |  |  | `False` |  |
 | `is_filterable` | `BooleanField` | `bool` |  |  | `False` |  |
 | `display_order` | `PositiveIntegerField` | `integer unsigned` |  |  | `0` |  |
@@ -3762,6 +4022,8 @@ Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
 | `sla_paused_seconds` | `PositiveIntegerField` | `integer unsigned` |  |  | `0` |  |
 | `last_escalation_fired_at` | `DateTimeField` | `datetime` | yes |  |  |  |
 | `escalation_count` | `PositiveSmallIntegerField` | `smallint unsigned` |  |  | `0` |  |
+| `first_response_warned_at` | `DateTimeField` | `datetime` | yes |  |  |  |
+| `resolution_warned_at` | `DateTimeField` | `datetime` | yes |  |  |  |
 | `external_thread_id` | `CharField` | `varchar(255)` | yes |  |  |  |
 | `merged_into_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `merged_at` | `DateTimeField` | `datetime` | yes |  |  |  |
@@ -4132,6 +4394,7 @@ See docs/cases/tier1/escalation.md.
 | `first_response_hours` | `PositiveIntegerField` | `integer unsigned` | yes |  |  | Target hours for first response. Blank uses the built-in default. |
 | `resolution_hours` | `PositiveIntegerField` | `integer unsigned` | yes |  |  | Target hours for resolution. Blank uses the built-in default. |
 | `next_response_hours` | `PositiveIntegerField` | `integer unsigned` | yes |  |  | Target hours for each reply after the first. Blank uses the built-in default. |
+| `warn_minutes` | `PositiveSmallIntegerField` | `smallint unsigned` | yes |  |  | Minutes before a first response or resolution deadline to tell the ticket's assignees. Blank sends no warning. |
 | `first_response_action` | `EscalationPolicyFirstResponseAction` | `varchar(32)` |  |  | `'notify'` |  |
 | `resolution_action` | `EscalationPolicyResolutionAction` | `varchar(32)` |  |  | `'notify'` |  |
 | `first_response_target_id` | `ForeignKey` | `char(32)` | yes | FK |  | Profile reassigned to and/or notified on first-response breach. |
@@ -4197,6 +4460,7 @@ are nullable so IMAP can be wired in later without a schema migration.
 | `default_case_type` | `InboundMailboxDefaultCaseType` | `varchar(255)` | yes |  |  |  |
 | `default_assignee_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `is_active` | `BooleanField` | `bool` |  |  | `True` |  |
+| `send_acknowledgment` | `BooleanField` | `bool` |  |  | `False` | Email the sender their ticket number when an email here opens a ticket. Unused by a leads mailbox. |
 | `creates` | `InboundMailboxCreates` | `varchar(16)` |  |  | `'tickets'` |  |
 | `lead_source` | `CharField` | `varchar(64)` |  |  | `'email'` |  |
 | `lead_source_detail` | `CharField` | `varchar(100)` |  |  | `''` |  |
@@ -4574,6 +4838,8 @@ Columns from `TimeAuditModel` (abstract): `created_at`, `updated_at`.
 
 Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
 
+Columns from `MarketingConsentModel` (abstract): `marketing_consent`, `marketing_consent_at`, `marketing_consent_source`.
+
 Contact model for CRM - Streamlined for modern sales workflow
 Based on Twenty CRM and Salesforce patterns
 
@@ -4586,6 +4852,9 @@ Based on Twenty CRM and Salesforce patterns
 | `created_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `updated_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `id` | `UUIDField` | `char(32)` |  | PK | `uuid4()` |  |
+| `marketing_consent` | `ContactMarketingConsent` | `varchar(16)` |  |  | `''` |  |
+| `marketing_consent_at` | `DateTimeField` | `datetime` | yes |  |  |  |
+| `marketing_consent_source` | `CharField` | `varchar(255)` |  |  | `''` |  |
 | `first_name` | `CharField` | `varchar(255)` |  |  |  |  |
 | `last_name` | `CharField` | `varchar(255)` |  |  |  |  |
 | `email` | `EmailField` | `varchar(254)` | yes |  |  |  |
@@ -4605,6 +4874,7 @@ Based on Twenty CRM and Salesforce patterns
 | `source` | `CharField` | `varchar(255)` |  |  | `''` |  |
 | `source_detail` | `CharField` | `varchar(100)` |  |  | `''` |  |
 | `source_ref` | `CharField` | `varchar(255)` |  |  | `''` |  |
+| `campaign_tags` | `JSONField` | `text` |  |  | `dict()` |  |
 | `is_active` | `BooleanField` | `bool` |  |  | `True` |  |
 | `is_sample` | `BooleanField` | `bool` |  |  | `False` | True only for demo rows created by common.packs.applier._apply_sample_data. Server-set exclusively, never expose this as a writable field on any serializer. It is the sole key common.packs.applier.clear_sample_data uses to decide what to delete, so a client-writable path here would let a user mark an arbitrary real record as sample and have it deleted. |
 | `auto_created` | `BooleanField` | `bool` |  |  | `False` | True when the contact was created by an inbound channel (e.g. email-to-ticket) rather than a human; flagged for admin review. |
@@ -4659,6 +4929,8 @@ Columns from `TimeAuditModel` (abstract): `created_at`, `updated_at`.
 
 Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
 
+Columns from `MarketingConsentModel` (abstract): `marketing_consent`, `marketing_consent_at`, `marketing_consent_source`.
+
 Lead model for CRM - Streamlined for modern sales workflow
 Based on Twenty CRM and Salesforce patterns
 
@@ -4671,6 +4943,9 @@ Based on Twenty CRM and Salesforce patterns
 | `created_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `updated_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `id` | `UUIDField` | `char(32)` |  | PK | `uuid4()` |  |
+| `marketing_consent` | `LeadMarketingConsent` | `varchar(16)` |  |  | `''` |  |
+| `marketing_consent_at` | `DateTimeField` | `datetime` | yes |  |  |  |
+| `marketing_consent_source` | `CharField` | `varchar(255)` |  |  | `''` |  |
 | `title` | `CharField` | `varchar(255)` | yes |  |  | Lead name/subject (e.g., 'Enterprise Deal', 'Website Inquiry') |
 | `salutation` | `CharField` | `varchar(64)` | yes |  |  | e.g., Mr, Mrs, Ms, Dr |
 | `first_name` | `CharField` | `varchar(255)` | yes |  |  |  |
@@ -4685,6 +4960,7 @@ Based on Twenty CRM and Salesforce patterns
 | `source` | `CharField` | `varchar(255)` | yes |  |  |  |
 | `source_detail` | `CharField` | `varchar(100)` |  |  | `''` |  |
 | `source_ref` | `CharField` | `varchar(255)` |  |  | `''` |  |
+| `campaign_tags` | `JSONField` | `text` |  |  | `dict()` |  |
 | `industry` | `LeadIndustry` | `varchar(255)` | yes |  |  |  |
 | `rating` | `LeadRating` | `varchar(10)` | yes |  |  |  |
 | `opportunity_amount` | `DecimalField(12, 2)` | `decimal` | yes |  |  |  |
@@ -4884,6 +5160,7 @@ The defaults are created on first use: `leads.sources.org_sources`.
 | `label` | `CharField` | `varchar(100)` |  |  |  |  |
 | `is_active` | `BooleanField` | `bool` |  |  | `True` |  |
 | `order` | `IntegerField` | `integer` |  |  | `0` |  |
+| `reminder_minutes` | `LeadSourceReminderMinutes` | `smallint unsigned` | yes |  |  |  |
 
 Indexes:
 
@@ -5005,6 +5282,50 @@ Relations:
 - `org_id` → [Org](#org).`id`, on delete cascade
 - `intake_id` → [LeadIntake](#leadintake).`id`, on delete cascade
 - `lead_id` → [Lead](#lead).`id`, on delete set null
+
+## AdSpend
+
+Table `ad_spend`, app `leads`.
+
+Columns from `BaseOrgModel` (abstract): `org_id`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+Columns from `TimeAuditModel` (abstract): `created_at`, `updated_at`.
+
+Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
+
+What one campaign cost on one day (`leads.ad_spend`).
+
+![AdSpend and the models it relates to](tables/AdSpend.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `created_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `updated_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `created_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `updated_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `id` | `UUIDField` | `char(32)` |  | PK | `uuid4()` |  |
+| `org_id` | `ForeignKey` | `char(32)` |  | FK |  | Organization this record belongs to |
+| `campaign` | `CharField` | `varchar(500)` |  |  |  |  |
+| `day` | `DateField` | `date` |  |  |  |  |
+| `currency` | `CharField` | `varchar(3)` |  |  |  |  |
+| `amount` | `DecimalField(12, 2)` | `decimal` |  |  |  |  |
+
+Indexes:
+
+- index `ad_spend_created_by_id_241bfd75` on `created_by_id`
+- index `ad_spend_updated_by_id_85ecebec` on `updated_by_id`
+- index `ad_spend_org_id_12da8241` on `org_id`
+- unique `unique_ad_spend_per_campaign_day` on `org_id`, `campaign`, `day`, `currency`
+- index `ad_spend_org_id_4ac38d_idx` on `org_id`, `created_at` desc
+- index `ad_spend_org_id_8b55d6_idx` on `org_id`, `day`
+
+Relations:
+
+- `created_by_id` → [User](#user).`id`, on delete set null
+- `updated_by_id` → [User](#user).`id`, on delete set null
+- `org_id` → [Org](#org).`id`, on delete cascade
 
 ## DealPipeline
 
@@ -5145,6 +5466,7 @@ Based on Twenty CRM and Salesforce patterns
 | `lead_source` | `CharField` | `varchar(255)` | yes |  |  |  |
 | `source_detail` | `CharField` | `varchar(100)` |  |  | `''` |  |
 | `source_ref` | `CharField` | `varchar(255)` |  |  | `''` |  |
+| `campaign_tags` | `JSONField` | `text` |  |  | `dict()` |  |
 | `closed_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `description` | `TextField` | `text` | yes |  |  |  |
 | `custom_fields` | `JSONField` | `text` |  |  | `dict()` | Per-org schema extension; values are validated against common.CustomFieldDefinition. |
@@ -5613,6 +5935,7 @@ Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
 | `case_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `lead_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `project_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `parent_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `org_id` | `ForeignKey` | `char(32)` |  | FK |  |  |
 | `is_sample` | `BooleanField` | `bool` |  |  | `False` | True only for demo rows created by common.packs.applier._apply_sample_data. Server-set exclusively, never expose this as a writable field on any serializer. It is the sole key common.packs.applier.clear_sample_data uses to decide what to delete, so a client-writable path here would let a user mark an arbitrary real record as sample and have it deleted. |
 | `kanban_order` | `DecimalField(15, 6)` | `decimal` |  |  | `0` | Order within the kanban column for drag-drop positioning |
@@ -5627,6 +5950,7 @@ Indexes:
 - index `task_case_id_c691f6ba` on `case_id`
 - index `task_lead_id_f532c66c` on `lead_id`
 - index `task_project_id_963d6354` on `project_id`
+- index `task_parent_id_6630f82a` on `parent_id`
 - index `task_org_id_f74c3353` on `org_id`
 - index `task_stage_id_059ed990` on `stage_id`
 - index `task_status_e9a322_idx` on `status`
@@ -5646,6 +5970,7 @@ Relations:
 - `case_id` → [Case](#case).`id`, on delete set null
 - `lead_id` → [Lead](#lead).`id`, on delete set null
 - `project_id` → [Project](#project).`id`, on delete set null
+- `parent_id` → [Task](#task).`id`, on delete set null
 - `org_id` → [Org](#org).`id`, on delete cascade
 - `stage_id` → [TaskStage](#taskstage).`id`, on delete set null
 - `contacts` — many to many with [Contact](#contact)
@@ -6066,6 +6391,7 @@ Relations:
 - `assigned_to` — many to many with [Profile](#profile)
 - `teams` — many to many with [Teams](#teams)
 - [EstimateLineItem](#estimatelineitem).`estimate_id` → `id`, on delete cascade
+- [EstimateApproval](#estimateapproval).`estimate_id` → `id`, on delete cascade
 
 ## EstimateLineItem
 
@@ -6291,6 +6617,104 @@ Relations:
 - `invoice_id` → [Invoice](#invoice).`id`, on delete cascade
 - `updated_by_id` → [Profile](#profile).`id`, on delete set null
 - `org_id` → [Org](#org).`id`, on delete cascade
+
+## EstimateApprovalRule
+
+Table `estimate_approval_rule`, app `invoices`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+Columns from `TimeAuditModel` (abstract): `created_at`, `updated_at`.
+
+Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
+
+Which estimates need approval, and from whom. A blank condition matches
+every estimate; two conditions must both hold.
+
+![EstimateApprovalRule and the models it relates to](tables/EstimateApprovalRule.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `created_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `updated_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `created_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `updated_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `id` | `UUIDField` | `char(32)` |  | PK | `uuid4()` |  |
+| `org_id` | `ForeignKey` | `char(32)` |  | FK |  |  |
+| `name` | `CharField` | `varchar(128)` |  |  |  |  |
+| `min_discount_percent` | `DecimalField(5, 2)` | `decimal` | yes |  |  |  |
+| `min_total` | `DecimalField(12, 2)` | `decimal` | yes |  |  |  |
+| `currency` | `EstimateApprovalRuleCurrency` | `varchar(3)` |  |  | `''` |  |
+| `approver_role` | `EstimateApprovalRuleApproverRole` | `varchar(16)` |  |  | `'ADMIN'` |  |
+| `is_active` | `BooleanField` | `bool` |  |  | `True` |  |
+
+Indexes:
+
+- index `estimate_approval_rule_created_by_id_dbd29dab` on `created_by_id`
+- index `estimate_approval_rule_updated_by_id_dd610243` on `updated_by_id`
+- index `estimate_approval_rule_org_id_f6a4fea6` on `org_id`
+- index `est_appr_rule_org_idx` on `org_id`, `is_active`
+
+Relations:
+
+- `created_by_id` → [User](#user).`id`, on delete set null
+- `updated_by_id` → [User](#user).`id`, on delete set null
+- `org_id` → [Org](#org).`id`, on delete cascade
+- `approvers` — many to many with [Profile](#profile)
+- [EstimateApproval](#estimateapproval).`rule_id` → `id`, on delete protect
+
+## EstimateApproval
+
+Table `estimate_approval`, app `invoices`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+Columns from `TimeAuditModel` (abstract): `created_at`, `updated_at`.
+
+Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
+
+One request: an estimate, at its prices when asked, under one rule.
+
+![EstimateApproval and the models it relates to](tables/EstimateApproval.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `created_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `updated_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `created_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `updated_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `id` | `UUIDField` | `char(32)` |  | PK | `uuid4()` |  |
+| `org_id` | `ForeignKey` | `char(32)` |  | FK |  |  |
+| `estimate_id` | `ForeignKey` | `char(32)` |  | FK |  |  |
+| `rule_id` | `ForeignKey` | `char(32)` |  | FK |  |  |
+| `fingerprint` | `CharField` | `varchar(64)` |  |  |  |  |
+| `requested_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `approver_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `state` | `EstimateApprovalState` | `varchar(16)` |  |  | `'pending'` |  |
+| `note` | `TextField` | `text` |  |  | `''` |  |
+| `decision_note` | `TextField` | `text` |  |  | `''` |  |
+| `decided_at` | `DateTimeField` | `datetime` | yes |  |  |  |
+
+Indexes:
+
+- index `estimate_approval_created_by_id_19a98ea9` on `created_by_id`
+- index `estimate_approval_updated_by_id_91bcb990` on `updated_by_id`
+- index `estimate_approval_org_id_80733785` on `org_id`
+- index `estimate_approval_estimate_id_971171bb` on `estimate_id`
+- index `estimate_approval_rule_id_4b6d704f` on `rule_id`
+- index `estimate_approval_requested_by_id_9e09f5a6` on `requested_by_id`
+- index `estimate_approval_approver_id_c02e3419` on `approver_id`
+- index `est_appr_org_state_idx` on `org_id`, `state`
+
+Relations:
+
+- `created_by_id` → [User](#user).`id`, on delete set null
+- `updated_by_id` → [User](#user).`id`, on delete set null
+- `org_id` → [Org](#org).`id`, on delete cascade
+- `estimate_id` → [Estimate](#estimate).`id`, on delete cascade
+- `rule_id` → [EstimateApprovalRule](#estimateapprovalrule).`id`, on delete protect
+- `requested_by_id` → [Profile](#profile).`id`, on delete set null
+- `approver_id` → [Profile](#profile).`id`, on delete set null
 
 ## Order
 
@@ -6622,10 +7046,12 @@ captcha are the controls.
 | `assignment_mode` | `WebFormAssignmentMode` | `varchar(16)` |  |  | `'person'` |  |
 | `assign_to_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `rotation_cap` | `PositiveIntegerField` | `integer unsigned` | yes |  |  |  |
+| `rotation_pass_on` | `BooleanField` | `bool` |  |  | `False` |  |
 | `rotation_last_assigned_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `lead_source` | `CharField` | `varchar(64)` |  |  | `'web form'` |  |
 | `ticket_priority` | `WebFormTicketPriority` | `varchar(64)` |  |  | `'Normal'` |  |
 | `ticket_type` | `WebFormTicketType` | `varchar(255)` |  |  | `''` |  |
+| `consent_text` | `CharField` | `varchar(500)` |  |  | `''` |  |
 | `captcha_provider` | `WebFormCaptchaProvider` | `varchar(16)` |  |  | `''` |  |
 | `captcha_site_key` | `CharField` | `varchar(255)` |  |  | `''` |  |
 | `captcha_secret` | `CharField` | `varchar(255)` |  |  | `''` |  |
@@ -6974,10 +7400,14 @@ Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
 | `actions` | `JSONField` | `text` |  |  | `list()` |  |
 | `is_active` | `BooleanField` | `bool` |  |  | `False` |  |
 | `position` | `PositiveIntegerField` | `integer unsigned` |  |  | `0` |  |
+| `stop_processing` | `BooleanField` | `bool` |  |  | `0` (database) |  |
+| `wait_hours` | `PositiveSmallIntegerField` | `smallint unsigned` | yes |  |  |  |
 | `owner_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `switched_on_at` | `DateTimeField` | `datetime` | yes |  |  |  |
 | `paused_reason` | `CharField` | `varchar(32)` |  |  | `''` |  |
 | `last_failure_notice_at` | `DateTimeField` | `datetime` | yes |  |  |  |
+| `swept_on` | `DateField` | `date` | yes |  |  |  |
+| `swept_to` | `UUIDField` | `char(32)` | yes |  |  |  |
 
 Indexes:
 
@@ -6995,7 +7425,97 @@ Relations:
 - `org_id` → [Org](#org).`id`, on delete cascade
 - `owner_id` → [Profile](#profile).`id`, on delete set null
 - [AutomationRun](#automationrun).`rule_id` → `id`, on delete cascade
+- [AutomationWait](#automationwait).`rule_id` → `id`, on delete cascade
 - [AutomationRotation](#automationrotation).`rule_id` → `id`, on delete cascade
+
+## ValidationRule
+
+Table `validation_rule`, app `automation`.
+
+Columns from `BaseOrgModel` (abstract): `org_id`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+Columns from `TimeAuditModel` (abstract): `created_at`, `updated_at`.
+
+Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
+
+A record that must not be saved, and what to say. See `automation.save_rules`.
+
+![ValidationRule and the models it relates to](tables/ValidationRule.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `created_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `updated_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `created_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `updated_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `id` | `UUIDField` | `char(32)` |  | PK | `uuid4()` |  |
+| `org_id` | `ForeignKey` | `char(32)` |  | FK |  | Organization this record belongs to |
+| `name` | `CharField` | `varchar(120)` |  |  |  |  |
+| `object_key` | `CharField` | `varchar(64)` |  |  |  |  |
+| `match` | `ValidationRuleMatch` | `varchar(3)` |  |  | `'all'` |  |
+| `conditions` | `JSONField` | `text` |  |  | `list()` |  |
+| `message` | `CharField` | `varchar(200)` |  |  |  |  |
+| `field` | `CharField` | `varchar(80)` |  |  | `''` |  |
+| `is_active` | `BooleanField` | `bool` |  |  | `True` |  |
+
+Indexes:
+
+- index `validation_rule_created_by_id_2bf695d9` on `created_by_id`
+- index `validation_rule_updated_by_id_a69ee238` on `updated_by_id`
+- index `validation_rule_org_id_427a2f3a` on `org_id`
+- index `validation__org_id_ed4bb2_idx` on `org_id`, `created_at` desc
+- index `validation__org_id_860654_idx` on `org_id`, `is_active`, `object_key`
+
+Relations:
+
+- `created_by_id` → [User](#user).`id`, on delete set null
+- `updated_by_id` → [User](#user).`id`, on delete set null
+- `org_id` → [Org](#org).`id`, on delete cascade
+
+## ScoringRule
+
+Table `scoring_rule`, app `automation`.
+
+Columns from `BaseOrgModel` (abstract): `org_id`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+Columns from `TimeAuditModel` (abstract): `created_at`, `updated_at`.
+
+Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
+
+Points a lead gets while its conditions hold. See `automation.scoring`.
+
+![ScoringRule and the models it relates to](tables/ScoringRule.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `created_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `updated_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `created_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `updated_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `id` | `UUIDField` | `char(32)` |  | PK | `uuid4()` |  |
+| `org_id` | `ForeignKey` | `char(32)` |  | FK |  | Organization this record belongs to |
+| `name` | `CharField` | `varchar(120)` |  |  |  |  |
+| `match` | `ScoringRuleMatch` | `varchar(3)` |  |  | `'all'` |  |
+| `conditions` | `JSONField` | `text` |  |  | `list()` |  |
+| `points` | `SmallIntegerField` | `smallint` |  |  |  |  |
+| `is_active` | `BooleanField` | `bool` |  |  | `True` |  |
+
+Indexes:
+
+- index `scoring_rule_created_by_id_04844181` on `created_by_id`
+- index `scoring_rule_updated_by_id_c501d622` on `updated_by_id`
+- index `scoring_rule_org_id_50dcb03b` on `org_id`
+- index `scoring_rul_org_id_0255e0_idx` on `org_id`, `created_at` desc
+
+Relations:
+
+- `created_by_id` → [User](#user).`id`, on delete set null
+- `updated_by_id` → [User](#user).`id`, on delete set null
+- `org_id` → [Org](#org).`id`, on delete cascade
 
 ## AutomationRun
 
@@ -7029,6 +7549,8 @@ Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
 | `depth` | `PositiveSmallIntegerField` | `smallint unsigned` |  |  | `1` |  |
 | `triggered_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
 | `steps` | `JSONField` | `text` |  |  | `list()` |  |
+| `clicked_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `answer` | `CharField` | `varchar(500)` |  |  | `''` (database) |  |
 | `skipped_count` | `PositiveIntegerField` | `integer unsigned` |  |  | `0` |  |
 | `window_start` | `DateTimeField` | `datetime` | yes |  |  |  |
 
@@ -7039,9 +7561,63 @@ Indexes:
 - index `automation_run_org_id_528984b4` on `org_id`
 - index `automation_run_rule_id_32fa26f9` on `rule_id`
 - index `automation_run_triggered_by_id_4cc87b10` on `triggered_by_id`
+- index `automation_run_clicked_by_id_744131cc` on `clicked_by_id`
 - unique `uniq_automation_skip_window` on `rule_id`, `window_start` where `"status" = 'skipped'`
 - index `automation__org_id_3ac042_idx` on `org_id`, `created_at` desc
 - index `automation__rule_id_429de4_idx` on `rule_id`, `created_at` desc
+
+Relations:
+
+- `created_by_id` → [User](#user).`id`, on delete set null
+- `updated_by_id` → [User](#user).`id`, on delete set null
+- `org_id` → [Org](#org).`id`, on delete cascade
+- `rule_id` → [AutomationRule](#automationrule).`id`, on delete cascade
+- `triggered_by_id` → [AutomationRun](#automationrun).`id`, on delete set null
+- `clicked_by_id` → [Profile](#profile).`id`, on delete set null
+- [AutomationWait](#automationwait).`triggered_by_id` → `id`, on delete set null
+
+## AutomationWait
+
+Table `automation_wait`, app `automation`.
+
+Columns from `BaseOrgModel` (abstract): `org_id`.
+
+Columns from `BaseModel` (abstract): `id`.
+
+Columns from `TimeAuditModel` (abstract): `created_at`, `updated_at`.
+
+Columns from `UserAuditModel` (abstract): `created_by_id`, `updated_by_id`.
+
+A record a rule with `wait_hours` will act on at `due_at`, if it still
+matches then. One per rule and record: set off again, the wait starts over.
+
+![AutomationWait and the models it relates to](tables/AutomationWait.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `created_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `updated_at` | `DateTimeField` | `datetime` |  |  | `now()` |  |
+| `created_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `updated_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+| `id` | `UUIDField` | `char(32)` |  | PK | `uuid4()` |  |
+| `org_id` | `ForeignKey` | `char(32)` |  | FK |  | Organization this record belongs to |
+| `rule_id` | `ForeignKey` | `char(32)` |  | FK |  |  |
+| `record_id` | `UUIDField` | `char(32)` |  |  |  |  |
+| `due_at` | `DateTimeField` | `datetime` |  |  |  |  |
+| `previous` | `JSONField` | `text` |  |  | `dict()` |  |
+| `depth` | `PositiveSmallIntegerField` | `smallint unsigned` |  |  | `1` |  |
+| `triggered_by_id` | `ForeignKey` | `char(32)` | yes | FK |  |  |
+
+Indexes:
+
+- index `automation_wait_created_by_id_3a67bbf6` on `created_by_id`
+- index `automation_wait_updated_by_id_c1d7628c` on `updated_by_id`
+- index `automation_wait_org_id_4b9d85a5` on `org_id`
+- index `automation_wait_rule_id_1df36689` on `rule_id`
+- index `automation_wait_triggered_by_id_d3f32a95` on `triggered_by_id`
+- unique `uniq_automation_wait` on `rule_id`, `record_id`
+- index `automation__org_id_a92916_idx` on `org_id`, `created_at` desc
+- index `automation__org_id_6d6a6f_idx` on `org_id`, `due_at`
 
 Relations:
 
@@ -8140,6 +8716,7 @@ Relations:
 | Name | Stored as |
 | --- | --- |
 | `ADMIN` | `ADMIN` |
+| `MANAGER` | `MANAGER` |
 | `USER` | `USER` |
 
 ## DocumentStatus
@@ -8191,6 +8768,7 @@ Relations:
 | `Unlinked Parent` | `UNLINKED_PARENT` |
 | `Parent Closed Cascade` | `PARENT_CLOSED_CASCADE` |
 | `Time Logged` | `TIME_LOGGED` |
+| `Restored` | `RESTORED` |
 
 ## ActivityEntityType
 
@@ -8207,6 +8785,17 @@ Relations:
 | `Document` | `Document` |
 | `Team` | `Team` |
 | `Custom record` | `CustomRecord` |
+
+## RecordChangeSource
+
+| Name | Stored as |
+| --- | --- |
+| `Person` | `person` |
+| `Automation` | `automation` |
+| `Import` | `import` |
+| `Bulk edit` | `bulk` |
+| `API` | `api` |
+| `System` | `system` |
 
 ## DeviceTokenPlatform
 
@@ -8276,6 +8865,8 @@ Relations:
 | `Webhook Re-enabled` | `WEBHOOK_REENABLED` |
 | `Webhook Destination Changed` | `WEBHOOK_CHANGED` |
 | `Record Merged` | `RECORD_MERGED` |
+| `Personal Data Exported` | `PERSON_EXPORTED` |
+| `Personal Data Erased` | `PERSON_ERASED` |
 | `Calendar Feed Enabled` | `CALENDAR_FEED_ENABLED` |
 | `Calendar Feed Regenerated` | `CALENDAR_FEED_REGENERATED` |
 | `Calendar Feed Disabled` | `CALENDAR_FEED_DISABLED` |
@@ -8286,6 +8877,10 @@ Relations:
 | `App Installed` | `APP_INSTALLED` |
 | `App Updated` | `APP_UPGRADED` |
 | `App Removed` | `APP_REMOVED` |
+| `Account Deletion Requested` | `ACCOUNT_DELETION_REQUESTED` |
+| `Account Restored` | `ACCOUNT_RESTORED` |
+| `Account Deleted` | `ACCOUNT_DELETED` |
+| `Organization Deleted` | `ORG_DELETED` |
 
 ## InstalledAppStatus
 
@@ -8806,6 +9401,13 @@ Relations:
 | `Rejected` | `rejected` |
 | `Cancelled` | `cancelled` |
 
+## ContactMarketingConsent
+
+| Name | Stored as |
+| --- | --- |
+| `Given` | `given` |
+| `Withdrawn` | `withdrawn` |
+
 ## ContactCountry
 
 | Name | Stored as |
@@ -9056,6 +9658,13 @@ Relations:
 | `Yemen` | `YE` |
 | `Zambia` | `ZM` |
 | `Zimbabwe` | `ZW` |
+
+## LeadMarketingConsent
+
+| Name | Stored as |
+| --- | --- |
+| `Given` | `given` |
+| `Withdrawn` | `withdrawn` |
 
 ## LeadStatus
 
@@ -9397,6 +10006,15 @@ Relations:
 | `Converted` | `converted` |
 | `Recycled` | `recycled` |
 | `Closed` | `closed` |
+
+## LeadSourceReminderMinutes
+
+| Name | Stored as |
+| --- | --- |
+| `5 minutes` | `5` |
+| `15 minutes` | `15` |
+| `30 minutes` | `30` |
+| `60 minutes` | `60` |
 
 ## LeadIntakePreset
 
@@ -10534,6 +11152,41 @@ Relations:
 | `MXN, Peso` | `MXN` |
 | `ZAR, Rand` | `ZAR` |
 
+## EstimateApprovalRuleCurrency
+
+| Name | Stored as |
+| --- | --- |
+| `USD, Dollar` | `USD` |
+| `EUR, Euro` | `EUR` |
+| `GBP, Pound` | `GBP` |
+| `INR, Rupee` | `INR` |
+| `CAD, Dollar` | `CAD` |
+| `AUD, Dollar` | `AUD` |
+| `JPY, Yen` | `JPY` |
+| `CNY, Yuan` | `CNY` |
+| `CHF, Franc` | `CHF` |
+| `SGD, Dollar` | `SGD` |
+| `AED, Dirham` | `AED` |
+| `BRL, Real` | `BRL` |
+| `MXN, Peso` | `MXN` |
+| `ZAR, Rand` | `ZAR` |
+
+## EstimateApprovalRuleApproverRole
+
+| Name | Stored as |
+| --- | --- |
+| `Admin` | `ADMIN` |
+| `Manager` | `MANAGER` |
+
+## EstimateApprovalState
+
+| Name | Stored as |
+| --- | --- |
+| `Pending` | `pending` |
+| `Approved` | `approved` |
+| `Rejected` | `rejected` |
+| `Cancelled` | `cancelled` |
+
 ## OrderStatus
 
 | Name | Stored as |
@@ -11182,6 +11835,20 @@ Relations:
 | `Failed` | `failed` |
 
 ## AutomationRuleMatch
+
+| Name | Stored as |
+| --- | --- |
+| `All` | `all` |
+| `Any` | `any` |
+
+## ValidationRuleMatch
+
+| Name | Stored as |
+| --- | --- |
+| `All` | `all` |
+| `Any` | `any` |
+
+## ScoringRuleMatch
 
 | Name | Stored as |
 | --- | --- |

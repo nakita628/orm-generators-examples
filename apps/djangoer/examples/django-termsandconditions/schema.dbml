@@ -145,15 +145,15 @@ Table termsandconditions_usertermsandconditions {
   indexes {
     (user_id) [name: 'termsandconditions_usertermsandconditions_user_id_2786c9a2']
     (terms_id) [name: 'termsandconditions_usertermsandconditions_terms_id_eacdbcc7']
-    (user_id, terms_id) [unique, name: 'termsandconditions_usertermsandconditions_user_id_terms_id_70b65566_uniq']
+    (user_id, terms_id) [unique, name: 'termsandconditions_unique_user_terms']
   }
 
-  Note: '''Holds mapping between TermsAndConditions and Users'''
+  Note: '''Records that a user accepted a particular version of some terms.'''
 }
 
 Table termsandconditions_termsandconditions {
   id integer [pk, increment]
-  slug varchar(50) [default: 'site-terms', not null]
+  slug varchar(50) [not null, note: 'default in Python: get_default_terms_slug()']
   name text [not null]
   version_number decimal [default: 1.0, not null, note: 'declared max_digits=6, decimal_places=2, which the database does not enforce']
   text text [default: '', not null]
@@ -165,8 +165,10 @@ Table termsandconditions_termsandconditions {
     (slug) [name: 'termsandconditions_termsandconditions_slug_489d1e9d']
   }
 
-  Note: '''Holds Versions of TermsAndConditions
-Active one for a given slug is: date_active is not Null and is latest not in future'''
+  Note: '''One version of one set of terms.
+
+For a given slug the active version is the most recent one whose
+``date_active`` is set and is not in the future.'''
 }
 
 Ref django_admin_log_user_id_fk: django_admin_log.user_id > auth_user.id [delete: cascade]

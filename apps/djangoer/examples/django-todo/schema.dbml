@@ -157,7 +157,7 @@ Table todo_tasklist {
 Table todo_task {
   id integer [pk, increment]
   title varchar(140) [not null]
-  task_list_id bigint
+  task_list_id integer
   created_date date [note: 'default in Python: now()']
   due_date date
   completed bool [default: false, not null]
@@ -175,7 +175,7 @@ Table todo_task {
 Table todo_comment {
   id integer [pk, increment]
   author_id integer
-  task_id bigint [not null]
+  task_id integer [not null]
   date datetime [not null, note: 'default in Python: datetime.now()']
   email_from varchar(320)
   email_message_id varchar(255)
@@ -193,7 +193,7 @@ a comment and change task details at the same time. Rolling our own since it\'s 
 
 Table todo_attachment {
   id integer [pk, increment]
-  task_id bigint [not null]
+  task_id integer [not null]
   added_by_id integer [not null]
   timestamp datetime [not null, note: 'default in Python: datetime.now()']
   file varchar(255) [not null]
@@ -268,7 +268,7 @@ Ref todo_task_created_by_id_fk: todo_task.created_by_id > auth_user.id [delete: 
 
 Table todo_task_assigned_to {
   id integer [pk, increment]
-  task_id bigint [not null]
+  task_id integer [not null]
   user_id integer [not null]
 
   indexes {

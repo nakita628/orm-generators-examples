@@ -2,7 +2,7 @@
 
 ![ER diagram](er.svg)
 
-[Permission](#permission) · [Group](#group) · [User](#user) · [ContentType](#contenttype) · [Session](#session) · [AccessPolicy](#accesspolicy) · [Domain](#domain) · [AlternateContentSource](#alternatecontentsource) · [AlternateContentSourcePath](#alternatecontentsourcepath) · [Artifact](#artifact) · [PulpTemporaryFile](#pulptemporaryfile) · [Content](#content) · [ContentArtifact](#contentartifact) · [RemoteArtifact](#remoteartifact) · [SigningService](#signingservice) · [AsciiArmoredDetachedSigningService](#asciiarmoreddetachedsigningservice) · [AppStatus](#appstatus) · [core.Role](#corerole) · [UserRole](#userrole) · [GroupRole](#grouprole) · [ProfileArtifact](#profileartifact) · [Task](#task) · [TaskGroup](#taskgroup) · [CreatedResource](#createdresource) · [TaskSchedule](#taskschedule) · [Repository](#repository) · [Remote](#remote) · [RepositoryContent](#repositorycontent) · [RepositoryVersion](#repositoryversion) · [RepositoryVersionContentDetails](#repositoryversioncontentdetails) · [Export](#export) · [ExportedResource](#exportedresource) · [Exporter](#exporter) · [FilesystemExport](#filesystemexport) · [FilesystemExporter](#filesystemexporter) · [PulpExport](#pulpexport) · [PulpExporter](#pulpexporter) · [Import](#import) · [Importer](#importer) · [PulpImporter](#pulpimporter) · [PulpImporterRepository](#pulpimporterrepository) · [PulpImport](#pulpimport) · [Publication](#publication) · [PublishedArtifact](#publishedartifact) · [PublishedMetadata](#publishedmetadata) · [ContentGuard](#contentguard) · [RBACContentGuard](#rbaccontentguard) · [ContentRedirectContentGuard](#contentredirectcontentguard) · [HeaderContentGuard](#headercontentguard) · [EnvVarHeaderContentGuard](#envvarheadercontentguard) · [CompositeContentGuard](#compositecontentguard) · [Distribution](#distribution) · [ArtifactDistribution](#artifactdistribution) · [DistributedPublication](#distributedpublication) · [SystemID](#systemid) · [core.Upload](#coreupload) · [UploadChunk](#uploadchunk) · [VulnerabilityReport](#vulnerabilityreport) · [ProgressReport](#progressreport) · [GroupProgressReport](#groupprogressreport) · [UpstreamPulp](#upstreampulp) · [OpenPGPPublicKey](#openpgppublickey) · [OpenPGPPublicSubkey](#openpgppublicsubkey) · [OpenPGPUserID](#openpgpuserid) · [OpenPGPUserAttribute](#openpgpuserattribute) · [OpenPGPSignature](#openpgpsignature) · [OpenPGPKeyring](#openpgpkeyring) · [OpenPGPDistribution](#openpgpdistribution) · [RHSMCertGuard](#rhsmcertguard) · [X509CertGuard](#x509certguard) · [FileContent](#filecontent) · [FileRemote](#fileremote) · [FileGitRemote](#filegitremote) · [FileRepository](#filerepository) · [FilePublication](#filepublication) · [FileDistribution](#filedistribution) · [FileAlternateContentSource](#filealternatecontentsource) · [Blob](#blob) · [Manifest](#manifest) · [BlobManifest](#blobmanifest) · [ManifestListManifest](#manifestlistmanifest) · [Tag](#tag) · [ManifestSignature](#manifestsignature) · [ContainerNamespace](#containernamespace) · [ContainerRemote](#containerremote) · [ContainerPullThroughRemote](#containerpullthroughremote) · [ManifestSigningService](#manifestsigningservice) · [ContainerRepository](#containerrepository) · [ContainerPushRepository](#containerpushrepository) · [ContainerPullThroughDistribution](#containerpullthroughdistribution) · [ContainerDistribution](#containerdistribution) · [container.Upload](#containerupload) · [ansible.Role](#ansiblerole) · [Collection](#collection) · [CollectionImport](#collectionimport) · [AnsibleNamespace](#ansiblenamespace) · [CollectionVersion](#collectionversion) · [CollectionVersionMark](#collectionversionmark) · [CollectionVersionSignature](#collectionversionsignature) · [AnsibleNamespaceMetadata](#ansiblenamespacemetadata) · [DownloadLog](#downloadlog) · [CollectionDownloadCount](#collectiondownloadcount) · [RoleRemote](#roleremote) · [CollectionRemote](#collectionremote) · [GitRemote](#gitremote) · [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated) · [AnsibleRepository](#ansiblerepository) · [AnsibleDistribution](#ansibledistribution) · [CrossRepositoryCollectionVersionIndex](#crossrepositorycollectionversionindex) · [PythonDistribution](#pythondistribution) · [PythonPackageContent](#pythonpackagecontent) · [PackageProvenance](#packageprovenance) · [PackageYank](#packageyank) · [PythonPublication](#pythonpublication) · [PythonRemote](#pythonremote) · [PythonRepository](#pythonrepository) · [PythonBlocklistEntry](#pythonblocklistentry)
+[Permission](#permission) · [Group](#group) · [User](#user) · [ContentType](#contenttype) · [Session](#session) · [AccessPolicy](#accesspolicy) · [Domain](#domain) · [AlternateContentSource](#alternatecontentsource) · [AlternateContentSourcePath](#alternatecontentsourcepath) · [Artifact](#artifact) · [PulpTemporaryFile](#pulptemporaryfile) · [Content](#content) · [ContentArtifact](#contentartifact) · [RemoteArtifact](#remoteartifact) · [SigningService](#signingservice) · [AsciiArmoredDetachedSigningService](#asciiarmoreddetachedsigningservice) · [AppStatus](#appstatus) · [core.Role](#corerole) · [UserRole](#userrole) · [GroupRole](#grouprole) · [ProfileArtifact](#profileartifact) · [Task](#task) · [TaskGroup](#taskgroup) · [CreatedResource](#createdresource) · [TaskSchedule](#taskschedule) · [Repository](#repository) · [Remote](#remote) · [RepositoryContent](#repositorycontent) · [RepositoryContentArtifact](#repositorycontentartifact) · [RepositoryVersion](#repositoryversion) · [RepositoryVersionContentDetails](#repositoryversioncontentdetails) · [Export](#export) · [ExportedResource](#exportedresource) · [Exporter](#exporter) · [FilesystemExport](#filesystemexport) · [FilesystemExporter](#filesystemexporter) · [PulpExport](#pulpexport) · [PulpExporter](#pulpexporter) · [Import](#import) · [Importer](#importer) · [PulpImporter](#pulpimporter) · [PulpImporterRepository](#pulpimporterrepository) · [PulpImport](#pulpimport) · [Publication](#publication) · [PublishedArtifact](#publishedartifact) · [PublishedMetadata](#publishedmetadata) · [ContentGuard](#contentguard) · [RBACContentGuard](#rbaccontentguard) · [ContentRedirectContentGuard](#contentredirectcontentguard) · [HeaderContentGuard](#headercontentguard) · [EnvVarHeaderContentGuard](#envvarheadercontentguard) · [CompositeContentGuard](#compositecontentguard) · [Distribution](#distribution) · [ArtifactDistribution](#artifactdistribution) · [DistributedPublication](#distributedpublication) · [SystemID](#systemid) · [core.Upload](#coreupload) · [UploadChunk](#uploadchunk) · [VulnerabilityReport](#vulnerabilityreport) · [ProgressReport](#progressreport) · [GroupProgressReport](#groupprogressreport) · [UpstreamPulp](#upstreampulp) · [OpenPGPPublicKey](#openpgppublickey) · [OpenPGPPublicSubkey](#openpgppublicsubkey) · [OpenPGPUserID](#openpgpuserid) · [OpenPGPUserAttribute](#openpgpuserattribute) · [OpenPGPSignature](#openpgpsignature) · [OpenPGPKeyring](#openpgpkeyring) · [OpenPGPDistribution](#openpgpdistribution) · [RHSMCertGuard](#rhsmcertguard) · [X509CertGuard](#x509certguard) · [FileContent](#filecontent) · [FileRemote](#fileremote) · [FileGitRemote](#filegitremote) · [FileRepository](#filerepository) · [FilePublication](#filepublication) · [FileDistribution](#filedistribution) · [FileAlternateContentSource](#filealternatecontentsource) · [ansible.Role](#ansiblerole) · [Collection](#collection) · [CollectionImport](#collectionimport) · [AnsibleNamespace](#ansiblenamespace) · [CollectionVersion](#collectionversion) · [CollectionVersionMark](#collectionversionmark) · [CollectionVersionSignature](#collectionversionsignature) · [AnsibleNamespaceMetadata](#ansiblenamespacemetadata) · [DownloadLog](#downloadlog) · [CollectionDownloadCount](#collectiondownloadcount) · [RoleRemote](#roleremote) · [CollectionRemote](#collectionremote) · [GitRemote](#gitremote) · [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated) · [AnsibleRepository](#ansiblerepository) · [AnsibleDistribution](#ansibledistribution) · [CrossRepositoryCollectionVersionIndex](#crossrepositorycollectionversionindex) · [PythonDistribution](#pythondistribution) · [PythonPackageContent](#pythonpackagecontent) · [PackageProvenance](#packageprovenance) · [PackageYank](#packageyank) · [PythonPublication](#pythonpublication) · [PythonRemote](#pythonremote) · [PythonRepository](#pythonrepository) · [PythonBlocklistEntry](#pythonblocklistentry) · [Blob](#blob) · [Manifest](#manifest) · [BlobManifest](#blobmanifest) · [ManifestListManifest](#manifestlistmanifest) · [Tag](#tag) · [ManifestSignature](#manifestsignature) · [ContainerNamespace](#containernamespace) · [ContainerRemote](#containerremote) · [ContainerPullThroughRemote](#containerpullthroughremote) · [ManifestSigningService](#manifestsigningservice) · [ContainerRepository](#containerrepository) · [ContainerPushRepository](#containerpushrepository) · [ContainerPullThroughDistribution](#containerpullthroughdistribution) · [ContainerDistribution](#containerdistribution) · [container.Upload](#containerupload)
 
 <details>
 <summary>The whole schema as SQL</summary>
@@ -66,11 +66,13 @@ CREATE TABLE "core_createdresource" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_
 
 CREATE TABLE "core_taskschedule" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "name" text NOT NULL, "next_dispatch" timestamp with time zone NULL, "dispatch_interval" interval NULL, "task_name" text NOT NULL, "task_args" jsonb NOT NULL, "task_kwargs" jsonb NOT NULL, "last_task_id" uuid NULL, "pulp_domain_id" uuid NOT NULL);
 
-CREATE TABLE "core_repository" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "pulp_type" text NOT NULL, "name" text NOT NULL, "pulp_labels" hstore NOT NULL, "description" text NULL, "next_version" integer NOT NULL CHECK ("next_version" >= 0), "retain_repo_versions" integer NULL CHECK ("retain_repo_versions" >= 0), "retain_checkpoints" integer NULL CHECK ("retain_checkpoints" >= 0), "user_hidden" boolean NOT NULL, "remote_id" uuid NULL, "pulp_domain_id" uuid NOT NULL);
+CREATE TABLE "core_repository" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "pulp_type" text NOT NULL, "name" text NOT NULL, "pulp_labels" hstore NOT NULL, "description" text NULL, "next_version" integer NOT NULL CHECK ("next_version" >= 0), "retain_repo_versions" integer NULL CHECK ("retain_repo_versions" >= 0), "retain_checkpoints" integer NULL CHECK ("retain_checkpoints" >= 0), "user_hidden" boolean NOT NULL, "versioned" boolean NOT NULL, "remote_id" uuid NULL, "pulp_domain_id" uuid NOT NULL);
 
 CREATE TABLE "core_remote" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "pulp_type" text NOT NULL, "name" text NOT NULL, "pulp_labels" hstore NOT NULL, "url" text NOT NULL, "ca_cert" text NULL, "client_cert" text NULL, "client_key" text NULL, "tls_validation" boolean NOT NULL, "username" text NULL, "password" text NULL, "proxy_url" text NULL, "proxy_username" text NULL, "proxy_password" text NULL, "download_concurrency" integer NULL CHECK ("download_concurrency" >= 0), "max_retries" integer NULL CHECK ("max_retries" >= 0), "policy" text NOT NULL, "total_timeout" double precision NULL, "connect_timeout" double precision NULL, "sock_connect_timeout" double precision NULL, "sock_read_timeout" double precision NULL, "headers" jsonb NULL, "rate_limit" integer NULL, "pulp_domain_id" uuid NOT NULL);
 
-CREATE TABLE "core_repositorycontent" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "content_id" uuid NOT NULL, "repository_id" uuid NOT NULL, "version_added_id" uuid NOT NULL, "version_removed_id" uuid NULL);
+CREATE TABLE "core_repositorycontent" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "content_id" uuid NOT NULL, "repository_id" uuid NOT NULL, "version_added_id" uuid NULL, "version_removed_id" uuid NULL);
+
+CREATE TABLE "core_repositorycontentartifact" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "repository_id" uuid NOT NULL, "pulp_domain_id" uuid NOT NULL, "content_artifact_id" uuid NULL, "relative_path" text NOT NULL, "parent_dir" text NOT NULL, "child_name" text NOT NULL, "is_dir" boolean NOT NULL, "size" bigint NULL, "last_modified" timestamp with time zone NULL, "child_count" integer NOT NULL CHECK ("child_count" >= 0), CONSTRAINT "unique_repository_content_artifact_path" UNIQUE ("pulp_domain_id", "repository_id", "relative_path"));
 
 CREATE TABLE "core_repositoryversion" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "repository_id" uuid NOT NULL, "number" integer NOT NULL CHECK ("number" >= 0), "complete" boolean NOT NULL, "base_version_id" uuid NULL, "info" jsonb NOT NULL, "content_ids" uuid[] NOT NULL);
 
@@ -176,44 +178,6 @@ CREATE TABLE "file_filedistribution" ("distribution_ptr_id" uuid NOT NULL PRIMAR
 
 CREATE TABLE "file_filealternatecontentsource" ("alternatecontentsource_ptr_id" uuid NOT NULL PRIMARY KEY);
 
-CREATE TABLE "container_blob" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "digest" text NOT NULL, "_pulp_domain_id" uuid NOT NULL);
-
-CREATE TABLE "container_manifest" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "digest" text NOT NULL, "schema_version" integer NOT NULL, "media_type" text NOT NULL, "type" varchar NULL, "data" text NULL, "annotations" jsonb NOT NULL, "labels" jsonb NOT NULL, "architecture" text NULL, "os" text NULL, "compressed_image_size" bigint NULL, "is_bootable" boolean NOT NULL, "is_flatpak" boolean NOT NULL, "config_blob_id" uuid NULL, "_pulp_domain_id" uuid NOT NULL);
-
-CREATE TABLE "container_blobmanifest" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "manifest_id" uuid NOT NULL, "manifest_blob_id" uuid NOT NULL);
-
-CREATE TABLE "container_manifestlistmanifest" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "architecture" text NOT NULL, "os" text NOT NULL, "os_version" text NOT NULL, "os_features" text NOT NULL, "features" text NOT NULL, "variant" text NOT NULL, "image_manifest_id" uuid NOT NULL, "manifest_list_id" uuid NOT NULL);
-
-CREATE TABLE "container_tag" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "name" text NOT NULL, "tagged_manifest_id" uuid NOT NULL, "_pulp_domain_id" uuid NOT NULL);
-
-CREATE TABLE "container_manifestsignature" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "name" text NOT NULL, "digest" text NOT NULL, "type" text NOT NULL, "key_id" text NOT NULL, "fingerprint" text NULL, "timestamp" integer NOT NULL CHECK ("timestamp" >= 0), "creator" text NOT NULL, "data" text NOT NULL, "signed_manifest_id" uuid NOT NULL, "_pulp_domain_id" uuid NOT NULL);
-
-CREATE TABLE "container_containernamespace" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "name" text NOT NULL, "pulp_domain_id" uuid NOT NULL, "pulp_labels" hstore NOT NULL);
-
-CREATE TABLE "container_containerremote" ("remote_ptr_id" uuid NOT NULL PRIMARY KEY, "upstream_name" text NOT NULL, "include_foreign_layers" boolean NOT NULL, "includes" text[] NULL, "excludes" text[] NULL, "sigstore" text NULL, "include_tags" text[] NULL, "exclude_tags" text[] NULL);
-
-CREATE TABLE "container_containerpullthroughremote" ("remote_ptr_id" uuid NOT NULL PRIMARY KEY, "includes" text[] NULL, "excludes" text[] NULL);
-
-CREATE TABLE "container_manifestsigningservice" ("signingservice_ptr_id" uuid NOT NULL PRIMARY KEY);
-
-CREATE TABLE "container_containerrepository" ("repository_ptr_id" uuid NOT NULL PRIMARY KEY, "manifest_signing_service_id" uuid NULL);
-
-CREATE TABLE "container_containerrepository_pending_blobs" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "containerrepository_id" uuid NOT NULL, "blob_id" uuid NOT NULL);
-
-CREATE TABLE "container_containerrepository_pending_manifests" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "containerrepository_id" uuid NOT NULL, "manifest_id" uuid NOT NULL);
-
-CREATE TABLE "container_containerpushrepository" ("repository_ptr_id" uuid NOT NULL PRIMARY KEY, "manifest_signing_service_id" uuid NULL);
-
-CREATE TABLE "container_containerpushrepository_pending_blobs" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "containerpushrepository_id" uuid NOT NULL, "blob_id" uuid NOT NULL);
-
-CREATE TABLE "container_containerpushrepository_pending_manifests" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "containerpushrepository_id" uuid NOT NULL, "manifest_id" uuid NOT NULL);
-
-CREATE TABLE "container_containerpullthroughdistribution" ("distribution_ptr_id" uuid NOT NULL PRIMARY KEY, "namespace_id" uuid NULL, "private" boolean NOT NULL, "description" text NULL);
-
-CREATE TABLE "container_containerdistribution" ("distribution_ptr_id" uuid NOT NULL PRIMARY KEY, "namespace_id" uuid NULL, "private" boolean NOT NULL, "description" text NULL, "pull_through_distribution_id" uuid NULL);
-
-CREATE TABLE "container_upload" ("upload_ptr_id" uuid NOT NULL PRIMARY KEY, "repository_id" uuid NOT NULL, "artifact_id" uuid NULL);
-
 CREATE TABLE "ansible_role" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "namespace" varchar(64) NOT NULL, "name" varchar(64) NOT NULL, "version" varchar(128) COLLATE "pulp_ansible_semver" NOT NULL, "_pulp_domain_id" uuid NOT NULL);
 
 CREATE TABLE "ansible_collection" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "namespace" varchar(64) NOT NULL, "name" varchar(64) NOT NULL, "pulp_domain_id" uuid NOT NULL);
@@ -263,6 +227,44 @@ CREATE TABLE "python_pythonremote" ("remote_ptr_id" uuid NOT NULL PRIMARY KEY, "
 CREATE TABLE "python_pythonrepository" ("repository_ptr_id" uuid NOT NULL PRIMARY KEY, "autopublish" boolean NOT NULL, "allow_package_substitution" boolean NOT NULL, "error_on_reject" boolean NOT NULL);
 
 CREATE TABLE "python_pythonblocklistentry" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "name" text NULL, "version" text NULL, "filename" text NULL, "added_by" text NOT NULL, "repository_id" uuid NOT NULL);
+
+CREATE TABLE "container_blob" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "digest" text NOT NULL, "_pulp_domain_id" uuid NOT NULL);
+
+CREATE TABLE "container_manifest" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "digest" text NOT NULL, "schema_version" integer NOT NULL, "media_type" text NOT NULL, "type" varchar NULL, "data" text NULL, "annotations" jsonb NOT NULL, "labels" jsonb NOT NULL, "architecture" text NULL, "os" text NULL, "compressed_image_size" bigint NULL, "is_bootable" boolean NOT NULL, "is_flatpak" boolean NOT NULL, "config_blob_id" uuid NULL, "_pulp_domain_id" uuid NOT NULL);
+
+CREATE TABLE "container_blobmanifest" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "manifest_id" uuid NOT NULL, "manifest_blob_id" uuid NOT NULL);
+
+CREATE TABLE "container_manifestlistmanifest" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "architecture" text NOT NULL, "os" text NOT NULL, "os_version" text NOT NULL, "os_features" text NOT NULL, "features" text NOT NULL, "variant" text NOT NULL, "image_manifest_id" uuid NOT NULL, "manifest_list_id" uuid NOT NULL);
+
+CREATE TABLE "container_tag" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "name" text NOT NULL, "tagged_manifest_id" uuid NOT NULL, "_pulp_domain_id" uuid NOT NULL);
+
+CREATE TABLE "container_manifestsignature" ("content_ptr_id" uuid NOT NULL PRIMARY KEY, "name" text NOT NULL, "digest" text NOT NULL, "type" text NOT NULL, "key_id" text NOT NULL, "fingerprint" text NULL, "timestamp" integer NOT NULL CHECK ("timestamp" >= 0), "creator" text NOT NULL, "data" text NOT NULL, "signed_manifest_id" uuid NOT NULL, "_pulp_domain_id" uuid NOT NULL);
+
+CREATE TABLE "container_containernamespace" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "name" text NOT NULL, "pulp_domain_id" uuid NOT NULL, "pulp_labels" hstore NOT NULL);
+
+CREATE TABLE "container_containerremote" ("remote_ptr_id" uuid NOT NULL PRIMARY KEY, "upstream_name" text NOT NULL, "include_foreign_layers" boolean NOT NULL, "includes" text[] NULL, "excludes" text[] NULL, "sigstore" text NULL, "include_tags" text[] NULL, "exclude_tags" text[] NULL);
+
+CREATE TABLE "container_containerpullthroughremote" ("remote_ptr_id" uuid NOT NULL PRIMARY KEY, "includes" text[] NULL, "excludes" text[] NULL);
+
+CREATE TABLE "container_manifestsigningservice" ("signingservice_ptr_id" uuid NOT NULL PRIMARY KEY);
+
+CREATE TABLE "container_containerrepository" ("repository_ptr_id" uuid NOT NULL PRIMARY KEY, "manifest_signing_service_id" uuid NULL);
+
+CREATE TABLE "container_containerrepository_pending_blobs" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "containerrepository_id" uuid NOT NULL, "blob_id" uuid NOT NULL);
+
+CREATE TABLE "container_containerrepository_pending_manifests" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "containerrepository_id" uuid NOT NULL, "manifest_id" uuid NOT NULL);
+
+CREATE TABLE "container_containerpushrepository" ("repository_ptr_id" uuid NOT NULL PRIMARY KEY, "manifest_signing_service_id" uuid NULL);
+
+CREATE TABLE "container_containerpushrepository_pending_blobs" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "containerpushrepository_id" uuid NOT NULL, "blob_id" uuid NOT NULL);
+
+CREATE TABLE "container_containerpushrepository_pending_manifests" ("id" integer NOT NULL PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, "containerpushrepository_id" uuid NOT NULL, "manifest_id" uuid NOT NULL);
+
+CREATE TABLE "container_containerpullthroughdistribution" ("distribution_ptr_id" uuid NOT NULL PRIMARY KEY, "namespace_id" uuid NULL, "private" boolean NOT NULL, "description" text NULL);
+
+CREATE TABLE "container_containerdistribution" ("distribution_ptr_id" uuid NOT NULL PRIMARY KEY, "namespace_id" uuid NULL, "private" boolean NOT NULL, "description" text NULL, "pull_through_distribution_id" uuid NULL);
+
+CREATE TABLE "container_upload" ("upload_ptr_id" uuid NOT NULL PRIMARY KEY, "repository_id" uuid NOT NULL, "artifact_id" uuid NULL);
 
 ALTER TABLE "auth_permission" ADD CONSTRAINT "auth_permission_content_type_id_codename_01ab375a_uniq" UNIQUE ("content_type_id", "codename");
 
@@ -614,6 +616,8 @@ ALTER TABLE "core_repositorycontent" ADD CONSTRAINT "core_repositoryconte_versio
 
 ALTER TABLE "core_repositorycontent" ADD CONSTRAINT "core_repositoryconte_version_removed_id_4d75bc32_fk_core_repo" FOREIGN KEY ("version_removed_id") REFERENCES "core_repositoryversion" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
 
+CREATE UNIQUE INDEX "unique_unversioned_repository_content" ON "core_repositorycontent" ("repository_id", "content_id") WHERE "version_added_id" IS NULL;
+
 CREATE INDEX "core_repositorycontent_content_id_4e1dc819" ON "core_repositorycontent" ("content_id");
 
 CREATE INDEX "core_repositorycontent_repository_id_1946e61b" ON "core_repositorycontent" ("repository_id");
@@ -621,6 +625,20 @@ CREATE INDEX "core_repositorycontent_repository_id_1946e61b" ON "core_repository
 CREATE INDEX "core_repositorycontent_version_added_id_d5113f18" ON "core_repositorycontent" ("version_added_id");
 
 CREATE INDEX "core_repositorycontent_version_removed_id_4d75bc32" ON "core_repositorycontent" ("version_removed_id");
+
+ALTER TABLE "core_repositorycontentartifact" ADD CONSTRAINT "core_repositoryconte_repository_id_44d36f9f_fk_core_repo" FOREIGN KEY ("repository_id") REFERENCES "core_repository" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "core_repositorycontentartifact" ADD CONSTRAINT "core_repositoryconte_pulp_domain_id_d9fa14ac_fk_core_doma" FOREIGN KEY ("pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "core_repositorycontentartifact" ADD CONSTRAINT "core_repositoryconte_content_artifact_id_e23fc835_fk_core_cont" FOREIGN KEY ("content_artifact_id") REFERENCES "core_contentartifact" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "core_repositorycontentartifact_repository_id_44d36f9f" ON "core_repositorycontentartifact" ("repository_id");
+
+CREATE INDEX "core_repositorycontentartifact_pulp_domain_id_d9fa14ac" ON "core_repositorycontentartifact" ("pulp_domain_id");
+
+CREATE INDEX "core_repositorycontentartifact_content_artifact_id_e23fc835" ON "core_repositorycontentartifact" ("content_artifact_id");
+
+CREATE INDEX "core_rca_parent_dir_idx" ON "core_repositorycontentartifact" ("repository_id", "parent_dir");
 
 ALTER TABLE "core_repositoryversion" ADD CONSTRAINT "core_repositoryversion_repository_id_number_3c54ce50_uniq" UNIQUE ("repository_id", "number");
 
@@ -952,192 +970,6 @@ ALTER TABLE "file_filedistribution" ADD CONSTRAINT "file_filedistributio_distrib
 
 ALTER TABLE "file_filealternatecontentsource" ADD CONSTRAINT "file_filealternateco_alternatecontentsour_fc2efa59_fk_core_alte" FOREIGN KEY ("alternatecontentsource_ptr_id") REFERENCES "core_alternatecontentsource" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "container_blob" ADD CONSTRAINT "container_blob_digest__pulp_domain_id_b6e4dc87_uniq" UNIQUE ("digest", "_pulp_domain_id");
-
-ALTER TABLE "container_blob" ADD CONSTRAINT "container_blob_content_ptr_id_1dc9aa83_fk_core_content_pulp_id" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_blob" ADD CONSTRAINT "container_blob__pulp_domain_id_2b86fe9d_fk_core_domain_pulp_id" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_blob_digest_c5346679" ON "container_blob" ("digest");
-
-CREATE INDEX "container_blob_digest_c5346679_like" ON "container_blob" ("digest" text_pattern_ops);
-
-CREATE INDEX "container_blob__pulp_domain_id_2b86fe9d" ON "container_blob" ("_pulp_domain_id");
-
-ALTER TABLE "container_manifest" ADD CONSTRAINT "container_manifest_digest__pulp_domain_id_f58b0590_uniq" UNIQUE ("digest", "_pulp_domain_id");
-
-ALTER TABLE "container_manifest" ADD CONSTRAINT "container_manifest_content_ptr_id_41a53bb5_fk_core_cont" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_manifest" ADD CONSTRAINT "container_manifest_config_blob_id_cdbfab2b_fk_container" FOREIGN KEY ("config_blob_id") REFERENCES "container_blob" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_manifest" ADD CONSTRAINT "container_manifest__pulp_domain_id_e4b06bf3_fk_core_doma" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_manifest_digest_d362b1f0" ON "container_manifest" ("digest");
-
-CREATE INDEX "container_manifest_digest_d362b1f0_like" ON "container_manifest" ("digest" text_pattern_ops);
-
-CREATE INDEX "container_manifest_config_blob_id_cdbfab2b" ON "container_manifest" ("config_blob_id");
-
-CREATE INDEX "container_manifest__pulp_domain_id_e4b06bf3" ON "container_manifest" ("_pulp_domain_id");
-
-ALTER TABLE "container_blobmanifest" ADD CONSTRAINT "container_blobmanifest_manifest_id_manifest_blo_05da3e8d_uniq" UNIQUE ("manifest_id", "manifest_blob_id");
-
-ALTER TABLE "container_blobmanifest" ADD CONSTRAINT "container_blobmanife_manifest_id_a9f8feee_fk_container" FOREIGN KEY ("manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_blobmanifest" ADD CONSTRAINT "container_blobmanife_manifest_blob_id_8382ada3_fk_container" FOREIGN KEY ("manifest_blob_id") REFERENCES "container_blob" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_blobmanifest_manifest_id_a9f8feee" ON "container_blobmanifest" ("manifest_id");
-
-CREATE INDEX "container_blobmanifest_manifest_blob_id_8382ada3" ON "container_blobmanifest" ("manifest_blob_id");
-
-ALTER TABLE "container_manifestlistmanifest" ADD CONSTRAINT "container_manifestlistma_image_manifest_id_manife_d1193c3b_uniq" UNIQUE ("image_manifest_id", "manifest_list_id");
-
-ALTER TABLE "container_manifestlistmanifest" ADD CONSTRAINT "container_manifestli_image_manifest_id_dfef7fa1_fk_container" FOREIGN KEY ("image_manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_manifestlistmanifest" ADD CONSTRAINT "container_manifestli_manifest_list_id_56c413df_fk_container" FOREIGN KEY ("manifest_list_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_manifestlistmanifest_image_manifest_id_dfef7fa1" ON "container_manifestlistmanifest" ("image_manifest_id");
-
-CREATE INDEX "container_manifestlistmanifest_manifest_list_id_56c413df" ON "container_manifestlistmanifest" ("manifest_list_id");
-
-ALTER TABLE "container_tag" ADD CONSTRAINT "container_tag_name_tagged_manifest_id__5006d312_uniq" UNIQUE ("name", "tagged_manifest_id", "_pulp_domain_id");
-
-ALTER TABLE "container_tag" ADD CONSTRAINT "container_tag_content_ptr_id_52a88ca0_fk_core_content_pulp_id" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_tag" ADD CONSTRAINT "container_tag_tagged_manifest_id_e9ace947_fk_container" FOREIGN KEY ("tagged_manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_tag" ADD CONSTRAINT "container_tag__pulp_domain_id_14b34e92_fk_core_domain_pulp_id" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_tag_name_415c334a" ON "container_tag" ("name");
-
-CREATE INDEX "container_tag_name_415c334a_like" ON "container_tag" ("name" text_pattern_ops);
-
-CREATE INDEX "container_tag_tagged_manifest_id_e9ace947" ON "container_tag" ("tagged_manifest_id");
-
-CREATE INDEX "container_tag__pulp_domain_id_14b34e92" ON "container_tag" ("_pulp_domain_id");
-
-ALTER TABLE "container_manifestsignature" ADD CONSTRAINT "container_manifestsignat_digest__pulp_domain_id_3b91b79a_uniq" UNIQUE ("digest", "_pulp_domain_id");
-
-ALTER TABLE "container_manifestsignature" ADD CONSTRAINT "container_manifestsi_content_ptr_id_9442d1d7_fk_core_cont" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_manifestsignature" ADD CONSTRAINT "container_manifestsi_signed_manifest_id_2b052f16_fk_container" FOREIGN KEY ("signed_manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_manifestsignature" ADD CONSTRAINT "container_manifestsi__pulp_domain_id_9312ca41_fk_core_doma" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_manifestsignature_name_ab51eb5d" ON "container_manifestsignature" ("name");
-
-CREATE INDEX "container_manifestsignature_name_ab51eb5d_like" ON "container_manifestsignature" ("name" text_pattern_ops);
-
-CREATE INDEX "container_manifestsignature_key_id_94a89359" ON "container_manifestsignature" ("key_id");
-
-CREATE INDEX "container_manifestsignature_key_id_94a89359_like" ON "container_manifestsignature" ("key_id" text_pattern_ops);
-
-CREATE INDEX "container_manifestsignature_fingerprint_85591d0a" ON "container_manifestsignature" ("fingerprint");
-
-CREATE INDEX "container_manifestsignature_fingerprint_85591d0a_like" ON "container_manifestsignature" ("fingerprint" text_pattern_ops);
-
-CREATE INDEX "container_manifestsignature_signed_manifest_id_2b052f16" ON "container_manifestsignature" ("signed_manifest_id");
-
-CREATE INDEX "container_manifestsignature__pulp_domain_id_9312ca41" ON "container_manifestsignature" ("_pulp_domain_id");
-
-ALTER TABLE "container_containernamespace" ADD CONSTRAINT "container_containernamespace_name_pulp_domain_id_b6b076cf_uniq" UNIQUE ("name", "pulp_domain_id");
-
-ALTER TABLE "container_containernamespace" ADD CONSTRAINT "container_containern_pulp_domain_id_da32318a_fk_core_doma" FOREIGN KEY ("pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_containernamespace_name_d554fc3d" ON "container_containernamespace" ("name");
-
-CREATE INDEX "container_containernamespace_name_d554fc3d_like" ON "container_containernamespace" ("name" text_pattern_ops);
-
-CREATE INDEX "container_containernamespace_pulp_domain_id_da32318a" ON "container_containernamespace" ("pulp_domain_id");
-
-ALTER TABLE "container_containerremote" ADD CONSTRAINT "container_containerr_remote_ptr_id_1b638ad3_fk_core_remo" FOREIGN KEY ("remote_ptr_id") REFERENCES "core_remote" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_containerremote_upstream_name_7fbaf0d4" ON "container_containerremote" ("upstream_name");
-
-CREATE INDEX "container_containerremote_upstream_name_7fbaf0d4_like" ON "container_containerremote" ("upstream_name" text_pattern_ops);
-
-ALTER TABLE "container_containerpullthroughremote" ADD CONSTRAINT "container_containerp_remote_ptr_id_1c9f00de_fk_core_remo" FOREIGN KEY ("remote_ptr_id") REFERENCES "core_remote" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_manifestsigningservice" ADD CONSTRAINT "container_manifestsi_signingservice_ptr_i_790ae6a3_fk_core_sign" FOREIGN KEY ("signingservice_ptr_id") REFERENCES "core_signingservice" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_containerrepository" ADD CONSTRAINT "container_containerr_repository_ptr_id_b251e860_fk_core_repo" FOREIGN KEY ("repository_ptr_id") REFERENCES "core_repository" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_containerrepository" ADD CONSTRAINT "container_containerr_manifest_signing_ser_1de73dc2_fk_container" FOREIGN KEY ("manifest_signing_service_id") REFERENCES "container_manifestsigningservice" ("signingservice_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_containerreposit_manifest_signing_service_i_1de73dc2" ON "container_containerrepository" ("manifest_signing_service_id");
-
-ALTER TABLE "container_containerrepository_pending_blobs" ADD CONSTRAINT "container_containerrepos_containerrepository_id_b_cac0b513_uniq" UNIQUE ("containerrepository_id", "blob_id");
-
-ALTER TABLE "container_containerrepository_pending_blobs" ADD CONSTRAINT "container_containerr_containerrepository__f9b44e69_fk_container" FOREIGN KEY ("containerrepository_id") REFERENCES "container_containerrepository" ("repository_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_containerrepository_pending_blobs" ADD CONSTRAINT "container_containerr_blob_id_2979cd2b_fk_container" FOREIGN KEY ("blob_id") REFERENCES "container_blob" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_containerreposit_containerrepository_id_f9b44e69" ON "container_containerrepository_pending_blobs" ("containerrepository_id");
-
-CREATE INDEX "container_containerrepository_pending_blobs_blob_id_2979cd2b" ON "container_containerrepository_pending_blobs" ("blob_id");
-
-ALTER TABLE "container_containerrepository_pending_manifests" ADD CONSTRAINT "container_containerrepos_containerrepository_id_m_f399754c_uniq" UNIQUE ("containerrepository_id", "manifest_id");
-
-ALTER TABLE "container_containerrepository_pending_manifests" ADD CONSTRAINT "container_containerr_containerrepository__0224719f_fk_container" FOREIGN KEY ("containerrepository_id") REFERENCES "container_containerrepository" ("repository_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_containerrepository_pending_manifests" ADD CONSTRAINT "container_containerr_manifest_id_b5626680_fk_container" FOREIGN KEY ("manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_containerreposit_containerrepository_id_0224719f" ON "container_containerrepository_pending_manifests" ("containerrepository_id");
-
-CREATE INDEX "container_containerreposit_manifest_id_b5626680" ON "container_containerrepository_pending_manifests" ("manifest_id");
-
-ALTER TABLE "container_containerpushrepository" ADD CONSTRAINT "container_containerp_repository_ptr_id_2a6bd2c5_fk_core_repo" FOREIGN KEY ("repository_ptr_id") REFERENCES "core_repository" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_containerpushrepository" ADD CONSTRAINT "container_containerp_manifest_signing_ser_1641bcab_fk_container" FOREIGN KEY ("manifest_signing_service_id") REFERENCES "container_manifestsigningservice" ("signingservice_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_containerpushrep_manifest_signing_service_i_1641bcab" ON "container_containerpushrepository" ("manifest_signing_service_id");
-
-ALTER TABLE "container_containerpushrepository_pending_blobs" ADD CONSTRAINT "container_containerpushr_containerpushrepository__cd0de64a_uniq" UNIQUE ("containerpushrepository_id", "blob_id");
-
-ALTER TABLE "container_containerpushrepository_pending_blobs" ADD CONSTRAINT "container_containerp_containerpushreposit_2e63e280_fk_container" FOREIGN KEY ("containerpushrepository_id") REFERENCES "container_containerpushrepository" ("repository_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_containerpushrepository_pending_blobs" ADD CONSTRAINT "container_containerp_blob_id_cdd1dbb4_fk_container" FOREIGN KEY ("blob_id") REFERENCES "container_blob" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_containerpushrep_containerpushrepository_id_2e63e280" ON "container_containerpushrepository_pending_blobs" ("containerpushrepository_id");
-
-CREATE INDEX "container_containerpushrep_blob_id_cdd1dbb4" ON "container_containerpushrepository_pending_blobs" ("blob_id");
-
-ALTER TABLE "container_containerpushrepository_pending_manifests" ADD CONSTRAINT "container_containerpushr_containerpushrepository__a54e375a_uniq" UNIQUE ("containerpushrepository_id", "manifest_id");
-
-ALTER TABLE "container_containerpushrepository_pending_manifests" ADD CONSTRAINT "container_containerp_containerpushreposit_f2e9f631_fk_container" FOREIGN KEY ("containerpushrepository_id") REFERENCES "container_containerpushrepository" ("repository_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_containerpushrepository_pending_manifests" ADD CONSTRAINT "container_containerp_manifest_id_12869efa_fk_container" FOREIGN KEY ("manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_containerpushrep_containerpushrepository_id_f2e9f631" ON "container_containerpushrepository_pending_manifests" ("containerpushrepository_id");
-
-CREATE INDEX "container_containerpushrep_manifest_id_12869efa" ON "container_containerpushrepository_pending_manifests" ("manifest_id");
-
-ALTER TABLE "container_containerpullthroughdistribution" ADD CONSTRAINT "container_containerp_distribution_ptr_id_8e91c534_fk_core_dist" FOREIGN KEY ("distribution_ptr_id") REFERENCES "core_distribution" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_containerpullthroughdistribution" ADD CONSTRAINT "container_containerp_namespace_id_4e8843c7_fk_container" FOREIGN KEY ("namespace_id") REFERENCES "container_containernamespace" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_containerpullthr_namespace_id_4e8843c7" ON "container_containerpullthroughdistribution" ("namespace_id");
-
-ALTER TABLE "container_containerdistribution" ADD CONSTRAINT "container_containerd_distribution_ptr_id_e78c74fa_fk_core_dist" FOREIGN KEY ("distribution_ptr_id") REFERENCES "core_distribution" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_containerdistribution" ADD CONSTRAINT "container_containerd_namespace_id_dad12f4c_fk_container" FOREIGN KEY ("namespace_id") REFERENCES "container_containernamespace" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_containerdistribution" ADD CONSTRAINT "container_containerd_pull_through_distrib_41e3cefa_fk_container" FOREIGN KEY ("pull_through_distribution_id") REFERENCES "container_containerpullthroughdistribution" ("distribution_ptr_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_containerdistribution_namespace_id_dad12f4c" ON "container_containerdistribution" ("namespace_id");
-
-CREATE INDEX "container_containerdistrib_pull_through_distribution__41e3cefa" ON "container_containerdistribution" ("pull_through_distribution_id");
-
-ALTER TABLE "container_upload" ADD CONSTRAINT "container_upload_upload_ptr_id_d083c493_fk_core_upload_pulp_id" FOREIGN KEY ("upload_ptr_id") REFERENCES "core_upload" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_upload" ADD CONSTRAINT "container_upload_repository_id_df854aa2_fk_core_repo" FOREIGN KEY ("repository_id") REFERENCES "core_repository" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "container_upload" ADD CONSTRAINT "container_upload_artifact_id_d1e92ba6_fk_core_artifact_pulp_id" FOREIGN KEY ("artifact_id") REFERENCES "core_artifact" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
-
-CREATE INDEX "container_upload_repository_id_df854aa2" ON "container_upload" ("repository_id");
-
-CREATE INDEX "container_upload_artifact_id_d1e92ba6" ON "container_upload" ("artifact_id");
-
 ALTER TABLE "ansible_role" ADD CONSTRAINT "ansible_role_version_name_namespace___8aeabb32_uniq" UNIQUE ("version", "name", "namespace", "_pulp_domain_id");
 
 ALTER TABLE "ansible_role" ADD CONSTRAINT "ansible_role_content_ptr_id_74958bfa_fk_core_content_pulp_id" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
@@ -1343,6 +1175,192 @@ ALTER TABLE "python_pythonrepository" ADD CONSTRAINT "python_pythonreposit_repos
 ALTER TABLE "python_pythonblocklistentry" ADD CONSTRAINT "python_pythonblockli_repository_id_e10c20b5_fk_python_py" FOREIGN KEY ("repository_id") REFERENCES "python_pythonrepository" ("repository_ptr_id") DEFERRABLE INITIALLY DEFERRED;
 
 CREATE INDEX "python_pythonblocklistentry_repository_id_e10c20b5" ON "python_pythonblocklistentry" ("repository_id");
+
+ALTER TABLE "container_blob" ADD CONSTRAINT "container_blob_digest__pulp_domain_id_b6e4dc87_uniq" UNIQUE ("digest", "_pulp_domain_id");
+
+ALTER TABLE "container_blob" ADD CONSTRAINT "container_blob_content_ptr_id_1dc9aa83_fk_core_content_pulp_id" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_blob" ADD CONSTRAINT "container_blob__pulp_domain_id_2b86fe9d_fk_core_domain_pulp_id" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_blob_digest_c5346679" ON "container_blob" ("digest");
+
+CREATE INDEX "container_blob_digest_c5346679_like" ON "container_blob" ("digest" text_pattern_ops);
+
+CREATE INDEX "container_blob__pulp_domain_id_2b86fe9d" ON "container_blob" ("_pulp_domain_id");
+
+ALTER TABLE "container_manifest" ADD CONSTRAINT "container_manifest_digest__pulp_domain_id_f58b0590_uniq" UNIQUE ("digest", "_pulp_domain_id");
+
+ALTER TABLE "container_manifest" ADD CONSTRAINT "container_manifest_content_ptr_id_41a53bb5_fk_core_cont" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_manifest" ADD CONSTRAINT "container_manifest_config_blob_id_cdbfab2b_fk_container" FOREIGN KEY ("config_blob_id") REFERENCES "container_blob" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_manifest" ADD CONSTRAINT "container_manifest__pulp_domain_id_e4b06bf3_fk_core_doma" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_manifest_digest_d362b1f0" ON "container_manifest" ("digest");
+
+CREATE INDEX "container_manifest_digest_d362b1f0_like" ON "container_manifest" ("digest" text_pattern_ops);
+
+CREATE INDEX "container_manifest_config_blob_id_cdbfab2b" ON "container_manifest" ("config_blob_id");
+
+CREATE INDEX "container_manifest__pulp_domain_id_e4b06bf3" ON "container_manifest" ("_pulp_domain_id");
+
+ALTER TABLE "container_blobmanifest" ADD CONSTRAINT "container_blobmanifest_manifest_id_manifest_blo_05da3e8d_uniq" UNIQUE ("manifest_id", "manifest_blob_id");
+
+ALTER TABLE "container_blobmanifest" ADD CONSTRAINT "container_blobmanife_manifest_id_a9f8feee_fk_container" FOREIGN KEY ("manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_blobmanifest" ADD CONSTRAINT "container_blobmanife_manifest_blob_id_8382ada3_fk_container" FOREIGN KEY ("manifest_blob_id") REFERENCES "container_blob" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_blobmanifest_manifest_id_a9f8feee" ON "container_blobmanifest" ("manifest_id");
+
+CREATE INDEX "container_blobmanifest_manifest_blob_id_8382ada3" ON "container_blobmanifest" ("manifest_blob_id");
+
+ALTER TABLE "container_manifestlistmanifest" ADD CONSTRAINT "container_manifestlistma_image_manifest_id_manife_d1193c3b_uniq" UNIQUE ("image_manifest_id", "manifest_list_id");
+
+ALTER TABLE "container_manifestlistmanifest" ADD CONSTRAINT "container_manifestli_image_manifest_id_dfef7fa1_fk_container" FOREIGN KEY ("image_manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_manifestlistmanifest" ADD CONSTRAINT "container_manifestli_manifest_list_id_56c413df_fk_container" FOREIGN KEY ("manifest_list_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_manifestlistmanifest_image_manifest_id_dfef7fa1" ON "container_manifestlistmanifest" ("image_manifest_id");
+
+CREATE INDEX "container_manifestlistmanifest_manifest_list_id_56c413df" ON "container_manifestlistmanifest" ("manifest_list_id");
+
+ALTER TABLE "container_tag" ADD CONSTRAINT "container_tag_name_tagged_manifest_id__5006d312_uniq" UNIQUE ("name", "tagged_manifest_id", "_pulp_domain_id");
+
+ALTER TABLE "container_tag" ADD CONSTRAINT "container_tag_content_ptr_id_52a88ca0_fk_core_content_pulp_id" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_tag" ADD CONSTRAINT "container_tag_tagged_manifest_id_e9ace947_fk_container" FOREIGN KEY ("tagged_manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_tag" ADD CONSTRAINT "container_tag__pulp_domain_id_14b34e92_fk_core_domain_pulp_id" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_tag_name_415c334a" ON "container_tag" ("name");
+
+CREATE INDEX "container_tag_name_415c334a_like" ON "container_tag" ("name" text_pattern_ops);
+
+CREATE INDEX "container_tag_tagged_manifest_id_e9ace947" ON "container_tag" ("tagged_manifest_id");
+
+CREATE INDEX "container_tag__pulp_domain_id_14b34e92" ON "container_tag" ("_pulp_domain_id");
+
+ALTER TABLE "container_manifestsignature" ADD CONSTRAINT "container_manifestsignat_digest__pulp_domain_id_3b91b79a_uniq" UNIQUE ("digest", "_pulp_domain_id");
+
+ALTER TABLE "container_manifestsignature" ADD CONSTRAINT "container_manifestsi_content_ptr_id_9442d1d7_fk_core_cont" FOREIGN KEY ("content_ptr_id") REFERENCES "core_content" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_manifestsignature" ADD CONSTRAINT "container_manifestsi_signed_manifest_id_2b052f16_fk_container" FOREIGN KEY ("signed_manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_manifestsignature" ADD CONSTRAINT "container_manifestsi__pulp_domain_id_9312ca41_fk_core_doma" FOREIGN KEY ("_pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_manifestsignature_name_ab51eb5d" ON "container_manifestsignature" ("name");
+
+CREATE INDEX "container_manifestsignature_name_ab51eb5d_like" ON "container_manifestsignature" ("name" text_pattern_ops);
+
+CREATE INDEX "container_manifestsignature_key_id_94a89359" ON "container_manifestsignature" ("key_id");
+
+CREATE INDEX "container_manifestsignature_key_id_94a89359_like" ON "container_manifestsignature" ("key_id" text_pattern_ops);
+
+CREATE INDEX "container_manifestsignature_fingerprint_85591d0a" ON "container_manifestsignature" ("fingerprint");
+
+CREATE INDEX "container_manifestsignature_fingerprint_85591d0a_like" ON "container_manifestsignature" ("fingerprint" text_pattern_ops);
+
+CREATE INDEX "container_manifestsignature_signed_manifest_id_2b052f16" ON "container_manifestsignature" ("signed_manifest_id");
+
+CREATE INDEX "container_manifestsignature__pulp_domain_id_9312ca41" ON "container_manifestsignature" ("_pulp_domain_id");
+
+ALTER TABLE "container_containernamespace" ADD CONSTRAINT "container_containernamespace_name_pulp_domain_id_b6b076cf_uniq" UNIQUE ("name", "pulp_domain_id");
+
+ALTER TABLE "container_containernamespace" ADD CONSTRAINT "container_containern_pulp_domain_id_da32318a_fk_core_doma" FOREIGN KEY ("pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_containernamespace_name_d554fc3d" ON "container_containernamespace" ("name");
+
+CREATE INDEX "container_containernamespace_name_d554fc3d_like" ON "container_containernamespace" ("name" text_pattern_ops);
+
+CREATE INDEX "container_containernamespace_pulp_domain_id_da32318a" ON "container_containernamespace" ("pulp_domain_id");
+
+ALTER TABLE "container_containerremote" ADD CONSTRAINT "container_containerr_remote_ptr_id_1b638ad3_fk_core_remo" FOREIGN KEY ("remote_ptr_id") REFERENCES "core_remote" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_containerremote_upstream_name_7fbaf0d4" ON "container_containerremote" ("upstream_name");
+
+CREATE INDEX "container_containerremote_upstream_name_7fbaf0d4_like" ON "container_containerremote" ("upstream_name" text_pattern_ops);
+
+ALTER TABLE "container_containerpullthroughremote" ADD CONSTRAINT "container_containerp_remote_ptr_id_1c9f00de_fk_core_remo" FOREIGN KEY ("remote_ptr_id") REFERENCES "core_remote" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_manifestsigningservice" ADD CONSTRAINT "container_manifestsi_signingservice_ptr_i_790ae6a3_fk_core_sign" FOREIGN KEY ("signingservice_ptr_id") REFERENCES "core_signingservice" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_containerrepository" ADD CONSTRAINT "container_containerr_repository_ptr_id_b251e860_fk_core_repo" FOREIGN KEY ("repository_ptr_id") REFERENCES "core_repository" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_containerrepository" ADD CONSTRAINT "container_containerr_manifest_signing_ser_1de73dc2_fk_container" FOREIGN KEY ("manifest_signing_service_id") REFERENCES "container_manifestsigningservice" ("signingservice_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_containerreposit_manifest_signing_service_i_1de73dc2" ON "container_containerrepository" ("manifest_signing_service_id");
+
+ALTER TABLE "container_containerrepository_pending_blobs" ADD CONSTRAINT "container_containerrepos_containerrepository_id_b_cac0b513_uniq" UNIQUE ("containerrepository_id", "blob_id");
+
+ALTER TABLE "container_containerrepository_pending_blobs" ADD CONSTRAINT "container_containerr_containerrepository__f9b44e69_fk_container" FOREIGN KEY ("containerrepository_id") REFERENCES "container_containerrepository" ("repository_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_containerrepository_pending_blobs" ADD CONSTRAINT "container_containerr_blob_id_2979cd2b_fk_container" FOREIGN KEY ("blob_id") REFERENCES "container_blob" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_containerreposit_containerrepository_id_f9b44e69" ON "container_containerrepository_pending_blobs" ("containerrepository_id");
+
+CREATE INDEX "container_containerrepository_pending_blobs_blob_id_2979cd2b" ON "container_containerrepository_pending_blobs" ("blob_id");
+
+ALTER TABLE "container_containerrepository_pending_manifests" ADD CONSTRAINT "container_containerrepos_containerrepository_id_m_f399754c_uniq" UNIQUE ("containerrepository_id", "manifest_id");
+
+ALTER TABLE "container_containerrepository_pending_manifests" ADD CONSTRAINT "container_containerr_containerrepository__0224719f_fk_container" FOREIGN KEY ("containerrepository_id") REFERENCES "container_containerrepository" ("repository_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_containerrepository_pending_manifests" ADD CONSTRAINT "container_containerr_manifest_id_b5626680_fk_container" FOREIGN KEY ("manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_containerreposit_containerrepository_id_0224719f" ON "container_containerrepository_pending_manifests" ("containerrepository_id");
+
+CREATE INDEX "container_containerreposit_manifest_id_b5626680" ON "container_containerrepository_pending_manifests" ("manifest_id");
+
+ALTER TABLE "container_containerpushrepository" ADD CONSTRAINT "container_containerp_repository_ptr_id_2a6bd2c5_fk_core_repo" FOREIGN KEY ("repository_ptr_id") REFERENCES "core_repository" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_containerpushrepository" ADD CONSTRAINT "container_containerp_manifest_signing_ser_1641bcab_fk_container" FOREIGN KEY ("manifest_signing_service_id") REFERENCES "container_manifestsigningservice" ("signingservice_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_containerpushrep_manifest_signing_service_i_1641bcab" ON "container_containerpushrepository" ("manifest_signing_service_id");
+
+ALTER TABLE "container_containerpushrepository_pending_blobs" ADD CONSTRAINT "container_containerpushr_containerpushrepository__cd0de64a_uniq" UNIQUE ("containerpushrepository_id", "blob_id");
+
+ALTER TABLE "container_containerpushrepository_pending_blobs" ADD CONSTRAINT "container_containerp_containerpushreposit_2e63e280_fk_container" FOREIGN KEY ("containerpushrepository_id") REFERENCES "container_containerpushrepository" ("repository_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_containerpushrepository_pending_blobs" ADD CONSTRAINT "container_containerp_blob_id_cdd1dbb4_fk_container" FOREIGN KEY ("blob_id") REFERENCES "container_blob" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_containerpushrep_containerpushrepository_id_2e63e280" ON "container_containerpushrepository_pending_blobs" ("containerpushrepository_id");
+
+CREATE INDEX "container_containerpushrep_blob_id_cdd1dbb4" ON "container_containerpushrepository_pending_blobs" ("blob_id");
+
+ALTER TABLE "container_containerpushrepository_pending_manifests" ADD CONSTRAINT "container_containerpushr_containerpushrepository__a54e375a_uniq" UNIQUE ("containerpushrepository_id", "manifest_id");
+
+ALTER TABLE "container_containerpushrepository_pending_manifests" ADD CONSTRAINT "container_containerp_containerpushreposit_f2e9f631_fk_container" FOREIGN KEY ("containerpushrepository_id") REFERENCES "container_containerpushrepository" ("repository_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_containerpushrepository_pending_manifests" ADD CONSTRAINT "container_containerp_manifest_id_12869efa_fk_container" FOREIGN KEY ("manifest_id") REFERENCES "container_manifest" ("content_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_containerpushrep_containerpushrepository_id_f2e9f631" ON "container_containerpushrepository_pending_manifests" ("containerpushrepository_id");
+
+CREATE INDEX "container_containerpushrep_manifest_id_12869efa" ON "container_containerpushrepository_pending_manifests" ("manifest_id");
+
+ALTER TABLE "container_containerpullthroughdistribution" ADD CONSTRAINT "container_containerp_distribution_ptr_id_8e91c534_fk_core_dist" FOREIGN KEY ("distribution_ptr_id") REFERENCES "core_distribution" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_containerpullthroughdistribution" ADD CONSTRAINT "container_containerp_namespace_id_4e8843c7_fk_container" FOREIGN KEY ("namespace_id") REFERENCES "container_containernamespace" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_containerpullthr_namespace_id_4e8843c7" ON "container_containerpullthroughdistribution" ("namespace_id");
+
+ALTER TABLE "container_containerdistribution" ADD CONSTRAINT "container_containerd_distribution_ptr_id_e78c74fa_fk_core_dist" FOREIGN KEY ("distribution_ptr_id") REFERENCES "core_distribution" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_containerdistribution" ADD CONSTRAINT "container_containerd_namespace_id_dad12f4c_fk_container" FOREIGN KEY ("namespace_id") REFERENCES "container_containernamespace" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_containerdistribution" ADD CONSTRAINT "container_containerd_pull_through_distrib_41e3cefa_fk_container" FOREIGN KEY ("pull_through_distribution_id") REFERENCES "container_containerpullthroughdistribution" ("distribution_ptr_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_containerdistribution_namespace_id_dad12f4c" ON "container_containerdistribution" ("namespace_id");
+
+CREATE INDEX "container_containerdistrib_pull_through_distribution__41e3cefa" ON "container_containerdistribution" ("pull_through_distribution_id");
+
+ALTER TABLE "container_upload" ADD CONSTRAINT "container_upload_upload_ptr_id_d083c493_fk_core_upload_pulp_id" FOREIGN KEY ("upload_ptr_id") REFERENCES "core_upload" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_upload" ADD CONSTRAINT "container_upload_repository_id_df854aa2_fk_core_repo" FOREIGN KEY ("repository_id") REFERENCES "core_repository" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "container_upload" ADD CONSTRAINT "container_upload_artifact_id_d1e92ba6_fk_core_artifact_pulp_id" FOREIGN KEY ("artifact_id") REFERENCES "core_artifact" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "container_upload_repository_id_df854aa2" ON "container_upload" ("repository_id");
+
+CREATE INDEX "container_upload_artifact_id_d1e92ba6" ON "container_upload" ("artifact_id");
 ```
 
 </details>
@@ -1639,6 +1657,7 @@ Relations:
 - [TaskSchedule](#taskschedule).`pulp_domain_id` → `pulp_id`, on delete cascade
 - [Repository](#repository).`pulp_domain_id` → `pulp_id`, on delete protect
 - [Remote](#remote).`pulp_domain_id` → `pulp_id`, on delete protect
+- [RepositoryContentArtifact](#repositorycontentartifact).`pulp_domain_id` → `pulp_id`, on delete protect
 - [Export](#export).`pulp_domain_id` → `pulp_id`, on delete protect
 - [Exporter](#exporter).`pulp_domain_id` → `pulp_id`, on delete protect
 - [Import](#import).`pulp_domain_id` → `pulp_id`, on delete protect
@@ -1651,11 +1670,6 @@ Relations:
 - [UpstreamPulp](#upstreampulp).`pulp_domain_id` → `pulp_id`, on delete protect
 - [OpenPGPPublicKey](#openpgppublickey).`_pulp_domain_id` → `pulp_id`, on delete protect
 - [FileContent](#filecontent).`_pulp_domain_id` → `pulp_id`, on delete protect
-- [Blob](#blob).`_pulp_domain_id` → `pulp_id`, on delete protect
-- [Manifest](#manifest).`_pulp_domain_id` → `pulp_id`, on delete protect
-- [Tag](#tag).`_pulp_domain_id` → `pulp_id`, on delete protect
-- [ManifestSignature](#manifestsignature).`_pulp_domain_id` → `pulp_id`, on delete protect
-- [ContainerNamespace](#containernamespace).`pulp_domain_id` → `pulp_id`, on delete protect
 - [ansible.Role](#ansiblerole).`_pulp_domain_id` → `pulp_id`, on delete protect
 - [Collection](#collection).`pulp_domain_id` → `pulp_id`, on delete protect
 - [AnsibleNamespace](#ansiblenamespace).`pulp_domain_id` → `pulp_id`, on delete protect
@@ -1668,6 +1682,11 @@ Relations:
 - [PythonPackageContent](#pythonpackagecontent).`_pulp_domain_id` → `pulp_id`, on delete protect
 - [PackageProvenance](#packageprovenance).`_pulp_domain_id` → `pulp_id`, on delete protect
 - [PackageYank](#packageyank).`_pulp_domain_id` → `pulp_id`, on delete protect
+- [Blob](#blob).`_pulp_domain_id` → `pulp_id`, on delete protect
+- [Manifest](#manifest).`_pulp_domain_id` → `pulp_id`, on delete protect
+- [Tag](#tag).`_pulp_domain_id` → `pulp_id`, on delete protect
+- [ManifestSignature](#manifestsignature).`_pulp_domain_id` → `pulp_id`, on delete protect
+- [ContainerNamespace](#containernamespace).`pulp_domain_id` → `pulp_id`, on delete protect
 
 ## AlternateContentSource
 
@@ -1885,7 +1904,7 @@ Relations:
 
 Table `core_content`, app `core`.
 
-Subclasses (multi-table): [PublishedMetadata](#publishedmetadata), [OpenPGPPublicKey](#openpgppublickey), [OpenPGPPublicSubkey](#openpgppublicsubkey), [OpenPGPUserID](#openpgpuserid), [OpenPGPUserAttribute](#openpgpuserattribute), [OpenPGPSignature](#openpgpsignature), [FileContent](#filecontent), [Blob](#blob), [Manifest](#manifest), [Tag](#tag), [ManifestSignature](#manifestsignature), [ansible.Role](#ansiblerole), [CollectionVersion](#collectionversion), [CollectionVersionMark](#collectionversionmark), [CollectionVersionSignature](#collectionversionsignature), [AnsibleNamespaceMetadata](#ansiblenamespacemetadata), [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated), [PythonPackageContent](#pythonpackagecontent), [PackageProvenance](#packageprovenance), [PackageYank](#packageyank).
+Subclasses (multi-table): [PublishedMetadata](#publishedmetadata), [OpenPGPPublicKey](#openpgppublickey), [OpenPGPPublicSubkey](#openpgppublicsubkey), [OpenPGPUserID](#openpgpuserid), [OpenPGPUserAttribute](#openpgpuserattribute), [OpenPGPSignature](#openpgpsignature), [FileContent](#filecontent), [ansible.Role](#ansiblerole), [CollectionVersion](#collectionversion), [CollectionVersionMark](#collectionversionmark), [CollectionVersionSignature](#collectionversionsignature), [AnsibleNamespaceMetadata](#ansiblenamespacemetadata), [AnsibleCollectionDeprecated](#ansiblecollectiondeprecated), [PythonPackageContent](#pythonpackagecontent), [PackageProvenance](#packageprovenance), [PackageYank](#packageyank), [Blob](#blob), [Manifest](#manifest), [Tag](#tag), [ManifestSignature](#manifestsignature).
 
 Columns from `MasterModel` (abstract): `pulp_type`.
 
@@ -1941,10 +1960,6 @@ Relations:
 - [OpenPGPSignature](#openpgpsignature).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [OpenPGPSignature](#openpgpsignature).`signed_content_id` → `pulp_id`, on delete protect
 - [FileContent](#filecontent).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [Blob](#blob).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [Manifest](#manifest).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [Tag](#tag).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [ManifestSignature](#manifestsignature).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [ansible.Role](#ansiblerole).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [CollectionVersion](#collectionversion).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [CollectionVersionMark](#collectionversionmark).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
@@ -1955,6 +1970,10 @@ Relations:
 - [PythonPackageContent](#pythonpackagecontent).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [PackageProvenance](#packageprovenance).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [PackageYank](#packageyank).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [Blob](#blob).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [Manifest](#manifest).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [Tag](#tag).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [ManifestSignature](#manifestsignature).`content_ptr_id` → `pulp_id`, parent link, on delete cascade
 
 ## ContentArtifact
 
@@ -1993,6 +2012,7 @@ Relations:
 - `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
 - `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
 - [RemoteArtifact](#remoteartifact).`content_artifact_id` → `pulp_id`, on delete cascade
+- [RepositoryContentArtifact](#repositorycontentartifact).`content_artifact_id` → `pulp_id`, on delete cascade
 - [PublishedArtifact](#publishedartifact).`content_artifact_id` → `pulp_id`, on delete cascade
 
 ## RemoteArtifact
@@ -2114,8 +2134,8 @@ Relations:
 - `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
 - `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
 - [AsciiArmoredDetachedSigningService](#asciiarmoreddetachedsigningservice).`signingservice_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [ManifestSigningService](#manifestsigningservice).`signingservice_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [CollectionVersionSignature](#collectionversionsignature).`signing_service_id` → `pulp_id`, on delete set null
+- [ManifestSigningService](#manifestsigningservice).`signingservice_ptr_id` → `pulp_id`, parent link, on delete cascade
 
 ## AsciiArmoredDetachedSigningService
 
@@ -2273,6 +2293,7 @@ Relations:
 - `object_id` → [Repository](#repository).`pulp_id` where `content_type_id` is Repository (generic, `Repository.user_roles`)
 - `object_id` → [Remote](#remote).`pulp_id` where `content_type_id` is Remote (generic, `Remote.user_roles`)
 - `object_id` → [RepositoryContent](#repositorycontent).`pulp_id` where `content_type_id` is RepositoryContent (generic, `RepositoryContent.user_roles`)
+- `object_id` → [RepositoryContentArtifact](#repositorycontentartifact).`pulp_id` where `content_type_id` is RepositoryContentArtifact (generic, `RepositoryContentArtifact.user_roles`)
 - `object_id` → [RepositoryVersion](#repositoryversion).`pulp_id` where `content_type_id` is RepositoryVersion (generic, `RepositoryVersion.user_roles`)
 - `object_id` → [Export](#export).`pulp_id` where `content_type_id` is Export (generic, `Export.user_roles`)
 - `object_id` → [ExportedResource](#exportedresource).`pulp_id` where `content_type_id` is ExportedResource (generic, `ExportedResource.user_roles`)
@@ -2320,19 +2341,6 @@ Relations:
 - `object_id` → [FilePublication](#filepublication).`publication_ptr_id` where `content_type_id` is FilePublication (generic, `FilePublication.user_roles`)
 - `object_id` → [FileDistribution](#filedistribution).`distribution_ptr_id` where `content_type_id` is FileDistribution (generic, `FileDistribution.user_roles`)
 - `object_id` → [FileAlternateContentSource](#filealternatecontentsource).`alternatecontentsource_ptr_id` where `content_type_id` is FileAlternateContentSource (generic, `FileAlternateContentSource.user_roles`)
-- `object_id` → [Blob](#blob).`content_ptr_id` where `content_type_id` is Blob (generic, `Blob.user_roles`)
-- `object_id` → [Manifest](#manifest).`content_ptr_id` where `content_type_id` is Manifest (generic, `Manifest.user_roles`)
-- `object_id` → [Tag](#tag).`content_ptr_id` where `content_type_id` is Tag (generic, `Tag.user_roles`)
-- `object_id` → [ManifestSignature](#manifestsignature).`content_ptr_id` where `content_type_id` is ManifestSignature (generic, `ManifestSignature.user_roles`)
-- `object_id` → [ContainerNamespace](#containernamespace).`pulp_id` where `content_type_id` is ContainerNamespace (generic, `ContainerNamespace.user_roles`)
-- `object_id` → [ContainerRemote](#containerremote).`remote_ptr_id` where `content_type_id` is ContainerRemote (generic, `ContainerRemote.user_roles`)
-- `object_id` → [ContainerPullThroughRemote](#containerpullthroughremote).`remote_ptr_id` where `content_type_id` is ContainerPullThroughRemote (generic, `ContainerPullThroughRemote.user_roles`)
-- `object_id` → [ManifestSigningService](#manifestsigningservice).`signingservice_ptr_id` where `content_type_id` is ManifestSigningService (generic, `ManifestSigningService.user_roles`)
-- `object_id` → [ContainerRepository](#containerrepository).`repository_ptr_id` where `content_type_id` is ContainerRepository (generic, `ContainerRepository.user_roles`)
-- `object_id` → [ContainerPushRepository](#containerpushrepository).`repository_ptr_id` where `content_type_id` is ContainerPushRepository (generic, `ContainerPushRepository.user_roles`)
-- `object_id` → [ContainerPullThroughDistribution](#containerpullthroughdistribution).`distribution_ptr_id` where `content_type_id` is ContainerPullThroughDistribution (generic, `ContainerPullThroughDistribution.user_roles`)
-- `object_id` → [ContainerDistribution](#containerdistribution).`distribution_ptr_id` where `content_type_id` is ContainerDistribution (generic, `ContainerDistribution.user_roles`)
-- `object_id` → [container.Upload](#containerupload).`upload_ptr_id` where `content_type_id` is container.Upload (generic, `container.Upload.user_roles`)
 - `object_id` → [ansible.Role](#ansiblerole).`content_ptr_id` where `content_type_id` is ansible.Role (generic, `ansible.Role.user_roles`)
 - `object_id` → [Collection](#collection).`pulp_id` where `content_type_id` is Collection (generic, `Collection.user_roles`)
 - `object_id` → [AnsibleNamespace](#ansiblenamespace).`pulp_id` where `content_type_id` is AnsibleNamespace (generic, `AnsibleNamespace.user_roles`)
@@ -2356,6 +2364,19 @@ Relations:
 - `object_id` → [PythonRemote](#pythonremote).`remote_ptr_id` where `content_type_id` is PythonRemote (generic, `PythonRemote.user_roles`)
 - `object_id` → [PythonRepository](#pythonrepository).`repository_ptr_id` where `content_type_id` is PythonRepository (generic, `PythonRepository.user_roles`)
 - `object_id` → [PythonBlocklistEntry](#pythonblocklistentry).`pulp_id` where `content_type_id` is PythonBlocklistEntry (generic, `PythonBlocklistEntry.user_roles`)
+- `object_id` → [Blob](#blob).`content_ptr_id` where `content_type_id` is Blob (generic, `Blob.user_roles`)
+- `object_id` → [Manifest](#manifest).`content_ptr_id` where `content_type_id` is Manifest (generic, `Manifest.user_roles`)
+- `object_id` → [Tag](#tag).`content_ptr_id` where `content_type_id` is Tag (generic, `Tag.user_roles`)
+- `object_id` → [ManifestSignature](#manifestsignature).`content_ptr_id` where `content_type_id` is ManifestSignature (generic, `ManifestSignature.user_roles`)
+- `object_id` → [ContainerNamespace](#containernamespace).`pulp_id` where `content_type_id` is ContainerNamespace (generic, `ContainerNamespace.user_roles`)
+- `object_id` → [ContainerRemote](#containerremote).`remote_ptr_id` where `content_type_id` is ContainerRemote (generic, `ContainerRemote.user_roles`)
+- `object_id` → [ContainerPullThroughRemote](#containerpullthroughremote).`remote_ptr_id` where `content_type_id` is ContainerPullThroughRemote (generic, `ContainerPullThroughRemote.user_roles`)
+- `object_id` → [ManifestSigningService](#manifestsigningservice).`signingservice_ptr_id` where `content_type_id` is ManifestSigningService (generic, `ManifestSigningService.user_roles`)
+- `object_id` → [ContainerRepository](#containerrepository).`repository_ptr_id` where `content_type_id` is ContainerRepository (generic, `ContainerRepository.user_roles`)
+- `object_id` → [ContainerPushRepository](#containerpushrepository).`repository_ptr_id` where `content_type_id` is ContainerPushRepository (generic, `ContainerPushRepository.user_roles`)
+- `object_id` → [ContainerPullThroughDistribution](#containerpullthroughdistribution).`distribution_ptr_id` where `content_type_id` is ContainerPullThroughDistribution (generic, `ContainerPullThroughDistribution.user_roles`)
+- `object_id` → [ContainerDistribution](#containerdistribution).`distribution_ptr_id` where `content_type_id` is ContainerDistribution (generic, `ContainerDistribution.user_roles`)
+- `object_id` → [container.Upload](#containerupload).`upload_ptr_id` where `content_type_id` is container.Upload (generic, `container.Upload.user_roles`)
 
 ## GroupRole
 
@@ -2427,6 +2448,7 @@ Relations:
 - `object_id` → [Repository](#repository).`pulp_id` where `content_type_id` is Repository (generic, `Repository.group_roles`)
 - `object_id` → [Remote](#remote).`pulp_id` where `content_type_id` is Remote (generic, `Remote.group_roles`)
 - `object_id` → [RepositoryContent](#repositorycontent).`pulp_id` where `content_type_id` is RepositoryContent (generic, `RepositoryContent.group_roles`)
+- `object_id` → [RepositoryContentArtifact](#repositorycontentartifact).`pulp_id` where `content_type_id` is RepositoryContentArtifact (generic, `RepositoryContentArtifact.group_roles`)
 - `object_id` → [RepositoryVersion](#repositoryversion).`pulp_id` where `content_type_id` is RepositoryVersion (generic, `RepositoryVersion.group_roles`)
 - `object_id` → [Export](#export).`pulp_id` where `content_type_id` is Export (generic, `Export.group_roles`)
 - `object_id` → [ExportedResource](#exportedresource).`pulp_id` where `content_type_id` is ExportedResource (generic, `ExportedResource.group_roles`)
@@ -2474,19 +2496,6 @@ Relations:
 - `object_id` → [FilePublication](#filepublication).`publication_ptr_id` where `content_type_id` is FilePublication (generic, `FilePublication.group_roles`)
 - `object_id` → [FileDistribution](#filedistribution).`distribution_ptr_id` where `content_type_id` is FileDistribution (generic, `FileDistribution.group_roles`)
 - `object_id` → [FileAlternateContentSource](#filealternatecontentsource).`alternatecontentsource_ptr_id` where `content_type_id` is FileAlternateContentSource (generic, `FileAlternateContentSource.group_roles`)
-- `object_id` → [Blob](#blob).`content_ptr_id` where `content_type_id` is Blob (generic, `Blob.group_roles`)
-- `object_id` → [Manifest](#manifest).`content_ptr_id` where `content_type_id` is Manifest (generic, `Manifest.group_roles`)
-- `object_id` → [Tag](#tag).`content_ptr_id` where `content_type_id` is Tag (generic, `Tag.group_roles`)
-- `object_id` → [ManifestSignature](#manifestsignature).`content_ptr_id` where `content_type_id` is ManifestSignature (generic, `ManifestSignature.group_roles`)
-- `object_id` → [ContainerNamespace](#containernamespace).`pulp_id` where `content_type_id` is ContainerNamespace (generic, `ContainerNamespace.group_roles`)
-- `object_id` → [ContainerRemote](#containerremote).`remote_ptr_id` where `content_type_id` is ContainerRemote (generic, `ContainerRemote.group_roles`)
-- `object_id` → [ContainerPullThroughRemote](#containerpullthroughremote).`remote_ptr_id` where `content_type_id` is ContainerPullThroughRemote (generic, `ContainerPullThroughRemote.group_roles`)
-- `object_id` → [ManifestSigningService](#manifestsigningservice).`signingservice_ptr_id` where `content_type_id` is ManifestSigningService (generic, `ManifestSigningService.group_roles`)
-- `object_id` → [ContainerRepository](#containerrepository).`repository_ptr_id` where `content_type_id` is ContainerRepository (generic, `ContainerRepository.group_roles`)
-- `object_id` → [ContainerPushRepository](#containerpushrepository).`repository_ptr_id` where `content_type_id` is ContainerPushRepository (generic, `ContainerPushRepository.group_roles`)
-- `object_id` → [ContainerPullThroughDistribution](#containerpullthroughdistribution).`distribution_ptr_id` where `content_type_id` is ContainerPullThroughDistribution (generic, `ContainerPullThroughDistribution.group_roles`)
-- `object_id` → [ContainerDistribution](#containerdistribution).`distribution_ptr_id` where `content_type_id` is ContainerDistribution (generic, `ContainerDistribution.group_roles`)
-- `object_id` → [container.Upload](#containerupload).`upload_ptr_id` where `content_type_id` is container.Upload (generic, `container.Upload.group_roles`)
 - `object_id` → [ansible.Role](#ansiblerole).`content_ptr_id` where `content_type_id` is ansible.Role (generic, `ansible.Role.group_roles`)
 - `object_id` → [Collection](#collection).`pulp_id` where `content_type_id` is Collection (generic, `Collection.group_roles`)
 - `object_id` → [AnsibleNamespace](#ansiblenamespace).`pulp_id` where `content_type_id` is AnsibleNamespace (generic, `AnsibleNamespace.group_roles`)
@@ -2510,6 +2519,19 @@ Relations:
 - `object_id` → [PythonRemote](#pythonremote).`remote_ptr_id` where `content_type_id` is PythonRemote (generic, `PythonRemote.group_roles`)
 - `object_id` → [PythonRepository](#pythonrepository).`repository_ptr_id` where `content_type_id` is PythonRepository (generic, `PythonRepository.group_roles`)
 - `object_id` → [PythonBlocklistEntry](#pythonblocklistentry).`pulp_id` where `content_type_id` is PythonBlocklistEntry (generic, `PythonBlocklistEntry.group_roles`)
+- `object_id` → [Blob](#blob).`content_ptr_id` where `content_type_id` is Blob (generic, `Blob.group_roles`)
+- `object_id` → [Manifest](#manifest).`content_ptr_id` where `content_type_id` is Manifest (generic, `Manifest.group_roles`)
+- `object_id` → [Tag](#tag).`content_ptr_id` where `content_type_id` is Tag (generic, `Tag.group_roles`)
+- `object_id` → [ManifestSignature](#manifestsignature).`content_ptr_id` where `content_type_id` is ManifestSignature (generic, `ManifestSignature.group_roles`)
+- `object_id` → [ContainerNamespace](#containernamespace).`pulp_id` where `content_type_id` is ContainerNamespace (generic, `ContainerNamespace.group_roles`)
+- `object_id` → [ContainerRemote](#containerremote).`remote_ptr_id` where `content_type_id` is ContainerRemote (generic, `ContainerRemote.group_roles`)
+- `object_id` → [ContainerPullThroughRemote](#containerpullthroughremote).`remote_ptr_id` where `content_type_id` is ContainerPullThroughRemote (generic, `ContainerPullThroughRemote.group_roles`)
+- `object_id` → [ManifestSigningService](#manifestsigningservice).`signingservice_ptr_id` where `content_type_id` is ManifestSigningService (generic, `ManifestSigningService.group_roles`)
+- `object_id` → [ContainerRepository](#containerrepository).`repository_ptr_id` where `content_type_id` is ContainerRepository (generic, `ContainerRepository.group_roles`)
+- `object_id` → [ContainerPushRepository](#containerpushrepository).`repository_ptr_id` where `content_type_id` is ContainerPushRepository (generic, `ContainerPushRepository.group_roles`)
+- `object_id` → [ContainerPullThroughDistribution](#containerpullthroughdistribution).`distribution_ptr_id` where `content_type_id` is ContainerPullThroughDistribution (generic, `ContainerPullThroughDistribution.group_roles`)
+- `object_id` → [ContainerDistribution](#containerdistribution).`distribution_ptr_id` where `content_type_id` is ContainerDistribution (generic, `ContainerDistribution.group_roles`)
+- `object_id` → [container.Upload](#containerupload).`upload_ptr_id` where `content_type_id` is container.Upload (generic, `container.Upload.group_roles`)
 
 ## ProfileArtifact
 
@@ -2760,7 +2782,7 @@ Relations:
 
 Table `core_repository`, app `core`.
 
-Subclasses (multi-table): [OpenPGPKeyring](#openpgpkeyring), [FileRepository](#filerepository), [ContainerRepository](#containerrepository), [ContainerPushRepository](#containerpushrepository), [AnsibleRepository](#ansiblerepository), [PythonRepository](#pythonrepository).
+Subclasses (multi-table): [OpenPGPKeyring](#openpgpkeyring), [FileRepository](#filerepository), [AnsibleRepository](#ansiblerepository), [PythonRepository](#pythonrepository), [ContainerRepository](#containerrepository), [ContainerPushRepository](#containerpushrepository).
 
 Columns from `MasterModel` (abstract): `pulp_type`.
 
@@ -2779,6 +2801,9 @@ Fields:
     retain_checkpoints (models.PositiveIntegerField): Number of checkpoint publications to
         keep as checkpoints.
     user_hidden (models.BooleanField): Whether to expose this repo to users via the API
+    versioned (models.BooleanField): Whether the repository tracks its content in repository
+        versions. Unversioned repositories keep their content directly in RepositoryContent.
+        Can only be set on creation.
 
 Relations:
 
@@ -2801,6 +2826,7 @@ Relations:
 | `retain_repo_versions` | `PositiveIntegerField` | `integer` | yes |  | `None` |  |
 | `retain_checkpoints` | `PositiveIntegerField` | `integer` | yes |  | `None` |  |
 | `user_hidden` | `BooleanField` | `boolean` |  |  | `False` |  |
+| `versioned` | `BooleanField` | `boolean` |  |  | `True` |  |
 | `remote_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
 | `pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
 
@@ -2823,24 +2849,25 @@ Relations:
 - `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
 - `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
 - [RepositoryContent](#repositorycontent).`repository_id` → `pulp_id`, on delete cascade
+- [RepositoryContentArtifact](#repositorycontentartifact).`repository_id` → `pulp_id`, on delete cascade
 - [RepositoryVersion](#repositoryversion).`repository_id` → `pulp_id`, on delete cascade
 - `core_pulp_exporter` — many to many with [PulpExporter](#pulpexporter)
 - [PulpImporterRepository](#pulpimporterrepository).`repository_id` → `pulp_id`, on delete cascade
 - [Distribution](#distribution).`repository_id` → `pulp_id`, on delete set null
 - [OpenPGPKeyring](#openpgpkeyring).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [FileRepository](#filerepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [ContainerRepository](#containerrepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [ContainerPushRepository](#containerpushrepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [container.Upload](#containerupload).`repository_id` → `pulp_id`, on delete cascade
 - [DownloadLog](#downloadlog).`repository_id` → `pulp_id`, on delete cascade
 - [AnsibleRepository](#ansiblerepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [PythonRepository](#pythonrepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [ContainerRepository](#containerrepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [ContainerPushRepository](#containerpushrepository).`repository_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [container.Upload](#containerupload).`repository_id` → `pulp_id`, on delete cascade
 
 ## Remote
 
 Table `core_remote`, app `core`.
 
-Subclasses (multi-table): [FileRemote](#fileremote), [FileGitRemote](#filegitremote), [ContainerRemote](#containerremote), [ContainerPullThroughRemote](#containerpullthroughremote), [RoleRemote](#roleremote), [CollectionRemote](#collectionremote), [GitRemote](#gitremote), [PythonRemote](#pythonremote).
+Subclasses (multi-table): [FileRemote](#fileremote), [FileGitRemote](#filegitremote), [RoleRemote](#roleremote), [CollectionRemote](#collectionremote), [GitRemote](#gitremote), [PythonRemote](#pythonremote), [ContainerRemote](#containerremote), [ContainerPullThroughRemote](#containerpullthroughremote).
 
 Columns from `MasterModel` (abstract): `pulp_type`.
 
@@ -2941,12 +2968,12 @@ Relations:
 - [Distribution](#distribution).`remote_id` → `pulp_id`, on delete set null
 - [FileRemote](#fileremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [FileGitRemote](#filegitremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [ContainerRemote](#containerremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [ContainerPullThroughRemote](#containerpullthroughremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [RoleRemote](#roleremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [CollectionRemote](#collectionremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [GitRemote](#gitremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [PythonRemote](#pythonremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [ContainerRemote](#containerremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [ContainerPullThroughRemote](#containerpullthroughremote).`remote_ptr_id` → `pulp_id`, parent link, on delete cascade
 
 ## RepositoryContent
 
@@ -2965,7 +2992,7 @@ Relations:
     content (models.ForeignKey): The associated content.
     repository (models.ForeignKey): The associated repository.
     version_added (models.ForeignKey): The RepositoryVersion which added the referenced
-        Content.
+        Content. Null for content of unversioned repositories.
     version_removed (models.ForeignKey): The RepositoryVersion which removed the referenced
         Content.
 
@@ -2978,7 +3005,7 @@ Relations:
 | `pulp_last_updated` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
 | `content_id` | `ForeignKey` | `uuid` |  | FK |  |  |
 | `repository_id` | `ForeignKey` | `uuid` |  | FK |  |  |
-| `version_added_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `version_added_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
 | `version_removed_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
 
 Indexes:
@@ -2989,6 +3016,7 @@ Indexes:
 - index `core_repositorycontent_version_removed_id_4d75bc32` on `version_removed_id`
 - unique `core_repositorycontent_repository_id_content_id_fb06c181_uniq` on `repository_id`, `content_id`, `version_added_id`
 - unique `core_repositorycontent_repository_id_content_id_df902e11_uniq` on `repository_id`, `content_id`, `version_removed_id`
+- unique `unique_unversioned_repository_content` on `repository_id`, `content_id` where `"version_added_id" IS NULL`
 
 Relations:
 
@@ -2996,6 +3024,84 @@ Relations:
 - `repository_id` → [Repository](#repository).`pulp_id`, on delete cascade
 - `version_added_id` → [RepositoryVersion](#repositoryversion).`pulp_id`, on delete restrict
 - `version_removed_id` → [RepositoryVersion](#repositoryversion).`pulp_id`, on delete restrict
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## RepositoryContentArtifact
+
+Table `core_repositorycontentartifact`, app `core`.
+
+Columns from `BaseModel` (abstract): `pulp_id`, `pulp_created`, `pulp_last_updated`.
+
+The current-state path index of an unversioned repository.
+
+A live-only index of the content an unversioned repository serves right now,
+maintained incrementally on the unversioned write path. It plays two roles with one structure:
+
+* **File (leaf) rows** (`is_dir=False`) key the content at a path. The partial-free
+  `UNIQUE (pulp_domain, repository, relative_path)` is the write serialization point that
+  keeps one live unit per path (concurrent adds at a path contend per-path, last writer wins),
+  and the point-probe that makes a no-match path lookup O(1) instead of an instance-wide scan.
+* **Directory rows** (`is_dir=True`) carry `child_count` as a refcount of their direct
+  children, so a directory listing is one equality scan on `(repository, parent_dir)` —
+  O(children), not O(repo) — returning the immediate children with metadata inline.
+
+All invariant maintenance (the displaced-content removal from RepositoryContent and the
+directory refcounting) is enforced by PL/pgSQL triggers on this table, so no writer can leave
+it inconsistent. See the migrations installing those triggers.
+
+Fields:
+
+    relative_path (models.TextField): Full path of the entry within the repository.
+    parent_dir (models.TextField): Immediate parent directory, with a trailing slash; the
+        empty string for entries at the root.
+    child_name (models.TextField): The entry's name within `parent_dir`; a trailing slash
+        when `is_dir`.
+    is_dir (models.BooleanField): Whether the row is a directory (True) or a file (False).
+    size (models.BigIntegerField): File size in bytes, when known; null for directories and
+        on-demand files of unknown size.
+    last_modified (models.DateTimeField): The newest contributing change; for a directory the
+        maximum over its children.
+    child_count (models.PositiveIntegerField): Directory rows only: number of direct children.
+
+Relations:
+
+    repository (models.ForeignKey): The unversioned repository this entry belongs to.
+    pulp_domain (models.ForeignKey): The domain the entry is a part of.
+    content_artifact (models.ForeignKey): The content artifact served at this path; null for
+        directory rows.
+
+![RepositoryContentArtifact and the models it relates to](tables/RepositoryContentArtifact.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pulp_id` | `UUIDField` | `uuid` |  | PK | `pulp_uuid()` |  |
+| `pulp_created` | `DateTimeField` | `timestamp with time zone` |  |  | `now()` |  |
+| `pulp_last_updated` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
+| `repository_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
+| `content_artifact_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
+| `relative_path` | `TextField` | `text` |  |  |  |  |
+| `parent_dir` | `TextField` | `text` |  |  |  |  |
+| `child_name` | `TextField` | `text` |  |  |  |  |
+| `is_dir` | `BooleanField` | `boolean` |  |  | `False` |  |
+| `size` | `BigIntegerField` | `bigint` | yes |  |  |  |
+| `last_modified` | `DateTimeField` | `timestamp with time zone` | yes |  |  |  |
+| `child_count` | `PositiveIntegerField` | `integer` |  |  | `0` |  |
+
+Indexes:
+
+- index `core_repositorycontentartifact_repository_id_44d36f9f` on `repository_id`
+- index `core_repositorycontentartifact_pulp_domain_id_d9fa14ac` on `pulp_domain_id`
+- index `core_repositorycontentartifact_content_artifact_id_e23fc835` on `content_artifact_id`
+- unique `unique_repository_content_artifact_path` on `pulp_domain_id`, `repository_id`, `relative_path`
+- index `core_rca_parent_dir_idx` on `repository_id`, `parent_dir`
+
+Relations:
+
+- `repository_id` → [Repository](#repository).`pulp_id`, on delete cascade
+- `pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
+- `content_artifact_id` → [ContentArtifact](#contentartifact).`pulp_id`, on delete cascade
 - `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
 - `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
 
@@ -3842,7 +3948,7 @@ Relations:
 
 Table `core_distribution`, app `core`.
 
-Subclasses (multi-table): [ArtifactDistribution](#artifactdistribution), [OpenPGPDistribution](#openpgpdistribution), [FileDistribution](#filedistribution), [ContainerPullThroughDistribution](#containerpullthroughdistribution), [ContainerDistribution](#containerdistribution), [AnsibleDistribution](#ansibledistribution), [PythonDistribution](#pythondistribution).
+Subclasses (multi-table): [ArtifactDistribution](#artifactdistribution), [OpenPGPDistribution](#openpgpdistribution), [FileDistribution](#filedistribution), [AnsibleDistribution](#ansibledistribution), [PythonDistribution](#pythondistribution), [ContainerPullThroughDistribution](#containerpullthroughdistribution), [ContainerDistribution](#containerdistribution).
 
 Columns from `MasterModel` (abstract): `pulp_type`.
 
@@ -3929,10 +4035,10 @@ Relations:
 - [DistributedPublication](#distributedpublication).`distribution_id` → `pulp_id`, on delete cascade
 - [OpenPGPDistribution](#openpgpdistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [FileDistribution](#filedistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [ContainerPullThroughDistribution](#containerpullthroughdistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
-- [ContainerDistribution](#containerdistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [AnsibleDistribution](#ansibledistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
 - [PythonDistribution](#pythondistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [ContainerPullThroughDistribution](#containerpullthroughdistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
+- [ContainerDistribution](#containerdistribution).`distribution_ptr_id` → `pulp_id`, parent link, on delete cascade
 
 ## ArtifactDistribution
 
@@ -4780,589 +4886,6 @@ Alternate Content Source for 'file" content.
 Relations:
 
 - `alternatecontentsource_ptr_id` → [AlternateContentSource](#alternatecontentsource).`pulp_id`, parent link, on delete cascade
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## Blob
-
-Table `container_blob`, app `container`.
-
-Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
-
-A blob defined within a manifest.
-
-The actual blob file is stored as an artifact.
-
-Fields:
-    digest (models.TextField): The blob digest.
-
-Relations:
-    manifest (models.ForeignKey): Many-to-one relationship with Manifest.
-
-![Blob and the models it relates to](tables/Blob.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `digest` | `TextField` | `text` |  |  |  |  |
-| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
-
-Indexes:
-
-- index `container_blob_digest_c5346679` on `digest`
-- index `container_blob_digest_c5346679_like` on `digest` (`text_pattern_ops`)
-- index `container_blob__pulp_domain_id_2b86fe9d` on `_pulp_domain_id`
-- unique `container_blob_digest__pulp_domain_id_b6e4dc87_uniq` on `digest`, `_pulp_domain_id`
-
-Relations:
-
-- `container_manifest` — many to many with [Manifest](#manifest), through [BlobManifest](#blobmanifest)
-- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
-- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-- [Manifest](#manifest).`config_blob_id` → `content_ptr_id`, on delete cascade
-- [BlobManifest](#blobmanifest).`manifest_blob_id` → `content_ptr_id`, on delete cascade
-- `container_containerrepository` — many to many with [ContainerRepository](#containerrepository)
-- `container_containerpushrepository` — many to many with [ContainerPushRepository](#containerpushrepository)
-
-## Manifest
-
-Table `container_manifest`, app `container`.
-
-Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
-
-A container manifest.
-
-This content has one artifact.
-
-Fields:
-    digest (models.TextField): The manifest digest.
-    schema_version (models.IntegerField): The manifest schema version.
-    media_type (models.TextField): The manifest media type.
-    type (models.TextField): The manifest's type (flatpak, bootable, signature, etc.).
-    data (models.TextField): The manifest's data in text format.
-    annotations (models.JSONField): Metadata stored inside the image manifest.
-    labels (models.JSONField): Metadata stored inside the image configuration.
-    is_bootable (models.BooleanField): Indicates whether the image is bootable or not.
-    is_flatpak (models.BooleanField): Indicates whether the image is a flatpak package or not.
-    architecture (models.TextField): CPU architecture for which the binaries in the image are
-        designed to run.
-    os (models.TextField): Operating System which the image is built to run on.
-    compressed_image_size (models.IntegerField): Sum of the sizes, in bytes, of all compressed
-        layers.
-
-Relations:
-    blobs (models.ManyToManyField): Many-to-many relationship with Blob.
-    config_blob (models.ForeignKey): Blob that contains configuration for this Manifest.
-    listed_manifests (models.ManyToManyField): Many-to-many relationship with Manifest. This
-        field is used only for a manifest-list type Manifests.
-
-![Manifest and the models it relates to](tables/Manifest.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `digest` | `TextField` | `text` |  |  |  |  |
-| `schema_version` | `IntegerField` | `integer` |  |  |  |  |
-| `media_type` | `ManifestMediaType` | `text` |  |  |  |  |
-| `type` | `CharField` | `varchar` | yes |  |  |  |
-| `data` | `TextField` | `text` | yes |  |  |  |
-| `annotations` | `JSONField` | `jsonb` |  |  | `dict()` |  |
-| `labels` | `JSONField` | `jsonb` |  |  | `dict()` |  |
-| `architecture` | `TextField` | `text` | yes |  |  |  |
-| `os` | `TextField` | `text` | yes |  |  |  |
-| `compressed_image_size` | `BigIntegerField` | `bigint` | yes |  |  |  |
-| `is_bootable` | `BooleanField` | `boolean` |  |  | `False` |  |
-| `is_flatpak` | `BooleanField` | `boolean` |  |  | `False` |  |
-| `config_blob_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
-| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
-
-Indexes:
-
-- index `container_manifest_digest_d362b1f0` on `digest`
-- index `container_manifest_digest_d362b1f0_like` on `digest` (`text_pattern_ops`)
-- index `container_manifest_config_blob_id_cdbfab2b` on `config_blob_id`
-- index `container_manifest__pulp_domain_id_e4b06bf3` on `_pulp_domain_id`
-- unique `container_manifest_digest__pulp_domain_id_f58b0590_uniq` on `digest`, `_pulp_domain_id`
-
-Relations:
-
-- `blobs` — many to many with [Blob](#blob), through [BlobManifest](#blobmanifest)
-- `listed_manifests` — many to many with [Manifest](#manifest), through [ManifestListManifest](#manifestlistmanifest)
-- `container_manifest` — many to many with [Manifest](#manifest), through [ManifestListManifest](#manifestlistmanifest)
-- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
-- `config_blob_id` → [Blob](#blob).`content_ptr_id`, on delete cascade
-- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-- [BlobManifest](#blobmanifest).`manifest_id` → `content_ptr_id`, on delete cascade
-- [ManifestListManifest](#manifestlistmanifest).`image_manifest_id` → `content_ptr_id`, on delete cascade
-- [ManifestListManifest](#manifestlistmanifest).`manifest_list_id` → `content_ptr_id`, on delete cascade
-- [Tag](#tag).`tagged_manifest_id` → `content_ptr_id`, on delete cascade
-- [ManifestSignature](#manifestsignature).`signed_manifest_id` → `content_ptr_id`, on delete cascade
-- `container_containerrepository` — many to many with [ContainerRepository](#containerrepository)
-- `container_containerpushrepository` — many to many with [ContainerPushRepository](#containerpushrepository)
-
-## BlobManifest
-
-Table `container_blobmanifest`, app `container`.
-
-Many-to-many relationship between Blobs and Manifests.
-
-![BlobManifest and the models it relates to](tables/BlobManifest.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
-| `manifest_id` | `ForeignKey` | `uuid` |  | FK |  |  |
-| `manifest_blob_id` | `ForeignKey` | `uuid` |  | FK |  |  |
-
-Indexes:
-
-- index `container_blobmanifest_manifest_id_a9f8feee` on `manifest_id`
-- index `container_blobmanifest_manifest_blob_id_8382ada3` on `manifest_blob_id`
-- unique `container_blobmanifest_manifest_id_manifest_blo_05da3e8d_uniq` on `manifest_id`, `manifest_blob_id`
-
-Relations:
-
-- `manifest_id` → [Manifest](#manifest).`content_ptr_id`, on delete cascade
-- `manifest_blob_id` → [Blob](#blob).`content_ptr_id`, on delete cascade
-
-## ManifestListManifest
-
-Table `container_manifestlistmanifest`, app `container`.
-
-The manifest referenced by a manifest list.
-
-Fields:
-    architecture (models.TextField): The platform architecture.
-    variant (models.TextField): The platform variant.
-    features (models.TextField): The platform features.
-    os (models.TextField): The platform OS name.
-    os_version (models.TextField): The platform OS version.
-    os_features (models.TextField): The platform OS features.
-
-Relations:
-    image_manifest (models.ForeignKey): Many-to-one relationship with Manifest.
-    manifest_list (models.ForeignKey): Many-to-one relationship with ManifestList.
-
-![ManifestListManifest and the models it relates to](tables/ManifestListManifest.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
-| `architecture` | `TextField` | `text` |  |  | `''` |  |
-| `os` | `TextField` | `text` |  |  | `''` |  |
-| `os_version` | `TextField` | `text` |  |  | `''` |  |
-| `os_features` | `TextField` | `text` |  |  | `''` |  |
-| `features` | `TextField` | `text` |  |  | `''` |  |
-| `variant` | `TextField` | `text` |  |  | `''` |  |
-| `image_manifest_id` | `ForeignKey` | `uuid` |  | FK |  |  |
-| `manifest_list_id` | `ForeignKey` | `uuid` |  | FK |  |  |
-
-Indexes:
-
-- index `container_manifestlistmanifest_image_manifest_id_dfef7fa1` on `image_manifest_id`
-- index `container_manifestlistmanifest_manifest_list_id_56c413df` on `manifest_list_id`
-- unique `container_manifestlistma_image_manifest_id_manife_d1193c3b_uniq` on `image_manifest_id`, `manifest_list_id`
-
-Relations:
-
-- `image_manifest_id` → [Manifest](#manifest).`content_ptr_id`, on delete cascade
-- `manifest_list_id` → [Manifest](#manifest).`content_ptr_id`, on delete cascade
-
-## Tag
-
-Table `container_tag`, app `container`.
-
-Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
-
-A tagged Manifest.
-
-Fields:
-    name (models.TextField): The tag name.
-
-Relations:
-    tagged_manifest (models.ForeignKey): A referenced Manifest.
-
-![Tag and the models it relates to](tables/Tag.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `name` | `TextField` | `text` |  |  |  |  |
-| `tagged_manifest_id` | `ForeignKey` | `uuid` |  | FK |  |  |
-| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
-
-Indexes:
-
-- index `container_tag_name_415c334a` on `name`
-- index `container_tag_name_415c334a_like` on `name` (`text_pattern_ops`)
-- index `container_tag_tagged_manifest_id_e9ace947` on `tagged_manifest_id`
-- index `container_tag__pulp_domain_id_14b34e92` on `_pulp_domain_id`
-- unique `container_tag_name_tagged_manifest_id__5006d312_uniq` on `name`, `tagged_manifest_id`, `_pulp_domain_id`
-
-Relations:
-
-- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
-- `tagged_manifest_id` → [Manifest](#manifest).`content_ptr_id`, on delete cascade
-- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## ManifestSignature
-
-Table `container_manifestsignature`, app `container`.
-
-Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
-
-A signature for a manifest.
-
-Fields:
-    name (models.TextField): A signature name in the 'manifest_digest@random_name' format.
-    digest (models.TextField): A signature sha256 digest prepended with its algorithm `sha256:`.
-    type (models.TextField): A signature type as specified in signature metadata. Currently
-                             it's only "atomic container signature".
-    key_id (models.TextField): A PGP key id (last 8 bytes of the fingerprint).
-    fingerprint (models.TextField): A PGP key fingerprint
-    timestamp (models.PositiveIntegerField): A signature timestamp identified by gpg.
-    creator (models.TextField): A signature creator.
-    data (models.TextField): A signature, base64 encoded.
-
-Relations:
-    signed_manifest (models.ForeignKey): A manifest this signature is relevant to.
-
-![ManifestSignature and the models it relates to](tables/ManifestSignature.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `name` | `TextField` | `text` |  |  |  |  |
-| `digest` | `TextField` | `text` |  |  |  |  |
-| `type` | `ManifestSignatureType` | `text` |  |  |  |  |
-| `key_id` | `TextField` | `text` |  |  |  |  |
-| `fingerprint` | `TextField` | `text` | yes |  |  |  |
-| `timestamp` | `PositiveIntegerField` | `integer` |  |  |  |  |
-| `creator` | `TextField` | `text` |  |  |  |  |
-| `data` | `TextField` | `text` |  |  |  |  |
-| `signed_manifest_id` | `ForeignKey` | `uuid` |  | FK |  |  |
-| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
-
-Indexes:
-
-- index `container_manifestsignature_name_ab51eb5d` on `name`
-- index `container_manifestsignature_name_ab51eb5d_like` on `name` (`text_pattern_ops`)
-- index `container_manifestsignature_key_id_94a89359` on `key_id`
-- index `container_manifestsignature_key_id_94a89359_like` on `key_id` (`text_pattern_ops`)
-- index `container_manifestsignature_fingerprint_85591d0a` on `fingerprint`
-- index `container_manifestsignature_fingerprint_85591d0a_like` on `fingerprint` (`text_pattern_ops`)
-- index `container_manifestsignature_signed_manifest_id_2b052f16` on `signed_manifest_id`
-- index `container_manifestsignature__pulp_domain_id_9312ca41` on `_pulp_domain_id`
-- unique `container_manifestsignat_digest__pulp_domain_id_3b91b79a_uniq` on `digest`, `_pulp_domain_id`
-
-Relations:
-
-- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
-- `signed_manifest_id` → [Manifest](#manifest).`content_ptr_id`, on delete cascade
-- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## ContainerNamespace
-
-Table `container_containernamespace`, app `container`.
-
-Columns from `BaseModel` (abstract): `pulp_id`, `pulp_created`, `pulp_last_updated`.
-
-Namespace for the container registry.
-
-Fields:
-    name (models.TextField): The name of the namespace.
-    pulp_labels (HStoreField): Key-value pairs for labeling and organizing namespaces.
-
-![ContainerNamespace and the models it relates to](tables/ContainerNamespace.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `pulp_id` | `UUIDField` | `uuid` |  | PK | `pulp_uuid()` |  |
-| `pulp_created` | `DateTimeField` | `timestamp with time zone` |  |  | `now()` |  |
-| `pulp_last_updated` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
-| `name` | `TextField` | `text` |  |  |  |  |
-| `pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
-| `pulp_labels` | `HStoreField` | `hstore` |  |  | `dict()` |  |
-
-Indexes:
-
-- index `container_containernamespace_name_d554fc3d` on `name`
-- index `container_containernamespace_name_d554fc3d_like` on `name` (`text_pattern_ops`)
-- index `container_containernamespace_pulp_domain_id_da32318a` on `pulp_domain_id`
-- unique `container_containernamespace_name_pulp_domain_id_b6b076cf_uniq` on `name`, `pulp_domain_id`
-
-Relations:
-
-- `pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-- [ContainerPullThroughDistribution](#containerpullthroughdistribution).`namespace_id` → `pulp_id`, on delete cascade
-- [ContainerDistribution](#containerdistribution).`namespace_id` → `pulp_id`, on delete cascade
-
-## ContainerRemote
-
-Table `container_containerremote`, app `container`.
-
-Inherits from [Remote](#remote) (multi-table): its rows are joined on `remote_ptr_id`.
-
-A Remote for ContainerContent.
-
-Fields:
-    upstream_name (models.TextField): The name of the image at the remote.
-    include_foreign_layers (models.BooleanField): Foreign layers in the remote
-        are included. They are not included by default.
-    includes (fields.ArrayField): List of tags (with optional wildcards) and/or
-        digests (sha256:<hex>) to sync.
-    excludes (fields.ArrayField): List of tag patterns to exclude from sync.
-    sigstore (models.TextField): The URL to a sigstore where signatures of container images
-        should be synced from.
-
-![ContainerRemote and the models it relates to](tables/ContainerRemote.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `remote_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `upstream_name` | `TextField` | `text` |  |  |  |  |
-| `include_foreign_layers` | `BooleanField` | `boolean` |  |  | `False` |  |
-| `includes` | `ArrayField` | `text[]` | yes |  |  |  |
-| `excludes` | `ArrayField` | `text[]` | yes |  |  |  |
-| `sigstore` | `TextField` | `text` | yes |  |  |  |
-| `include_tags` | `ArrayField` | `text[]` | yes |  |  |  |
-| `exclude_tags` | `ArrayField` | `text[]` | yes |  |  |  |
-
-Indexes:
-
-- index `container_containerremote_upstream_name_7fbaf0d4` on `upstream_name`
-- index `container_containerremote_upstream_name_7fbaf0d4_like` on `upstream_name` (`text_pattern_ops`)
-
-Relations:
-
-- `remote_ptr_id` → [Remote](#remote).`pulp_id`, parent link, on delete cascade
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## ContainerPullThroughRemote
-
-Table `container_containerpullthroughremote`, app `container`.
-
-Inherits from [Remote](#remote) (multi-table): its rows are joined on `remote_ptr_id`.
-
-A remote for pull-through caching, omitting the requirement for the upstream name.
-
-This remote is used for instantiating new regular container remotes with the upstream name.
-Configuring credentials and everything related to container workflows can be therefore done
-from within a single instance of this remote.
-
-![ContainerPullThroughRemote and the models it relates to](tables/ContainerPullThroughRemote.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `remote_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `includes` | `ArrayField` | `text[]` | yes |  |  |  |
-| `excludes` | `ArrayField` | `text[]` | yes |  |  |  |
-
-Relations:
-
-- `remote_ptr_id` → [Remote](#remote).`pulp_id`, parent link, on delete cascade
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## ManifestSigningService
-
-Table `container_manifestsigningservice`, app `container`.
-
-Inherits from [SigningService](#signingservice) (multi-table): its rows are joined on `signingservice_ptr_id`.
-
-Signing service used for creating container signatures.
-
-![ManifestSigningService and the models it relates to](tables/ManifestSigningService.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `signingservice_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-
-Relations:
-
-- `signingservice_ptr_id` → [SigningService](#signingservice).`pulp_id`, parent link, on delete cascade
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-- [ContainerRepository](#containerrepository).`manifest_signing_service_id` → `signingservice_ptr_id`, on delete set null
-- [ContainerPushRepository](#containerpushrepository).`manifest_signing_service_id` → `signingservice_ptr_id`, on delete set null
-
-## ContainerRepository
-
-Table `container_containerrepository`, app `container`.
-
-Inherits from [Repository](#repository) (multi-table): its rows are joined on `repository_ptr_id`.
-
-Repository for "container" content.
-
-This Repository type is designed for standard pulp operations, and can be distributed as a
-read only registry.
-
-Relations:
-    manifest_signing_service (models.ForeignKey): ManifestSigningService this repository will
-                                                  use for signing content.
-
-![ContainerRepository and the models it relates to](tables/ContainerRepository.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `repository_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `manifest_signing_service_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
-
-Indexes:
-
-- index `container_containerreposit_manifest_signing_service_i_1de73dc2` on `manifest_signing_service_id`
-
-Relations:
-
-- `repository_ptr_id` → [Repository](#repository).`pulp_id`, parent link, on delete cascade
-- `manifest_signing_service_id` → [ManifestSigningService](#manifestsigningservice).`signingservice_ptr_id`, on delete set null
-- `pending_blobs` — many to many with [Blob](#blob)
-- `pending_manifests` — many to many with [Manifest](#manifest)
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## ContainerPushRepository
-
-Table `container_containerpushrepository`, app `container`.
-
-Inherits from [Repository](#repository) (multi-table): its rows are joined on `repository_ptr_id`.
-
-Repository for "container" content.
-
-This repository type is designed for the read and write registry usecase. It will be
-automatically instantiated on authorised push to nonexisting repositories.
-With this repository type, all but the latest repository_version are solely of historical
-interest.
-
-Relations:
-    manifest_signing_service (models.ForeignKey): ManifestSigningService this repository will
-                                                  use for signing content.
-
-![ContainerPushRepository and the models it relates to](tables/ContainerPushRepository.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `repository_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `manifest_signing_service_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
-
-Indexes:
-
-- index `container_containerpushrep_manifest_signing_service_i_1641bcab` on `manifest_signing_service_id`
-
-Relations:
-
-- `repository_ptr_id` → [Repository](#repository).`pulp_id`, parent link, on delete cascade
-- `manifest_signing_service_id` → [ManifestSigningService](#manifestsigningservice).`signingservice_ptr_id`, on delete set null
-- `pending_blobs` — many to many with [Blob](#blob)
-- `pending_manifests` — many to many with [Manifest](#manifest)
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## ContainerPullThroughDistribution
-
-Table `container_containerpullthroughdistribution`, app `container`.
-
-Inherits from [Distribution](#distribution) (multi-table): its rows are joined on `distribution_ptr_id`.
-
-A distribution for pull-through caching, referencing normal distributions.
-
-![ContainerPullThroughDistribution and the models it relates to](tables/ContainerPullThroughDistribution.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `distribution_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `namespace_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
-| `private` | `BooleanField` | `boolean` |  |  | `False` | Restrict pull access to explicitly authorized users. Related distributions inherit this value. Defaults to unrestricted pull access. |
-| `description` | `TextField` | `text` | yes |  |  |  |
-
-Indexes:
-
-- index `container_containerpullthr_namespace_id_4e8843c7` on `namespace_id`
-
-Relations:
-
-- `distribution_ptr_id` → [Distribution](#distribution).`pulp_id`, parent link, on delete cascade
-- `namespace_id` → [ContainerNamespace](#containernamespace).`pulp_id`, on delete cascade
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-- [ContainerDistribution](#containerdistribution).`pull_through_distribution_id` → `distribution_ptr_id`, on delete cascade
-
-## ContainerDistribution
-
-Table `container_containerdistribution`, app `container`.
-
-Inherits from [Distribution](#distribution) (multi-table): its rows are joined on `distribution_ptr_id`.
-
-A container distribution defines how a repository version is distributed by Pulp's webserver.
-
-Fields:
-    private (models.BooleanField): Whether the distribution is private or public.
-                                   Public by default.
-    descripion (models.TextField): Description of the distribution.
-
-Relations:
-    namespace (models.ForeignKey): Namespace the distribution belonds to.
-
-![ContainerDistribution and the models it relates to](tables/ContainerDistribution.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `distribution_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `namespace_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
-| `private` | `BooleanField` | `boolean` |  |  | `False` | Restrict pull access to explicitly authorized users. Defaults to unrestricted pull access. |
-| `description` | `TextField` | `text` | yes |  |  |  |
-| `pull_through_distribution_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
-
-Indexes:
-
-- index `container_containerdistribution_namespace_id_dad12f4c` on `namespace_id`
-- index `container_containerdistrib_pull_through_distribution__41e3cefa` on `pull_through_distribution_id`
-
-Relations:
-
-- `distribution_ptr_id` → [Distribution](#distribution).`pulp_id`, parent link, on delete cascade
-- `namespace_id` → [ContainerNamespace](#containernamespace).`pulp_id`, on delete cascade
-- `pull_through_distribution_id` → [ContainerPullThroughDistribution](#containerpullthroughdistribution).`distribution_ptr_id`, on delete cascade
-- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
-- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
-
-## container.Upload
-
-Table `container_upload`, app `container`.
-
-Inherits from [core.Upload](#coreupload) (multi-table): its rows are joined on `upload_ptr_id`.
-
-Model for tracking Blob uploads.
-
-![container.Upload and the models it relates to](tables/container.Upload.svg)
-
-| Column | Field | Type | Null | Key | Default | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `upload_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
-| `repository_id` | `ForeignKey` | `uuid` |  | FK |  |  |
-| `artifact_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
-
-Indexes:
-
-- index `container_upload_repository_id_df854aa2` on `repository_id`
-- index `container_upload_artifact_id_d1e92ba6` on `artifact_id`
-
-Relations:
-
-- `upload_ptr_id` → [core.Upload](#coreupload).`pulp_id`, parent link, on delete cascade
-- `repository_id` → [Repository](#repository).`pulp_id`, on delete cascade
-- `artifact_id` → [Artifact](#artifact).`pulp_id`, on delete set null
 - `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
 - `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
 
@@ -6231,6 +5754,589 @@ Relations:
 - `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
 - `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
 
+## Blob
+
+Table `container_blob`, app `container`.
+
+Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
+
+A blob defined within a manifest.
+
+The actual blob file is stored as an artifact.
+
+Fields:
+    digest (models.TextField): The blob digest.
+
+Relations:
+    manifest (models.ForeignKey): Many-to-one relationship with Manifest.
+
+![Blob and the models it relates to](tables/Blob.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `digest` | `TextField` | `text` |  |  |  |  |
+| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
+
+Indexes:
+
+- index `container_blob_digest_c5346679` on `digest`
+- index `container_blob_digest_c5346679_like` on `digest` (`text_pattern_ops`)
+- index `container_blob__pulp_domain_id_2b86fe9d` on `_pulp_domain_id`
+- unique `container_blob_digest__pulp_domain_id_b6e4dc87_uniq` on `digest`, `_pulp_domain_id`
+
+Relations:
+
+- `container_manifest` — many to many with [Manifest](#manifest), through [BlobManifest](#blobmanifest)
+- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
+- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+- [Manifest](#manifest).`config_blob_id` → `content_ptr_id`, on delete cascade
+- [BlobManifest](#blobmanifest).`manifest_blob_id` → `content_ptr_id`, on delete cascade
+- `container_containerrepository` — many to many with [ContainerRepository](#containerrepository)
+- `container_containerpushrepository` — many to many with [ContainerPushRepository](#containerpushrepository)
+
+## Manifest
+
+Table `container_manifest`, app `container`.
+
+Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
+
+A container manifest.
+
+This content has one artifact.
+
+Fields:
+    digest (models.TextField): The manifest digest.
+    schema_version (models.IntegerField): The manifest schema version.
+    media_type (models.TextField): The manifest media type.
+    type (models.TextField): The manifest's type (flatpak, bootable, signature, etc.).
+    data (models.TextField): The manifest's data in text format.
+    annotations (models.JSONField): Metadata stored inside the image manifest.
+    labels (models.JSONField): Metadata stored inside the image configuration.
+    is_bootable (models.BooleanField): Indicates whether the image is bootable or not.
+    is_flatpak (models.BooleanField): Indicates whether the image is a flatpak package or not.
+    architecture (models.TextField): CPU architecture for which the binaries in the image are
+        designed to run.
+    os (models.TextField): Operating System which the image is built to run on.
+    compressed_image_size (models.IntegerField): Sum of the sizes, in bytes, of all compressed
+        layers.
+
+Relations:
+    blobs (models.ManyToManyField): Many-to-many relationship with Blob.
+    config_blob (models.ForeignKey): Blob that contains configuration for this Manifest.
+    listed_manifests (models.ManyToManyField): Many-to-many relationship with Manifest. This
+        field is used only for a manifest-list type Manifests.
+
+![Manifest and the models it relates to](tables/Manifest.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `digest` | `TextField` | `text` |  |  |  |  |
+| `schema_version` | `IntegerField` | `integer` |  |  |  |  |
+| `media_type` | `ManifestMediaType` | `text` |  |  |  |  |
+| `type` | `CharField` | `varchar` | yes |  |  |  |
+| `data` | `TextField` | `text` | yes |  |  |  |
+| `annotations` | `JSONField` | `jsonb` |  |  | `dict()` |  |
+| `labels` | `JSONField` | `jsonb` |  |  | `dict()` |  |
+| `architecture` | `TextField` | `text` | yes |  |  |  |
+| `os` | `TextField` | `text` | yes |  |  |  |
+| `compressed_image_size` | `BigIntegerField` | `bigint` | yes |  |  |  |
+| `is_bootable` | `BooleanField` | `boolean` |  |  | `False` |  |
+| `is_flatpak` | `BooleanField` | `boolean` |  |  | `False` |  |
+| `config_blob_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
+| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
+
+Indexes:
+
+- index `container_manifest_digest_d362b1f0` on `digest`
+- index `container_manifest_digest_d362b1f0_like` on `digest` (`text_pattern_ops`)
+- index `container_manifest_config_blob_id_cdbfab2b` on `config_blob_id`
+- index `container_manifest__pulp_domain_id_e4b06bf3` on `_pulp_domain_id`
+- unique `container_manifest_digest__pulp_domain_id_f58b0590_uniq` on `digest`, `_pulp_domain_id`
+
+Relations:
+
+- `blobs` — many to many with [Blob](#blob), through [BlobManifest](#blobmanifest)
+- `listed_manifests` — many to many with [Manifest](#manifest), through [ManifestListManifest](#manifestlistmanifest)
+- `container_manifest` — many to many with [Manifest](#manifest), through [ManifestListManifest](#manifestlistmanifest)
+- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
+- `config_blob_id` → [Blob](#blob).`content_ptr_id`, on delete cascade
+- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+- [BlobManifest](#blobmanifest).`manifest_id` → `content_ptr_id`, on delete cascade
+- [ManifestListManifest](#manifestlistmanifest).`image_manifest_id` → `content_ptr_id`, on delete cascade
+- [ManifestListManifest](#manifestlistmanifest).`manifest_list_id` → `content_ptr_id`, on delete cascade
+- [Tag](#tag).`tagged_manifest_id` → `content_ptr_id`, on delete cascade
+- [ManifestSignature](#manifestsignature).`signed_manifest_id` → `content_ptr_id`, on delete cascade
+- `container_containerrepository` — many to many with [ContainerRepository](#containerrepository)
+- `container_containerpushrepository` — many to many with [ContainerPushRepository](#containerpushrepository)
+
+## BlobManifest
+
+Table `container_blobmanifest`, app `container`.
+
+Many-to-many relationship between Blobs and Manifests.
+
+![BlobManifest and the models it relates to](tables/BlobManifest.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
+| `manifest_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `manifest_blob_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+
+Indexes:
+
+- index `container_blobmanifest_manifest_id_a9f8feee` on `manifest_id`
+- index `container_blobmanifest_manifest_blob_id_8382ada3` on `manifest_blob_id`
+- unique `container_blobmanifest_manifest_id_manifest_blo_05da3e8d_uniq` on `manifest_id`, `manifest_blob_id`
+
+Relations:
+
+- `manifest_id` → [Manifest](#manifest).`content_ptr_id`, on delete cascade
+- `manifest_blob_id` → [Blob](#blob).`content_ptr_id`, on delete cascade
+
+## ManifestListManifest
+
+Table `container_manifestlistmanifest`, app `container`.
+
+The manifest referenced by a manifest list.
+
+Fields:
+    architecture (models.TextField): The platform architecture.
+    variant (models.TextField): The platform variant.
+    features (models.TextField): The platform features.
+    os (models.TextField): The platform OS name.
+    os_version (models.TextField): The platform OS version.
+    os_features (models.TextField): The platform OS features.
+
+Relations:
+    image_manifest (models.ForeignKey): Many-to-one relationship with Manifest.
+    manifest_list (models.ForeignKey): Many-to-one relationship with ManifestList.
+
+![ManifestListManifest and the models it relates to](tables/ManifestListManifest.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
+| `architecture` | `TextField` | `text` |  |  | `''` |  |
+| `os` | `TextField` | `text` |  |  | `''` |  |
+| `os_version` | `TextField` | `text` |  |  | `''` |  |
+| `os_features` | `TextField` | `text` |  |  | `''` |  |
+| `features` | `TextField` | `text` |  |  | `''` |  |
+| `variant` | `TextField` | `text` |  |  | `''` |  |
+| `image_manifest_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `manifest_list_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+
+Indexes:
+
+- index `container_manifestlistmanifest_image_manifest_id_dfef7fa1` on `image_manifest_id`
+- index `container_manifestlistmanifest_manifest_list_id_56c413df` on `manifest_list_id`
+- unique `container_manifestlistma_image_manifest_id_manife_d1193c3b_uniq` on `image_manifest_id`, `manifest_list_id`
+
+Relations:
+
+- `image_manifest_id` → [Manifest](#manifest).`content_ptr_id`, on delete cascade
+- `manifest_list_id` → [Manifest](#manifest).`content_ptr_id`, on delete cascade
+
+## Tag
+
+Table `container_tag`, app `container`.
+
+Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
+
+A tagged Manifest.
+
+Fields:
+    name (models.TextField): The tag name.
+
+Relations:
+    tagged_manifest (models.ForeignKey): A referenced Manifest.
+
+![Tag and the models it relates to](tables/Tag.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `name` | `TextField` | `text` |  |  |  |  |
+| `tagged_manifest_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
+
+Indexes:
+
+- index `container_tag_name_415c334a` on `name`
+- index `container_tag_name_415c334a_like` on `name` (`text_pattern_ops`)
+- index `container_tag_tagged_manifest_id_e9ace947` on `tagged_manifest_id`
+- index `container_tag__pulp_domain_id_14b34e92` on `_pulp_domain_id`
+- unique `container_tag_name_tagged_manifest_id__5006d312_uniq` on `name`, `tagged_manifest_id`, `_pulp_domain_id`
+
+Relations:
+
+- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
+- `tagged_manifest_id` → [Manifest](#manifest).`content_ptr_id`, on delete cascade
+- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## ManifestSignature
+
+Table `container_manifestsignature`, app `container`.
+
+Inherits from [Content](#content) (multi-table): its rows are joined on `content_ptr_id`.
+
+A signature for a manifest.
+
+Fields:
+    name (models.TextField): A signature name in the 'manifest_digest@random_name' format.
+    digest (models.TextField): A signature sha256 digest prepended with its algorithm `sha256:`.
+    type (models.TextField): A signature type as specified in signature metadata. Currently
+                             it's only "atomic container signature".
+    key_id (models.TextField): A PGP key id (last 8 bytes of the fingerprint).
+    fingerprint (models.TextField): A PGP key fingerprint
+    timestamp (models.PositiveIntegerField): A signature timestamp identified by gpg.
+    creator (models.TextField): A signature creator.
+    data (models.TextField): A signature, base64 encoded.
+
+Relations:
+    signed_manifest (models.ForeignKey): A manifest this signature is relevant to.
+
+![ManifestSignature and the models it relates to](tables/ManifestSignature.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `content_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `name` | `TextField` | `text` |  |  |  |  |
+| `digest` | `TextField` | `text` |  |  |  |  |
+| `type` | `ManifestSignatureType` | `text` |  |  |  |  |
+| `key_id` | `TextField` | `text` |  |  |  |  |
+| `fingerprint` | `TextField` | `text` | yes |  |  |  |
+| `timestamp` | `PositiveIntegerField` | `integer` |  |  |  |  |
+| `creator` | `TextField` | `text` |  |  |  |  |
+| `data` | `TextField` | `text` |  |  |  |  |
+| `signed_manifest_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `_pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
+
+Indexes:
+
+- index `container_manifestsignature_name_ab51eb5d` on `name`
+- index `container_manifestsignature_name_ab51eb5d_like` on `name` (`text_pattern_ops`)
+- index `container_manifestsignature_key_id_94a89359` on `key_id`
+- index `container_manifestsignature_key_id_94a89359_like` on `key_id` (`text_pattern_ops`)
+- index `container_manifestsignature_fingerprint_85591d0a` on `fingerprint`
+- index `container_manifestsignature_fingerprint_85591d0a_like` on `fingerprint` (`text_pattern_ops`)
+- index `container_manifestsignature_signed_manifest_id_2b052f16` on `signed_manifest_id`
+- index `container_manifestsignature__pulp_domain_id_9312ca41` on `_pulp_domain_id`
+- unique `container_manifestsignat_digest__pulp_domain_id_3b91b79a_uniq` on `digest`, `_pulp_domain_id`
+
+Relations:
+
+- `content_ptr_id` → [Content](#content).`pulp_id`, parent link, on delete cascade
+- `signed_manifest_id` → [Manifest](#manifest).`content_ptr_id`, on delete cascade
+- `_pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## ContainerNamespace
+
+Table `container_containernamespace`, app `container`.
+
+Columns from `BaseModel` (abstract): `pulp_id`, `pulp_created`, `pulp_last_updated`.
+
+Namespace for the container registry.
+
+Fields:
+    name (models.TextField): The name of the namespace.
+    pulp_labels (HStoreField): Key-value pairs for labeling and organizing namespaces.
+
+![ContainerNamespace and the models it relates to](tables/ContainerNamespace.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pulp_id` | `UUIDField` | `uuid` |  | PK | `pulp_uuid()` |  |
+| `pulp_created` | `DateTimeField` | `timestamp with time zone` |  |  | `now()` |  |
+| `pulp_last_updated` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
+| `name` | `TextField` | `text` |  |  |  |  |
+| `pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
+| `pulp_labels` | `HStoreField` | `hstore` |  |  | `dict()` |  |
+
+Indexes:
+
+- index `container_containernamespace_name_d554fc3d` on `name`
+- index `container_containernamespace_name_d554fc3d_like` on `name` (`text_pattern_ops`)
+- index `container_containernamespace_pulp_domain_id_da32318a` on `pulp_domain_id`
+- unique `container_containernamespace_name_pulp_domain_id_b6b076cf_uniq` on `name`, `pulp_domain_id`
+
+Relations:
+
+- `pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+- [ContainerPullThroughDistribution](#containerpullthroughdistribution).`namespace_id` → `pulp_id`, on delete cascade
+- [ContainerDistribution](#containerdistribution).`namespace_id` → `pulp_id`, on delete cascade
+
+## ContainerRemote
+
+Table `container_containerremote`, app `container`.
+
+Inherits from [Remote](#remote) (multi-table): its rows are joined on `remote_ptr_id`.
+
+A Remote for ContainerContent.
+
+Fields:
+    upstream_name (models.TextField): The name of the image at the remote.
+    include_foreign_layers (models.BooleanField): Foreign layers in the remote
+        are included. They are not included by default.
+    includes (fields.ArrayField): List of tags (with optional wildcards) and/or
+        digests (sha256:<hex>) to sync.
+    excludes (fields.ArrayField): List of tag patterns to exclude from sync.
+    sigstore (models.TextField): The URL to a sigstore where signatures of container images
+        should be synced from.
+
+![ContainerRemote and the models it relates to](tables/ContainerRemote.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `remote_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `upstream_name` | `TextField` | `text` |  |  |  |  |
+| `include_foreign_layers` | `BooleanField` | `boolean` |  |  | `False` |  |
+| `includes` | `ArrayField` | `text[]` | yes |  |  |  |
+| `excludes` | `ArrayField` | `text[]` | yes |  |  |  |
+| `sigstore` | `TextField` | `text` | yes |  |  |  |
+| `include_tags` | `ArrayField` | `text[]` | yes |  |  |  |
+| `exclude_tags` | `ArrayField` | `text[]` | yes |  |  |  |
+
+Indexes:
+
+- index `container_containerremote_upstream_name_7fbaf0d4` on `upstream_name`
+- index `container_containerremote_upstream_name_7fbaf0d4_like` on `upstream_name` (`text_pattern_ops`)
+
+Relations:
+
+- `remote_ptr_id` → [Remote](#remote).`pulp_id`, parent link, on delete cascade
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## ContainerPullThroughRemote
+
+Table `container_containerpullthroughremote`, app `container`.
+
+Inherits from [Remote](#remote) (multi-table): its rows are joined on `remote_ptr_id`.
+
+A remote for pull-through caching, omitting the requirement for the upstream name.
+
+This remote is used for instantiating new regular container remotes with the upstream name.
+Configuring credentials and everything related to container workflows can be therefore done
+from within a single instance of this remote.
+
+![ContainerPullThroughRemote and the models it relates to](tables/ContainerPullThroughRemote.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `remote_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `includes` | `ArrayField` | `text[]` | yes |  |  |  |
+| `excludes` | `ArrayField` | `text[]` | yes |  |  |  |
+
+Relations:
+
+- `remote_ptr_id` → [Remote](#remote).`pulp_id`, parent link, on delete cascade
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## ManifestSigningService
+
+Table `container_manifestsigningservice`, app `container`.
+
+Inherits from [SigningService](#signingservice) (multi-table): its rows are joined on `signingservice_ptr_id`.
+
+Signing service used for creating container signatures.
+
+![ManifestSigningService and the models it relates to](tables/ManifestSigningService.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `signingservice_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+
+Relations:
+
+- `signingservice_ptr_id` → [SigningService](#signingservice).`pulp_id`, parent link, on delete cascade
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+- [ContainerRepository](#containerrepository).`manifest_signing_service_id` → `signingservice_ptr_id`, on delete set null
+- [ContainerPushRepository](#containerpushrepository).`manifest_signing_service_id` → `signingservice_ptr_id`, on delete set null
+
+## ContainerRepository
+
+Table `container_containerrepository`, app `container`.
+
+Inherits from [Repository](#repository) (multi-table): its rows are joined on `repository_ptr_id`.
+
+Repository for "container" content.
+
+This Repository type is designed for standard pulp operations, and can be distributed as a
+read only registry.
+
+Relations:
+    manifest_signing_service (models.ForeignKey): ManifestSigningService this repository will
+                                                  use for signing content.
+
+![ContainerRepository and the models it relates to](tables/ContainerRepository.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `repository_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `manifest_signing_service_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
+
+Indexes:
+
+- index `container_containerreposit_manifest_signing_service_i_1de73dc2` on `manifest_signing_service_id`
+
+Relations:
+
+- `repository_ptr_id` → [Repository](#repository).`pulp_id`, parent link, on delete cascade
+- `manifest_signing_service_id` → [ManifestSigningService](#manifestsigningservice).`signingservice_ptr_id`, on delete set null
+- `pending_blobs` — many to many with [Blob](#blob)
+- `pending_manifests` — many to many with [Manifest](#manifest)
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## ContainerPushRepository
+
+Table `container_containerpushrepository`, app `container`.
+
+Inherits from [Repository](#repository) (multi-table): its rows are joined on `repository_ptr_id`.
+
+Repository for "container" content.
+
+This repository type is designed for the read and write registry usecase. It will be
+automatically instantiated on authorised push to nonexisting repositories.
+With this repository type, all but the latest repository_version are solely of historical
+interest.
+
+Relations:
+    manifest_signing_service (models.ForeignKey): ManifestSigningService this repository will
+                                                  use for signing content.
+
+![ContainerPushRepository and the models it relates to](tables/ContainerPushRepository.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `repository_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `manifest_signing_service_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
+
+Indexes:
+
+- index `container_containerpushrep_manifest_signing_service_i_1641bcab` on `manifest_signing_service_id`
+
+Relations:
+
+- `repository_ptr_id` → [Repository](#repository).`pulp_id`, parent link, on delete cascade
+- `manifest_signing_service_id` → [ManifestSigningService](#manifestsigningservice).`signingservice_ptr_id`, on delete set null
+- `pending_blobs` — many to many with [Blob](#blob)
+- `pending_manifests` — many to many with [Manifest](#manifest)
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## ContainerPullThroughDistribution
+
+Table `container_containerpullthroughdistribution`, app `container`.
+
+Inherits from [Distribution](#distribution) (multi-table): its rows are joined on `distribution_ptr_id`.
+
+A distribution for pull-through caching, referencing normal distributions.
+
+![ContainerPullThroughDistribution and the models it relates to](tables/ContainerPullThroughDistribution.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `distribution_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `namespace_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
+| `private` | `BooleanField` | `boolean` |  |  | `False` | Restrict pull access to explicitly authorized users. Related distributions inherit this value. Defaults to unrestricted pull access. |
+| `description` | `TextField` | `text` | yes |  |  |  |
+
+Indexes:
+
+- index `container_containerpullthr_namespace_id_4e8843c7` on `namespace_id`
+
+Relations:
+
+- `distribution_ptr_id` → [Distribution](#distribution).`pulp_id`, parent link, on delete cascade
+- `namespace_id` → [ContainerNamespace](#containernamespace).`pulp_id`, on delete cascade
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+- [ContainerDistribution](#containerdistribution).`pull_through_distribution_id` → `distribution_ptr_id`, on delete cascade
+
+## ContainerDistribution
+
+Table `container_containerdistribution`, app `container`.
+
+Inherits from [Distribution](#distribution) (multi-table): its rows are joined on `distribution_ptr_id`.
+
+A container distribution defines how a repository version is distributed by Pulp's webserver.
+
+Fields:
+    private (models.BooleanField): Whether the distribution is private or public.
+                                   Public by default.
+    descripion (models.TextField): Description of the distribution.
+
+Relations:
+    namespace (models.ForeignKey): Namespace the distribution belonds to.
+
+![ContainerDistribution and the models it relates to](tables/ContainerDistribution.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `distribution_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `namespace_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
+| `private` | `BooleanField` | `boolean` |  |  | `False` | Restrict pull access to explicitly authorized users. Defaults to unrestricted pull access. |
+| `description` | `TextField` | `text` | yes |  |  |  |
+| `pull_through_distribution_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
+
+Indexes:
+
+- index `container_containerdistribution_namespace_id_dad12f4c` on `namespace_id`
+- index `container_containerdistrib_pull_through_distribution__41e3cefa` on `pull_through_distribution_id`
+
+Relations:
+
+- `distribution_ptr_id` → [Distribution](#distribution).`pulp_id`, parent link, on delete cascade
+- `namespace_id` → [ContainerNamespace](#containernamespace).`pulp_id`, on delete cascade
+- `pull_through_distribution_id` → [ContainerPullThroughDistribution](#containerpullthroughdistribution).`distribution_ptr_id`, on delete cascade
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## container.Upload
+
+Table `container_upload`, app `container`.
+
+Inherits from [core.Upload](#coreupload) (multi-table): its rows are joined on `upload_ptr_id`.
+
+Model for tracking Blob uploads.
+
+![container.Upload and the models it relates to](tables/container.Upload.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `upload_ptr_id` | `OneToOneField` | `uuid` |  | PK, FK |  |  |
+| `repository_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `artifact_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
+
+Indexes:
+
+- index `container_upload_repository_id_df854aa2` on `repository_id`
+- index `container_upload_artifact_id_d1e92ba6` on `artifact_id`
+
+Relations:
+
+- `upload_ptr_id` → [core.Upload](#coreupload).`pulp_id`, parent link, on delete cascade
+- `repository_id` → [Repository](#repository).`pulp_id`, on delete cascade
+- `artifact_id` → [Artifact](#artifact).`pulp_id`, on delete set null
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
 # Enums
 
 ## AppStatusAppType
@@ -6321,22 +6427,6 @@ Relations:
 | `Generate a single SHA256SUMS at the root of the repository, listing every file by its path relative to the root.` | `root` |
 | `Generate a SHA256SUMS in every directory of the repository, each listing every file below it by its path relative to that directory.` | `directory` |
 
-## ManifestMediaType
-
-| Name | Stored as |
-| --- | --- |
-| `application/vnd.docker.distribution.manifest.v1+json` | `application/vnd.docker.distribution.manifest.v1+json` |
-| `application/vnd.docker.distribution.manifest.v2+json` | `application/vnd.docker.distribution.manifest.v2+json` |
-| `application/vnd.docker.distribution.manifest.list.v2+json` | `application/vnd.docker.distribution.manifest.list.v2+json` |
-| `application/vnd.oci.image.manifest.v1+json` | `application/vnd.oci.image.manifest.v1+json` |
-| `application/vnd.oci.image.index.v1+json` | `application/vnd.oci.image.index.v1+json` |
-
-## ManifestSignatureType
-
-| Name | Stored as |
-| --- | --- |
-| `atomic` | `atomic` |
-
 ## PythonPackageContentPackagetype
 
 | Name | Stored as |
@@ -6371,3 +6461,19 @@ Relations:
 | `macos` | `macos` |
 | `freebsd` | `freebsd` |
 | `linux` | `linux` |
+
+## ManifestMediaType
+
+| Name | Stored as |
+| --- | --- |
+| `application/vnd.docker.distribution.manifest.v1+json` | `application/vnd.docker.distribution.manifest.v1+json` |
+| `application/vnd.docker.distribution.manifest.v2+json` | `application/vnd.docker.distribution.manifest.v2+json` |
+| `application/vnd.docker.distribution.manifest.list.v2+json` | `application/vnd.docker.distribution.manifest.list.v2+json` |
+| `application/vnd.oci.image.manifest.v1+json` | `application/vnd.oci.image.manifest.v1+json` |
+| `application/vnd.oci.image.index.v1+json` | `application/vnd.oci.image.index.v1+json` |
+
+## ManifestSignatureType
+
+| Name | Stored as |
+| --- | --- |
+| `atomic` | `atomic` |

@@ -59,6 +59,8 @@ CREATE UNIQUE INDEX "django_content_type_app_label_model_76bd3d3b_uniq" ON "djan
 CREATE INDEX "django_session_expire_date_a5c62663" ON "django_session" ("expire_date");
 
 CREATE UNIQUE INDEX "sms_verification_security_code_phone_number_session_token_7e72282c_uniq" ON "sms_verification" ("security_code", "phone_number", "session_token");
+
+CREATE INDEX "sms_verification_phone_idx" ON "sms_verification" ("phone_number");
 ```
 
 </details>
@@ -277,6 +279,7 @@ Columns from `UUIDModel` (abstract): `id`.
 Indexes:
 
 - unique `sms_verification_security_code_phone_number_session_token_7e72282c_uniq` on `security_code`, `phone_number`, `session_token`
+- index `sms_verification_phone_idx` on `phone_number`
 
 # Enums
 

@@ -594,11 +594,28 @@ class AbstractUserPlan(BaseMixin, models.Model):
             .exclude(plan_extended_until=None)
         )
         for later_order in later_orders:
+            # It built on the returned order: without it, it would have found
+            # the plan as the returned order did, and its own refund must
+            # restore that (a lapsed date the delta may not reach back to).
+            built_on_returned = (
+                later_order.userplan_expire_before == order.plan_extended_until
+                and order.userplan_expire_before is not None
+            )
             later_order.plan_extended_from -= delta
             later_order.plan_extended_until -= delta
-            later_order.save(
-                update_fields=["plan_extended_from", "plan_extended_until"]
-            )
+            update_fields = ["plan_extended_from", "plan_extended_until"]
+            if (
+                built_on_returned
+                and order.userplan_expire_before <= later_order.plan_extended_from
+            ):
+                later_order.userplan_expire_before = order.userplan_expire_before
+                update_fields.append("userplan_expire_before")
+            # reduce_account rewinds by until - expire_before; shifting only
+            # the window would make the later order's own refund rewind less.
+            elif later_order.userplan_expire_before is not None:
+                later_order.userplan_expire_before -= delta
+                update_fields.append("userplan_expire_before")
+            later_order.save(update_fields=update_fields)
 
     def reduce_account(self, pricing, order=None):
         """
@@ -616,6 +633,12 @@ class AbstractUserPlan(BaseMixin, models.Model):
             unwound out of an ``expire=None`` pre-order state, the snapshot
             ``plan`` is also restored so a refunded first purchase doesn't
             leave the user on a paid plan with ``expire=None``.
+
+            When something later extends past the returned order,
+            ``expire`` is rewound by ``pricing.period`` only: lapsed days
+            before the returned order were never paid for. A later order
+            that built on the returned one takes over its
+            ``userplan_expire_before``.
 
             Completed orders stacked after the returned one get their
             ``plan_extended_from``/``plan_extended_until`` shifted back by
@@ -665,13 +688,20 @@ class AbstractUserPlan(BaseMixin, models.Model):
                     if order.userplan_plan_before_id is not None:
                         self.plan = order.userplan_plan_before
             elif order.plan_extended_until is not None and self.expire is not None:
-                # Standard snapshot path: rewind by the actual extension
-                # delta. Equals pricing.period for continuation orders,
-                # is larger for fresh-start orders that extended out of
-                # an expired (but non-None) state.
-                extension_days = (
-                    order.plan_extended_until - order.userplan_expire_before
-                ).days
+                if self.expire > order.plan_extended_until:
+                    # Something later extends past this order. Take back
+                    # only its own window: lapsed days before it were never
+                    # paid for, and taking them too would cut into the later
+                    # extension.
+                    extension_days = pricing.period
+                else:
+                    # Standard snapshot path: rewind by the actual extension
+                    # delta. Equals pricing.period for continuation orders,
+                    # is larger for fresh-start orders that extended out of
+                    # an expired (but non-None) state.
+                    extension_days = (
+                        order.plan_extended_until - order.userplan_expire_before
+                    ).days
                 self.expire = self.expire - timedelta(days=extension_days)
             else:
                 # plan_extended_until missing or current expire missing -
@@ -1312,10 +1342,29 @@ class AbstractOrder(BaseMixin, models.Model):
         else:
             return False
 
+    REFUND_SNAPSHOT_FIELDS = [
+        "plan_extended_from",
+        "plan_extended_until",
+        "userplan_expire_before",
+        "userplan_active_before",
+        "userplan_plan_before",
+    ]
+
     @transaction.atomic()
     def return_order(self):
         if self.status != self.STATUS.RETURNED:
             if self.status == self.STATUS.COMPLETED:
+                locked = (
+                    AbstractUserPlan.get_concrete_model()
+                    .objects.select_for_update()
+                    .filter(user=self.user)
+                    .first()
+                )
+                if locked is not None:
+                    self.user.userplan.refresh_from_db()
+                # An earlier refund in the same loop (admin action) may have
+                # shifted this order's window and snapshot.
+                self.refresh_from_db(fields=self.REFUND_SNAPSHOT_FIELDS)
                 if self.pricing is not None:
                     extended_from = self.plan_extended_from
                     if extended_from is None and self.completed is not None:
@@ -1333,14 +1382,6 @@ class AbstractOrder(BaseMixin, models.Model):
                             f"plan_extended_until={self.plan_extended_until}, "
                             f"pricing.period={self.pricing.period}"
                         )
-                locked = (
-                    AbstractUserPlan.get_concrete_model()
-                    .objects.select_for_update()
-                    .filter(user=self.user)
-                    .first()
-                )
-                if locked is not None:
-                    self.user.userplan.refresh_from_db()
                 self.user.userplan.reduce_account(self.pricing, order=self)
             elif self.status != self.STATUS.NOT_VALID:
                 raise ValueError(

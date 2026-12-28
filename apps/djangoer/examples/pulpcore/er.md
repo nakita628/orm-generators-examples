@@ -86,10 +86,15 @@ erDiagram
     core_remote ||..o{ core_grouprole : "(pulp_id) - (object_id)"
     core_content ||--o{ core_repositorycontent : "(pulp_id) - (content_id)"
     core_repository ||--o{ core_repositorycontent : "(pulp_id) - (repository_id)"
-    core_repositoryversion ||--o{ core_repositorycontent : "(pulp_id) - (version_added_id)"
+    core_repositoryversion |o--o{ core_repositorycontent : "(pulp_id) - (version_added_id)"
     core_repositoryversion |o--o{ core_repositorycontent : "(pulp_id) - (version_removed_id)"
     core_repositorycontent ||..o{ core_userrole : "(pulp_id) - (object_id)"
     core_repositorycontent ||..o{ core_grouprole : "(pulp_id) - (object_id)"
+    core_repository ||--o{ core_repositorycontentartifact : "(pulp_id) - (repository_id)"
+    core_domain ||--o{ core_repositorycontentartifact : "(pulp_id) - (pulp_domain_id)"
+    core_contentartifact |o--o{ core_repositorycontentartifact : "(pulp_id) - (content_artifact_id)"
+    core_repositorycontentartifact ||..o{ core_userrole : "(pulp_id) - (object_id)"
+    core_repositorycontentartifact ||..o{ core_grouprole : "(pulp_id) - (object_id)"
     core_repository ||--o{ core_repositoryversion : "(pulp_id) - (repository_id)"
     core_repositoryversion |o--o{ core_repositoryversion : "(pulp_id) - (base_version_id)"
     core_repositoryversion ||..o{ core_userrole : "(pulp_id) - (object_id)"
@@ -514,6 +519,7 @@ erDiagram
         PositiveIntegerField retain_repo_versions
         PositiveIntegerField retain_checkpoints
         BooleanField user_hidden
+        BooleanField versioned
         ForeignKey remote_id FK
         ForeignKey pulp_domain_id FK
     }
@@ -553,6 +559,21 @@ erDiagram
         ForeignKey repository_id FK
         ForeignKey version_added_id FK
         ForeignKey version_removed_id FK
+    }
+    core_repositorycontentartifact {
+        UUIDField pulp_id PK
+        DateTimeField pulp_created
+        DateTimeField pulp_last_updated
+        ForeignKey repository_id FK
+        ForeignKey pulp_domain_id FK
+        ForeignKey content_artifact_id FK
+        TextField relative_path
+        TextField parent_dir
+        TextField child_name
+        BooleanField is_dir
+        BigIntegerField size
+        DateTimeField last_modified
+        PositiveIntegerField child_count
     }
     core_repositoryversion {
         UUIDField pulp_id PK

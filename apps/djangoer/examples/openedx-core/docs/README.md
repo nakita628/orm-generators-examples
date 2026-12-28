@@ -2,7 +2,7 @@
 
 ![ER diagram](er.svg)
 
-[LogEntry](#logentry) · [Permission](#permission) · [Group](#group) · [User](#user) · [ContentType](#contenttype) · [Session](#session) · [CatalogCourse](#catalogcourse) · [PathwayCategory](#pathwaycategory) · [CatalogPathway](#catalogpathway) · [CourseRun](#courserun) · [PathwayEnrollment](#pathwayenrollment) · [openedx_content.LearningPackage](#openedx_contentlearningpackage) · [openedx_content.PublishableEntity](#openedx_contentpublishableentity) · [PublishableEntityVersion](#publishableentityversion) · [PublishableEntityVersionDependency](#publishableentityversiondependency) · [Draft](#draft) · [openedx_content.DraftChangeLog](#openedx_contentdraftchangelog) · [openedx_content.DraftChangeLogRecord](#openedx_contentdraftchangelogrecord) · [DraftSideEffect](#draftsideeffect) · [PublishLog](#publishlog) · [PublishLogRecord](#publishlogrecord) · [Published](#published) · [PublishSideEffect](#publishsideeffect) · [MediaType](#mediatype) · [Media](#media) · [Asset](#asset) · [AssetVersion](#assetversion) · [openedx_content.Collection](#openedx_contentcollection) · [CollectionPublishableEntity](#collectionpublishableentity) · [ComponentType](#componenttype) · [openedx_content.Component](#openedx_contentcomponent) · [ComponentVersion](#componentversion) · [ComponentVersionMedia](#componentversionmedia) · [EntityList](#entitylist) · [EntityListRow](#entitylistrow) · [ContainerType](#containertype) · [openedx_content.Container](#openedx_contentcontainer) · [ContainerVersion](#containerversion) · [Unit](#unit) · [UnitVersion](#unitversion) · [Subsection](#subsection) · [SubsectionVersion](#subsectionversion) · [Section](#section) · [SectionVersion](#sectionversion) · [oel_collections.Collection](#oel_collectionscollection) · [oel_components.Component](#oel_componentscomponent) · [oel_publishing.LearningPackage](#oel_publishinglearningpackage) · [oel_publishing.PublishableEntity](#oel_publishingpublishableentity) · [oel_publishing.DraftChangeLog](#oel_publishingdraftchangelog) · [oel_publishing.DraftChangeLogRecord](#oel_publishingdraftchangelogrecord) · [oel_publishing.Container](#oel_publishingcontainer) · [Tag](#tag) · [Taxonomy](#taxonomy) · [ObjectTag](#objecttag) · [TagImportTask](#tagimporttask) · [HistoricalOrganization](#historicalorganization) · [Organization](#organization) · [HistoricalOrganizationCourse](#historicalorganizationcourse) · [OrganizationCourse](#organizationcourse)
+[LogEntry](#logentry) · [Permission](#permission) · [Group](#group) · [User](#user) · [ContentType](#contenttype) · [Session](#session) · [CatalogCourse](#catalogcourse) · [PathwayCategory](#pathwaycategory) · [CatalogPathway](#catalogpathway) · [CourseRun](#courserun) · [PathwayEnrollment](#pathwayenrollment) · [openedx_content.LearningPackage](#openedx_contentlearningpackage) · [openedx_content.PublishableEntity](#openedx_contentpublishableentity) · [PublishableEntityVersion](#publishableentityversion) · [PublishableEntityVersionDependency](#publishableentityversiondependency) · [Draft](#draft) · [openedx_content.DraftChangeLog](#openedx_contentdraftchangelog) · [openedx_content.DraftChangeLogRecord](#openedx_contentdraftchangelogrecord) · [DraftSideEffect](#draftsideeffect) · [PublishLog](#publishlog) · [PublishLogRecord](#publishlogrecord) · [Published](#published) · [PublishSideEffect](#publishsideeffect) · [MediaType](#mediatype) · [Media](#media) · [Asset](#asset) · [AssetVersion](#assetversion) · [openedx_content.Collection](#openedx_contentcollection) · [CollectionPublishableEntity](#collectionpublishableentity) · [ComponentType](#componenttype) · [openedx_content.Component](#openedx_contentcomponent) · [ComponentVersion](#componentversion) · [ComponentVersionMedia](#componentversionmedia) · [EntityList](#entitylist) · [EntityListRow](#entitylistrow) · [ContainerType](#containertype) · [openedx_content.Container](#openedx_contentcontainer) · [ContainerVersion](#containerversion) · [CourseContent](#coursecontent) · [Unit](#unit) · [UnitVersion](#unitversion) · [Subsection](#subsection) · [SubsectionVersion](#subsectionversion) · [Section](#section) · [SectionVersion](#sectionversion) · [oel_collections.Collection](#oel_collectionscollection) · [oel_components.Component](#oel_componentscomponent) · [oel_publishing.LearningPackage](#oel_publishinglearningpackage) · [oel_publishing.PublishableEntity](#oel_publishingpublishableentity) · [oel_publishing.DraftChangeLog](#oel_publishingdraftchangelog) · [oel_publishing.DraftChangeLogRecord](#oel_publishingdraftchangelogrecord) · [oel_publishing.Container](#oel_publishingcontainer) · [Tag](#tag) · [Taxonomy](#taxonomy) · [ObjectTag](#objecttag) · [TagImportTask](#tagimporttask) · [HistoricalOrganization](#historicalorganization) · [Organization](#organization) · [HistoricalOrganizationCourse](#historicalorganizationcourse) · [OrganizationCourse](#organizationcourse)
 
 <details>
 <summary>The whole schema as SQL</summary>
@@ -64,7 +64,7 @@ CREATE TABLE "openedx_content_mediatype" ("id" integer NOT NULL PRIMARY KEY AUTO
 
 CREATE TABLE "openedx_content_media" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "learning_package_id" integer NOT NULL REFERENCES "openedx_content_learningpackage" ("id") DEFERRABLE INITIALLY DEFERRED, "media_type_id" integer NOT NULL REFERENCES "openedx_content_mediatype" ("id") DEFERRABLE INITIALLY DEFERRED, "size" bigint unsigned NOT NULL CHECK ("size" >= 0), "hash_digest" varchar(40) NOT NULL, "has_file" bool NOT NULL, "text" text COLLATE NOCASE NULL, "created" datetime NOT NULL, CONSTRAINT "oel_content_uniq_lc_media_type_hash_digest" UNIQUE ("learning_package_id", "media_type_id", "hash_digest"));
 
-CREATE TABLE "openedx_content_asset" ("publishable_entity_id" bigint NOT NULL PRIMARY KEY REFERENCES "openedx_content_publishableentity" ("id") DEFERRABLE INITIALLY DEFERRED, "learning_package_id" integer NOT NULL REFERENCES "openedx_content_learningpackage" ("id") DEFERRABLE INITIALLY DEFERRED, "path" varchar(480) COLLATE BINARY NOT NULL, "permissions" varchar(12) NOT NULL, "allow_scripts" bool NOT NULL, CONSTRAINT "oe_content_asset_uniq_path" UNIQUE ("learning_package_id", "path"), CONSTRAINT "oe_content_asset_valid_path" CHECK ("path" REGEXP '^(?![^\x00-\x1f\x7f]*[\x00-\x1f\x7f])(?!.*(?:^|/)\.{1,2}(?:/|$))[^/\\*\s](?:[^/\\*]*[^/\\*\s])?(?:/[^/\\*\s](?:[^/\\*]*[^/\\*\s])?)*$'), CONSTRAINT "oe_content_asset_valid_path_maxlength" CHECK (LENGTH("path") <= 480), CONSTRAINT "oe_content_asset_permissions_enum" CHECK ("permissions" IN ('public', 'enrolled', 'staff')));
+CREATE TABLE "openedx_content_asset" ("publishable_entity_id" bigint NOT NULL PRIMARY KEY REFERENCES "openedx_content_publishableentity" ("id") DEFERRABLE INITIALLY DEFERRED, "learning_package_id" integer NOT NULL REFERENCES "openedx_content_learningpackage" ("id") DEFERRABLE INITIALLY DEFERRED, "path" varchar(480) COLLATE BINARY NOT NULL, "legacy_flat_path" varchar(480) COLLATE BINARY NULL, "permissions" varchar(12) NOT NULL, "allow_scripts" bool NOT NULL, CONSTRAINT "oe_content_asset_uniq_path" UNIQUE ("learning_package_id", "path"), CONSTRAINT "oe_content_asset_valid_path" CHECK ("path" REGEXP '^(?![^\x00-\x1f\x7f]*[\x00-\x1f\x7f])(?!.*(?:^|/)\.{1,2}(?:/|$))[^/\\*\s](?:[^/\\*]*[^/\\*\s])?(?:/[^/\\*\s](?:[^/\\*]*[^/\\*\s])?)*$'), CONSTRAINT "oe_content_asset_valid_path_maxlength" CHECK (LENGTH("path") <= 480), CONSTRAINT "oe_content_asset_uniq_legacy_flat_path" UNIQUE ("learning_package_id", "legacy_flat_path"), CONSTRAINT "oe_content_asset_valid_legacy_flat_path" CHECK (("legacy_flat_path" REGEXP '^(?![^\x00-\x1f\x7f]*[\x00-\x1f\x7f])[^/\\*\s]+$' OR "legacy_flat_path" IS NULL)), CONSTRAINT "oe_content_asset_legacy_flat_path_maxlength" CHECK ((LENGTH("legacy_flat_path") <= 480 OR "legacy_flat_path" IS NULL)), CONSTRAINT "oe_content_asset_permissions_enum" CHECK ("permissions" IN ('public', 'enrolled', 'staff')));
 
 CREATE TABLE "openedx_content_assetversion" ("publishable_entity_version_id" bigint NOT NULL PRIMARY KEY REFERENCES "openedx_content_publishableentityversion" ("id") DEFERRABLE INITIALLY DEFERRED, "asset_id" bigint NOT NULL REFERENCES "openedx_content_asset" ("publishable_entity_id") DEFERRABLE INITIALLY DEFERRED, "media_id" bigint NOT NULL REFERENCES "openedx_content_media" ("id") DEFERRABLE INITIALLY DEFERRED);
 
@@ -89,6 +89,8 @@ CREATE TABLE "openedx_content_containertype" ("id" integer NOT NULL PRIMARY KEY 
 CREATE TABLE "openedx_content_container" ("publishable_entity_id" bigint NOT NULL PRIMARY KEY REFERENCES "openedx_content_publishableentity" ("id") DEFERRABLE INITIALLY DEFERRED, "learning_package_id" integer NOT NULL REFERENCES "openedx_content_learningpackage" ("id") DEFERRABLE INITIALLY DEFERRED, "container_type_id" integer NOT NULL REFERENCES "openedx_content_containertype" ("id") DEFERRABLE INITIALLY DEFERRED, "container_code" varchar(255) COLLATE BINARY NOT NULL, CONSTRAINT "oel_container_uniq_lp_cc" UNIQUE ("learning_package_id", "container_code"), CONSTRAINT "oel_container_code_regex" CHECK ("container_code" REGEXP '^[\w.-]+\Z'));
 
 CREATE TABLE "openedx_content_containerversion" ("publishable_entity_version_id" bigint NOT NULL PRIMARY KEY REFERENCES "openedx_content_publishableentityversion" ("id") DEFERRABLE INITIALLY DEFERRED, "container_id" bigint NOT NULL REFERENCES "openedx_content_container" ("publishable_entity_id") DEFERRABLE INITIALLY DEFERRED, "entity_list_id" bigint NOT NULL REFERENCES "openedx_content_entitylist" ("id") DEFERRABLE INITIALLY DEFERRED);
+
+CREATE TABLE "openedx_content_coursecontent" ("course_run_id" bigint NOT NULL PRIMARY KEY REFERENCES "openedx_catalog_courserun" ("id") DEFERRABLE INITIALLY DEFERRED, "learning_package_id" integer NOT NULL REFERENCES "openedx_content_learningpackage" ("id") DEFERRABLE INITIALLY DEFERRED);
 
 CREATE TABLE "openedx_content_unit" ("container_id" bigint NOT NULL PRIMARY KEY REFERENCES "openedx_content_container" ("publishable_entity_id") DEFERRABLE INITIALLY DEFERRED);
 
@@ -303,6 +305,8 @@ CREATE INDEX "openedx_content_container_container_type_id_f7940858" ON "openedx_
 CREATE INDEX "openedx_content_containerversion_container_id_bacdc4e3" ON "openedx_content_containerversion" ("container_id");
 
 CREATE INDEX "openedx_content_containerversion_entity_list_id_be7df8a7" ON "openedx_content_containerversion" ("entity_list_id");
+
+CREATE INDEX "openedx_content_coursecontent_learning_package_id_30b1be92" ON "openedx_content_coursecontent" ("learning_package_id");
 
 CREATE UNIQUE INDEX "oel_tagging_tag_taxonomy_id_external_id_f308f968_uniq" ON "oel_tagging_tag" ("taxonomy_id", "external_id");
 
@@ -805,6 +809,7 @@ Checks:
 Relations:
 
 - `catalog_course_id` → [CatalogCourse](#catalogcourse).`id`, on delete protect
+- [CourseContent](#coursecontent).`course_run_id` → `id`, on delete cascade
 
 ## PathwayEnrollment
 
@@ -879,6 +884,7 @@ Relations:
 - [openedx_content.Collection](#openedx_contentcollection).`learning_package_id` → `id`, on delete cascade
 - [openedx_content.Component](#openedx_contentcomponent).`learning_package_id` → `id`, on delete cascade
 - [openedx_content.Container](#openedx_contentcontainer).`learning_package_id` → `id`, on delete cascade
+- [CourseContent](#coursecontent).`learning_package_id` → `id`, on delete protect
 
 ## openedx_content.PublishableEntity
 
@@ -1867,6 +1873,7 @@ attached.
 | `publishable_entity_id` | `OneToOneField` | `bigint` |  | PK, FK |  |  |
 | `learning_package_id` | `ForeignKey` | `integer` |  | FK |  |  |
 | `path` | `MultiCollationCharField` | `varchar(480)` |  |  |  |  |
+| `legacy_flat_path` | `MultiCollationCharField` | `varchar(480)` | yes |  |  |  |
 | `permissions` | `AssetPermissions` | `varchar(12)` |  |  | `'public'` |  |
 | `allow_scripts` | `BooleanField` | `bool` |  |  | `False` |  |
 
@@ -1874,11 +1881,14 @@ Indexes:
 
 - index `openedx_content_asset_learning_package_id_e3eaf6d1` on `learning_package_id`
 - unique `oe_content_asset_uniq_path` on `learning_package_id`, `path`
+- unique `oe_content_asset_uniq_legacy_flat_path` on `learning_package_id`, `legacy_flat_path`
 
 Checks:
 
 - `oe_content_asset_valid_path`: `"path" REGEXP '^(?![^\x00-\x1f\x7f]*[\x00-\x1f\x7f])(?!.*(?:^\|/)\.{1,2}(?:/\|$))[^/\\*\s](?:[^/\\*]*[^/\\*\s])?(?:/[^/\\*\s](?:[^/\\*]*[^/\\*\s])?)*$'`
 - `oe_content_asset_valid_path_maxlength`: `LENGTH("path") <= 480`
+- `oe_content_asset_valid_legacy_flat_path`: `("legacy_flat_path" REGEXP '^(?![^\x00-\x1f\x7f]*[\x00-\x1f\x7f])[^/\\*\s]+$' OR "legacy_flat_path" IS NULL)`
+- `oe_content_asset_legacy_flat_path_maxlength`: `(LENGTH("legacy_flat_path") <= 480 OR "legacy_flat_path" IS NULL)`
 - `oe_content_asset_permissions_enum`: `"permissions" IN ('public', 'enrolled', 'staff')`
 
 Relations:
@@ -2338,6 +2348,41 @@ Relations:
 - [SubsectionVersion](#subsectionversion).`container_version_id` → `publishable_entity_version_id`, parent link, on delete cascade
 - [SectionVersion](#sectionversion).`container_version_id` → `publishable_entity_version_id`, parent link, on delete cascade
 
+## CourseContent
+
+Table `openedx_content_coursecontent`, app `openedx_content`.
+
+Maps a :class:`CourseRun` to the :class:`LearningPackage` that holds its
+content.
+
+Each course run has zero or one ``CourseContent`` rows. By convention, each
+course run gets its own Learning Package, but this is deliberately *not*
+enforced: several ``CourseContent`` rows may point to the same
+:class:`LearningPackage`. Code must not assume that the relationship is
+1:1, and code that needs the course run(s) for a Learning Package must
+handle receiving more than one.
+
+This is not the canonical "Course" model, and should not be used as a
+foreign key target; use :class:`CourseRun` for that.
+
+.. no_pii:
+
+![CourseContent and the models it relates to](tables/CourseContent.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `course_run_id` | `OneToOneField` | `bigint` |  | PK, FK |  |  |
+| `learning_package_id` | `ForeignKey` | `integer` |  | FK |  |  |
+
+Indexes:
+
+- index `openedx_content_coursecontent_learning_package_id_30b1be92` on `learning_package_id`
+
+Relations:
+
+- `course_run_id` → [CourseRun](#courserun).`id`, on delete cascade
+- `learning_package_id` → [openedx_content.LearningPackage](#openedx_contentlearningpackage).`id`, on delete protect
+
 ## Unit
 
 Table `openedx_content_unit`, app `openedx_content`.
@@ -2639,6 +2684,9 @@ over the original name:value used.
 
 Also, if an ObjectTag is associated with free-text Taxonomy, then the tag's value won't be stored as a standalone
 Tag in the database -- it'll be stored here.
+
+Calling ``delete()`` on an ObjectTag, or on a queryset of them, archives an object tag that is deletion-locked
+instead of removing it. The returned counts include archived object tags, and raw SQL bypasses this.
 
 ![ObjectTag and the models it relates to](tables/ObjectTag.svg)
 

@@ -74,23 +74,19 @@ class BasePageManager(ActiveAwareContentManagerMixin, TreeManager):
                 "/{}/".format("/".join(tokens[:i])) for i in range(1, len(tokens) + 1)
             ]
 
-        try:
-            page = (
-                self.active()
-                .filter(_cached_url__in=paths)
-                .annotate(_url_length=Length("_cached_url"))
-                .order_by("-_url_length")[0]
-            )
+        pages = (
+            self.active()
+            .filter(_cached_url__in=paths)
+            .annotate(_url_length=Length("_cached_url"))
+            .order_by("-_url_length")
+        )
+        for page in pages:
+            # Skip pages below inactive pages, a shorter match might work
+            if page.are_ancestors_active():
+                return page
 
-            if not page.are_ancestors_active():
-                raise IndexError("Parents are inactive.")
-
-            return page
-
-        except IndexError:
-            if raise404:
-                raise Http404()
-
+        if raise404:
+            raise Http404()
         raise self.model.DoesNotExist
 
     def in_navigation(self):
@@ -244,8 +240,11 @@ class BasePage(create_base_model(MPTTModel), ContentModelMixin):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Cache a copy of the loaded _cached_url value so we can reliably
-        # determine whether it has been changed in the save handler:
-        self._original_cached_url = self._cached_url
+        # determine whether it has been changed in the save handler. Read it
+        # from __dict__, so that only() and defer() querysets don't load it
+        # with one extra query per page. A deferred value counts as unknown
+        # (None), so save() updates the descendants.
+        self._original_cached_url = self.__dict__.get("_cached_url")
 
     def save(self, *args, **kwargs):
         """
@@ -265,6 +264,12 @@ class BasePage(create_base_model(MPTTModel), ContentModelMixin):
             self._cached_url = f"{self.parent._cached_url}{self.slug}/"
 
         cached_page_urls[self.id] = self._cached_url
+
+        # The descendants' URLs are rewritten below, so this page's URL has to
+        # be saved too
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and "_cached_url" not in update_fields:
+            kwargs["update_fields"] = [*update_fields, "_cached_url"]
 
         with transaction.atomic():
             super().save(*args, **kwargs)
@@ -333,7 +338,7 @@ class BasePage(create_base_model(MPTTModel), ContentModelMixin):
         """
         return
 
-    def last_modified(self, request):
+    def last_modified(self, request=None):
         """
         Generate a last modified date for this page.
         Since a standard page has no way of knowing this, we always return

@@ -30,13 +30,13 @@ CREATE TABLE "django_site" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "do
 
 CREATE TABLE "todo_tasklist" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "name" varchar(60) NOT NULL, "slug" varchar(50) NOT NULL, "group_id" integer NOT NULL REFERENCES "auth_group" ("id") DEFERRABLE INITIALLY DEFERRED);
 
-CREATE TABLE "todo_task" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "title" varchar(140) NOT NULL, "task_list_id" bigint NULL REFERENCES "todo_tasklist" ("id") DEFERRABLE INITIALLY DEFERRED, "created_date" date NULL, "due_date" date NULL, "completed" bool NOT NULL, "completed_date" date NULL, "created_by_id" integer NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "note" text NULL, "priority" integer unsigned NULL CHECK ("priority" >= 0));
+CREATE TABLE "todo_task" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "title" varchar(140) NOT NULL, "task_list_id" integer NULL REFERENCES "todo_tasklist" ("id") DEFERRABLE INITIALLY DEFERRED, "created_date" date NULL, "due_date" date NULL, "completed" bool NOT NULL, "completed_date" date NULL, "created_by_id" integer NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "note" text NULL, "priority" integer unsigned NULL CHECK ("priority" >= 0));
 
-CREATE TABLE "todo_task_assigned_to" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "task_id" bigint NOT NULL REFERENCES "todo_task" ("id") DEFERRABLE INITIALLY DEFERRED, "user_id" integer NOT NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED);
+CREATE TABLE "todo_task_assigned_to" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "task_id" integer NOT NULL REFERENCES "todo_task" ("id") DEFERRABLE INITIALLY DEFERRED, "user_id" integer NOT NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED);
 
-CREATE TABLE "todo_comment" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "author_id" integer NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "task_id" bigint NOT NULL REFERENCES "todo_task" ("id") DEFERRABLE INITIALLY DEFERRED, "date" datetime NOT NULL, "email_from" varchar(320) NULL, "email_message_id" varchar(255) NULL, "body" text NOT NULL);
+CREATE TABLE "todo_comment" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "author_id" integer NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "task_id" integer NOT NULL REFERENCES "todo_task" ("id") DEFERRABLE INITIALLY DEFERRED, "date" datetime NOT NULL, "email_from" varchar(320) NULL, "email_message_id" varchar(255) NULL, "body" text NOT NULL);
 
-CREATE TABLE "todo_attachment" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "task_id" bigint NOT NULL REFERENCES "todo_task" ("id") DEFERRABLE INITIALLY DEFERRED, "added_by_id" integer NOT NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "timestamp" datetime NOT NULL, "file" varchar(255) NOT NULL);
+CREATE TABLE "todo_attachment" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "task_id" integer NOT NULL REFERENCES "todo_task" ("id") DEFERRABLE INITIALLY DEFERRED, "added_by_id" integer NOT NULL REFERENCES "auth_user" ("id") DEFERRABLE INITIALLY DEFERRED, "timestamp" datetime NOT NULL, "file" varchar(255) NOT NULL);
 
 CREATE INDEX "django_admin_log_user_id_c564eba6" ON "django_admin_log" ("user_id");
 
@@ -312,7 +312,7 @@ Table `todo_tasklist`, app `todo`.
 
 | Column | Field | Type | Null | Key | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
-| `id` | `BigAutoField` | `integer` |  | PK | `autoincrement()` |  |
+| `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
 | `name` | `CharField` | `varchar(60)` |  |  |  |  |
 | `slug` | `SlugField` | `varchar(50)` |  |  | `''` |  |
 | `group_id` | `ForeignKey` | `integer` |  | FK |  |  |
@@ -336,9 +336,9 @@ Table `todo_task`, app `todo`.
 
 | Column | Field | Type | Null | Key | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
-| `id` | `BigAutoField` | `integer` |  | PK | `autoincrement()` |  |
+| `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
 | `title` | `CharField` | `varchar(140)` |  |  |  |  |
-| `task_list_id` | `ForeignKey` | `bigint` | yes | FK |  |  |
+| `task_list_id` | `ForeignKey` | `integer` | yes | FK |  |  |
 | `created_date` | `DateField` | `date` | yes |  | `now()` |  |
 | `due_date` | `DateField` | `date` | yes |  |  |  |
 | `completed` | `BooleanField` | `bool` |  |  | `False` |  |
@@ -371,9 +371,9 @@ a comment and change task details at the same time. Rolling our own since it's e
 
 | Column | Field | Type | Null | Key | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
-| `id` | `BigAutoField` | `integer` |  | PK | `autoincrement()` |  |
+| `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
 | `author_id` | `ForeignKey` | `integer` | yes | FK |  |  |
-| `task_id` | `ForeignKey` | `bigint` |  | FK |  |  |
+| `task_id` | `ForeignKey` | `integer` |  | FK |  |  |
 | `date` | `DateTimeField` | `datetime` |  |  | `datetime.now()` |  |
 | `email_from` | `CharField` | `varchar(320)` | yes |  |  |  |
 | `email_message_id` | `CharField` | `varchar(255)` | yes |  |  |  |
@@ -400,8 +400,8 @@ Defines a generic file attachment for use in M2M relation with Task.
 
 | Column | Field | Type | Null | Key | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
-| `id` | `BigAutoField` | `integer` |  | PK | `autoincrement()` |  |
-| `task_id` | `ForeignKey` | `bigint` |  | FK |  |  |
+| `id` | `AutoField` | `integer` |  | PK | `autoincrement()` |  |
+| `task_id` | `ForeignKey` | `integer` |  | FK |  |  |
 | `added_by_id` | `ForeignKey` | `integer` |  | FK |  |  |
 | `timestamp` | `DateTimeField` | `datetime` |  |  | `datetime.now()` |  |
 | `file` | `FileField` | `varchar(255)` |  |  |  |  |

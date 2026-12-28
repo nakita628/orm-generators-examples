@@ -72,6 +72,8 @@ CREATE INDEX "guardian_us_permiss_e5749c_idx" ON "guardian_userobjectpermission"
 
 CREATE INDEX "guardian_us_user_id_8eae14_idx" ON "guardian_userobjectpermission" ("user_id", "content_type_id", "object_pk");
 
+CREATE INDEX "guardian_us_content_179ed2_idx" ON "guardian_userobjectpermission" ("content_type_id", "object_pk");
+
 CREATE UNIQUE INDEX "guardian_groupobjectpermission_group_id_permission_id_object_pk_3f189f7c_uniq" ON "guardian_groupobjectpermission" ("group_id", "permission_id", "object_pk");
 
 CREATE INDEX "guardian_groupobjectpermission_permission_id_36572738" ON "guardian_groupobjectpermission" ("permission_id");
@@ -83,6 +85,8 @@ CREATE INDEX "guardian_groupobjectpermission_group_id_4bbbfb62" ON "guardian_gro
 CREATE INDEX "guardian_gr_permiss_83545c_idx" ON "guardian_groupobjectpermission" ("permission_id", "group_id", "content_type_id", "object_pk");
 
 CREATE INDEX "guardian_gr_group_i_9e7d12_idx" ON "guardian_groupobjectpermission" ("group_id", "content_type_id", "object_pk");
+
+CREATE INDEX "guardian_gr_content_ae6aec_idx" ON "guardian_groupobjectpermission" ("content_type_id", "object_pk");
 ```
 
 </details>
@@ -323,6 +327,7 @@ Indexes:
 - unique `guardian_userobjectpermission_user_id_permission_id_object_pk_b0b3d2fc_uniq` on `user_id`, `permission_id`, `object_pk`
 - index `guardian_us_permiss_e5749c_idx` on `permission_id`, `user_id`, `content_type_id`, `object_pk`
 - index `guardian_us_user_id_8eae14_idx` on `user_id`, `content_type_id`, `object_pk`
+- index `guardian_us_content_179ed2_idx` on `content_type_id`, `object_pk`
 
 Relations:
 
@@ -369,6 +374,7 @@ Indexes:
 - unique `guardian_groupobjectpermission_group_id_permission_id_object_pk_3f189f7c_uniq` on `group_id`, `permission_id`, `object_pk`
 - index `guardian_gr_permiss_83545c_idx` on `permission_id`, `group_id`, `content_type_id`, `object_pk`
 - index `guardian_gr_group_i_9e7d12_idx` on `group_id`, `content_type_id`, `object_pk`
+- index `guardian_gr_content_ae6aec_idx` on `content_type_id`, `object_pk`
 
 Relations:
 

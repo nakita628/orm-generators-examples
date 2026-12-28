@@ -5,11 +5,7 @@ from datetime import timedelta
 # Third Party Stuff
 from django.db import models
 from django.utils import timezone
-
-try:
-    from django.utils.translation import ugettext_lazy as _
-except ImportError:
-    from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _
 from phonenumber_field.modelfields import PhoneNumberField
 
 # phone_verify stuff
@@ -52,9 +48,13 @@ class SMSVerification(TimeStampedUUIDModel):
         verbose_name_plural = _("SMS Verifications")
         ordering = ("-modified_at",)
         unique_together = ("security_code", "phone_number", "session_token")
+        # Every register and verify looks a row up by phone number. The unique index above
+        # starts with the security code, so it cannot serve that lookup.
+        indexes = [models.Index(fields=["phone_number"], name="sms_verification_phone_idx")]
 
     def __str__(self):
-        return "{}: {}".format(str(self.phone_number), self.security_code)
+        # Not the security code: this string ends up in admin pages and the admin log.
+        return str(self.phone_number)
 
     @property
     def is_expired(self):

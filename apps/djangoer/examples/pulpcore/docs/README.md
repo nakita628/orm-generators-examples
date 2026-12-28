@@ -2,7 +2,7 @@
 
 ![ER diagram](er.svg)
 
-[Permission](#permission) · [Group](#group) · [User](#user) · [ContentType](#contenttype) · [Session](#session) · [AccessPolicy](#accesspolicy) · [Domain](#domain) · [AlternateContentSource](#alternatecontentsource) · [AlternateContentSourcePath](#alternatecontentsourcepath) · [Artifact](#artifact) · [PulpTemporaryFile](#pulptemporaryfile) · [Content](#content) · [ContentArtifact](#contentartifact) · [RemoteArtifact](#remoteartifact) · [SigningService](#signingservice) · [AsciiArmoredDetachedSigningService](#asciiarmoreddetachedsigningservice) · [AppStatus](#appstatus) · [Role](#role) · [UserRole](#userrole) · [GroupRole](#grouprole) · [ProfileArtifact](#profileartifact) · [Task](#task) · [TaskGroup](#taskgroup) · [CreatedResource](#createdresource) · [TaskSchedule](#taskschedule) · [Repository](#repository) · [Remote](#remote) · [RepositoryContent](#repositorycontent) · [RepositoryVersion](#repositoryversion) · [RepositoryVersionContentDetails](#repositoryversioncontentdetails) · [Export](#export) · [ExportedResource](#exportedresource) · [Exporter](#exporter) · [FilesystemExport](#filesystemexport) · [FilesystemExporter](#filesystemexporter) · [PulpExport](#pulpexport) · [PulpExporter](#pulpexporter) · [Import](#import) · [Importer](#importer) · [PulpImporter](#pulpimporter) · [PulpImporterRepository](#pulpimporterrepository) · [PulpImport](#pulpimport) · [Publication](#publication) · [PublishedArtifact](#publishedartifact) · [PublishedMetadata](#publishedmetadata) · [ContentGuard](#contentguard) · [RBACContentGuard](#rbaccontentguard) · [ContentRedirectContentGuard](#contentredirectcontentguard) · [HeaderContentGuard](#headercontentguard) · [EnvVarHeaderContentGuard](#envvarheadercontentguard) · [CompositeContentGuard](#compositecontentguard) · [Distribution](#distribution) · [ArtifactDistribution](#artifactdistribution) · [DistributedPublication](#distributedpublication) · [SystemID](#systemid) · [Upload](#upload) · [UploadChunk](#uploadchunk) · [VulnerabilityReport](#vulnerabilityreport) · [ProgressReport](#progressreport) · [GroupProgressReport](#groupprogressreport) · [UpstreamPulp](#upstreampulp) · [OpenPGPPublicKey](#openpgppublickey) · [OpenPGPPublicSubkey](#openpgppublicsubkey) · [OpenPGPUserID](#openpgpuserid) · [OpenPGPUserAttribute](#openpgpuserattribute) · [OpenPGPSignature](#openpgpsignature) · [OpenPGPKeyring](#openpgpkeyring) · [OpenPGPDistribution](#openpgpdistribution) · [RHSMCertGuard](#rhsmcertguard) · [X509CertGuard](#x509certguard) · [FileContent](#filecontent) · [FileRemote](#fileremote) · [FileGitRemote](#filegitremote) · [FileRepository](#filerepository) · [FilePublication](#filepublication) · [FileDistribution](#filedistribution) · [FileAlternateContentSource](#filealternatecontentsource)
+[Permission](#permission) · [Group](#group) · [User](#user) · [ContentType](#contenttype) · [Session](#session) · [AccessPolicy](#accesspolicy) · [Domain](#domain) · [AlternateContentSource](#alternatecontentsource) · [AlternateContentSourcePath](#alternatecontentsourcepath) · [Artifact](#artifact) · [PulpTemporaryFile](#pulptemporaryfile) · [Content](#content) · [ContentArtifact](#contentartifact) · [RemoteArtifact](#remoteartifact) · [SigningService](#signingservice) · [AsciiArmoredDetachedSigningService](#asciiarmoreddetachedsigningservice) · [AppStatus](#appstatus) · [Role](#role) · [UserRole](#userrole) · [GroupRole](#grouprole) · [ProfileArtifact](#profileartifact) · [Task](#task) · [TaskGroup](#taskgroup) · [CreatedResource](#createdresource) · [TaskSchedule](#taskschedule) · [Repository](#repository) · [Remote](#remote) · [RepositoryContent](#repositorycontent) · [RepositoryContentArtifact](#repositorycontentartifact) · [RepositoryVersion](#repositoryversion) · [RepositoryVersionContentDetails](#repositoryversioncontentdetails) · [Export](#export) · [ExportedResource](#exportedresource) · [Exporter](#exporter) · [FilesystemExport](#filesystemexport) · [FilesystemExporter](#filesystemexporter) · [PulpExport](#pulpexport) · [PulpExporter](#pulpexporter) · [Import](#import) · [Importer](#importer) · [PulpImporter](#pulpimporter) · [PulpImporterRepository](#pulpimporterrepository) · [PulpImport](#pulpimport) · [Publication](#publication) · [PublishedArtifact](#publishedartifact) · [PublishedMetadata](#publishedmetadata) · [ContentGuard](#contentguard) · [RBACContentGuard](#rbaccontentguard) · [ContentRedirectContentGuard](#contentredirectcontentguard) · [HeaderContentGuard](#headercontentguard) · [EnvVarHeaderContentGuard](#envvarheadercontentguard) · [CompositeContentGuard](#compositecontentguard) · [Distribution](#distribution) · [ArtifactDistribution](#artifactdistribution) · [DistributedPublication](#distributedpublication) · [SystemID](#systemid) · [Upload](#upload) · [UploadChunk](#uploadchunk) · [VulnerabilityReport](#vulnerabilityreport) · [ProgressReport](#progressreport) · [GroupProgressReport](#groupprogressreport) · [UpstreamPulp](#upstreampulp) · [OpenPGPPublicKey](#openpgppublickey) · [OpenPGPPublicSubkey](#openpgppublicsubkey) · [OpenPGPUserID](#openpgpuserid) · [OpenPGPUserAttribute](#openpgpuserattribute) · [OpenPGPSignature](#openpgpsignature) · [OpenPGPKeyring](#openpgpkeyring) · [OpenPGPDistribution](#openpgpdistribution) · [RHSMCertGuard](#rhsmcertguard) · [X509CertGuard](#x509certguard) · [FileContent](#filecontent) · [FileRemote](#fileremote) · [FileGitRemote](#filegitremote) · [FileRepository](#filerepository) · [FilePublication](#filepublication) · [FileDistribution](#filedistribution) · [FileAlternateContentSource](#filealternatecontentsource)
 
 <details>
 <summary>The whole schema as SQL</summary>
@@ -66,11 +66,13 @@ CREATE TABLE "core_createdresource" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_
 
 CREATE TABLE "core_taskschedule" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "name" text NOT NULL, "next_dispatch" timestamp with time zone NULL, "dispatch_interval" interval NULL, "task_name" text NOT NULL, "task_args" jsonb NOT NULL, "task_kwargs" jsonb NOT NULL, "last_task_id" uuid NULL, "pulp_domain_id" uuid NOT NULL);
 
-CREATE TABLE "core_repository" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "pulp_type" text NOT NULL, "name" text NOT NULL, "pulp_labels" hstore NOT NULL, "description" text NULL, "next_version" integer NOT NULL CHECK ("next_version" >= 0), "retain_repo_versions" integer NULL CHECK ("retain_repo_versions" >= 0), "retain_checkpoints" integer NULL CHECK ("retain_checkpoints" >= 0), "user_hidden" boolean NOT NULL, "remote_id" uuid NULL, "pulp_domain_id" uuid NOT NULL);
+CREATE TABLE "core_repository" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "pulp_type" text NOT NULL, "name" text NOT NULL, "pulp_labels" hstore NOT NULL, "description" text NULL, "next_version" integer NOT NULL CHECK ("next_version" >= 0), "retain_repo_versions" integer NULL CHECK ("retain_repo_versions" >= 0), "retain_checkpoints" integer NULL CHECK ("retain_checkpoints" >= 0), "user_hidden" boolean NOT NULL, "versioned" boolean NOT NULL, "remote_id" uuid NULL, "pulp_domain_id" uuid NOT NULL);
 
 CREATE TABLE "core_remote" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "pulp_type" text NOT NULL, "name" text NOT NULL, "pulp_labels" hstore NOT NULL, "url" text NOT NULL, "ca_cert" text NULL, "client_cert" text NULL, "client_key" text NULL, "tls_validation" boolean NOT NULL, "username" text NULL, "password" text NULL, "proxy_url" text NULL, "proxy_username" text NULL, "proxy_password" text NULL, "download_concurrency" integer NULL CHECK ("download_concurrency" >= 0), "max_retries" integer NULL CHECK ("max_retries" >= 0), "policy" text NOT NULL, "total_timeout" double precision NULL, "connect_timeout" double precision NULL, "sock_connect_timeout" double precision NULL, "sock_read_timeout" double precision NULL, "headers" jsonb NULL, "rate_limit" integer NULL, "pulp_domain_id" uuid NOT NULL);
 
-CREATE TABLE "core_repositorycontent" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "content_id" uuid NOT NULL, "repository_id" uuid NOT NULL, "version_added_id" uuid NOT NULL, "version_removed_id" uuid NULL);
+CREATE TABLE "core_repositorycontent" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "content_id" uuid NOT NULL, "repository_id" uuid NOT NULL, "version_added_id" uuid NULL, "version_removed_id" uuid NULL);
+
+CREATE TABLE "core_repositorycontentartifact" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "repository_id" uuid NOT NULL, "pulp_domain_id" uuid NOT NULL, "content_artifact_id" uuid NULL, "relative_path" text NOT NULL, "parent_dir" text NOT NULL, "child_name" text NOT NULL, "is_dir" boolean NOT NULL, "size" bigint NULL, "last_modified" timestamp with time zone NULL, "child_count" integer NOT NULL CHECK ("child_count" >= 0), CONSTRAINT "unique_repository_content_artifact_path" UNIQUE ("pulp_domain_id", "repository_id", "relative_path"));
 
 CREATE TABLE "core_repositoryversion" ("pulp_id" uuid NOT NULL PRIMARY KEY, "pulp_created" timestamp with time zone NOT NULL, "pulp_last_updated" timestamp with time zone NULL, "repository_id" uuid NOT NULL, "number" integer NOT NULL CHECK ("number" >= 0), "complete" boolean NOT NULL, "base_version_id" uuid NULL, "info" jsonb NOT NULL, "content_ids" uuid[] NOT NULL);
 
@@ -526,6 +528,8 @@ ALTER TABLE "core_repositorycontent" ADD CONSTRAINT "core_repositoryconte_versio
 
 ALTER TABLE "core_repositorycontent" ADD CONSTRAINT "core_repositoryconte_version_removed_id_4d75bc32_fk_core_repo" FOREIGN KEY ("version_removed_id") REFERENCES "core_repositoryversion" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
 
+CREATE UNIQUE INDEX "unique_unversioned_repository_content" ON "core_repositorycontent" ("repository_id", "content_id") WHERE "version_added_id" IS NULL;
+
 CREATE INDEX "core_repositorycontent_content_id_4e1dc819" ON "core_repositorycontent" ("content_id");
 
 CREATE INDEX "core_repositorycontent_repository_id_1946e61b" ON "core_repositorycontent" ("repository_id");
@@ -533,6 +537,20 @@ CREATE INDEX "core_repositorycontent_repository_id_1946e61b" ON "core_repository
 CREATE INDEX "core_repositorycontent_version_added_id_d5113f18" ON "core_repositorycontent" ("version_added_id");
 
 CREATE INDEX "core_repositorycontent_version_removed_id_4d75bc32" ON "core_repositorycontent" ("version_removed_id");
+
+ALTER TABLE "core_repositorycontentartifact" ADD CONSTRAINT "core_repositoryconte_repository_id_44d36f9f_fk_core_repo" FOREIGN KEY ("repository_id") REFERENCES "core_repository" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "core_repositorycontentartifact" ADD CONSTRAINT "core_repositoryconte_pulp_domain_id_d9fa14ac_fk_core_doma" FOREIGN KEY ("pulp_domain_id") REFERENCES "core_domain" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "core_repositorycontentartifact" ADD CONSTRAINT "core_repositoryconte_content_artifact_id_e23fc835_fk_core_cont" FOREIGN KEY ("content_artifact_id") REFERENCES "core_contentartifact" ("pulp_id") DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX "core_repositorycontentartifact_repository_id_44d36f9f" ON "core_repositorycontentartifact" ("repository_id");
+
+CREATE INDEX "core_repositorycontentartifact_pulp_domain_id_d9fa14ac" ON "core_repositorycontentartifact" ("pulp_domain_id");
+
+CREATE INDEX "core_repositorycontentartifact_content_artifact_id_e23fc835" ON "core_repositorycontentartifact" ("content_artifact_id");
+
+CREATE INDEX "core_rca_parent_dir_idx" ON "core_repositorycontentartifact" ("repository_id", "parent_dir");
 
 ALTER TABLE "core_repositoryversion" ADD CONSTRAINT "core_repositoryversion_repository_id_number_3c54ce50_uniq" UNIQUE ("repository_id", "number");
 
@@ -1158,6 +1176,7 @@ Relations:
 - [TaskSchedule](#taskschedule).`pulp_domain_id` → `pulp_id`, on delete cascade
 - [Repository](#repository).`pulp_domain_id` → `pulp_id`, on delete protect
 - [Remote](#remote).`pulp_domain_id` → `pulp_id`, on delete protect
+- [RepositoryContentArtifact](#repositorycontentartifact).`pulp_domain_id` → `pulp_id`, on delete protect
 - [Export](#export).`pulp_domain_id` → `pulp_id`, on delete protect
 - [Exporter](#exporter).`pulp_domain_id` → `pulp_id`, on delete protect
 - [Import](#import).`pulp_domain_id` → `pulp_id`, on delete protect
@@ -1480,6 +1499,7 @@ Relations:
 - `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
 - `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
 - [RemoteArtifact](#remoteartifact).`content_artifact_id` → `pulp_id`, on delete cascade
+- [RepositoryContentArtifact](#repositorycontentartifact).`content_artifact_id` → `pulp_id`, on delete cascade
 - [PublishedArtifact](#publishedartifact).`content_artifact_id` → `pulp_id`, on delete cascade
 
 ## RemoteArtifact
@@ -1758,6 +1778,7 @@ Relations:
 - `object_id` → [Repository](#repository).`pulp_id` where `content_type_id` is Repository (generic, `Repository.user_roles`)
 - `object_id` → [Remote](#remote).`pulp_id` where `content_type_id` is Remote (generic, `Remote.user_roles`)
 - `object_id` → [RepositoryContent](#repositorycontent).`pulp_id` where `content_type_id` is RepositoryContent (generic, `RepositoryContent.user_roles`)
+- `object_id` → [RepositoryContentArtifact](#repositorycontentartifact).`pulp_id` where `content_type_id` is RepositoryContentArtifact (generic, `RepositoryContentArtifact.user_roles`)
 - `object_id` → [RepositoryVersion](#repositoryversion).`pulp_id` where `content_type_id` is RepositoryVersion (generic, `RepositoryVersion.user_roles`)
 - `object_id` → [Export](#export).`pulp_id` where `content_type_id` is Export (generic, `Export.user_roles`)
 - `object_id` → [ExportedResource](#exportedresource).`pulp_id` where `content_type_id` is ExportedResource (generic, `ExportedResource.user_roles`)
@@ -1876,6 +1897,7 @@ Relations:
 - `object_id` → [Repository](#repository).`pulp_id` where `content_type_id` is Repository (generic, `Repository.group_roles`)
 - `object_id` → [Remote](#remote).`pulp_id` where `content_type_id` is Remote (generic, `Remote.group_roles`)
 - `object_id` → [RepositoryContent](#repositorycontent).`pulp_id` where `content_type_id` is RepositoryContent (generic, `RepositoryContent.group_roles`)
+- `object_id` → [RepositoryContentArtifact](#repositorycontentartifact).`pulp_id` where `content_type_id` is RepositoryContentArtifact (generic, `RepositoryContentArtifact.group_roles`)
 - `object_id` → [RepositoryVersion](#repositoryversion).`pulp_id` where `content_type_id` is RepositoryVersion (generic, `RepositoryVersion.group_roles`)
 - `object_id` → [Export](#export).`pulp_id` where `content_type_id` is Export (generic, `Export.group_roles`)
 - `object_id` → [ExportedResource](#exportedresource).`pulp_id` where `content_type_id` is ExportedResource (generic, `ExportedResource.group_roles`)
@@ -2191,6 +2213,9 @@ Fields:
     retain_checkpoints (models.PositiveIntegerField): Number of checkpoint publications to
         keep as checkpoints.
     user_hidden (models.BooleanField): Whether to expose this repo to users via the API
+    versioned (models.BooleanField): Whether the repository tracks its content in repository
+        versions. Unversioned repositories keep their content directly in RepositoryContent.
+        Can only be set on creation.
 
 Relations:
 
@@ -2213,6 +2238,7 @@ Relations:
 | `retain_repo_versions` | `PositiveIntegerField` | `integer` | yes |  | `None` |  |
 | `retain_checkpoints` | `PositiveIntegerField` | `integer` | yes |  | `None` |  |
 | `user_hidden` | `BooleanField` | `boolean` |  |  | `False` |  |
+| `versioned` | `BooleanField` | `boolean` |  |  | `True` |  |
 | `remote_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
 | `pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
 
@@ -2235,6 +2261,7 @@ Relations:
 - `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
 - `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
 - [RepositoryContent](#repositorycontent).`repository_id` → `pulp_id`, on delete cascade
+- [RepositoryContentArtifact](#repositorycontentartifact).`repository_id` → `pulp_id`, on delete cascade
 - [RepositoryVersion](#repositoryversion).`repository_id` → `pulp_id`, on delete cascade
 - `core_pulp_exporter` — many to many with [PulpExporter](#pulpexporter)
 - [PulpImporterRepository](#pulpimporterrepository).`repository_id` → `pulp_id`, on delete cascade
@@ -2365,7 +2392,7 @@ Relations:
     content (models.ForeignKey): The associated content.
     repository (models.ForeignKey): The associated repository.
     version_added (models.ForeignKey): The RepositoryVersion which added the referenced
-        Content.
+        Content. Null for content of unversioned repositories.
     version_removed (models.ForeignKey): The RepositoryVersion which removed the referenced
         Content.
 
@@ -2378,7 +2405,7 @@ Relations:
 | `pulp_last_updated` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
 | `content_id` | `ForeignKey` | `uuid` |  | FK |  |  |
 | `repository_id` | `ForeignKey` | `uuid` |  | FK |  |  |
-| `version_added_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `version_added_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
 | `version_removed_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
 
 Indexes:
@@ -2389,6 +2416,7 @@ Indexes:
 - index `core_repositorycontent_version_removed_id_4d75bc32` on `version_removed_id`
 - unique `core_repositorycontent_repository_id_content_id_fb06c181_uniq` on `repository_id`, `content_id`, `version_added_id`
 - unique `core_repositorycontent_repository_id_content_id_df902e11_uniq` on `repository_id`, `content_id`, `version_removed_id`
+- unique `unique_unversioned_repository_content` on `repository_id`, `content_id` where `"version_added_id" IS NULL`
 
 Relations:
 
@@ -2396,6 +2424,84 @@ Relations:
 - `repository_id` → [Repository](#repository).`pulp_id`, on delete cascade
 - `version_added_id` → [RepositoryVersion](#repositoryversion).`pulp_id`, on delete restrict
 - `version_removed_id` → [RepositoryVersion](#repositoryversion).`pulp_id`, on delete restrict
+- `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
+- `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
+
+## RepositoryContentArtifact
+
+Table `core_repositorycontentartifact`, app `core`.
+
+Columns from `BaseModel` (abstract): `pulp_id`, `pulp_created`, `pulp_last_updated`.
+
+The current-state path index of an unversioned repository.
+
+A live-only index of the content an unversioned repository serves right now,
+maintained incrementally on the unversioned write path. It plays two roles with one structure:
+
+* **File (leaf) rows** (`is_dir=False`) key the content at a path. The partial-free
+  `UNIQUE (pulp_domain, repository, relative_path)` is the write serialization point that
+  keeps one live unit per path (concurrent adds at a path contend per-path, last writer wins),
+  and the point-probe that makes a no-match path lookup O(1) instead of an instance-wide scan.
+* **Directory rows** (`is_dir=True`) carry `child_count` as a refcount of their direct
+  children, so a directory listing is one equality scan on `(repository, parent_dir)` —
+  O(children), not O(repo) — returning the immediate children with metadata inline.
+
+All invariant maintenance (the displaced-content removal from RepositoryContent and the
+directory refcounting) is enforced by PL/pgSQL triggers on this table, so no writer can leave
+it inconsistent. See the migrations installing those triggers.
+
+Fields:
+
+    relative_path (models.TextField): Full path of the entry within the repository.
+    parent_dir (models.TextField): Immediate parent directory, with a trailing slash; the
+        empty string for entries at the root.
+    child_name (models.TextField): The entry's name within `parent_dir`; a trailing slash
+        when `is_dir`.
+    is_dir (models.BooleanField): Whether the row is a directory (True) or a file (False).
+    size (models.BigIntegerField): File size in bytes, when known; null for directories and
+        on-demand files of unknown size.
+    last_modified (models.DateTimeField): The newest contributing change; for a directory the
+        maximum over its children.
+    child_count (models.PositiveIntegerField): Directory rows only: number of direct children.
+
+Relations:
+
+    repository (models.ForeignKey): The unversioned repository this entry belongs to.
+    pulp_domain (models.ForeignKey): The domain the entry is a part of.
+    content_artifact (models.ForeignKey): The content artifact served at this path; null for
+        directory rows.
+
+![RepositoryContentArtifact and the models it relates to](tables/RepositoryContentArtifact.svg)
+
+| Column | Field | Type | Null | Key | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pulp_id` | `UUIDField` | `uuid` |  | PK | `pulp_uuid()` |  |
+| `pulp_created` | `DateTimeField` | `timestamp with time zone` |  |  | `now()` |  |
+| `pulp_last_updated` | `DateTimeField` | `timestamp with time zone` | yes |  | `now()` |  |
+| `repository_id` | `ForeignKey` | `uuid` |  | FK |  |  |
+| `pulp_domain_id` | `ForeignKey` | `uuid` |  | FK | `get_domain_pk()` |  |
+| `content_artifact_id` | `ForeignKey` | `uuid` | yes | FK |  |  |
+| `relative_path` | `TextField` | `text` |  |  |  |  |
+| `parent_dir` | `TextField` | `text` |  |  |  |  |
+| `child_name` | `TextField` | `text` |  |  |  |  |
+| `is_dir` | `BooleanField` | `boolean` |  |  | `False` |  |
+| `size` | `BigIntegerField` | `bigint` | yes |  |  |  |
+| `last_modified` | `DateTimeField` | `timestamp with time zone` | yes |  |  |  |
+| `child_count` | `PositiveIntegerField` | `integer` |  |  | `0` |  |
+
+Indexes:
+
+- index `core_repositorycontentartifact_repository_id_44d36f9f` on `repository_id`
+- index `core_repositorycontentartifact_pulp_domain_id_d9fa14ac` on `pulp_domain_id`
+- index `core_repositorycontentartifact_content_artifact_id_e23fc835` on `content_artifact_id`
+- unique `unique_repository_content_artifact_path` on `pulp_domain_id`, `repository_id`, `relative_path`
+- index `core_rca_parent_dir_idx` on `repository_id`, `parent_dir`
+
+Relations:
+
+- `repository_id` → [Repository](#repository).`pulp_id`, on delete cascade
+- `pulp_domain_id` → [Domain](#domain).`pulp_id`, on delete protect
+- `content_artifact_id` → [ContentArtifact](#contentartifact).`pulp_id`, on delete cascade
 - `user_roles` ← [UserRole](#userrole), by `content_type_id` + `object_id` (generic relation)
 - `group_roles` ← [GroupRole](#grouprole), by `content_type_id` + `object_id` (generic relation)
 

@@ -624,7 +624,7 @@ Table core_userrole {
   user_id integer [not null]
   role_id uuid [not null]
   content_type_id integer
-  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.user_roles, Domain.user_roles, AlternateContentSource.user_roles, AlternateContentSourcePath.user_roles, Artifact.user_roles, PulpTemporaryFile.user_roles, Content.user_roles, ContentArtifact.user_roles, RemoteArtifact.user_roles, SigningService.user_roles, AsciiArmoredDetachedSigningService.user_roles, AppStatus.user_roles, Role.user_roles, UserRole.user_roles, GroupRole.user_roles, ProfileArtifact.user_roles, Task.user_roles, TaskGroup.user_roles, CreatedResource.user_roles, TaskSchedule.user_roles, Repository.user_roles, Remote.user_roles, RepositoryContent.user_roles, RepositoryVersion.user_roles, Export.user_roles, ExportedResource.user_roles, Exporter.user_roles, FilesystemExport.user_roles, FilesystemExporter.user_roles, PulpExport.user_roles, PulpExporter.user_roles, Import.user_roles, Importer.user_roles, PulpImporter.user_roles, PulpImporterRepository.user_roles, PulpImport.user_roles, Publication.user_roles, PublishedArtifact.user_roles, PublishedMetadata.user_roles, ContentGuard.user_roles, RBACContentGuard.user_roles, ContentRedirectContentGuard.user_roles, HeaderContentGuard.user_roles, EnvVarHeaderContentGuard.user_roles, CompositeContentGuard.user_roles, Distribution.user_roles, ArtifactDistribution.user_roles, DistributedPublication.user_roles, Upload.user_roles, UploadChunk.user_roles, VulnerabilityReport.user_roles, ProgressReport.user_roles, GroupProgressReport.user_roles, UpstreamPulp.user_roles, OpenPGPPublicKey.user_roles, OpenPGPPublicSubkey.user_roles, OpenPGPUserID.user_roles, OpenPGPUserAttribute.user_roles, OpenPGPSignature.user_roles, OpenPGPKeyring.user_roles, OpenPGPDistribution.user_roles, RHSMCertGuard.user_roles, X509CertGuard.user_roles, FileContent.user_roles, FileRemote.user_roles, FileGitRemote.user_roles, FileRepository.user_roles, FilePublication.user_roles, FileDistribution.user_roles, FileAlternateContentSource.user_roles)']
+  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.user_roles, Domain.user_roles, AlternateContentSource.user_roles, AlternateContentSourcePath.user_roles, Artifact.user_roles, PulpTemporaryFile.user_roles, Content.user_roles, ContentArtifact.user_roles, RemoteArtifact.user_roles, SigningService.user_roles, AsciiArmoredDetachedSigningService.user_roles, AppStatus.user_roles, Role.user_roles, UserRole.user_roles, GroupRole.user_roles, ProfileArtifact.user_roles, Task.user_roles, TaskGroup.user_roles, CreatedResource.user_roles, TaskSchedule.user_roles, Repository.user_roles, Remote.user_roles, RepositoryContent.user_roles, RepositoryContentArtifact.user_roles, RepositoryVersion.user_roles, Export.user_roles, ExportedResource.user_roles, Exporter.user_roles, FilesystemExport.user_roles, FilesystemExporter.user_roles, PulpExport.user_roles, PulpExporter.user_roles, Import.user_roles, Importer.user_roles, PulpImporter.user_roles, PulpImporterRepository.user_roles, PulpImport.user_roles, Publication.user_roles, PublishedArtifact.user_roles, PublishedMetadata.user_roles, ContentGuard.user_roles, RBACContentGuard.user_roles, ContentRedirectContentGuard.user_roles, HeaderContentGuard.user_roles, EnvVarHeaderContentGuard.user_roles, CompositeContentGuard.user_roles, Distribution.user_roles, ArtifactDistribution.user_roles, DistributedPublication.user_roles, Upload.user_roles, UploadChunk.user_roles, VulnerabilityReport.user_roles, ProgressReport.user_roles, GroupProgressReport.user_roles, UpstreamPulp.user_roles, OpenPGPPublicKey.user_roles, OpenPGPPublicSubkey.user_roles, OpenPGPUserID.user_roles, OpenPGPUserAttribute.user_roles, OpenPGPSignature.user_roles, OpenPGPKeyring.user_roles, OpenPGPDistribution.user_roles, RHSMCertGuard.user_roles, X509CertGuard.user_roles, FileContent.user_roles, FileRemote.user_roles, FileGitRemote.user_roles, FileRepository.user_roles, FilePublication.user_roles, FileDistribution.user_roles, FileAlternateContentSource.user_roles)']
   domain_id uuid
 
   indexes {
@@ -657,7 +657,7 @@ Table core_grouprole {
   group_id integer [not null]
   role_id uuid [not null]
   content_type_id integer
-  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.group_roles, Domain.group_roles, AlternateContentSource.group_roles, AlternateContentSourcePath.group_roles, Artifact.group_roles, PulpTemporaryFile.group_roles, Content.group_roles, ContentArtifact.group_roles, RemoteArtifact.group_roles, SigningService.group_roles, AsciiArmoredDetachedSigningService.group_roles, AppStatus.group_roles, Role.group_roles, UserRole.group_roles, GroupRole.group_roles, ProfileArtifact.group_roles, Task.group_roles, TaskGroup.group_roles, CreatedResource.group_roles, TaskSchedule.group_roles, Repository.group_roles, Remote.group_roles, RepositoryContent.group_roles, RepositoryVersion.group_roles, Export.group_roles, ExportedResource.group_roles, Exporter.group_roles, FilesystemExport.group_roles, FilesystemExporter.group_roles, PulpExport.group_roles, PulpExporter.group_roles, Import.group_roles, Importer.group_roles, PulpImporter.group_roles, PulpImporterRepository.group_roles, PulpImport.group_roles, Publication.group_roles, PublishedArtifact.group_roles, PublishedMetadata.group_roles, ContentGuard.group_roles, RBACContentGuard.group_roles, ContentRedirectContentGuard.group_roles, HeaderContentGuard.group_roles, EnvVarHeaderContentGuard.group_roles, CompositeContentGuard.group_roles, Distribution.group_roles, ArtifactDistribution.group_roles, DistributedPublication.group_roles, Upload.group_roles, UploadChunk.group_roles, VulnerabilityReport.group_roles, ProgressReport.group_roles, GroupProgressReport.group_roles, UpstreamPulp.group_roles, OpenPGPPublicKey.group_roles, OpenPGPPublicSubkey.group_roles, OpenPGPUserID.group_roles, OpenPGPUserAttribute.group_roles, OpenPGPSignature.group_roles, OpenPGPKeyring.group_roles, OpenPGPDistribution.group_roles, RHSMCertGuard.group_roles, X509CertGuard.group_roles, FileContent.group_roles, FileRemote.group_roles, FileGitRemote.group_roles, FileRepository.group_roles, FilePublication.group_roles, FileDistribution.group_roles, FileAlternateContentSource.group_roles)']
+  object_id text [note: 'content_object: with content_type_id, a generic foreign key to a row of any model (from AccessPolicy.group_roles, Domain.group_roles, AlternateContentSource.group_roles, AlternateContentSourcePath.group_roles, Artifact.group_roles, PulpTemporaryFile.group_roles, Content.group_roles, ContentArtifact.group_roles, RemoteArtifact.group_roles, SigningService.group_roles, AsciiArmoredDetachedSigningService.group_roles, AppStatus.group_roles, Role.group_roles, UserRole.group_roles, GroupRole.group_roles, ProfileArtifact.group_roles, Task.group_roles, TaskGroup.group_roles, CreatedResource.group_roles, TaskSchedule.group_roles, Repository.group_roles, Remote.group_roles, RepositoryContent.group_roles, RepositoryContentArtifact.group_roles, RepositoryVersion.group_roles, Export.group_roles, ExportedResource.group_roles, Exporter.group_roles, FilesystemExport.group_roles, FilesystemExporter.group_roles, PulpExport.group_roles, PulpExporter.group_roles, Import.group_roles, Importer.group_roles, PulpImporter.group_roles, PulpImporterRepository.group_roles, PulpImport.group_roles, Publication.group_roles, PublishedArtifact.group_roles, PublishedMetadata.group_roles, ContentGuard.group_roles, RBACContentGuard.group_roles, ContentRedirectContentGuard.group_roles, HeaderContentGuard.group_roles, EnvVarHeaderContentGuard.group_roles, CompositeContentGuard.group_roles, Distribution.group_roles, ArtifactDistribution.group_roles, DistributedPublication.group_roles, Upload.group_roles, UploadChunk.group_roles, VulnerabilityReport.group_roles, ProgressReport.group_roles, GroupProgressReport.group_roles, UpstreamPulp.group_roles, OpenPGPPublicKey.group_roles, OpenPGPPublicSubkey.group_roles, OpenPGPUserID.group_roles, OpenPGPUserAttribute.group_roles, OpenPGPSignature.group_roles, OpenPGPKeyring.group_roles, OpenPGPDistribution.group_roles, RHSMCertGuard.group_roles, X509CertGuard.group_roles, FileContent.group_roles, FileRemote.group_roles, FileGitRemote.group_roles, FileRepository.group_roles, FilePublication.group_roles, FileDistribution.group_roles, FileAlternateContentSource.group_roles)']
   domain_id uuid
 
   indexes {
@@ -863,6 +863,7 @@ Table core_repository {
   retain_repo_versions integer [default: null]
   retain_checkpoints integer [default: null]
   user_hidden boolean [default: false, not null]
+  versioned boolean [default: true, not null]
   remote_id uuid
   pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
 
@@ -889,6 +890,9 @@ Fields:
     retain_checkpoints (models.PositiveIntegerField): Number of checkpoint publications to
         keep as checkpoints.
     user_hidden (models.BooleanField): Whether to expose this repo to users via the API
+    versioned (models.BooleanField): Whether the repository tracks its content in repository
+        versions. Unversioned repositories keep their content directly in RepositoryContent.
+        Can only be set on creation.
 
 Relations:
 
@@ -993,7 +997,7 @@ Table core_repositorycontent {
   pulp_last_updated "timestamp with time zone" [note: 'default in Python: now()']
   content_id uuid [not null]
   repository_id uuid [not null]
-  version_added_id uuid [not null]
+  version_added_id uuid
   version_removed_id uuid
 
   indexes {
@@ -1003,6 +1007,7 @@ Table core_repositorycontent {
     (version_removed_id) [name: 'core_repositorycontent_version_removed_id_4d75bc32']
     (repository_id, content_id, version_added_id) [unique, name: 'core_repositorycontent_repository_id_content_id_fb06c181_uniq']
     (repository_id, content_id, version_removed_id) [unique, name: 'core_repositorycontent_repository_id_content_id_df902e11_uniq']
+    (repository_id, content_id) [unique, name: 'unique_unversioned_repository_content', note: 'where "version_added_id" IS NULL']
   }
 
   Note: '''Association between a repository and its contained content.
@@ -1016,9 +1021,73 @@ Relations:
     content (models.ForeignKey): The associated content.
     repository (models.ForeignKey): The associated repository.
     version_added (models.ForeignKey): The RepositoryVersion which added the referenced
-        Content.
+        Content. Null for content of unversioned repositories.
     version_removed (models.ForeignKey): The RepositoryVersion which removed the referenced
         Content.
+
+Columns from BaseModel (abstract): pulp_id, pulp_created, pulp_last_updated.'''
+}
+
+Table core_repositorycontentartifact {
+  pulp_id uuid [pk, note: 'default in Python: pulp_uuid()']
+  pulp_created "timestamp with time zone" [not null, note: 'default in Python: now()']
+  pulp_last_updated "timestamp with time zone" [note: 'default in Python: now()']
+  repository_id uuid [not null]
+  pulp_domain_id uuid [not null, note: 'default in Python: get_domain_pk()']
+  content_artifact_id uuid
+  relative_path text [not null]
+  parent_dir text [not null]
+  child_name text [not null]
+  is_dir boolean [default: false, not null]
+  size bigint
+  last_modified "timestamp with time zone"
+  child_count integer [default: 0, not null]
+
+  indexes {
+    (repository_id) [name: 'core_repositorycontentartifact_repository_id_44d36f9f']
+    (pulp_domain_id) [name: 'core_repositorycontentartifact_pulp_domain_id_d9fa14ac']
+    (content_artifact_id) [name: 'core_repositorycontentartifact_content_artifact_id_e23fc835']
+    (pulp_domain_id, repository_id, relative_path) [unique, name: 'unique_repository_content_artifact_path']
+    (repository_id, parent_dir) [name: 'core_rca_parent_dir_idx']
+  }
+
+  Note: '''The current-state path index of an unversioned repository.
+
+A live-only index of the content an unversioned repository serves right now,
+maintained incrementally on the unversioned write path. It plays two roles with one structure:
+
+* **File (leaf) rows** (`is_dir=False`) key the content at a path. The partial-free
+  `UNIQUE (pulp_domain, repository, relative_path)` is the write serialization point that
+  keeps one live unit per path (concurrent adds at a path contend per-path, last writer wins),
+  and the point-probe that makes a no-match path lookup O(1) instead of an instance-wide scan.
+* **Directory rows** (`is_dir=True`) carry `child_count` as a refcount of their direct
+  children, so a directory listing is one equality scan on `(repository, parent_dir)` —
+  O(children), not O(repo) — returning the immediate children with metadata inline.
+
+All invariant maintenance (the displaced-content removal from RepositoryContent and the
+directory refcounting) is enforced by PL/pgSQL triggers on this table, so no writer can leave
+it inconsistent. See the migrations installing those triggers.
+
+Fields:
+
+    relative_path (models.TextField): Full path of the entry within the repository.
+    parent_dir (models.TextField): Immediate parent directory, with a trailing slash; the
+        empty string for entries at the root.
+    child_name (models.TextField): The entry\'s name within `parent_dir`; a trailing slash
+        when `is_dir`.
+    is_dir (models.BooleanField): Whether the row is a directory (True) or a file (False).
+    size (models.BigIntegerField): File size in bytes, when known; null for directories and
+        on-demand files of unknown size.
+    last_modified (models.DateTimeField): The newest contributing change; for a directory the
+        maximum over its children.
+    child_count (models.PositiveIntegerField): Directory rows only: number of direct children.
+
+Relations:
+
+    repository (models.ForeignKey): The unversioned repository this entry belongs to.
+    pulp_domain (models.ForeignKey): The domain the entry is a part of.
+    content_artifact (models.ForeignKey): The content artifact served at this path; null for
+        directory rows.
 
 Columns from BaseModel (abstract): pulp_id, pulp_created, pulp_last_updated.'''
 }
@@ -2222,6 +2291,12 @@ Ref core_repositorycontent_repository_id_fk: core_repositorycontent.repository_i
 Ref core_repositorycontent_version_added_id_fk: core_repositorycontent.version_added_id > core_repositoryversion.pulp_id [delete: restrict]
 
 Ref core_repositorycontent_version_removed_id_fk: core_repositorycontent.version_removed_id > core_repositoryversion.pulp_id [delete: restrict]
+
+Ref core_repositorycontentartifact_repository_id_fk: core_repositorycontentartifact.repository_id > core_repository.pulp_id [delete: cascade]
+
+Ref core_repositorycontentartifact_pulp_domain_id_fk: core_repositorycontentartifact.pulp_domain_id > core_domain.pulp_id [delete: restrict]
+
+Ref core_repositorycontentartifact_content_artifact_id_fk: core_repositorycontentartifact.content_artifact_id > core_contentartifact.pulp_id [delete: cascade]
 
 Ref core_repositoryversion_repository_id_fk: core_repositoryversion.repository_id > core_repository.pulp_id [delete: cascade]
 

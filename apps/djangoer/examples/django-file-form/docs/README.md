@@ -261,7 +261,7 @@ Table `django_file_form_uploadedfile`, app `django_file_form`.
 
 TemporaryUploadedFile is used for temporary storage of an uploaded file.
 
-* Added when a file is uploaded using the tus ajax upload
+* Added when a file is uploaded using the tus AJAX upload
 * Removed when the form is submitted successfully
 * Or removed later by 'python manage.py delete_unused_files'
 
