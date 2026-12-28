@@ -468,6 +468,7 @@ erDiagram
         role role "Legacy role enum"
         bigint roleId FK
         member_status status
+        boolean inviteEmailSent
     }
     workspace_slugs {
         varchar slug

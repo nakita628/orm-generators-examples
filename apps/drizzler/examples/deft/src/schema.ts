@@ -128,6 +128,8 @@ export type UserNotificationPreferences = {
       start: string;
       end: string;
     };
+    /** "Show message text in alerts". Absent means on: only a person who turns it off has the key, so no row changes. */
+    message_previews?: boolean;
   };
 };
 
@@ -234,6 +236,8 @@ export const nativeReferenceStates = pgTable('native_reference_states', {
   current_refs: jsonb('current_refs').$type<Array<{
     schema_version: string; resource_type: string; resource_id: string;
     provider: { kind: string; provider_instance_id: string };
+    /** Who put a person's tag in, when known (a user id); their notice comes from them. */
+    added_by?: string;
   }>>().default([]).notNull(),
   published_person_ids: jsonb('published_person_ids').$type<string[]>().default([]).notNull(),
   publication_revision: integer('publication_revision').default(0).notNull(),
@@ -4219,7 +4223,7 @@ export const duplicateFlags = pgTable('duplicate_flags', {
 export const auditLog = pgTable('audit_log', {
   ...id(),
   ...orgId(),
-  actor_type: text('actor_type').notNull(), // 'user' | 'agent'
+  actor_type: text('actor_type').notNull(), // 'user' | 'agent' | 'someone_with_a_link'
   actor_id: text('actor_id').notNull(),
   action: text('action').notNull(),
   entity_type: text('entity_type').notNull(),
@@ -5348,7 +5352,7 @@ export const actionReceipts = pgTable('action_receipts', {
   ...orgId(),
   action_id: text('action_id').notNull().references(() => agentActions.id),
   employee_id: text('employee_id').references(() => agentEmployees.id),
-  proposer: text('proposer').$type<'defty' | 'employee' | 'user' | 'cron'>().notNull(),
+  proposer: text('proposer').$type<'defty' | 'employee' | 'user' | 'cron' | 'unknown'>().notNull(),
   proposer_id: text('proposer_id'),
   approver_id: text('approver_id').references(() => users.id),
   decision: text('decision').$type<'auto_executed' | 'approved' | 'rejected' | 'expired'>().notNull(),

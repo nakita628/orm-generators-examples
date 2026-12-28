@@ -180,7 +180,6 @@ Table post_ots {
   pending_proof blob [note: 'Pending `.ots` proof returned by the calendars, kept until it can be upgraded to a Bitcoin-anchored proof.']
   ots_tx_id text [note: 'Arweave transaction id of the upgraded `.ots` proof.']
   bitcoin_block_height integer
-  bitcoin_block_hash text
   bitcoin_timestamp integer
   created_at integer [not null]
   updated_at integer [not null]

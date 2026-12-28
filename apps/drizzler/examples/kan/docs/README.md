@@ -472,7 +472,8 @@ CREATE TABLE "workspace_members" (
 	"deletedBy" uuid,
 	"role" "role" NOT NULL,
 	"roleId" bigint,
-	"status" "member_status" DEFAULT 'invited'::"member_status" NOT NULL
+	"status" "member_status" DEFAULT 'invited'::"member_status" NOT NULL,
+	"inviteEmailSent" boolean DEFAULT true NOT NULL
 );
 
 ALTER TABLE "workspace_members" ENABLE ROW LEVEL SECURITY;
@@ -5469,21 +5470,22 @@ Table `workspace_members`.
 
 ![workspaceMembers and the tables it relates to](tables/workspaceMembers.svg)
 
-| Column        | Type                                         | Constraints                                       | Default               | Description      |
-| ------------- | -------------------------------------------- | ------------------------------------------------- | --------------------- | ---------------- |
-| `id`          | `bigserial`                                  | PK NOT NULL                                       |                       |                  |
-| `publicId`    | `varchar`                                    | UNIQUE NOT NULL                                   |                       |                  |
-| `email`       | `varchar`                                    | NOT NULL                                          |                       |                  |
-| `userId`      | `uuid`                                       | NULL → [users.id](#table-users)                   |                       |                  |
-| `workspaceId` | `bigint`                                     | NOT NULL → [workspaces.id](#table-workspaces)     |                       |                  |
-| `createdBy`   | `uuid`                                       | NOT NULL → [users.id](#table-users)               |                       |                  |
-| `createdAt`   | `timestamp`                                  | NOT NULL                                          | `.defaultNow()`       |                  |
-| `updatedAt`   | `timestamp`                                  | NULL                                              |                       |                  |
-| `deletedAt`   | `timestamp`                                  | NULL                                              |                       |                  |
-| `deletedBy`   | `uuid`                                       | NULL → [users.id](#table-users)                   |                       |                  |
-| `role`        | [`memberRoleEnum`](#enum-memberRoleEnum)     | NOT NULL                                          |                       | Legacy role enum |
-| `roleId`      | `bigint`                                     | NULL → [workspaceRoles.id](#table-workspaceRoles) |                       |                  |
-| `status`      | [`memberStatusEnum`](#enum-memberStatusEnum) | NOT NULL                                          | `.default("invited")` |                  |
+| Column            | Type                                         | Constraints                                       | Default               | Description      |
+| ----------------- | -------------------------------------------- | ------------------------------------------------- | --------------------- | ---------------- |
+| `id`              | `bigserial`                                  | PK NOT NULL                                       |                       |                  |
+| `publicId`        | `varchar`                                    | UNIQUE NOT NULL                                   |                       |                  |
+| `email`           | `varchar`                                    | NOT NULL                                          |                       |                  |
+| `userId`          | `uuid`                                       | NULL → [users.id](#table-users)                   |                       |                  |
+| `workspaceId`     | `bigint`                                     | NOT NULL → [workspaces.id](#table-workspaces)     |                       |                  |
+| `createdBy`       | `uuid`                                       | NOT NULL → [users.id](#table-users)               |                       |                  |
+| `createdAt`       | `timestamp`                                  | NOT NULL                                          | `.defaultNow()`       |                  |
+| `updatedAt`       | `timestamp`                                  | NULL                                              |                       |                  |
+| `deletedAt`       | `timestamp`                                  | NULL                                              |                       |                  |
+| `deletedBy`       | `uuid`                                       | NULL → [users.id](#table-users)                   |                       |                  |
+| `role`            | [`memberRoleEnum`](#enum-memberRoleEnum)     | NOT NULL                                          |                       | Legacy role enum |
+| `roleId`          | `bigint`                                     | NULL → [workspaceRoles.id](#table-workspaceRoles) |                       |                  |
+| `status`          | [`memberStatusEnum`](#enum-memberStatusEnum) | NOT NULL                                          | `.default("invited")` |                  |
+| `inviteEmailSent` | `boolean`                                    | NOT NULL                                          | `.default(true)`      |                  |
 
 #### Definition
 
@@ -5501,7 +5503,8 @@ CREATE TABLE "workspace_members" (
 	"deletedBy" uuid,
 	"role" "role" NOT NULL,
 	"roleId" bigint,
-	"status" "member_status" DEFAULT 'invited'::"member_status" NOT NULL
+	"status" "member_status" DEFAULT 'invited'::"member_status" NOT NULL,
+	"inviteEmailSent" boolean DEFAULT true NOT NULL
 );
 
 ALTER TABLE "workspace_members" ENABLE ROW LEVEL SECURITY;
@@ -5540,7 +5543,7 @@ db.select().from(workspaceMembers);
 ```
 
 ```sql
-select "id", "publicId", "email", "userId", "workspaceId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "role", "roleId", "status"
+select "id", "publicId", "email", "userId", "workspaceId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "role", "roleId", "status", "inviteEmailSent"
 from "workspace_members"
 ```
 
@@ -5562,7 +5565,7 @@ db.query.workspaceMembers.findMany();
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."email" as "email", "d0"."userId" as "userId", "d0"."workspaceId" as "workspaceId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."role" as "role", "d0"."roleId" as "roleId", "d0"."status" as "status"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."email" as "email", "d0"."userId" as "userId", "d0"."workspaceId" as "workspaceId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."role" as "role", "d0"."roleId" as "roleId", "d0"."status" as "status", "d0"."inviteEmailSent" as "inviteEmailSent"
 from "workspace_members" as "d0"
 ```
 
@@ -5573,7 +5576,7 @@ db.query.workspaceMembers.findFirst({ where: { id: 1 } });
 ```
 
 ```sql
-select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."email" as "email", "d0"."userId" as "userId", "d0"."workspaceId" as "workspaceId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."role" as "role", "d0"."roleId" as "roleId", "d0"."status" as "status"
+select "d0"."id" as "id", "d0"."publicId" as "publicId", "d0"."email" as "email", "d0"."userId" as "userId", "d0"."workspaceId" as "workspaceId", "d0"."createdBy" as "createdBy", "d0"."createdAt" as "createdAt", "d0"."updatedAt" as "updatedAt", "d0"."deletedAt" as "deletedAt", "d0"."deletedBy" as "deletedBy", "d0"."role" as "role", "d0"."roleId" as "roleId", "d0"."status" as "status", "d0"."inviteEmailSent" as "inviteEmailSent"
 from "workspace_members" as "d0"
 where "d0"."id" = $1
 limit $2
@@ -5593,8 +5596,8 @@ db.insert(workspaceMembers).values({
 ```
 
 ```sql
-insert into "workspace_members" ("id", "publicId", "email", "userId", "workspaceId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "role", "roleId", "status")
-values (default, $1, $2, default, $3, $4, default, default, default, default, $5, default, default)
+insert into "workspace_members" ("id", "publicId", "email", "userId", "workspaceId", "createdBy", "createdAt", "updatedAt", "deletedAt", "deletedBy", "role", "roleId", "status", "inviteEmailSent")
+values (default, $1, $2, default, $3, $4, default, default, default, default, $5, default, default, default)
 -- params: ["publicId","email",1,"00000000-0000-0000-0000-000000000000","admin"]
 ```
 

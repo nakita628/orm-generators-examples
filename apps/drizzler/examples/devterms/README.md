@@ -2,7 +2,7 @@
 
 The schema of DevTerms, a crowdsourced dictionary for developers: users, sessions, definitions, reports and words of the day.
 
-- Source: [aelew/devterms `src/server/db/schema.ts`](https://github.com/aelew/devterms/blob/60a285a308a36baba4b77b582898ca7226ba633a/src/server/db/schema.ts) and [`src/lib/id.ts`](https://github.com/aelew/devterms/blob/60a285a308a36baba4b77b582898ca7226ba633a/src/lib/id.ts) (MIT)
+- Source: [aelew/devterms `src/server/db/schema.ts`](https://github.com/aelew/devterms/blob/cee91009fc37f432b201b0ec0ff26a2ea7c4629c/src/server/db/schema.ts) and [`src/lib/id.ts`](https://github.com/aelew/devterms/blob/cee91009fc37f432b201b0ec0ff26a2ea7c4629c/src/lib/id.ts) (MIT)
 - Dialect: SQLite (`dialect: "turso"`)
 - Covers: columns with no SQL name and snake_case names, `text({ length, enum })`, relations declared only with v1 `relations` (no foreign keys), `$defaultFn` ids from `@oslojs/crypto`, and the legacy object-style extra config
 

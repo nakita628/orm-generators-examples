@@ -501,6 +501,7 @@ Table workspace_members {
   role role [not null, note: 'Legacy role enum']
   roleId bigint
   status member_status [not null]
+  inviteEmailSent boolean [not null]
 }
 
 Table workspace_slugs {

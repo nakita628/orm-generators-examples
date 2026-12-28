@@ -2,7 +2,7 @@
 
 The API database schema of survev, an open-source recreation of the 2D battle royale surviv.io: users and sessions, unlocked items, match data, IP logs, bans and reports.
 
-- Source: [survev/survev `server/src/api/db/schema.ts`](https://github.com/survev/survev/blob/ec05642a0b0f15fd97dd9538c95179e897c63b04/server/src/api/db/schema.ts) and the [`shared/`](https://github.com/survev/survev/tree/ec05642a0b0f15fd97dd9538c95179e897c63b04/shared) directory it imports from (GPL-3.0)
+- Source: [survev/survev `server/src/api/db/schema.ts`](https://github.com/survev/survev/blob/6b2fb273e002b7bba69827abc7156a3cf26facf2/server/src/api/db/schema.ts) and the [`shared/`](https://github.com/survev/survev/tree/6b2fb273e002b7bba69827abc7156a3cf26facf2/shared) directory it imports from (GPL-3.0)
 - Dialect: PostgreSQL
 - Covers: defaults computed at load time from game data in another package (`.default(loadout.validate({} as Loadout))`), defaults and `$type<>` from TypeScript enums declared in other files (`ItemStatus.New`, `TeamMode.Solo`), `.ts` extensions in relative imports, `json`, `bigint`, `uuid`, composite primary keys and `uniqueIndex`
 

@@ -150,7 +150,6 @@ erDiagram
         blob pending_proof "Pending `.ots` proof returned by the calendars, kept until it can be upgraded to a Bitcoin-anchored proof."
         text ots_tx_id "Arweave transaction id of the upgraded `.ots` proof."
         integer bitcoin_block_height
-        text bitcoin_block_hash
         integer bitcoin_timestamp
         integer created_at
         integer updated_at
